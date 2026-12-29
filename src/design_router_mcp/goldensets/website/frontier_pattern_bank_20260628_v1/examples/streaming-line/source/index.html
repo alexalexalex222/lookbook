@@ -1,0 +1,1286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulse: a loaf on the pen recorder</title>
+<meta name="description" content="Two probes, one in the oven and one in the bread, drawn by two pens. Open the door and see what it costs.">
+<style>
+@font-face { font-family: Podkova; src: url(assets/podkova-latin-wght-normal.woff2) format('woff2'); font-weight: 400 800; font-display: swap }
+@font-face { font-family: Azeret; src: url(assets/azeret-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap }
+
+:root {
+  --wall: #e8c67a; --wood: #8a4f27; --ink: #2a160b; --soft: #5b3d27;
+  --red: #a8280f; --blue: #19398f; --paper: #fbf6e8; --cream: #f7ebd1;
+  --enamel: #1f4d44; --enamel-lit: #2f6a5e; --case: #38231a; --chrome: #e9e4da;
+}
+* { box-sizing: border-box; margin: 0; padding: 0 }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100% }
+body {
+  min-height: 100vh; color: var(--ink); font: 13px/1.45 Azeret, ui-monospace, monospace;
+  background: var(--wall) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cpath d='M0 .5H132M0 66.5H132M.5 0V66M66.5 66V132' stroke='%23fff3cf' stroke-opacity='.6' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+}
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+.case :focus-visible, .range :focus-visible { outline-color: #ffd76a }
+.paper-wrap :focus-visible { outline-color: var(--blue); outline-offset: -3px }
+.sr { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+.kitchen {
+  position: relative; max-width: 1560px; min-height: 100vh; margin: 0 auto; padding: 20px 32px 22px;
+  display: grid; column-gap: 58px; grid-template-columns: minmax(0, 1fr) clamp(350px, 30vw, 440px);
+  grid-template-rows: auto auto auto auto 1fr auto;
+  grid-template-areas: "top top" "bed range" "bed act" "bed probes" "bed notes" "deck notes";
+}
+.top { grid-area: top; display: flex; gap: 24px; align-items: center; justify-content: space-between; min-height: 96px; padding-bottom: 12px }
+h1 { font: 700 clamp(26px, 2.6vw, 38px)/1.08 Podkova, serif; letter-spacing: -.012em; text-wrap: balance; max-width: 36ch }
+h1.alarm { color: var(--red); transform-origin: 0 50%; animation: ring .9s ease-in-out 2 }
+.act .big.alarm { animation: ring .9s ease-in-out 2 }
+.done .cavity::after { content: ""; position: absolute; z-index: 3; inset: -7px; border-radius: 18px; border: 4px solid #ffd76a; pointer-events: none; animation: glow 1.2s ease-out 3 both }
+@keyframes ring { 0%, 60%, 100% { transform: none } 12% { transform: rotate(-1.3deg) scale(1.03) } 24% { transform: rotate(1.1deg) scale(1.03) } 36% { transform: rotate(-.7deg) } 48% { transform: rotate(.4deg) } }
+@keyframes glow { 0% { opacity: 0 } 25% { opacity: 1 } 100% { opacity: .35 } }
+.top-side { display: flex; align-items: center; gap: 22px; flex: none }
+.clock { text-align: right; line-height: 1.2 }
+.clock b { display: block; font: 600 30px/1.1 Azeret, monospace; font-variant-numeric: tabular-nums; letter-spacing: -.02em }
+.clock span { display: block; min-width: 19ch; font-size: 12px }
+
+.btn {
+  min-height: 46px; min-width: 46px; padding: 0 18px; border-radius: 9px; border: 2px solid var(--ink);
+  background: transparent; font: 700 17px/1 Podkova, serif;
+}
+.btn.solid { background: var(--ink); color: var(--cream) }
+
+/* ---------- recorder ---------- */
+.bed { grid-area: bed; display: flex; padding: 14px 14px 6px; background: var(--case); border-radius: 18px 18px 0 0; box-shadow: inset 0 2px 0 #ffffff24; min-height: 0; position: relative }
+.paper-wrap { position: relative; flex: 1; overflow: hidden; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 1px #0004; min-width: 0 }
+#paper { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: crosshair }
+.paper-wrap.reading #paper { touch-action: none; cursor: grab }
+.paper-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #3a1b0838, #3a1b0800 30px, #3a1b0800 calc(100% - 30px), #3a1b0833) }
+
+.rail, .pen, .ruler { position: absolute; left: 0; top: 0; pointer-events: none }
+.rail { z-index: 2; width: 12px; height: 100%; background: linear-gradient(90deg, #8d877d, #f4f0e8 40%, #9a948a); box-shadow: 3px 0 6px #3a1b0833 }
+.pen { z-index: 3 }
+.pen i { position: absolute; left: 0; top: -5px; width: 30px; height: 10px; background: var(--c); clip-path: polygon(0 50%, 34% 0, 100% 15%, 100% 85%, 34% 100%); filter: drop-shadow(0 3px 2px #3a1b0855) }
+.pen b {
+  position: absolute; left: 28px; top: -19px; min-width: 66px; height: 38px; padding: 0 9px; border-radius: 7px;
+  background: var(--c); color: #fff; font: 700 23px/38px Podkova, serif; text-align: center; white-space: nowrap;
+  box-shadow: 0 3px 6px #3a1b0840; font-variant-numeric: tabular-nums;
+}
+.pen em { position: absolute; left: 30px; top: 21px; font: 600 10px/1 Azeret, monospace; font-style: normal; color: var(--c); background: var(--paper); padding: 2px 4px; border-radius: 3px; white-space: nowrap }
+.pen.lifted i { transform: translate(5px, -9px) rotate(-12deg); opacity: .65 }
+.pen.lifted b { background: var(--paper); color: var(--c); box-shadow: inset 0 0 0 2px var(--c) }
+#penOven { --c: var(--red) }
+#penLoaf { --c: var(--blue) }
+
+.handle {
+  position: absolute; left: 6px; top: 0; z-index: 4; height: 44px; min-width: 44px; display: flex; align-items: center; cursor: ns-resize; touch-action: none; border-radius: 8px;
+}
+.handle > span { padding: 4px 9px 4px 8px; border-radius: 5px; font: 600 11px/1.3 Azeret, monospace; background: var(--paper); border: 1.5px solid currentColor; white-space: nowrap }
+.handle > span::before { content: "\2195"; margin-right: 6px }
+#doneHandle { color: var(--red) }
+#lowHandle { color: #6a4a33 }
+
+.ruler { z-index: 2; width: 1.5px; height: 100%; background: var(--ink) }
+.reading-tag { position: absolute; z-index: 5; top: 10px; left: 0; pointer-events: none; padding: 7px 11px; border-radius: 8px; background: var(--ink); color: var(--cream); font-size: 12px; line-height: 1.5; white-space: nowrap; box-shadow: 0 6px 14px #3a1b0840 }
+.reading-tag b { display: block; font: 700 17px/1.2 Podkova, serif }
+.paper-note { position: absolute; z-index: 2; left: 8%; right: 30%; top: 46%; text-align: center; font: 600 20px/1.35 Podkova, serif; color: var(--soft); pointer-events: none }
+.to-now { position: absolute; z-index: 6; right: 12px; bottom: 34px; background: var(--paper) }
+
+.deck { grid-area: deck; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 8px 14px 14px; background: var(--case); color: var(--cream); border-radius: 0 0 18px 18px; box-shadow: 0 16px 24px -10px #3a1b0866 }
+.badge { font: 800 26px/1 Podkova, serif; letter-spacing: .02em; margin: 0 4px; color: #f4d58d }
+.deck .btn, .act .mini { border-color: #f7ebd1aa; color: var(--cream) }
+#play { min-width: 104px }
+.seg { display: flex; border: 2px solid #f7ebd1aa; border-radius: 9px; overflow: hidden }
+.seg button { min-width: 48px; min-height: 44px; padding: 0 10px; border: 0; background: none; font-size: 13px; font-weight: 600 }
+.seg button + button { border-left: 1px solid #f7ebd155 }
+.seg button[aria-pressed=true] { background: var(--cream); color: var(--ink) }
+.seg button:focus-visible { outline-offset: -4px }
+.seg button[aria-pressed=true]:focus-visible { outline-color: var(--blue) }
+.check { display: flex; align-items: center; gap: 9px; min-height: 46px; cursor: pointer; font-size: 12px }
+.check input { width: 22px; height: 22px; accent-color: #f4d58d }
+
+/* ---------- oven ---------- */
+.range { grid-area: range; position: relative; z-index: 3; background: linear-gradient(100deg, var(--enamel-lit), var(--enamel) 26%, var(--enamel) 80%, #163a33); border-radius: 26px 26px 12px 12px; padding: 10px 22px 68px; box-shadow: inset 0 2px 0 #ffffff33, 0 18px 24px -12px #3a1b0877; color: var(--cream) }
+.panel { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; padding-bottom: 8px }
+.setter { display: flex; align-items: center; gap: 4px }
+.round { width: 46px; height: 46px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #fff, var(--chrome) 45%, #9d968a); color: var(--ink); font: 700 24px/1 Podkova, serif; box-shadow: 0 3px 5px #0006 }
+.round:active { transform: translateY(1px) }
+.setter output { min-width: 4.2ch; text-align: center; font: 700 30px/1 Podkova, serif; font-variant-numeric: tabular-nums }
+.lamp { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 11ch }
+.lamp i { width: 13px; height: 13px; border-radius: 50%; background: #4b2114; box-shadow: inset 0 1px 2px #0008 }
+.on .lamp i { background: #ffb03a; box-shadow: 0 0 10px 2px #ff8c1a }
+
+.cavity { position: relative; z-index: 2; height: clamp(230px, 30vh, 330px); perspective: 1600px; perspective-origin: 50% 0 }
+.liner { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: radial-gradient(120% 75% at 50% 104%, #ffc261 0, #ee8420 30%, #9c4310 62%, #431b07 100%); box-shadow: inset 0 0 0 5px #0d0704, inset 0 12px 30px #000a }
+.liner::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(#0000 0 46px, #ffd8a02e 46px 48px, #2a0f0455 48px 52px); -webkit-mask: linear-gradient(90deg, #000 0 9%, #0000 18% 82%, #000 91%); mask: linear-gradient(90deg, #000 0 9%, #0000 18% 82%, #000 91%) }
+.element { position: absolute; left: 12%; right: 12%; height: 7px; border-radius: 4px; background: #3c1a10 }
+.element::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #ffdc9a; box-shadow: 0 0 10px 4px #ff7a14, 0 0 36px 12px #ff5a0088; opacity: 0; transition: opacity 1.2s }
+.on .element::after { opacity: 1 }
+.element.upper { top: 16px }
+.element.lower { bottom: 13px }
+.rack { position: absolute; left: 3%; right: 3%; bottom: 17%; height: 14px; border-top: 3px solid #e9d9c0; border-bottom: 2px solid #8d7b66; background: repeating-linear-gradient(90deg, #0000 0 26px, #cdbba0 26px 28px); opacity: .85 }
+.stone { position: absolute; left: 14%; right: 14%; bottom: calc(17% + 12px); height: 11px; border-radius: 4px; background: linear-gradient(#8a7462, #43342a) }
+.oven-probe { position: absolute; left: 0; top: 22%; width: 34%; height: 40px; overflow: visible }
+.out .oven-probe { opacity: .5 }
+.pulled-oven .oven-probe { display: none }
+
+#loaf { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(17% + 9px); width: 100%; aspect-ratio: 400 / 240; max-height: 92%; pointer-events: none; transition: transform .9s cubic-bezier(.5, 0, .2, 1) }
+.board { position: absolute; z-index: 1; left: 6%; right: 6%; bottom: -13px; height: 34px; border-radius: 9px; background: repeating-linear-gradient(178deg, #0000 0 6px, #6b3a1a33 6px 7px), linear-gradient(#d9a566, #a96d35 70%, #7c4a22); box-shadow: 0 10px 14px #0007; opacity: 0; transform: translateY(14px); transition: opacity .5s, transform .7s }
+.out .board, .ready .board { opacity: 1; transform: none; z-index: 3 }
+.out #loaf, .ready #loaf { z-index: 4; transform: translateY(calc(17% + 2px)) }
+.out .liner, .ready .liner { filter: saturate(.55) brightness(.7) }
+.out .stone, .ready .stone { display: none }
+
+.door { position: absolute; z-index: 2; inset: -2px -6px; transform-origin: 50% 100%; transition: transform .75s cubic-bezier(.45, .05, .25, 1); border-radius: 14px; border: 15px solid #173b34; box-shadow: inset 0 0 0 3px #b8b0a2, 0 2px 0 #ffffff2e; pointer-events: none }
+.glass { position: absolute; inset: 0; background: linear-gradient(115deg, #ffffff00 34%, #ffffff24 41%, #ffffff05 52%, #ffffff14 58%, #ffffff00 63%), linear-gradient(#3b14001f, #3b140000 40%, #3b14002e); box-shadow: inset 0 0 26px #1a0a0299 }
+.grip { position: absolute; z-index: 3; left: 6%; right: 6%; top: -12px; height: 44px; border: 0; border-radius: 9px; background: none }
+.grip:disabled { cursor: default }
+.open .grip { top: calc(100% + 6px); height: 50px }
+.handlebar { position: absolute; left: 6%; right: 6%; top: -2px; height: 14px; border-radius: 7px; background: linear-gradient(#fff, var(--chrome) 45%, #8f887c); box-shadow: 0 6px 8px #0007 }
+.open .door { transform: rotateX(-101deg); border-color: #3a7a6c; box-shadow: inset 0 0 0 3px #d8d0c2 }
+.open .glass { background: linear-gradient(100deg, #132f29 30%, #3f6c62 48%, #17362f 62%) }
+.drawer { position: absolute; left: 22px; right: 22px; bottom: 12px; height: 46px; border-radius: 8px; box-shadow: inset 0 0 0 2px #0e2c2599, 0 1px 0 #ffffff24 }
+.drawer::after { content: ""; position: absolute; left: 34%; right: 34%; top: 14px; height: 9px; border-radius: 5px; background: linear-gradient(#fff, var(--chrome) 45%, #8f887c); box-shadow: 0 3px 5px #0006 }
+.puffs i { position: absolute; z-index: 5; bottom: 70%; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(#fff6e2b0, #fff6e200 68%); opacity: 0; pointer-events: none }
+.puffing .puffs i { animation: puff 1.5s ease-out forwards }
+@keyframes puff { 15% { opacity: .9 } to { opacity: 0; transform: translateY(-110px) scale(1.8) } }
+
+.cables { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4 }
+.cables path { fill: none; stroke-width: 5; stroke-linecap: round }
+
+.act { grid-area: act; display: flex; gap: 10px; align-items: flex-start; padding-top: 18px }
+.act .big { flex: 1; min-height: 56px; font-size: 21px }
+.act .big.alarm { background: var(--red); border-color: var(--red); color: #fff }
+.act .big small { font: 500 12px Azeret, monospace; margin-left: 10px }
+.act .mini { display: none }
+.probes { grid-area: probes; padding-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px }
+.probe { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 16px; border-color: #2a160b66; padding: 0 8px }
+.probe i { width: 15px; height: 15px; border-radius: 50%; background: var(--c); flex: none }
+.probe[aria-pressed=true] i { background: none; box-shadow: inset 0 0 0 3px var(--c) }
+.probe[aria-pressed=true] { border-style: dashed; border-color: var(--c) }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px }
+.field input { width: 68px; height: 44px; border-radius: 8px; border: 2px solid #2a160b66; background: #fdf8ea; text-align: center; font: 700 17px Podkova, serif }
+.field input[aria-invalid=true] { border-color: var(--red); background: #fff0ea }
+.error { grid-column: 1 / -1; color: #82200b; font-weight: 600; font-size: 12px; background: #fff0e4; border-radius: 6px; padding: 6px 10px }
+
+.notes { grid-area: notes; contain: size; min-height: 156px; margin-top: 14px; display: flex; flex-direction: column; background: #fdf7e4; border-radius: 4px; box-shadow: 0 10px 18px -8px #3a1b0877; border-top: 8px solid var(--red) }
+.notes header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 0 14px }
+.notes h2 { font: 800 19px Podkova, serif }
+.notes header div { display: flex; gap: 2px }
+.link { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 12px }
+#log { list-style: none; overflow-y: auto; flex: 1; min-height: 0; padding: 0 6px 6px; overscroll-behavior: contain }
+#log li button { display: flex; gap: 12px; width: 100%; min-height: 44px; align-items: center; text-align: left; padding: 4px 8px; border: 0; border-top: 1px solid #2a160b1f; background: none; font-size: 12px; line-height: 1.35 }
+#log time { flex: none; width: 5.5ch; font-weight: 700; font-variant-numeric: tabular-nums }
+.no-notes { padding: 12px 14px 16px; font-size: 12px }
+
+.toast { position: fixed; z-index: 20; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 18px; border-radius: 11px; background: var(--ink); color: var(--cream); box-shadow: 0 10px 26px #0006; white-space: nowrap }
+.toast .btn { border-color: var(--cream) }
+
+@media (min-width: 900px) {
+  body::after { content: ""; position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; height: 62px; border-top: 7px solid #c58a50; background: repeating-linear-gradient(90deg, #0000 0 218px, #3a1b0855 218px 220px), repeating-linear-gradient(#0000 0 11px, #5a2c0f26 11px 13px), var(--wood) }
+}
+@media (max-width: 899px) {
+  body { padding-bottom: calc(78px + env(safe-area-inset-bottom)) }
+  .kitchen { display: flex; flex-direction: column; padding: 8px 10px 16px; min-height: 0; overflow-x: clip }
+  .top { order: 1; flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 2px 2px 9px }
+  h1 { font-size: 23px; min-height: 2.16em; display: flex; align-items: center; text-wrap: balance }
+  .top-side { justify-content: space-between }
+  .clock { text-align: left; display: flex; align-items: baseline; gap: 10px }
+  .clock b { font-size: 21px }
+  .clock span { font-size: 11px }
+  #newLoaf { min-height: 44px; font-size: 15px; padding: 0 12px }
+  .range { order: 2; padding: 4px 14px 26px; border-radius: 18px 18px 10px 10px }
+  .drawer { display: none }
+  .open .door { transform: rotateX(-97deg) scaleX(.93) }
+  .panel { height: 50px; padding-bottom: 4px }
+  .round { width: 44px; height: 44px }
+  .setter output { font-size: 25px }
+  .cavity { height: clamp(142px, 21vh, 210px) }
+  .door { border-width: 10px }
+  .open .grip { top: calc(100% - 14px); height: 44px }
+  .deck { order: 3; margin-top: 10px; flex-wrap: nowrap; justify-content: space-between; align-self: stretch; gap: 8px; padding: 6px 8px 0; border-radius: 14px 14px 0 0; box-shadow: none }
+  .bed { order: 4; height: clamp(340px, calc(100vh - 420px), 560px); padding: 6px 8px 8px; border-radius: 0 0 14px 14px }
+  .badge, #play, #speeds { display: none }
+  .check { gap: 7px; font-size: 11px }
+  .seg button { padding: 0 8px; white-space: nowrap }
+  .rail { width: 100%; height: 11px; background: linear-gradient(#8d877d, #f4f0e8 40%, #9a948a) }
+  .pen i { left: -5px; top: 0; width: 10px; height: 26px; clip-path: polygon(50% 0, 100% 34%, 85% 100%, 15% 100%, 0 34%) }
+  .pen b { left: -34px; top: 24px; min-width: 68px; height: 32px; line-height: 32px; font-size: 20px }
+  .pen em { left: -30px; top: 60px }
+  .pen.lifted i { transform: translate(9px, 4px) rotate(12deg) }
+  .handle { left: 0; top: 0; justify-content: center; cursor: ew-resize; width: 66px }
+  .handle > span { padding: 3px 6px; font-size: 10px }
+  .handle > span::before { content: "\2194"; margin-right: 4px }
+  .handle .long { display: none }
+  .ruler { width: 100%; height: 1.5px }
+  .reading-tag { left: auto; right: 8px; top: auto }
+  .paper-note { left: 8%; right: 8%; top: 36% }
+  .to-now { bottom: auto; top: 54px; right: auto; left: 50%; transform: translateX(-50%); font-size: 14px; white-space: nowrap }
+  .cables { display: none }
+  .act { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; gap: 8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--case); box-shadow: 0 -8px 18px #0005 }
+  .act .big { border-color: var(--cream); background: var(--cream); color: var(--ink); font-size: 18px; min-height: 54px; padding: 0 8px }
+  .act .big.alarm { background: var(--red); border-color: #ffd9cd; color: #fff }
+  .act .big small { display: none }
+  .act .mini { display: block; min-width: 62px; min-height: 54px; padding: 0 8px; border: 2px solid #f7ebd1aa; font-size: 16px }
+  .probes { order: 5; padding-top: 16px }
+  .notes { order: 6; contain: none }
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .kitchen { max-width: 620px }
+  .cavity { height: 230px }
+}
+@media (max-width: 374px) {
+  h1 { font-size: 21px }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .kitchen { padding-top: 12px; padding-bottom: 16px }
+  .top { min-height: 76px; padding-bottom: 8px }
+  .cavity { height: 224px }
+  .range { padding-bottom: 60px }
+  .drawer { height: 40px; bottom: 10px }
+  .drawer::after { top: 12px }
+  .act { padding-top: 12px }
+  .probes { padding-top: 8px }
+  .notes { min-height: 128px; margin-top: 10px }
+}
+@media (hover: hover) {
+  .btn:hover { background-color: #2a160b14 }
+  .btn.solid:hover { background-color: #47291a }
+  .act .big.alarm:hover { background-color: #8f200a }
+  .deck .btn:hover { background-color: #ffffff18 }
+  .to-now:hover { background-color: #fff }
+  #log li button:hover { background: #2a160b0d }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+}
+</style>
+</head>
+<body>
+<main class="kitchen" id="kitchen">
+  <header class="top">
+    <h1 id="say">Leave it shut. The loaf is still rising.</h1>
+    <div class="top-side">
+      <p class="clock"><b id="clock">0:00</b> <span id="eta"></span></p>
+      <button class="btn" id="newLoaf" type="button">New loaf</button>
+    </div>
+  </header>
+
+  <section class="range" id="range" aria-label="Oven">
+    <div class="panel">
+      <div class="setter" role="group" aria-label="Oven temperature setting">
+        <button class="round" type="button" id="setDown" aria-label="Turn the oven down">−</button>
+        <output id="setOut" aria-live="polite">230°</output>
+        <button class="round" type="button" id="setUp" aria-label="Turn the oven up">+</button>
+      </div>
+      <p class="lamp"><i></i><span id="lampText">element on</span></p>
+    </div>
+    <div class="cavity" id="cavity">
+      <div class="liner">
+        <i class="element upper"></i>
+        <i class="rack"></i>
+        <i class="stone"></i>
+        <i class="element lower"></i>
+        <svg class="oven-probe" viewBox="0 0 130 40" preserveAspectRatio="xMinYMid meet" aria-hidden="true">
+          <path d="M-4 8C30 6 40 30 76 22" fill="none" stroke="#d63c1c" stroke-width="4"/>
+          <rect x="72" y="15" width="17" height="14" rx="4" fill="#b8280d"/>
+          <path d="M89 22H124" stroke="#e8e2d6" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="board"></div>
+      <canvas id="loaf" width="400" height="240" role="img" aria-label="The loaf in the oven"></canvas>
+      <div class="door"><i class="glass"></i><i class="handlebar"></i></div>
+      <button class="grip" type="button" id="grip" aria-label="Open the oven door"></button>
+      <div class="puffs" aria-hidden="true"><i style="left:6%"></i><i style="left:30%;animation-delay:.12s"></i><i style="left:52%;animation-delay:.04s"></i><i style="left:70%;animation-delay:.18s"></i></div>
+    </div>
+    <i class="drawer"></i>
+  </section>
+
+  <section class="bed case" aria-label="Pen recorder">
+    <div class="paper-wrap" id="wrap">
+      <canvas id="paper" tabindex="0" role="slider" aria-label="Read back the chart. Arrow keys move through time." aria-valuemin="0" aria-valuemax="3000" aria-valuenow="0"></canvas>
+      <div class="rail" id="rail"></div>
+      <div class="ruler" id="ruler" hidden></div>
+      <div class="pen" id="penOven" aria-hidden="true"><i></i><b></b><em hidden>probe out</em></div>
+      <div class="pen" id="penLoaf" aria-hidden="true"><i></i><b></b><em hidden>probe out</em></div>
+      <div class="handle" id="doneHandle" role="slider" tabindex="0" aria-label="Take the loaf out at this inside temperature" aria-valuemin="88" aria-valuemax="99"><span></span></div>
+      <div class="handle" id="lowHandle" role="slider" tabindex="0" aria-label="Tell me if the oven drops under this temperature" aria-valuemin="120" aria-valuemax="225"><span></span></div>
+      <div class="reading-tag" id="tag" hidden></div>
+      <p class="paper-note" id="paperNote" hidden>Nothing on the paper yet. The pens start when the loaf goes in.</p>
+      <button class="btn to-now" type="button" id="toNow" hidden>Back to the pens</button>
+    </div>
+  </section>
+
+  <div class="act">
+    <button class="btn solid big" type="button" id="doorBtn">Open the door</button>
+    <button class="btn mini" type="button" id="miniPlay" aria-label="Pause">❚❚</button>
+    <button class="btn mini" type="button" id="miniSpeed">×20</button>
+  </div>
+
+  <section class="deck case" aria-label="Recorder controls">
+    <span class="badge">Pulse</span>
+    <button class="btn" type="button" id="play">Pause</button>
+    <div class="seg" id="speeds" role="group" aria-label="How fast time runs">
+      <button type="button" data-v="1">×1</button><button type="button" data-v="5">×5</button><button type="button" data-v="20">×20</button><button type="button" data-v="60">×60</button>
+    </div>
+    <div class="seg" id="spans" role="group" aria-label="How much paper shows">
+      <button type="button" data-v="600">10 min</button><button type="button" data-v="1500">25 min</button><button type="button" data-v="0">All 50</button>
+    </div>
+    <label class="check"><input type="checkbox" id="hold"> Hold when done</label>
+  </section>
+
+  <section class="probes" aria-label="Probes and alarms">
+    <button class="btn probe" type="button" id="pullLoaf" style="--c:var(--blue)" aria-pressed="false"><i></i><span>Pull loaf probe</span></button>
+    <button class="btn probe" type="button" id="pullOven" style="--c:var(--red)" aria-pressed="false"><i></i><span>Pull oven probe</span></button>
+    <label class="field">Done inside at <input id="doneInput" inputmode="numeric" autocomplete="off"></label>
+    <label class="field">Oven too cold under <input id="lowInput" inputmode="numeric" autocomplete="off"></label>
+    <p class="error" id="error" role="alert" hidden></p>
+  </section>
+
+  <section class="notes" aria-labelledby="notesTitle">
+    <header>
+      <h2 id="notesTitle">Notes</h2>
+      <div><button class="link" type="button" id="savePicture">Save chart</button><button class="link" type="button" id="saveNumbers">Save numbers</button></div>
+    </header>
+    <p class="no-notes" id="noNotes">Nothing has happened yet.</p>
+    <ol id="log"></ol>
+  </section>
+
+  <svg class="cables" id="cables" aria-hidden="true">
+    <path id="cableOven" stroke="#b02a10"/><path id="cableLoaf" stroke="#1d3f9c"/>
+    <path id="plugOven" stroke="#e9e4da" style="stroke-width:11"/><path id="plugLoaf" stroke="#e9e4da" style="stroke-width:11"/>
+  </svg>
+</main>
+<div class="toast" id="toast" hidden><span id="toastText"></span><button class="btn" type="button" id="undo">Undo</button></div>
+<p class="sr" id="announce" aria-live="assertive"></p>
+
+<script>
+const $ = id => document.getElementById(id)
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+const mmss = t => `${t < 0 ? '−' : ''}${Math.floor(Math.abs(t) / 60)}:${String(Math.floor(Math.abs(t) % 60)).padStart(2, '0')}`
+const deg = v => `${Math.round(v)}°`
+const KEY = 'pulse-loaf-v2', END = 3000, EVERY = 4
+const phoneLayout = matchMedia('(max-width: 899px)')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const hovers = matchMedia('(hover: hover)')
+
+/* ---------- the oven and the loaf ---------- */
+const coldOven = () => ({ t: -900, air: 22, wall: 22, heat: 0, on: true, surf: 22, mid: 23, core: 23, rise: 0, ceil: 1, brown: 0 })
+
+// One step of dt seconds. The oven air follows its walls; the loaf follows the air slowly.
+function step(s, dt, door, set, loafIn) {
+  if (s.air < set - 3) s.on = true
+  else if (s.air > set + 3) s.on = false
+  s.heat += ((s.on ? 1 : 0) - s.heat) * dt / 12
+  if (door) {
+    s.air += (95 - s.air) / 45 * dt
+    s.wall += (-(s.wall - 95) / 260 + s.heat * .2) * dt
+  } else {
+    s.air += (s.wall - s.air) / 40 * dt
+    s.wall += (s.heat * .52 - (s.wall - 22) * .00125) * dt
+  }
+  if (loafIn) {
+    s.surf += (s.air - s.surf) / 90 * dt
+    const drive = clamp((s.surf - 168) / 62, 0, 1.15)
+    s.mid += drive * (101 - s.mid) / 415 * dt
+    s.core += (.3 + .7 * drive) * (s.mid - s.core) / 560 * dt
+    const crust = clamp((s.t - 600) / 360, 0, 1) // 0 soft, 1 set: after that it cannot rise
+    if (door) s.ceil = Math.max(.45, s.ceil - dt * .0062 * (1 - crust))
+    if (s.t > 50) s.rise += (s.rise < s.ceil ? (s.ceil - s.rise) / 250 * (1 - crust) : (s.ceil - s.rise) / 45) * dt
+    s.brown += Math.max(0, s.surf - 145) / 85 / 1860 * clamp((s.t - 300) / 600, .15, 1) * dt
+  }
+  s.t += dt
+}
+// When will the middle reach `target` if the door stays shut from now on?
+function forecast(from, target, set) {
+  const s = { ...from }, points = [[s.t, s.core]]
+  while (s.core < target && s.t < 4500) {
+    step(s, 2, false, set, true)
+    if (s.t % 40 < 2) points.push([s.t, s.core])
+  }
+  points.push([s.t, s.core])
+  return { at: s.core >= target ? s.t : null, points }
+}
+
+/* ---------- one bake ---------- */
+const jitter = (t, k) => { const x = Math.sin(t * 12.9898 + k) * 43758.5453; return x - Math.floor(x) - .5 }
+
+function record(b) {
+  const s = b.sim, t = Math.round(s.t)
+  const row = [t,
+    b.probe.oven ? +(s.air + jitter(t, 1) * .9).toFixed(1) : null,
+    b.probe.loaf && t >= 0 ? +(s.core + jitter(t, 2) * .35).toFixed(1) : null,
+    t >= 0 ? +b.ghost.core.toFixed(1) : null]
+  if (b.rows.length && b.rows[b.rows.length - 1][0] === t) b.rows[b.rows.length - 1] = row
+  else b.rows.push(row)
+}
+function note(b, text, t = b.sim.t) { b.notes.push([Math.round(t), text]); notesChanged = true }
+
+function preheated(keepRows) {
+  const b = { phase: 'ready', sim: coldOven(), ghost: null, rows: [], notes: [], doors: [], pulls: [], probe: { oven: true, loaf: true }, door: true, told: 0, doneAt: null, ghostDone: null, outAt: null, cold: false, recovering: false }
+  b.ghost = { ...b.sim }
+  while (b.sim.t < 0) {
+    step(b.sim, 2, false, opt.set, false)
+    if (keepRows && b.sim.t % EVERY === 0) record(b)
+  }
+  return b
+}
+function loadLoaf(b) {
+  b.phase = 'baking'; b.door = false
+  b.sim.t = 0; b.sim.air -= 22; b.sim.wall -= 4
+  b.ghost = { ...b.sim }
+  note(b, `Loaf in. Oven set to ${deg(opt.set)}.`)
+  record(b)
+}
+
+// Time passes: the sim, the pens, and anything worth writing down.
+function advance(seconds) {
+  const b = bake
+  while (seconds > 0 && b.phase === 'baking') {
+    const dt = Math.min(1 - (b.sim.t % 1) || 1, seconds)
+    step(b.sim, dt, b.door, opt.set, true)
+    step(b.ghost, dt, false, opt.set, true)
+    seconds -= dt
+    const whole = Math.abs(b.sim.t - Math.round(b.sim.t)) < 1e-6
+    if (!whole) continue
+    b.sim.t = b.ghost.t = Math.round(b.sim.t)
+    if (b.sim.t % EVERY === 0) record(b)
+    watch(b)
+    if (!running) break
+  }
+}
+function watch(b) {
+  const s = b.sim
+  if (b.ghostDone === null && b.ghost.core >= opt.done) b.ghostDone = b.ghost.t
+  if (b.probe.oven) {
+    if (!b.cold && s.air < opt.low) { b.cold = true; note(b, `Oven under ${deg(opt.low)}.`) }
+    else if (b.cold && s.air > opt.low + 4) b.cold = false
+    if (b.recovering && !b.door && s.air > opt.set - 5) { b.recovering = false; note(b, `Oven back up to ${deg(opt.set)}.`) }
+  }
+  if (b.probe.loaf && s.core >= opt.done && opt.done > b.told) {
+    b.told = opt.done; b.doneAt = s.t
+    record(b)
+    note(b, `${deg(opt.done)} inside. Take it out.`)
+    announce(`${opt.done} degrees inside. Take it out.`)
+    if (opt.hold) running = false
+    changed()
+  }
+  if (s.t >= END && running) { running = false; record(b); note(b, 'The paper ran out.'); changed() }
+}
+
+/* ---------- saved settings and the bake ---------- */
+let opt = { speed: 20, span: 1500, hold: true, done: 96, low: 200, set: 230 }
+let bake, running = false, notesChanged = true, readAt = null, panEnd = null, previous = null
+
+function sample() {
+  const b = preheated(true)
+  note(b, `Oven hot at ${deg(opt.set)}.`, -300)
+  loadLoaf(b)
+  bake = b; running = true
+  advance(300)
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ opt, bake, running })) } catch { /* private window: nothing to keep */ }
+}
+function restore() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY))
+    if (!kept?.bake?.sim || !Array.isArray(kept.bake.rows)) return false
+    opt = { ...opt, ...kept.opt }; bake = kept.bake; running = kept.running
+    return true
+  } catch { return false }
+}
+
+/* ---------- the paper ---------- */
+const paper = $('paper'), ink = paper.getContext('2d')
+const view = { w: 0, h: 0, tall: false, t0: 0, pps: 1 }
+const across = (v, T) => v.tall
+  ? 20 + (T - 10) / 255 * (v.w - 40)
+  : v.h - 24 - (T - 10) / 255 * (v.h - 44)
+const along = (v, t) => (t - v.t0) * v.pps
+const xy = (v, t, T) => v.tall ? [across(v, T), along(v, t)] : [along(v, t), across(v, T)]
+const length = v => v.tall ? v.h : v.w
+const penAt = len => phoneLayout.matches ? Math.max(len / 2, len - 150) : len * .76
+const now = () => bake.phase === 'out' ? bake.outAt : bake.sim.t
+
+function aimView() {
+  const len = view.tall ? view.h : view.w
+  if (!opt.span) { view.pps = len / (END + 260); view.t0 = -200; return }
+  view.pps = penAt(len) / opt.span
+  view.t0 = (panEnd ?? (bake.phase === 'ready' ? 0 : now())) - opt.span
+}
+
+function line(c, v, t1, T1, t2, T2) {
+  c.beginPath(); c.moveTo(...xy(v, t1, T1)); c.lineTo(...xy(v, t2, T2)); c.stroke()
+}
+function words(c, text, x, y, colour, font = '500 10px Azeret', align = 'center') {
+  c.fillStyle = colour; c.font = font; c.textAlign = align; c.fillText(text, x, y)
+}
+// A pen line through rows[column]; a null is a real gap.
+function trace(c, v, rows, column, from, to, show = () => true) {
+  c.beginPath()
+  let down = false
+  for (const row of rows) {
+    if (row[0] < from) continue
+    if (row[column] === null || !show(row)) { down = false; continue }
+    const [x, y] = xy(v, row[0], row[column])
+    down ? c.lineTo(x, y) : c.moveTo(x, y)
+    down = true
+    if (row[0] > to) break
+  }
+  c.stroke()
+}
+
+// Draws the strip for any view: the screen and the saved picture both use this.
+function drawStrip(c, v, ahead) {
+  const b = bake, len = length(v), from = v.t0 - 20, to = v.t0 + len / v.pps + 20, end = b.phase === 'ready' ? 0 : now()
+  c.fillStyle = '#fbf6e8'; c.fillRect(0, 0, v.w, v.h)
+  c.lineCap = 'butt'; c.lineJoin = 'round'; c.textBaseline = 'alphabetic'
+
+  // printed grid
+  c.lineWidth = 1
+  for (let T = 20; T <= 260; T += 10) {
+    c.strokeStyle = T % 50 ? '#c9704026' : '#c9704066'
+    line(c, v, from, T, to, T)
+  }
+  const fine = v.pps * 60 >= 9 ? 60 : 300
+  for (let t = Math.ceil(from / fine) * fine; t <= to; t += fine) {
+    c.strokeStyle = t % 300 ? '#c9704030' : '#c9704073'
+    line(c, v, t, 10, t, 265)
+    if (t % 300 || !b.rows.length || (t < 0 && b.rows[0][0] >= 0)) continue
+    const label = t === 0 ? 'loaf in' : `${t / 60} min`, p = along(v, t)
+    v.tall ? words(c, label, v.w - 6, p - 4, '#7a4a2e', '500 10px Azeret', 'right') : words(c, label, p, v.h - 14, '#7a4a2e')
+  }
+  // temperatures are printed again along the strip, as on real chart paper
+  const gap = opt.span && opt.span < 900 ? 300 : 600
+  for (let t = Math.floor(from / gap) * gap + 150; t <= to; t += gap) {
+    for (const T of [50, 100, 150, 200, 250]) {
+      const [x, y] = xy(v, t, T)
+      v.tall ? words(c, `${T}°`, x, y, '#94603f') : words(c, `${T}°`, x, y - 3, '#94603f')
+    }
+  }
+  // sprocket holes travel with the paper
+  c.fillStyle = '#4a2c1c59'
+  const pitch = 24, shift = -((v.t0 * v.pps) % pitch)
+  for (let p = shift - pitch; p < len + pitch; p += pitch) {
+    for (const q of [6, (v.tall ? v.w : v.h) - 6]) {
+      c.beginPath(); c.arc(v.tall ? q : p, v.tall ? p : q, 2.6, 0, 7); c.fill()
+    }
+  }
+
+  // door open: an orange wash across the strip
+  for (const [a, z] of b.doors) {
+    const p = along(v, a), q = Math.max(along(v, z ?? end), p + 3)
+    if (q < 0 || p > len) continue
+    c.fillStyle = '#ee851f33'
+    v.tall ? c.fillRect(0, p, v.w, q - p) : c.fillRect(p, 0, q - p, v.h)
+    const label = `door open ${mmss((z ?? end) - a)}`
+    if (v.tall) words(c, label, v.w * .5, p - 5, '#8a3f06', '600 10px Azeret')
+    else if (along(v, end) - q < 60) words(c, label, p - 6, 22, '#8a3f06', '600 10px Azeret', 'right')
+    else words(c, label, (p + q) / 2, 22, '#8a3f06', '600 10px Azeret')
+  }
+
+  // the two alarm lines
+  c.lineWidth = 1.5; c.setLineDash([7, 5])
+  c.strokeStyle = '#a8280fcc'; line(c, v, from, opt.done, to, opt.done)
+  c.strokeStyle = '#6a4a3399'; line(c, v, from, opt.low, to, opt.low)
+  c.setLineDash([])
+
+  // pencil: where the loaf would be if the door had never opened
+  if (b.doors.length) {
+    c.strokeStyle = '#6f625a'; c.lineWidth = 1.4; c.setLineDash([3, 3])
+    trace(c, v, b.rows, 3, from, to, row => row[2] !== null && row[3] - row[2] > .7)
+    c.setLineDash([])
+  }
+
+  // the pens, right up to the nibs
+  c.lineWidth = 2.7; c.lineCap = 'round'
+  const live = b.phase === 'baking' && b.rows.length
+    ? [...b.rows, [b.sim.t, b.probe.oven ? b.sim.air : null, b.probe.loaf ? b.sim.core : null, b.ghost.core]] : b.rows
+  c.strokeStyle = '#a8280f'; trace(c, v, live, 1, from, to)
+  c.strokeStyle = '#19398f'; trace(c, v, live, 2, from, to)
+
+  // a gap is bracketed and says why it is there
+  for (const g of b.pulls) {
+    const q = g.to ?? end, p1 = along(v, g.from), p2 = along(v, q)
+    if (p2 < 0 || p1 > len || p2 - p1 < 8) continue
+    const colour = g.probe === 'oven' ? '#a8280f' : '#19398f', level = across(v, g.at) + (v.tall ? (g.probe === 'oven' ? -16 : 16) : -20)
+    const spot = (along, across) => v.tall ? [across, along] : [along, across]
+    c.strokeStyle = colour; c.lineWidth = 1.2; c.beginPath()
+    for (const [from, to] of [[[p1, level + 5], [p1, level - 5]], [[p1, level], [p2, level]], [[p2, level + 5], [p2, level - 5]]]) { c.moveTo(...spot(...from)); c.lineTo(...spot(...to)) }
+    c.stroke()
+    const label = `probe out ${mmss(q - g.from)}`, [x, y] = spot((p1 + p2) / 2, level)
+    if (v.tall) words(c, label, clamp(x + (g.probe === 'oven' ? -48 : 48), 56, v.w - 56), y + 3, colour, 'italic 600 10px Azeret')
+    else words(c, label, clamp(x, 48, along(v, end) - 40), y - 9, colour, 'italic 600 10px Azeret')
+  }
+
+  // ahead of the pen, in dots: what happens if the door now stays shut
+  if (ahead && b.probe.loaf) {
+    c.setLineDash([1, 6]); c.lineWidth = 2.6
+    const path = list => { c.beginPath(); list.forEach(([t, T], i) => i ? c.lineTo(...xy(v, t, T)) : c.moveTo(...xy(v, t, T))); c.stroke() }
+    if (ahead.cost >= 30) { c.strokeStyle = '#6f625a'; path(ahead.ghost.points) }
+    c.strokeStyle = '#19398f'; path(ahead.real.points)
+    c.setLineDash([])
+    if (ahead.realAt && b.told < opt.done && !v.tall) {
+      // where the dots reach the red line, or where they leave the paper
+      const t = Math.min(ahead.realAt, v.t0 + (len - 8) / v.pps), point = ahead.real.points.find(p => p[0] >= t) ?? ahead.real.points.at(-1)
+      const [x, y] = xy(v, t, point[1]), off = t < ahead.realAt
+      words(c, `${opt.done}° around ${mmss(ahead.realAt)}${off ? ' →' : ''}`, Math.min(x, len - 8), y - 10, '#19398f', '600 10px Azeret', 'right')
+    }
+  }
+
+  // the moment it was done, ringed in red pencil
+  if (b.doneAt !== null) {
+    const [x, y] = xy(v, b.doneAt, b.told)
+    c.strokeStyle = '#a8280f'; c.lineWidth = 2
+    c.beginPath(); c.ellipse(x, y, 19, 15, -.2, .2, 6.5); c.stroke()
+    c.beginPath(); c.ellipse(x + 1, y - 1, 22, 17, .15, 3.4, 8.6); c.stroke()
+    const label = `done at ${mmss(b.doneAt)}`
+    v.tall ? words(c, label, clamp(x, 60, v.w - 60), y - 26, '#a8280f', '700 15px Podkova') : words(c, label, x - 8, y - 28, '#a8280f', '700 17px Podkova', 'right')
+  }
+}
+
+/* ---------- the loaf ---------- */
+const loafCanvas = $('loaf'), dough = loafCanvas.getContext('2d')
+// the loaf is drawn on a 400 by 240 stage, standing at the bottom middle of a canvas as wide as the oven
+const stage = { left: 0, top: 0, width: 400, height: 240 }
+const CRUST = [[0, 236, 214, 170], [.25, 232, 196, 126], [.5, 214, 153, 72], [.75, 181, 108, 40], [1, 147, 78, 28], [1.25, 104, 50, 19], [1.55, 52, 24, 11]]
+function crust(b, light = 0) {
+  let i = 1
+  while (i < CRUST.length - 1 && CRUST[i][0] < b) i++
+  const [a, ...lo] = CRUST[i - 1], [z, ...hi] = CRUST[i], k = clamp((b - a) / (z - a), 0, 1)
+  return `rgb(${lo.map((c, n) => Math.round(clamp(c + (hi[n] - c) * k + light, 0, 255))).join()})`
+}
+let seed = 7
+const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+const speckle = document.createElement('canvas'); speckle.width = 320; speckle.height = 200
+{
+  const c = speckle.getContext('2d')
+  for (let i = 0; i < 1500; i++) {
+    c.fillStyle = random() < .72 ? `rgba(92,38,6,${.08 + random() * .24})` : `rgba(255,214,130,${.08 + random() * .2})`
+    c.beginPath(); c.ellipse(random() * 320, random() * 200, .6 + random() * 3.6, .6 + random() * 2.4, random() * 3, 0, 7); c.fill()
+  }
+}
+// flour as a proofing basket leaves it: rings that follow the dome, then a light dusting
+const flour = []
+for (let ring = 0; ring < 6; ring++)
+  for (let i = 0; i < 150; i++) flour.push([i / 75 - 1 + random() * .03, .07 + ring * .125 + (random() - .5) * .045, .5 + random() * 1.25, .25 + random() * .55])
+for (let i = 0; i < 260; i++) flour.push([random() * 2 - 1, random() * .75, .3 + random() * .8, random() * .5])
+const blisters = Array.from({ length: 34 }, () => [random() * 1.7 - .85, .12 + random() * .55, 1.4 + random() * 3.2])
+
+function loafPath(c, cx, base, W, H) {
+  const l = cx - W / 2, r = cx + W / 2
+  c.beginPath(); c.moveTo(l + 26, base)
+  c.bezierCurveTo(l + 4, base, l - 3, base - 14, l, base - H * .32)
+  c.bezierCurveTo(l + 4, base - H * .8, cx - W * .28, base - H, cx + W * .02, base - H)
+  c.bezierCurveTo(cx + W * .31, base - H, r - 2, base - H * .76, r, base - H * .32)
+  c.bezierCurveTo(r + 3, base - 14, r - 6, base, r - 26, base)
+  c.closePath()
+}
+function drawLoaf() {
+  const c = dough, { rise, brown: b, ceil } = bake.sim, cx = 200, base = 214
+  const W = 262 - 26 * rise, H = 74 + 68 * rise
+  c.clearRect(stage.left, stage.top, stage.width, stage.height)
+  const shade = c.createRadialGradient(cx, base, 10, cx, base, W * .62)
+  shade.addColorStop(0, '#2008'); shade.addColorStop(1, '#2000')
+  c.save(); c.translate(cx, base + 2); c.scale(1, .12); c.translate(-cx, -base - 2); c.fillStyle = shade; c.fillRect(0, base - 200, 400, 400); c.restore()
+
+  // the shape it could have had
+  if (bake.phase !== 'ready' && ceil < .9) {
+    loafPath(c, cx, base, 262 - 26, 74 + 68 * .95)
+    c.strokeStyle = '#fff6dcc0'; c.lineWidth = 2; c.setLineDash([5, 6]); c.stroke(); c.setLineDash([])
+  }
+
+  c.save()
+  loafPath(c, cx, base, W, H)
+  c.fillStyle = crust(b); c.fill(); c.clip()
+  c.globalAlpha = .18 + .4 * clamp(b, 0, 1); c.drawImage(speckle, cx - W / 2, base - H, W, H); c.globalAlpha = 1
+
+  const fade = 1 - .34 * clamp(b, 0, 1)
+  for (const [u, v, size, alpha] of flour) {
+    c.fillStyle = `rgba(255,249,232,${alpha * fade})`
+    c.beginPath(); c.arc(cx + u * W * .47, base - H * (1 - v - u * u * .24), size, 0, 7); c.fill()
+  }
+  for (const [u, v, size] of blisters.slice(0, Math.floor(clamp((b - .25) * 45, 0, 34)))) {
+    const x = cx + u * W * .46, y = base - H * v
+    c.fillStyle = crust(b, -26); c.beginPath(); c.ellipse(x, y + 1.2, size, size * .7, 0, 0, 7); c.fill()
+    c.fillStyle = crust(b, 34); c.beginPath(); c.ellipse(x - .5, y, size * .7, size * .45, 0, 0, 7); c.fill()
+  }
+
+  // the score opens into an ear as the loaf springs
+  const lift = clamp(rise * 1.6, 0, 1), gap = 3 + 51 * rise, x1 = cx - W * .37, y1 = base - H * .46, x2 = cx + W * .36, y2 = base - H * .7, top = base - H * 1.02
+  const cut = () => {
+    c.beginPath(); c.moveTo(x1, y1)
+    c.quadraticCurveTo(cx - W * .1, top - 2, x2, y2)
+    c.quadraticCurveTo(cx + W * .08, top + gap * 2, x1, y1)
+  }
+  c.save(); cut()
+  const crumb = c.createLinearGradient(0, top, 0, top + gap + 22)
+  crumb.addColorStop(0, crust(b * .7, -16)); crumb.addColorStop(.5, crust(b * .3, 24)); crumb.addColorStop(1, crust(b * .55, 16))
+  c.fillStyle = crumb; c.fill(); c.clip()
+  // stretched ribs across the open crumb
+  c.strokeStyle = crust(b * .7 + .1, -6); c.lineWidth = 2
+  for (let i = 1; i < 8; i++) {
+    const k = i / 8, x = x1 + (x2 - x1) * k
+    c.beginPath(); c.moveTo(x - 6, top); c.quadraticCurveTo(x + 9, top + gap * .7, x - 2, top + gap * 1.7); c.stroke()
+  }
+  // the ear throws its shadow into the cut
+  c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx - W * .1, top + 8, x2, y2)
+  c.strokeStyle = 'rgba(62,24,3,.34)'; c.lineWidth = 6 + 14 * rise; c.stroke()
+  c.restore()
+  cut(); c.strokeStyle = crust(b + .16 * lift, -10 - 8 * (1 - lift)); c.lineWidth = 1.5; c.stroke()
+  // the ear: a lifted crust, darker at its thin edge, catching the light
+  c.beginPath(); c.moveTo(x1, y1)
+  c.quadraticCurveTo(cx - W * .14, top - 6 - 30 * rise, x2, y2)
+  c.quadraticCurveTo(cx - W * .1, top + 4, x1, y1)
+  c.fillStyle = crust(b + .24 * lift, -4); c.fill()
+  c.lineCap = 'round'
+  c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx - W * .14, top - 6 - 30 * rise, x2, y2)
+  c.strokeStyle = crust(b + .55 * lift, -18 - 14 * (1 - lift)); c.lineWidth = 2 + 2.5 * rise; c.stroke()
+  c.beginPath(); c.moveTo(x1 + 12, y1 - 4); c.quadraticCurveTo(cx - W * .13, top - 1 - 27 * rise, x2 - 16, y2 - 2)
+  c.strokeStyle = crust(b, 14 + 26 * lift); c.lineWidth = 1.5; c.stroke()
+
+  // volume: a warm light high on the left, a dark foot
+  const round = c.createRadialGradient(cx - W * .2, base - H * .82, 6, cx, base - H * .4, W * .6)
+  round.addColorStop(0, `rgba(255,226,165,${.3 + .18 * clamp(b, 0, 1)})`); round.addColorStop(.5, 'rgba(255,186,96,.04)'); round.addColorStop(1, 'rgba(58,18,0,.55)')
+  c.fillStyle = round; c.fillRect(0, 0, 400, 240)
+  const foot = c.createLinearGradient(0, base - 30, 0, base)
+  foot.addColorStop(0, 'rgba(60,22,0,0)'); foot.addColorStop(1, 'rgba(60,22,0,.6)')
+  c.fillStyle = foot; c.fillRect(0, base - 30, 400, 30)
+  c.restore()
+
+  // the probe in the middle of the loaf
+  if (bake.probe.loaf) {
+    const tipX = cx - W * .2, tipY = base - H * .55, headX = cx - W * .41, headY = base - H - 20
+    c.lineCap = 'round'
+    c.strokeStyle = '#2a4fb8'; c.lineWidth = 5
+    c.beginPath(); c.moveTo(headX, headY); c.bezierCurveTo(headX - 34, headY - 30, stage.left + 40, base - 150, stage.left - 6, base - 98); c.stroke()
+    c.strokeStyle = '#6d675e'; c.lineWidth = 6; c.beginPath(); c.moveTo(headX, headY); c.lineTo(tipX, tipY); c.stroke()
+    c.strokeStyle = '#f6f2e9'; c.lineWidth = 3; c.beginPath(); c.moveTo(headX, headY); c.lineTo(tipX, tipY); c.stroke()
+    c.strokeStyle = '#1d3f9c'; c.lineWidth = 15; c.beginPath(); c.moveTo(headX - 2, headY - 2); c.lineTo(headX + 7, headY + 7); c.stroke()
+    c.fillStyle = '#3c1400aa'; c.beginPath(); c.ellipse(tipX, tipY + 1, 6, 3, .6, 0, 7); c.fill()
+  }
+}
+
+/* ---------- words ---------- */
+function crustName(b) {
+  return b < .3 ? 'pale' : b < .65 ? 'light gold' : b < .95 ? 'golden' : b < 1.2 ? 'deep brown' : b < 1.4 ? 'very dark' : 'burnt'
+}
+const about = s => s < 45 ? 'under a minute' : s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`
+function announce(text) { $('announce').textContent = ''; setTimeout(() => $('announce').textContent = text, 60) }
+
+let outlook = null
+function lookAhead() {
+  const b = bake
+  if (b.phase !== 'baking') { outlook = null; return }
+  const real = forecast(b.sim, opt.done, opt.set), ghost = forecast(b.ghost, opt.done, opt.set)
+  const realAt = b.told >= opt.done ? b.doneAt : real.at, ghostAt = b.ghostDone ?? ghost.at
+  outlook = { real, ghost, realAt, ghostAt, cost: b.doors.length && realAt && ghostAt ? realAt - ghostAt : 0 }
+}
+
+function headline() {
+  const b = bake, s = b.sim, core = Math.round(s.core), lost = s.ceil < .9
+  if (b.phase === 'ready') return 'Raw dough on the board. Put it in and shut the door.'
+  if (b.phase === 'out') {
+    const c = crustName(s.brown)
+    const peek = !b.doors.length ? 'You never opened the door.' : b.cost >= 30 ? `The door cost ${about(b.cost)}${lost ? ' and some ear' : ''}.` : 'The peeking barely showed.'
+    return s.core < 88 ? `Out at ${deg(s.core)}. The middle is still dough.` : `Out at ${mmss(b.outAt)}, ${c} crust. ${peek}`
+  }
+  if (s.t >= END) return 'The paper ran out at 50 minutes. The loaf is still in there.'
+  if (!b.probe.loaf && !b.door) return 'The loaf probe is out, so I can’t tell you when it’s done.'
+  if (b.door) {
+    const drop = opt.set - s.air
+    if (!b.probe.oven) return 'The door is open and the red pen is up. Trust me, it’s cold in there.'
+    return drop > 8 ? `Door’s open. The oven has lost ${deg(drop)}. The loaf hasn’t noticed yet.` : 'Door’s open. Watch the red line.'
+  }
+  if (b.doneAt !== null && s.core >= b.told - .5 && b.told >= opt.done) {
+    if (s.brown > 1.22) return `${deg(s.core)} inside and the crust is going dark. Take it out.`
+    return `${deg(b.told)} inside. Take it out.`
+  }
+  const last = b.doors[b.doors.length - 1]
+  if (last && s.t - last[1] < 420 && outlook?.cost >= 30) return `That peek cost ${about(outlook.cost)}${lost ? ' and some of the rise' : ''}.`
+  if (!b.probe.oven) return `The oven probe is out. The loaf is at ${deg(core)}.`
+  if (s.t < 660) return lost ? 'Leave it shut now. The loaf is still trying to rise.' : 'Leave it shut. The loaf is still rising.'
+  if (core < 80) return `Leave it shut. It’s only ${deg(core)} in the middle.`
+  return `Nearly there. ${deg(core)} inside.`
+}
+
+/* ---------- putting it on screen ---------- */
+const kitchen = $('kitchen'), wrap = $('wrap')
+const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
+let drawnLoaf = '', drawnAt = 0, paperStale = true, aheadAt = 0
+
+function placePen(el, probe, value, resting) {
+  const off = !probe || bake.phase !== 'baking'
+  const [x, y] = xy(view, bake.phase === 'ready' ? 0 : now(), value ?? resting)
+  el.style.transform = `translate(${x}px, ${y}px)`
+  el.classList.toggle('lifted', off)
+  put(el.querySelector('b'), probe && value !== null ? deg(value) : '––')
+  el.querySelector('em').hidden = probe
+  el.hidden = along(view, now()) > length(view) + 4
+}
+
+function paint() {
+  const b = bake, s = b.sim
+  aimView()
+  const t = b.phase === 'ready' ? 0 : now()
+  drawStrip(ink, view, outlook)
+  const p = along(view, t)
+  $('rail').style.transform = view.tall ? `translate(0, ${p + 16}px)` : `translate(${p + 17}px, 0)`
+  $('rail').hidden = p > length(view)
+  const inOven = b.phase !== 'ready'
+  placePen($('penOven'), b.probe.oven, b.probe.oven ? s.air : null, s.air)
+  placePen($('penLoaf'), b.probe.loaf, b.probe.loaf && inOven ? s.core : null, s.core)
+  placeHandle($('doneHandle'), opt.done, `<span class="long">take it out at </span>${deg(opt.done)}`)
+  placeHandle($('lowHandle'), opt.low, `<span class="long">too cold under </span>${deg(opt.low)}`)
+  placeRuler()
+  drawnAt = p + view.t0 * view.pps
+  paperStale = false
+}
+function placeHandle(el, T, label) {
+  const q = across(view, T)
+  el.style.transform = view.tall ? `translate(${clamp(q - 33, 0, view.w - 66)}px, 2px)` : `translate(0, ${q - 22}px)`
+  if (el.dataset.label !== label) { el.dataset.label = label; el.firstElementChild.innerHTML = label }
+  el.setAttribute('aria-valuenow', T)
+  el.setAttribute('aria-valuetext', `${T} degrees`)
+}
+
+function reading(t) {
+  let best = null
+  for (const row of bake.rows) if (Math.abs(row[0] - t) <= EVERY && (!best || Math.abs(row[0] - t) < Math.abs(best[0] - t))) best = row
+  return best
+}
+function placeRuler() {
+  const show = readAt !== null, ruler = $('ruler'), tag = $('tag')
+  ruler.hidden = tag.hidden = !show
+  if (!show) return
+  const p = along(view, readAt), row = reading(readAt)
+  ruler.style.transform = view.tall ? `translate(0, ${p}px)` : `translate(${p}px, 0)`
+  const oven = row?.[1] != null ? deg(row[1]) : row ? 'probe out' : 'no reading'
+  const loaf = row?.[2] != null ? deg(row[2]) : readAt < 0 ? 'not in yet' : row ? 'probe out' : 'no reading'
+  const html = `<b>${readAt < 0 ? mmss(readAt) + ' before' : 'at ' + mmss(readAt)}</b>oven ${oven}<br>loaf ${loaf}`
+  if (tag.innerHTML !== html) tag.innerHTML = html
+  if (view.tall) tag.style.transform = `translateY(${clamp(p + 8, 50, view.h - 76)}px)`
+  else tag.style.transform = `translateX(${p + 10 + tag.offsetWidth > along(view, now()) ? p - tag.offsetWidth - 10 : p + 10}px)`
+  paper.setAttribute('aria-valuenow', Math.max(0, Math.round(readAt)))
+  paper.setAttribute('aria-valuetext', `${mmss(readAt)}, oven ${oven}, loaf ${loaf}`)
+}
+
+function update() {
+  const b = bake, s = b.sim
+  const h = $('say'), text = headline()
+  put(h, text)
+  const done = b.phase === 'baking' && b.doneAt !== null && !b.door && s.core >= b.told - .5
+  h.classList.toggle('alarm', done)
+
+  put($('clock'), b.phase === 'ready' ? '0:00' : mmss(now()))
+  put($('eta'), b.phase === 'ready' ? 'not in yet' : b.phase === 'out' ? 'out of the oven'
+    : !b.probe.loaf ? 'no loaf reading' : b.told >= opt.done ? `done at ${mmss(b.doneAt)}`
+    : outlook?.realAt ? `done around ${mmss(outlook.realAt)}` : 'not at this heat')
+
+  const range = $('range'), heating = b.phase === 'baking' && s.on
+  range.classList.toggle('on', heating || b.phase === 'ready')
+  range.classList.toggle('open', b.door)
+  range.classList.toggle('out', b.phase === 'out')
+  range.classList.toggle('ready', b.phase === 'ready')
+  range.classList.toggle('pulled-oven', !b.probe.oven)
+  range.classList.toggle('done', done)
+  put($('lampText'), heating || b.phase === 'ready' ? 'element on' : 'element off')
+  put($('setOut'), deg(opt.set))
+
+  const openFor = b.door && b.phase === 'baking' ? s.t - b.doors[b.doors.length - 1][0] : null
+  const main = $('doorBtn')
+  const label = b.phase === 'ready' ? 'Put it in the oven' : b.phase === 'out' ? 'Bake another'
+    : b.door ? 'Shut the door' : done || s.t >= END ? 'Take it out' : 'Open the door'
+  const small = openFor !== null ? mmss(openFor) : ''
+  const html = small ? `${label}<small>open ${small}${opt.speed > 5 ? ', at ×5' : ''}</small>` : label
+  if (main.innerHTML !== html) main.innerHTML = html
+  main.classList.toggle('alarm', done)
+  $('grip').setAttribute('aria-label', b.door ? 'Shut the oven door' : 'Open the oven door')
+  $('grip').disabled = b.phase !== 'baking'
+
+  const stopped = !running || b.phase !== 'baking'
+  const playLabel = b.phase !== 'baking' ? 'Play' : running ? 'Pause' : done ? 'Keep baking' : 'Play'
+  put($('play'), playLabel)
+  put($('miniPlay'), stopped ? '▶' : '❚❚')
+  $('miniPlay').setAttribute('aria-label', playLabel)
+  $('play').disabled = $('miniPlay').disabled = b.phase !== 'baking' || s.t >= END
+  put($('miniSpeed'), `×${opt.speed}`)
+  $('miniSpeed').setAttribute('aria-label', `Time runs at ${opt.speed} times. Change speed`)
+  for (const button of $('speeds').children) button.setAttribute('aria-pressed', +button.dataset.v === opt.speed)
+  for (const button of $('spans').children) button.setAttribute('aria-pressed', +button.dataset.v === opt.span)
+  $('hold').checked = opt.hold
+
+  for (const [id, probe, name] of [['pullLoaf', 'loaf', 'loaf'], ['pullOven', 'oven', 'oven']]) {
+    $(id).setAttribute('aria-pressed', !b.probe[probe])
+    put($(id).lastElementChild, `${b.probe[probe] ? 'Pull' : 'Plug in'} ${name} probe`)
+    $(id).disabled = b.phase === 'out'
+  }
+  wrap.classList.toggle('reading', stopped && readAt !== null)
+  $('toNow').hidden = panEnd === null && (readAt === null || hovers.matches)
+  $('paperNote').hidden = b.rows.length > 0
+  $('savePicture').disabled = $('saveNumbers').disabled = !b.rows.length
+
+  const look = `${s.rise.toFixed(2)} ${s.brown.toFixed(2)} ${b.probe.loaf} ${b.phase} ${s.ceil < .9}`
+  if (look !== drawnLoaf) {
+    drawnLoaf = look; drawLoaf()
+    loafCanvas.setAttribute('aria-label', b.phase === 'ready' ? 'Raw dough on a board' : `The loaf, ${s.rise > .7 ? 'well risen' : s.rise > .3 ? 'rising' : 'still flat'}, crust ${crustName(s.brown)}`)
+  }
+  if (notesChanged) drawNotes()
+}
+function drawNotes() {
+  notesChanged = false
+  $('noNotes').hidden = bake.notes.length > 0
+  $('log').replaceChildren(...bake.notes.map(([t, text]) => {
+    const li = document.createElement('li'), button = document.createElement('button'), time = document.createElement('time'), what = document.createElement('span')
+    button.type = 'button'; time.textContent = mmss(t); what.textContent = text
+    button.append(time, what); button.onclick = () => readBack(t)
+    li.append(button); return li
+  }).reverse())
+}
+
+/* cables run from the oven wall to the two sockets on the recorder */
+function cables() {
+  if (phoneLayout.matches) return
+  const base = kitchen.getBoundingClientRect(), bed = wrap.parentElement.getBoundingClientRect(), oven = $('cavity').getBoundingClientRect(), range = $('range').getBoundingClientRect()
+  const x1 = bed.right - base.left - 7, x2 = range.left - base.left + 8
+  // where each wire comes out of the oven wall: the loaf wire is drawn with the loaf
+  const loaf = loafCanvas.getBoundingClientRect(), k = Math.min(loaf.width / 400, loaf.height / 240)
+  const exits = { Oven: oven.top + oven.height * .22 + 9, Loaf: loaf.bottom - 240 * k + 116 * k }
+  for (const [name, drop] of [['Oven', 52], ['Loaf', 80]]) {
+    const inside = bake.probe[name.toLowerCase()]
+    const y2 = exits[name] - base.top, y1 = y2 + drop
+    const end = inside ? [x1, y1] : [x1 + 30, y1 + 88]
+    $('cable' + name).setAttribute('d', `M${x2} ${y2}C${x2 - 36} ${y2 + 8} ${end[0] + 40} ${end[1] + (inside ? 26 : 30)} ${end[0] + (inside ? 0 : 3)} ${end[1]}`)
+    $('plug' + name).setAttribute('d', inside ? `M${x1 - 1} ${y1}h9` : `M${end[0] + 2} ${end[1] - 1}l-5 -9`)
+  }
+}
+
+/* ---------- the clock: runs only while something can change ---------- */
+let frame = 0, last = 0, seen = new Set(), savedAt = 0
+const ticking = () => running && bake.phase === 'baking' && !document.hidden && seen.size > 0
+
+function tick(stamp) {
+  frame = 0
+  if (!ticking()) { last = 0; update(); if (paperStale) paint(); return }
+  if (last && stamp - last < (calm.matches ? 500 : 33)) { frame = requestAnimationFrame(tick); return }
+  const passed = last ? Math.min((stamp - last) / 1000, .6) : 0
+  last = stamp
+  advance(passed * (bake.door ? Math.min(opt.speed, 5) : opt.speed))
+  if (stamp - aheadAt > 600) { lookAhead(); aheadAt = stamp; paperStale = true }
+  update()
+  aimView()
+  // only draw the paper again once it has moved a whole dot
+  if (paperStale || Math.abs(along(view, now()) + view.t0 * view.pps - drawnAt) >= .66) paint()
+  if (stamp - savedAt > 2000) { save(); savedAt = stamp }
+  frame = requestAnimationFrame(tick)
+}
+function wake() { if (!frame) frame = requestAnimationFrame(tick) }
+function changed() {
+  paperStale = true
+  lookAhead()
+  update()
+  paint()
+  cables()
+  save()
+  wake()
+}
+
+/* ---------- things you can do ---------- */
+function setDoor(open) {
+  const b = bake
+  if (b.phase !== 'baking' || b.door === open) return
+  if (open) {
+    record(b); b.door = true; b.doors.push([b.sim.t, null]); b.recovering = true
+    note(b, 'Door opened.')
+    announce('Oven door open. The oven temperature is falling.')
+    const cavity = $('cavity')
+    cavity.classList.remove('puffing'); void cavity.offsetWidth; cavity.classList.add('puffing')
+  } else {
+    b.door = false
+    const door = b.doors[b.doors.length - 1]
+    door[1] = b.sim.t; record(b)
+    note(b, `Door shut after ${mmss(door[1] - door[0])}. Oven at ${deg(b.sim.air)}.`)
+  }
+  panEnd = null; readAt = null
+  changed()
+}
+function toPens() { panEnd = null; readAt = null }
+
+function mainAction() {
+  const b = bake
+  if (b.phase === 'ready') {
+    loadLoaf(b); running = !calm.matches; toPens()
+    announce('Loaf in the oven, door shut.')
+  } else if (b.phase === 'out') return newLoaf()
+  else if (b.door) return setDoor(false)
+  else if (b.sim.t >= END || (b.doneAt !== null && b.sim.core >= b.told - .5)) return takeOut()
+  else return setDoor(true)
+  changed()
+}
+function takeOut() {
+  previous = { bake: JSON.stringify(bake), running }
+  const b = bake
+  lookAhead()
+  b.cost = outlook.cost
+  record(b)
+  b.phase = 'out'; b.door = true; b.outAt = b.sim.t; running = false
+  note(b, `Out of the oven. ${deg(b.sim.core)} inside, ${crustName(b.sim.brown)} crust.`)
+  announce('The loaf is out of the oven.')
+  toast('Loaf is out.')
+  toPens(); changed()
+}
+function newLoaf() {
+  if (bake.phase === 'ready') return toast('The dough is already waiting on the board.', false)
+  previous = { bake: JSON.stringify(bake), running }
+  bake = preheated(false); running = false
+  notesChanged = true; toPens()
+  toast('Started a new loaf.')
+  changed()
+}
+let toastTimer = 0
+function toast(text, canUndo = true) {
+  clearTimeout(toastTimer)
+  $('toastText').textContent = text
+  $('undo').hidden = !canUndo
+  $('toast').hidden = false
+  toastTimer = setTimeout(() => $('toast').hidden = true, 8000)
+}
+function undo() {
+  if (!previous) return
+  bake = JSON.parse(previous.bake); running = previous.running; previous = null
+  notesChanged = true; toPens()
+  $('toast').hidden = true
+  announce('Undone.')
+  changed()
+  $('doorBtn').focus({ preventScroll: true })
+}
+function pull(probe) {
+  const b = bake, name = probe === 'loaf' ? 'Loaf' : 'Oven'
+  const value = probe === 'loaf' ? b.sim.core : b.sim.air
+  if (b.probe[probe]) {
+    if (b.phase === 'baking') { record(b); b.pulls.push({ probe, from: b.sim.t, to: null, at: value }) }
+    b.probe[probe] = false
+    if (b.phase === 'baking') {
+      b.rows.push([b.sim.t + .01, probe === 'oven' ? null : +b.sim.air.toFixed(1), probe === 'loaf' ? null : +b.sim.core.toFixed(1), +b.ghost.core.toFixed(1)])
+      note(b, `${name} probe pulled.`)
+    }
+    announce(`${name} probe out. The line stops.`)
+  } else {
+    b.probe[probe] = true
+    const gap = b.pulls.find(g => g.probe === probe && g.to === null)
+    if (gap) gap.to = b.sim.t
+    if (b.phase === 'baking') {
+      b.rows.push([b.sim.t + .02, b.probe.oven ? +b.sim.air.toFixed(1) : null, b.probe.loaf ? +b.sim.core.toFixed(1) : null, +b.ghost.core.toFixed(1)])
+      note(b, `${name} probe back. It reads ${deg(value)}.`)
+      watch(b)
+    }
+    announce(`${name} probe back in.`)
+  }
+  toPens(); changed()
+}
+function play() {
+  if (bake.phase !== 'baking') return
+  running = !running; last = 0
+  if (running) toPens()
+  changed()
+}
+function setSpeed(v) { opt.speed = v; changed() }
+function setTarget(kind, v) {
+  const [lo, hi] = kind === 'done' ? [88, 99] : [120, 225]
+  opt[kind] = clamp(Math.round(v), lo, hi)
+  $(kind + 'Input').value = opt[kind]
+  $(kind + 'Input').removeAttribute('aria-invalid')
+  $('error').hidden = true
+  if (kind === 'done' && bake.phase === 'baking') {
+    const b = bake
+    // a new target above what has been reached means it can tell you again
+    if (opt.done > b.sim.core) { b.told = 0; b.doneAt = null }
+    b.ghostDone = null
+    watch(b)
+  }
+  if (kind === 'low') bake.cold = bake.sim.air < opt.low
+  changed()
+}
+function typed(kind, input) {
+  const [lo, hi] = kind === 'done' ? [88, 99] : [120, 225], text = input.value.trim().replace(/°$/, ''), v = Number(text)
+  if (text && Number.isFinite(v) && v >= lo && v <= hi) return setTarget(kind, v)
+  input.setAttribute('aria-invalid', 'true')
+  input.setAttribute('aria-describedby', 'error')
+  $('error').textContent = kind === 'done' ? `Bread is done somewhere from ${lo}° to ${hi}°. Still using ${opt.done}°.` : `Pick a number from ${lo} to ${hi}. Still using ${opt.low}°.`
+  $('error').hidden = false
+  input.select()
+}
+function readBack(t) {
+  if (bake.phase === 'baking' && running) running = false
+  readAt = t
+  if (opt.span) panEnd = clamp(t + opt.span * .35, Math.min(now(), 0), now())
+  changed()
+  if (phoneLayout.matches) wrap.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' })
+}
+function moveReading(t) {
+  const first = bake.rows[0]?.[0] ?? 0
+  readAt = clamp(t, first, Math.max(first, now()))
+  if (opt.span) {
+    const end = panEnd ?? now()
+    if (readAt < end - opt.span * .95) panEnd = readAt + opt.span * .95
+    else if (readAt > end) panEnd = readAt
+  }
+  changed()
+}
+function zoom(direction) {
+  const steps = [600, 1500, 0], i = clamp(steps.indexOf(opt.span) + direction, 0, 2)
+  opt.span = steps[i]
+  if (!opt.span) panEnd = null
+  changed()
+}
+
+/* ---------- pointer and keys on the paper ---------- */
+const local = e => { const r = paper.getBoundingClientRect(); return view.tall ? e.clientY - r.top : e.clientX - r.left }
+const timeAt = e => view.t0 + local(e) / view.pps
+let drag = null
+
+paper.addEventListener('pointerdown', e => {
+  if (!bake.rows.length) return
+  drag = { at: local(e), end: panEnd ?? now(), moved: false, id: e.pointerId }
+  if (e.pointerType === 'mouse') paper.setPointerCapture(e.pointerId)
+})
+paper.addEventListener('pointermove', e => {
+  if (drag) {
+    const by = local(e) - drag.at
+    if (Math.abs(by) > 6) drag.moved = true
+    if (drag.moved && opt.span && (e.pointerType === 'mouse' || wrap.classList.contains('reading'))) {
+      // pulling the paper back stops the pens so you can read
+      running = false
+      const first = bake.rows[0][0]
+      panEnd = clamp(drag.end - by / view.pps, Math.min(first + opt.span * .5, now()), now())
+      aimView()
+      readAt = clamp(timeAt(e), first, now())
+      changed()
+      return
+    }
+  }
+  if ((e.pointerType === 'mouse' && hovers.matches) || (drag && wrap.classList.contains('reading'))) {
+    const t = timeAt(e)
+    readAt = bake.rows.length && t >= bake.rows[0][0] && t <= now() ? t : null
+    placeRuler()
+  }
+})
+paper.addEventListener('pointerup', e => {
+  if (drag && !drag.moved && bake.rows.length) moveReading(timeAt(e))
+  drag = null
+})
+paper.addEventListener('pointercancel', () => { drag = null })
+paper.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && running) { readAt = null; placeRuler() } })
+paper.addEventListener('wheel', e => {
+  // pinch or ctrl-scroll changes how much paper shows; sideways scroll pulls it along
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (Math.abs(e.deltaY) > 3) zoom(e.deltaY > 0 ? 1 : -1) }
+  else if (opt.span && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) && bake.rows.length) {
+    e.preventDefault()
+    running = false
+    panEnd = clamp((panEnd ?? now()) + (e.deltaX || e.deltaY) / view.pps, Math.min(bake.rows[0][0] + opt.span * .5, now()), now())
+    changed()
+  }
+}, { passive: false })
+paper.addEventListener('keydown', e => {
+  const step = e.shiftKey ? 60 : 12, from = readAt ?? now()
+  const move = { ArrowLeft: -step, ArrowDown: phoneLayout.matches ? step : -step, ArrowRight: step, ArrowUp: phoneLayout.matches ? -step : step, PageDown: -300, PageUp: 300, Home: -9999, End: 9999 }[e.key]
+  if (move !== undefined && bake.rows.length) { e.preventDefault(); if (running) running = false; moveReading(from + move) }
+  else if (e.key === '+' || e.key === '=') zoom(-1)
+  else if (e.key === '-') zoom(1)
+  else if (e.key === 'Escape') { toPens(); changed() }
+  else if (e.key === ' ') { e.preventDefault(); play() }
+})
+
+for (const [id, kind] of [['doneHandle', 'done'], ['lowHandle', 'low']]) {
+  const el = $(id)
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); e.preventDefault() })
+  el.addEventListener('pointermove', e => {
+    if (!el.hasPointerCapture(e.pointerId)) return
+    const r = paper.getBoundingClientRect()
+    const share = view.tall ? (e.clientX - r.left - 20) / (view.w - 40) : (view.h - 24 - (e.clientY - r.top)) / (view.h - 44)
+    const T = Math.round(10 + share * 255)
+    if (T !== opt[kind]) setTarget(kind, T)
+  })
+  el.addEventListener('keydown', e => {
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]
+    if (by) { e.preventDefault(); setTarget(kind, opt[kind] + by) }
+  })
+}
+
+/* ---------- saving a copy ---------- */
+function download(name, blob) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob); a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+function savePicture() {
+  const c = document.createElement('canvas'), w = 1600, h = 620
+  c.width = w * 1.5; c.height = h * 1.5
+  const g = c.getContext('2d'); g.scale(1.5, 1.5)
+  const first = bake.rows[0][0] - 100, last = now() + 120
+  drawStrip(g, { w, h, tall: false, t0: first, pps: w / (last - first) }, null)
+  g.fillStyle = '#fbf6e8'; g.fillRect(12, 14, 590, 30)
+  words(g, `Pulse. Oven in red, loaf in blue. ${$('clock').textContent} in the oven.`, 24, 36, '#2a160b', '700 20px Podkova', 'left')
+  c.toBlob(blob => { download('loaf-chart.png', blob); toast('Chart saved as a picture.', false) })
+}
+function saveNumbers() {
+  const lines = bake.rows.map(([t, oven, loaf]) => `${Math.round(t)},${mmss(t).replace('−', '-')},${oven ?? ''},${loaf ?? ''}`)
+  download('loaf-numbers.csv', new Blob([['seconds,time,oven_c,loaf_c', ...lines].join('\n')], { type: 'text/csv' }))
+  toast(`Saved ${lines.length} readings. Gaps are left empty.`, false)
+}
+
+/* ---------- wiring ---------- */
+$('doorBtn').onclick = mainAction
+$('grip').onclick = () => setDoor(!bake.door)
+$('play').onclick = $('miniPlay').onclick = play
+$('newLoaf').onclick = newLoaf
+$('undo').onclick = undo
+$('toNow').onclick = () => { toPens(); changed(); paper.focus({ preventScroll: true }) }
+$('pullLoaf').onclick = () => pull('loaf')
+$('pullOven').onclick = () => pull('oven')
+$('speeds').onclick = e => e.target.dataset.v && setSpeed(+e.target.dataset.v)
+$('miniSpeed').onclick = () => setSpeed({ 1: 5, 5: 20, 20: 60, 60: 1 }[opt.speed])
+$('spans').onclick = e => { if (e.target.dataset.v) { opt.span = +e.target.dataset.v; panEnd = null; changed() } }
+$('hold').onchange = e => { opt.hold = e.target.checked; save() }
+$('setDown').onclick = () => { opt.set = Math.max(180, opt.set - 10); if (bake.phase === 'baking') note(bake, `Oven turned down to ${deg(opt.set)}.`); changed() }
+$('setUp').onclick = () => { opt.set = Math.min(260, opt.set + 10); if (bake.phase === 'baking') note(bake, `Oven turned up to ${deg(opt.set)}.`); changed() }
+for (const kind of ['done', 'low']) $(kind + 'Input').addEventListener('change', e => typed(kind, e.target))
+$('savePicture').onclick = savePicture
+$('saveNumbers').onclick = saveNumbers
+
+function size() {
+  const r = wrap.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5)
+  view.w = r.width; view.h = r.height; view.tall = phoneLayout.matches
+  paper.width = Math.round(r.width * dpr); paper.height = Math.round(r.height * dpr)
+  ink.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const box = loafCanvas.getBoundingClientRect(), unit = Math.min(box.width / 400, box.height / 240), k = Math.min(unit * dpr, 2.2)
+  stage.width = box.width / unit; stage.height = box.height / unit
+  stage.left = 200 - stage.width / 2; stage.top = 240 - stage.height
+  loafCanvas.width = Math.round(stage.width * k); loafCanvas.height = Math.round(stage.height * k)
+  dough.setTransform(k, 0, 0, k, -stage.left * k, -stage.top * k)
+  drawnLoaf = ''
+  changed()
+}
+
+if (!restore()) {
+  sample()
+  if (calm.matches) running = false
+}
+$('doneInput').value = opt.done; $('lowInput').value = opt.low
+new ResizeObserver(size).observe(wrap)
+const watcher = new IntersectionObserver(entries => {
+  for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)
+  last = 0; wake()
+})
+watcher.observe(wrap); watcher.observe($('range'))
+document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) save(); else wake() })
+addEventListener('pagehide', save)
+addEventListener('resize', () => requestAnimationFrame(cables))
+document.fonts.load('700 17px Podkova').then(() => document.fonts.load('500 10px Azeret')).then(() => { paperStale = true; paint(); cables() })
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-# CADENCE · Activity Explorer — a year of activity (synthetic sample data)
+# Cadence: a year of piano
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- CADENCE · Activity Explorer — a year of activity (synthetic sample data) is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A year of practice knitted into a scarf, one row a day. The color of the wool says how long you played, and it can be cast off and kept.
+
+- **Take:** Turn a habit into something made by hand that grows. Value is a material, not a shade in a legend.
+- **Pick it for:** habit trackers, contribution graphs, year views.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

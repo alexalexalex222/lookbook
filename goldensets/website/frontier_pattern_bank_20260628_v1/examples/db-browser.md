@@ -1,6 +1,7 @@
-# STRATA — SQL Browser
+# Strata: follow one order through the shop
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- STRATA — SQL Browser is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A customer asks where order 1042 is. The answer comes first, then red threads show who, what, paid and sent. Every click writes its own SQL.
+
+- **Take:** Start from the question a person asked. Teach the query by writing it beside each click.
+- **Pick it for:** database tools, admin back offices, record explorers.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

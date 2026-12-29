@@ -1,43 +1,7 @@
-# Neon Apex Arcade Racer - Design Principles
-
-This is a native browser-game anchor. Its primary lesson is not the literal
-neon palette or the Neon Apex name. It is the composition of a playable first
-screen: the game world owns the viewport, the HUD stays subordinate, and every
-overlay preserves a direct path back to play.
-
-## Gameplay-first composition
-
-- The canvas is the product and fills the viewport. Do not place a marketing
-  hero, feature grid, or explanatory landing page ahead of it.
-- Keep persistent HUD information to the minimum needed for the current loop:
-  lap, checkpoint, timer, and speed.
-- Start, pause, victory, defeat, and restart are distinct states with explicit
-  focus and pointer behavior. Hidden overlays must not intercept input.
-- Keyboard and touch controls are equal product surfaces. Touch targets are at
-  least 44px and remain clear of HUD content at 360px.
-
-## Visual system
-
-- Use a dark neutral field with two or three signal colors assigned to roles,
-  not a rainbow gradient wash.
-- Use monospaced numerals for timing, speed, and lap telemetry.
-- Keep the track and car legible before adding glow. Effects may reinforce
-  velocity but cannot obscure boundaries, checkpoints, or collision feedback.
-- Motion belongs to gameplay. UI transitions stay short and respect reduced
-  motion where they are not mechanically required.
-
-## Interaction contract
-
-- The car must steer, accelerate, remain bounded by the track model, trigger
-  checkpoints in order, complete laps, and update time/speed state.
-- Pause freezes the simulation. Resume continues it. Restart resets all
-  gameplay state without reloading the document.
-- Touch controls must produce observable steering and acceleration.
-- Canvas pixels must be painted at desktop and mobile sizes, with no horizontal
-  overflow or console errors.
-
-## Adaptation rules
-
-Borrow the full-viewport stage, compact HUD hierarchy, overlay state machine,
-and touch-control ergonomics. Rebuild the game identity, track shape, palette,
-copy, tuning, and progression for the new brief.
+- Make the hook the only light: headlights, what they catch, and the line you left last lap. Moonlight only shows the shapes of the trees.
+- The record is the coach. Your own trail is bright where you were fast and thin where you braked, so lap two shows where to be braver without a word of advice.
+- No menu: the page opens on the car idling at the line, and the first press drives. The title is paint on the road.
+- Spend the effort on handling first: grip that lets go gradually, a tail held on the throttle, a camera that looks ahead and pulls back with speed, surfaces you feel.
+- Words are few, large and in one slanted face, at the corners or lying on the road where the eye already is.
+- The finish is the whole circuit from above with your three lines on it and "Again" under the thumb.
+- Draw only when something moves, cap the pixels, and keep sound off until asked.

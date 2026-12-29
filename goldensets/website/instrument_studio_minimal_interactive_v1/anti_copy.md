@@ -1,7 +1,5 @@
-# Instrument Studio Minimal Interactive — Anti-Copy
+# Instrument Studio Minimal Interactive: Anti-Copy
 
-- Use this pack as an abstract full-site pattern source, not as a template to clone.
-- Do not copy donor brand names, product names, route names, exact headlines, section copy, prices, measurements, charts, form labels, code identifiers, or visual diagrams verbatim.
-- Carry forward only reusable structure: page rhythm, content sequencing, component relationships, state design, responsive behavior, and proof discipline.
-- Any metric, price, credential, benchmark, technical capability, certification, quote, or market value must come from the user's brief; otherwise omit it or mark it as a placeholder.
-- Source screenshots are reference evidence only; do not embed their paths or pixels in generated pages.
+- Do not reuse the Phosphor name, the grey-green cast case, the green tube, the paper of eight bars, the preset names or the code. Find the object, material and light that belong to the new subject.
+- Carry forward the thinking: one physical centrepiece, live output you can see, plain names for controls, a safe first action and something to keep.
+- Never draw a fake signal or a control that does nothing.

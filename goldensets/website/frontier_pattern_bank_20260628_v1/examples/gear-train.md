@@ -1,6 +1,7 @@
-# Établi — Open Gear-Train Studio
+# The Movement: fit the missing wheel
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- Établi — Open Gear-Train Studio is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Fit a clock wheel, let an hour go by and see which of five keeps time. Real teeth, real sums.
+
+- **Take:** Let the wrong answer run, so the person sees how wrong it is.
+- **Pick it for:** mechanical explainers, ratio teaching, exact simulations.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

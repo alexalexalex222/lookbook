@@ -1,2123 +1,1577 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="lattice">
+<!doctype html>
+<html lang="en-GB">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light" />
-<title>Lattice — Formula Spreadsheet</title>
-<meta name="description" content="A precise, calm spreadsheet with a real hand-rolled formula engine: A1 references, ranges, functions, a dependency graph with topological recalc, and cycle detection." />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Can we afford the van? · Lattice</title>
 <style>
-  /* ============================================================
-     LATTICE — design tokens
-     A precise, calm, modern spreadsheet. Warm paper neutrals,
-     one cool-ink accent, crisp hairline gridlines, tabular figures.
-     ============================================================ */
-  :root {
-    color-scheme: light;
-
-    /* --- paper / surface ramp (warm neutral, 6 steps) --- */
-    --paper-0:   #ffffff;   /* cell field */
-    --paper-1:   #faf9f6;   /* app background */
-    --paper-2:   #f3f1ec;   /* headers, toolbar, name-box */
-    --paper-3:   #ebe8e1;   /* hover header / pressed surface */
-    --paper-4:   #e2ded4;   /* active header band */
-
-    /* --- hairlines --- */
-    --line:        #e6e2d9;  /* gridlines */
-    --line-2:      #d8d3c7;  /* stronger dividers */
-    --line-faint:  #efece5;  /* whisper divider */
-
-    /* --- ink / text ramp (>=4 steps, AA-checked on paper) --- */
-    --ink:        #1c1f25;   /* primary cell text (16.5:1 on cells) */
-    --ink-2:      #3c414b;   /* secondary UI text (9:1 on toolbar) */
-    --muted:      #5f636b;   /* header glyphs / labels (5.3:1 on paper-2, AA) */
-    --faint:      #747883;   /* supplementary / disabled / decorative (~4:1) */
-
-    /* --- signature accent: a confident cool ink-blue --- */
-    --accent:        #2f5fd9;
-    --accent-press:  #2249b8;
-    --accent-bright: #4574ec;
-    --accent-wash:   rgba(47, 95, 217, 0.10);   /* range fill */
-    --accent-wash-2: rgba(47, 95, 217, 0.16);   /* header-in-range */
-    --accent-edge:   rgba(47, 95, 217, 0.62);   /* range outline */
-    --accent-soft:   rgba(47, 95, 217, 0.12);   /* focus tint */
-
-    /* --- semantic --- */
-    --err:        #c0392b;
-    --err-wash:   rgba(192, 57, 43, 0.075);
-    --err-edge:   rgba(192, 57, 43, 0.42);
-    --ok:         #2f9e6e;
-    --warn:       #c77a17;
-
-    /* --- reference-highlight palette (formula editing) --- */
-    --ref-1: #2f5fd9;  --ref-2: #2f9e6e;  --ref-3: #c77a17;
-    --ref-4: #8b5cf6;  --ref-5: #d6457f;  --ref-6: #0e9bb0;
-
-    /* --- fluid UI type scale (ratio ~1.2; body >=16px) --- */
-    --fs-xs:   clamp(0.6875rem, 0.665rem + 0.09vw, 0.75rem);
-    --fs-sm:   clamp(0.8125rem, 0.79rem + 0.09vw, 0.875rem);
-    --fs-base: clamp(1rem,      0.97rem + 0.13vw, 1.0625rem);
-    --fs-md:   clamp(1.125rem,  1.07rem + 0.22vw, 1.25rem);
-    --fs-lg:   clamp(1.375rem,  1.25rem + 0.5vw,  1.75rem);
-
-    /* --- grid metrics (fixed px for pixel-true overlay alignment) --- */
-    --col-w:     96px;
-    --row-h:     30px;
-    --rowhead-w: 50px;
-    --cell-fs:   13px;
-
-    /* --- spacing (4px base) --- */
-    --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem;
-    --sp-5: 1.25rem; --sp-6: 1.5rem; --sp-8: 2rem;
-
-    /* --- radii --- */
-    --r-1: 6px; --r-2: 9px; --r-3: 13px; --r-full: 999px;
-
-    /* --- elevation (<=3 tiers) --- */
-    --sh-1: 0 1px 2px rgba(28,31,37,.06);
-    --sh-2: 0 10px 30px -12px rgba(28,31,37,.20), 0 3px 8px -4px rgba(28,31,37,.12);
-    --sh-3: 0 26px 64px -20px rgba(28,31,37,.30), 0 8px 20px -10px rgba(28,31,37,.16);
-    --sh-head: 0 8px 10px -10px rgba(28,31,37,.32);   /* under sticky header when scrolled */
-
-    /* --- motion --- */
-    --dur-1: 140ms; --dur-2: 200ms; --dur-3: 240ms;
-    --ease:    cubic-bezier(.2,.7,.2,1);
-    --ease-io: cubic-bezier(.55,0,.25,1);
-
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: "SF Mono", "SFMono-Regular", ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
-
-    --tnum: "tnum" 1, "cv01" 1, "ss01" 1;
-  }
-
-  /* ============================================================
-     RESET / BASE
-     ============================================================ */
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    color: var(--ink);
-    background: var(--paper-1);
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    overflow: hidden;            /* the app owns scroll; the grid frame scrolls internally */
-  }
-  button { font: inherit; color: inherit; }
-  input { font: inherit; }
-  :focus { outline: none; }
-
-  /* tabular figures wherever numbers live */
-  .tnum { font-variant-numeric: tabular-nums; font-feature-settings: var(--tnum); }
-
-  .visually-hidden {
-    position: absolute !important; width: 1px; height: 1px;
-    padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
-    white-space: nowrap; border: 0;
-  }
-  .skip-link {
-    position: absolute; left: var(--sp-2); top: -60px; z-index: 200;
-    background: var(--paper-0); color: var(--accent);
-    padding: 10px 14px; border-radius: var(--r-1);
-    box-shadow: var(--sh-2); font-weight: 600; font-size: var(--fs-sm);
-    transition: top var(--dur-2) var(--ease);
-  }
-  .skip-link:focus-visible { top: var(--sp-2); }
-
-  /* ============================================================
-     APP SHELL
-     ============================================================ */
-  .app {
-    display: flex; flex-direction: column;
-    height: 100dvh; min-height: 0; width: 100%;
-    background: var(--paper-1);
-  }
-
-  /* --- brand / title bar --- */
-  .brandbar {
-    display: flex; align-items: center; gap: var(--sp-3);
-    padding: 10px clamp(12px, 2.4vw, 22px);
-    border-bottom: 1px solid var(--line);
-    background: var(--paper-1);
-    min-width: 0;
-  }
-  .mark {
-    width: 30px; height: 30px; flex: 0 0 auto;
-    border-radius: 8px; background: var(--paper-0);
-    border: 1px solid var(--line-2); box-shadow: var(--sh-1);
-    display: grid; place-items: center;
-  }
-  .mark svg { display: block; }
-  .brandtext { display: flex; flex-direction: column; min-width: 0; }
-  .brandname {
-    font-size: var(--fs-md); font-weight: 650; letter-spacing: -0.012em;
-    line-height: 1.05; color: var(--ink);
-  }
-  .brandsub {
-    font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--faint); font-weight: 600; line-height: 1.4;
-  }
-  .brand-spacer { flex: 1 1 auto; min-width: 0; }
-  .sample-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: .02em;
-    color: var(--accent-press); background: var(--accent-soft);
-    border: 1px solid var(--accent-edge); border-radius: var(--r-full);
-    padding: 4px 11px; white-space: nowrap;
-  }
-  .sample-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  .save-status {
-    display: inline-flex; align-items: center; gap: 7px;
-    font-size: var(--fs-xs); color: var(--muted); white-space: nowrap;
-    min-width: 86px; justify-content: flex-end;
-  }
-  .save-status .sdot {
-    width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
-    box-shadow: 0 0 0 0 rgba(47,158,110,.5);
-  }
-  .save-status.saving .sdot { background: var(--warn); }
-  .save-status.flash .sdot { animation: pulse var(--dur-3) var(--ease); }
-  @keyframes pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(47,158,110,.45); }
-    100% { box-shadow: 0 0 0 7px rgba(47,158,110,0); }
-  }
-
-  /* ============================================================
-     TOOLBAR
-     ============================================================ */
-  .toolbar {
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    padding: 7px clamp(10px, 2.4vw, 20px);
-    background: var(--paper-2);
-    border-bottom: 1px solid var(--line);
-    min-width: 0;
-  }
-  .tgroup { display: flex; align-items: center; gap: 3px; }
-  .tdiv { width: 1px; align-self: stretch; background: var(--line-2); margin: 4px 5px; }
-
-  .tbtn {
-    appearance: none; border: 1px solid transparent; background: transparent;
-    min-width: 44px; height: 44px; padding: 0 9px;
-    border-radius: var(--r-1); cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    color: var(--ink-2); font-size: var(--fs-sm); font-weight: 560;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
-                border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  }
-  .tbtn svg { display: block; }
-  .tbtn .tlabel { font-variant-numeric: tabular-nums; }
-  .tbtn:hover { background: var(--paper-3); color: var(--ink); }
-  .tbtn:active { transform: translateY(0.5px); background: var(--paper-4); }
-  .tbtn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .tbtn[aria-pressed="true"] {
-    background: var(--accent); color: #fff; border-color: var(--accent-press);
-    box-shadow: var(--sh-1);
-  }
-  .tbtn[aria-pressed="true"]:hover { background: var(--accent-press); color:#fff; }
-  .tbtn:disabled { color: var(--faint); cursor: not-allowed; background: transparent; transform: none; }
-  .tbtn.icon-only { padding: 0; }
-  .tbtn.ghost-danger:hover { color: var(--err); background: var(--err-wash); }
-
-  /* segmented number-format control */
-  .segmented { display: inline-flex; background: var(--paper-0); border: 1px solid var(--line-2);
-               border-radius: var(--r-2); padding: 2px; box-shadow: var(--sh-1); }
-  .segmented .tbtn { height: 40px; min-width: 42px; border-radius: 7px; font-weight: 600; }
-  .segmented .tbtn[aria-pressed="true"] { box-shadow: var(--sh-1); }
-
-  /* ============================================================
-     FORMULA BAR
-     ============================================================ */
-  .formulabar {
-    display: flex; align-items: stretch; gap: 0;
-    padding: 8px clamp(10px, 2.4vw, 20px);
-    background: var(--paper-1);
-    border-bottom: 1px solid var(--line);
-    min-width: 0;
-  }
-  .namebox {
-    flex: 0 0 auto; width: 88px; min-width: 72px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--paper-2); border: 1px solid var(--line-2);
-    border-radius: var(--r-1) 0 0 var(--r-1); border-right: none;
-    font-weight: 650; font-size: var(--fs-sm); color: var(--ink);
-    font-variant-numeric: tabular-nums; letter-spacing: .01em;
-    user-select: none;
-  }
-  .fx {
-    flex: 0 0 auto; width: 38px;
-    display: grid; place-items: center;
-    background: var(--paper-0); border: 1px solid var(--line-2); border-left: none; border-right: none;
-    color: var(--muted);
-  }
-  .fx svg { display: block; }
-  .fwrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
-  .finput {
-    flex: 1 1 auto; min-width: 0;
-    border: 1px solid var(--line-2);
-    border-radius: 0 var(--r-1) var(--r-1) 0; border-left: none;
-    background: var(--paper-0); color: var(--ink);
-    padding: 9px 12px; font-size: var(--fs-sm);
-    font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-    transition: box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-  }
-  .finput::placeholder { color: var(--faint); font-family: var(--font-sans); }
-  .formulabar:focus-within .namebox { border-color: var(--accent); color: var(--accent-press); }
-  .formulabar:focus-within .fx { border-color: var(--accent); color: var(--accent); }
-  .finput:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-
-  /* ============================================================
-     GRID
-     ============================================================ */
-  .grid-frame {
-    position: relative; flex: 1 1 auto; min-height: 0; min-width: 0;
-    overflow: auto; background: var(--paper-1);
-    scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
-    overscroll-behavior: contain;
-  }
-  .grid-frame::-webkit-scrollbar { width: 12px; height: 12px; }
-  .grid-frame::-webkit-scrollbar-thumb {
-    background: var(--line-2); border-radius: 10px;
-    border: 3px solid var(--paper-1); background-clip: padding-box;
-  }
-  .grid-frame::-webkit-scrollbar-thumb:hover { background: #c8c2b4; background-clip: padding-box; }
-  .grid-frame::-webkit-scrollbar-corner { background: var(--paper-1); }
-
-  .sheet {
-    position: relative;
-    display: grid;
-    grid-auto-rows: var(--row-h);
-    width: max-content;
-    background: var(--paper-0);
-    font-variant-numeric: tabular-nums; font-feature-settings: var(--tnum);
-  }
-
-  .corner, .ch, .rh {
-    position: sticky; user-select: none;
-    background: var(--paper-2); color: var(--muted);
-    font-size: 11px; font-weight: 600; letter-spacing: .04em;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .corner {
-    top: 0; left: 0; z-index: 5;
-    border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
-    cursor: pointer;
-  }
-  .corner svg { color: var(--faint); }
-  .corner:hover svg { color: var(--accent); }
-  .ch {
-    top: 0; z-index: 3;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line-2);
-    text-transform: none; cursor: pointer;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  }
-  .rh {
-    left: 0; z-index: 3;
-    border-right: 1px solid var(--line-2);
-    border-bottom: 1px solid var(--line);
-    font-variant-numeric: tabular-nums; cursor: pointer;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  }
-  .ch:hover, .rh:hover { background: var(--paper-3); color: var(--ink-2); }
-  .ch.hl, .rh.hl { background: var(--accent-wash-2); color: var(--accent-press); }
-  .ch.active, .rh.active { background: var(--accent); color: #fff; }
-  /* depth cue under sticky headers when scrolled */
-  .grid-frame.scrolled-y .ch { box-shadow: var(--sh-head); }
-  .grid-frame.scrolled-x .rh { box-shadow: 8px 0 10px -10px rgba(28,31,37,.32); }
-  .grid-frame.scrolled-y.scrolled-x .corner { box-shadow: var(--sh-head); }
-
-  .cell {
-    position: relative; z-index: 0;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    padding: 0 7px;
-    display: flex; align-items: center;
-    font-size: var(--cell-fs); color: var(--ink);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    cursor: cell; background: var(--paper-0);
-  }
-  .cell.t-num   { justify-content: flex-end; }
-  .cell.t-text  { justify-content: flex-start; }
-  .cell.t-bool  { justify-content: center; color: var(--ink-2); font-weight: 600; letter-spacing: .04em; }
-  .cell.t-err {
-    justify-content: center; color: var(--err); font-weight: 650;
-    background: var(--err-wash); font-size: 12px; letter-spacing: .01em;
-  }
-  .cell.in-range { background: var(--accent-wash); }
-  .cell.t-err.in-range { background: var(--err-wash); }
-  /* reference highlight while editing a formula */
-  .cell.ref-hl {
-    box-shadow: inset 0 0 0 2px var(--ref-c, var(--accent));
-    border-radius: 2px; z-index: 2;
-  }
-  .cell.ref-hl::after {
-    content: ""; position: absolute; inset: 0;
-    background: var(--ref-c, var(--accent)); opacity: .08; pointer-events: none;
-  }
-
-  /* selection / active overlays (crisp single rectangles, pointer-transparent) */
-  .ov { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 4; }
-  .sel-rect {
-    border: 1.5px solid var(--accent-edge);
-    background: transparent; border-radius: 2px;
-    transition: transform var(--dur-1) var(--ease), width var(--dur-1) var(--ease), height var(--dur-1) var(--ease);
-  }
-  .active-rect {
-    border: 2px solid var(--accent);
-    border-radius: 2px;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.85) inset, var(--sh-1);
-    transition: transform var(--dur-1) var(--ease), width var(--dur-1) var(--ease), height var(--dur-1) var(--ease);
-  }
-  .active-rect.hidden, .sel-rect.hidden { display: none; }
-  /* fill handle */
-  .fill-handle {
-    position: absolute; width: 8px; height: 8px; z-index: 6;
-    background: var(--accent); border: 1.5px solid #fff; border-radius: 2px;
-    box-shadow: var(--sh-1); cursor: crosshair; pointer-events: auto;
-    transition: transform var(--dur-1) var(--ease);
-  }
-  .fill-handle.hidden { display: none; }
-
-  /* in-cell editor */
-  .cell-input {
-    position: absolute; top: 0; left: 0; z-index: 8;
-    border: 2px solid var(--accent);
-    background: var(--paper-0); color: var(--ink);
-    padding: 0 6px; font-size: var(--cell-fs);
-    font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-    box-shadow: var(--sh-2); border-radius: 2px;
-    min-width: var(--col-w);
-  }
-  .cell-input.hidden { display: none; }
-
-  /* error tooltip */
-  .tooltip {
-    position: fixed; z-index: 60; max-width: 260px;
-    background: var(--ink); color: #fff;
-    font-size: var(--fs-xs); line-height: 1.4;
-    padding: 7px 10px; border-radius: var(--r-1);
-    box-shadow: var(--sh-2); pointer-events: none;
-    opacity: 0; transform: translateY(3px);
-    transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  }
-  .tooltip.show { opacity: 1; transform: translateY(0); }
-  .tooltip code { font-family: var(--font-mono); color: #ffd9a0; }
-
-  /* empty-state overlay */
-  .empty-state {
-    position: absolute; inset: 0; z-index: 7;
-    display: none; place-items: center; pointer-events: none;
-    background: linear-gradient(var(--paper-1), rgba(250,249,246,.0) 40%);
-  }
-  .empty-state.show { display: grid; }
-  .empty-card {
-    pointer-events: auto; text-align: center; max-width: 340px;
-    padding: var(--sp-6); margin-top: 8vh;
-  }
-  .empty-card .em-mark { margin: 0 auto var(--sp-4); width: 52px; height: 52px;
-    display: grid; place-items: center; border-radius: 14px;
-    background: var(--paper-0); border: 1px solid var(--line-2); box-shadow: var(--sh-1); }
-  .empty-card h2 { margin: 0 0 6px; font-size: var(--fs-md); font-weight: 650; letter-spacing: -.01em; }
-  .empty-card p { margin: 0 0 var(--sp-4); color: var(--muted); font-size: var(--fs-sm); }
-  .btn-primary {
-    appearance: none; border: 1px solid var(--accent-press); cursor: pointer;
-    background: var(--accent); color: #fff; font-weight: 600; font-size: var(--fs-sm);
-    padding: 10px 18px; border-radius: var(--r-1); box-shadow: var(--sh-1);
-    transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-    min-height: 44px;
-  }
-  .btn-primary:hover { background: var(--accent-press); }
-  .btn-primary:active { transform: translateY(.5px); }
-  .btn-primary:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
-
-  /* ============================================================
-     STATUS BAR
-     ============================================================ */
-  .statusbar {
-    display: flex; align-items: center; gap: var(--sp-4);
-    padding: 7px clamp(10px, 2.4vw, 20px);
-    background: var(--paper-2); border-top: 1px solid var(--line);
-    font-size: var(--fs-xs); color: var(--muted);
-    min-width: 0; overflow-x: auto; scrollbar-width: none;
-  }
-  .statusbar::-webkit-scrollbar { display: none; }
-  .status-sel {
-    font-weight: 600; color: var(--ink-2); white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    flex: 0 0 auto;
-  }
-  .status-stats { display: flex; align-items: center; gap: var(--sp-4); flex: 1 1 auto; min-width: 0; }
-  .stat { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
-  .stat .k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .stat .v { font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .status-spacer { flex: 1 1 auto; }
-  .status-meta { white-space: nowrap; color: var(--faint); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
-  .status-hint { white-space: nowrap; color: var(--faint); flex: 0 0 auto; }
-
-  /* ============================================================
-     RESPONSIVE
-     ============================================================ */
-  @media (max-width: 640px) {
-    :root { --col-w: 84px; --rowhead-w: 42px; }
-    .brandsub { display: none; }
-    .toolbar .tlabel { display: none; }   /* icon-only toolbar */
-    .toolbar .tbtn { padding: 0; min-width: 44px; }
-    .segmented .tbtn { min-width: 40px; }
-    .namebox { width: 64px; min-width: 56px; }
-    .status-hint { display: none; }
-  }
-  @media (max-width: 420px) {
-    .sample-pill .ptext { display: none; }
-    .sample-pill { padding: 6px; }
-    .save-status .stext { display: none; }
-    .save-status { min-width: 0; }
-    .status-meta { display: none; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
-    }
-  }
-  @media (prefers-contrast: more) {
-    :root { --line: #c9c4b8; --line-2: #b4ae9f; --muted: #54585f; }
-  }
+@font-face{font-family:Karla;src:url(assets/karla.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Martian;src:url(assets/martian-mono.woff2) format('woff2');font-weight:100 800;font-stretch:75% 112.5%;font-display:swap}
+:root{--paper:#fbfcfb;--square:#e8eff6;--rule:#c6d6e6;--pencil:#2a2d35;--soft:#545a68;
+--ink:#1c3f9e;--wash:#e4ecfb;--red:#ac2016;--margin:#dd948e;--row:38px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font:16px/1.4 Karla,system-ui,sans-serif;color:var(--pencil);overflow:hidden;display:flex;flex-direction:column;
+background:linear-gradient(var(--square) 1px,transparent 1px),linear-gradient(90deg,var(--square) 1px,transparent 1px),var(--paper);background-size:19px 19px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+button:disabled{cursor:default;opacity:.42}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.num,.fig{font-family:Martian,ui-monospace,monospace;font-stretch:80%}
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding:16px 28px 10px 38px}
+.ask{min-height:184px}
+.ask h1{font-size:21px;font-weight:700;color:var(--soft)}
+.answer{font-size:clamp(30px,3.5vw,50px);font-weight:800;line-height:1.06;letter-spacing:-.018em;margin:4px 0 12px;text-wrap:balance}
+.answer .short{color:var(--red)}
+.answer .yes{color:var(--ink)}
+.ways{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px}
+.ways p{font-weight:700;margin-right:2px}
+.way{min-height:44px;padding:6px 16px;border:1.8px solid var(--ink);color:var(--ink);background:var(--paper);
+border-radius:225px 18px 200px 20px/18px 200px 22px 225px;
+}
+.way:hover{background:var(--wash)}
+.way b{font-weight:800;font-size:17px}
+.plain{min-height:44px;padding:0 6px;text-decoration:underline;text-underline-offset:4px;color:var(--ink);font-weight:700}
+.proof{font-size:15px;color:var(--soft);margin-top:8px;min-height:21px}
+.van{width:372px}
+.van svg{display:block;width:100%;height:auto;overflow:visible}
+.van figcaption{font-size:15px;text-align:right;color:var(--soft);padding-right:8px}
+.van figcaption b{color:var(--pencil);font-weight:800}
+.van .line{fill:none;stroke:var(--pencil);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.van .faint{fill:none;stroke:var(--pencil);stroke-width:.8;opacity:.45}
+.van .tyre{fill:none;stroke:#444955;stroke-width:7;opacity:.82}
+.van .paper{fill:var(--paper)}
+.van .hatch{fill:none;stroke:#3b62c4;stroke-width:3.4;stroke-linecap:round;opacity:.55}
+.van .head,.van .leaf{fill:var(--paper);stroke:var(--pencil);stroke-width:1.1;transition:fill .5s}
+.van .bunch.on .head{fill:var(--petal)}
+.van .bunch.on .leaf{fill:#5b8f57}
+.van .lamp{fill:var(--paper);transition:fill .4s}
+.van.full .lamp{fill:#f5c22c}
+.van .tick{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.van.full .tick{opacity:1}
+.van text{font:600 11px Martian,monospace;font-stretch:80%;fill:var(--pencil)}
+.bar{display:flex;align-items:center;gap:10px;min-height:62px;padding:7px 14px;background:#fff;border-top:1.8px solid var(--pencil);border-bottom:1px solid var(--rule)}
+#where{width:70px;flex:none;text-align:center;font-size:14px;font-weight:600}
+.fx{flex:0 0 290px;height:44px;padding:0 11px;border:1.5px solid #7f8a9c;border-radius:9px;background:var(--paper);font-size:14px;min-width:0}
+.fx[aria-invalid=true]{border-color:var(--red);background:#fdf0ee}
+.words{flex:1;min-width:0;font-size:17px;line-height:1.34;display:flex;align-items:center;gap:14px}
+.words>span{flex:0 1 auto;min-width:0}
+.words .n{text-decoration:underline dashed var(--ink) 1.5px;text-underline-offset:4px}
+.words i{font-style:normal;font-size:12.5px;color:var(--ink);background:var(--wash);border-radius:4px;padding:1px 5px;margin-left:5px;white-space:nowrap}
+.words .bad{color:var(--red);font-weight:700}
+.act{min-height:44px;padding:0 14px;border:1.5px solid var(--pencil);border-radius:9px;font-weight:700;background:var(--paper);white-space:nowrap;font-size:16px}
+.act:hover{background:var(--wash)}
+.act.main{background:var(--ink);border-color:var(--ink);color:#fff}
+.back{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.back input,.back select{height:44px;border:1.5px solid #7f8a9c;border-radius:8px;background:var(--paper);padding:0 8px}
+.back input{width:96px;text-align:right}
+.sheet{flex:1;min-height:0;overflow:auto;position:relative;overscroll-behavior:contain}
+.sheet:focus-visible{outline-offset:-3px}
+.canvas{position:relative;-webkit-user-select:none;user-select:none}
+.cols{position:sticky;top:0;z-index:6;height:30px;background:#fff;border-bottom:1.5px solid var(--pencil);font-size:13px;color:var(--soft);font-weight:700}
+.cols span{position:absolute;top:0;height:29px;line-height:29px;text-align:center;border-right:1px solid var(--rule)}
+.cols span:first-child{position:sticky;left:0;display:block;z-index:2;background:#fff;border-right:2px solid var(--margin)}
+.cols .on{background:var(--wash);color:var(--ink)}
+.row{position:absolute;left:0;width:100%;height:var(--row)}
+.rn{position:sticky;left:0;z-index:5;display:block;width:38px;height:var(--row);line-height:var(--row);text-align:center;font-size:12px;color:var(--soft);background:var(--paper);border-right:2px solid var(--margin);border-bottom:1px solid var(--rule)}
+.rn.on{background:var(--wash);color:var(--ink);font-weight:800}
+.cell{position:absolute;top:0;height:var(--row);line-height:37px;padding:0 9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);cursor:cell}
+.cell.num{text-align:right;font-size:14px;padding:0 8px}
+body:has(.tag) .way{opacity:.4}
+.cell.in{color:var(--ink);font-weight:650;cursor:ns-resize;text-decoration:underline dotted 1.5px;text-underline-offset:6px}
+.cell.neg{color:var(--red)}
+.cell.err{color:var(--red);font-weight:700;font-size:12px;background:repeating-linear-gradient(135deg,#fbe3e0 0 5px,transparent 5px 10px)}
+.cell.title{font-weight:800;border-bottom:2px solid var(--pencil)}
+.cell.total{font-weight:800;border-bottom:2.5px double var(--pencil)}
+.cell.moved{background-color:#dde8fc}
+.sel,.refbox,.dash{position:absolute;pointer-events:none;z-index:3}
+.sel{border:2.5px solid var(--ink);border-radius:3px}
+.sel.many{background:rgb(28 63 158/.09)}
+.refbox{border:1.5px dashed var(--ink);background:rgb(28 63 158/.06);z-index:2}
+.dash{border:2px dashed var(--pencil)}
+.grip{position:absolute;z-index:4;width:44px;height:44px;display:grid;place-items:center start;padding-left:3px;cursor:ns-resize;touch-action:none}
+.grip span{width:16px;height:36px;border-radius:10px;background:var(--ink);display:grid;place-items:center;box-shadow:0 2px 6px rgb(20 30 60/.3)}
+.grip svg{width:10px;height:24px;fill:#fff}
+.grip:focus-visible{outline:0}.grip:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
+.grip.hello span{animation:hello 1.1s ease-in-out .9s 2}
+@keyframes hello{30%{translate:0 -7px}70%{translate:0 7px}}
+.corner{position:absolute;z-index:4;width:11px;height:11px;background:var(--ink);border:2px solid #fff;cursor:crosshair;touch-action:none;box-sizing:content-box}
+.editor{position:absolute;z-index:7;height:var(--row);border:2.5px solid var(--ink);border-radius:3px;background:#fff;padding:0 7px;font-size:14px;min-width:190px;box-shadow:0 6px 18px rgb(20 30 60/.18)}
+.threads{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:3}
+.threads path{fill:none;stroke:#2a55c8;stroke-width:1.7;stroke-linecap:round}
+.threads circle{fill:#2a55c8}
+.threads .loop path{stroke:var(--red);stroke-width:2.4}
+.threads .loop circle{fill:var(--red)}
+.threads .ring{stroke:var(--ink);stroke-width:2.4}
+.threads .flow{transition:opacity .9s}
+.threads .flow.gone{opacity:0}
+.threads .draw{stroke-dasharray:1;animation:draw .6s ease-out both}
+@keyframes draw{from{stroke-dashoffset:1} to{stroke-dashoffset:0}}
+.tag{position:absolute;z-index:9;background:var(--pencil);color:#fff;border-radius:9px;padding:0 12px;pointer-events:none;white-space:nowrap;font-size:14px;line-height:36px;box-shadow:0 8px 20px rgb(20 30 60/.25)}
+.tag b{font-size:21px;font-weight:700;margin-right:4px}
+.tag.tall{line-height:1.3;padding:7px 13px}
+.tag.tall b{display:block;font-size:24px}
+.clean{position:absolute;z-index:4;left:70px;top:76px;max-width:420px;background:#fff;border:1.8px solid var(--pencil);border-radius:14px;padding:18px 20px;font-size:18px}
+.clean button{margin-top:12px}
+.foot{display:flex;align-items:center;gap:4px 16px;padding:0 12px;min-height:52px;background:#fff;border-top:1.8px solid var(--pencil)}
+.tabs{display:flex;gap:4px;align-self:stretch}
+.tabs button{padding:0 15px;font-weight:700;color:var(--soft);border-top:4px solid transparent;border-bottom:4px solid transparent;min-height:50px}
+.tabs button[aria-selected=true]{color:var(--ink);border-top-color:var(--ink);background:var(--wash)}
+.tools{display:flex;align-items:center;margin-left:auto}
+.tools button{min-width:44px;height:44px;padding:0 8px;border-radius:8px;font-weight:700;font-size:15px}
+.tools button:hover:not(:disabled){background:var(--wash)}
+.tools i{width:1px;height:24px;background:var(--rule);margin:0 6px}
+.more{display:none}
+.list{display:none}
+dialog{margin:auto;width:min(540px,calc(100vw - 24px));border:2px solid var(--pencil);border-radius:16px;padding:22px;color:var(--pencil);background:#fff}
+dialog::backdrop{background:rgb(30 36 52/.45)}
+dialog h2{font-size:22px;margin-bottom:6px}
+dialog textarea{display:block;width:100%;height:170px;margin:12px 0;padding:10px;border:1.5px solid #7f8a9c;border-radius:9px;font:13px/1.5 Martian,monospace;font-stretch:80%}
+dialog .bad{color:var(--red);font-weight:700;min-height:22px;margin:6px 0}
+dialog .row-end{display:flex;justify-content:flex-end;gap:10px}
+@media (max-width:1240px){.van{width:300px} .fx{flex-basis:220px}
+.foot{flex-wrap:wrap}
+}
+/* phone:a list of names and numbers,pulled sideways with the thumb */
+@media (max-width:760px){body{overflow:auto;height:auto;min-height:100%;padding-bottom:var(--barh,130px)}
+body>*{flex:none}
+.top{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 14px 4px;position:relative}
+.foot{order:1} .list{order:2}
+.ask h1{font-size:17px;margin-right:128px}
+.answer{font-size:31px;margin:2px 128px 10px 0;min-height:66px}
+.van{position:absolute;right:8px;top:8px;width:132px}
+.van figcaption{display:none}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ways p{grid-column:1/-1;margin:0}
+.way{font-size:14px;line-height:1.2;padding:6px 8px;min-height:52px}
+.way b{font-size:16px}
+.proof{font-size:14px}
+.sheet,.tools{display:none}
+.foot{border-top:0;background:transparent;padding:8px 14px 0;flex-wrap:nowrap;min-height:0}
+.tabs{flex:1} .tabs button{flex:1;border-bottom-color:var(--rule)}
+.list{display:block;padding:4px 14px 20px}
+.list h2{font-size:18px;margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--pencil)}
+.picks{display:flex;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--paper);padding:4px 0}
+.picks button{flex:1 0 50px;min-height:44px;border:1.5px solid var(--rule);margin:0 0 -1.5px -1.5px;font-weight:700;background:#fff;padding:0 2px;font-size:15px}
+.picks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 142px;border-bottom:1px solid var(--rule);background:rgb(251 252 251/.78)}
+.line button{min-height:50px;text-align:left;padding:6px 4px;line-height:1.22}
+.line button.v{text-align:right;padding:6px 8px;font-size:16px;touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative}
+.line button.v:not(.num){font-size:15px}
+.line .in{color:var(--ink);font-weight:650}
+.line .in::before{content:'‹ ›';position:absolute;left:8px;top:50%;translate:0 -54%;font:700 19px Karla,sans-serif;letter-spacing:3px;opacity:.5}
+.line .neg{color:var(--red)}
+.line .err{color:var(--red);font-weight:700;font-size:13px}
+.line .on{outline:2.5px solid var(--ink);outline-offset:-2.5px;border-radius:4px;background:var(--wash)}
+.line .moved{background:#dde8fc}
+.line.total button{font-weight:800}
+.add{min-height:44px;margin-top:4px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;flex-wrap:wrap;gap:6px 8px;padding:8px 10px max(8px,env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgb(20 30 60/.13)}
+#where{display:none}
+.words{order:0;flex:1 0 100%;font-size:15px;gap:6px 10px;max-height:122px;overflow:auto}
+.words:has(.back){max-height:55vh}
+.words [data-do=undo]{display:none}
+.back{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);width:100%;padding:3px}
+.back input,.back select{width:100%}
+.back button,.back .bad{grid-column:1/-1}
+.fx{order:2;flex:1;font-size:16px;height:44px}
+.bar .undo,.more{order:3;display:block;height:44px;min-width:58px;border:1.5px solid var(--pencil);border-radius:9px;font-weight:700}
+.tools.open{display:flex;flex-wrap:wrap;gap:6px;position:fixed;left:8px;right:8px;bottom:calc(var(--barh,140px) + 8px);z-index:30;background:#fff;border:2px solid var(--pencil);border-radius:14px;padding:10px;margin:0}
+.tools.open button{flex:1 0 29%;border:1.5px solid var(--rule)}
+.tools.open i{display:none}
+}
+@media (min-width:761px){.bar .undo{display:none}}
+@media (max-height:760px) and (min-width:761px){.answer{font-size:34px;margin-bottom:6px} .van{width:270px} .top{padding-top:8px} .proof{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-  <a class="skip-link" href="#grid-frame">Skip to grid</a>
+<header class="top">
+	<div class="ask">
+		<h1>Can we afford the van?</h1>
+		<p class="answer" id="answer" aria-live="polite"></p>
+		<div class="ways" id="ways"></div>
+		<p class="proof" id="proof"></p>
+	</div>
+	<figure class="van" id="vanFig">
+		<svg id="van" viewBox="0 0 360 178" role="img"></svg>
+		<figcaption id="vanSays"></figcaption>
+	</figure>
+</header>
 
-  <div class="app">
-    <!-- BRAND BAR -->
-    <header class="brandbar">
-      <span class="mark" aria-hidden="true">
-        <!-- bespoke mark: a 3x3 grid glyph with one accent cell -->
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-          <rect x="1.5" y="1.5" width="17" height="17" rx="3.2" stroke="var(--line-2)" stroke-width="1.3"/>
-          <path d="M7.17 1.8v16.4M12.83 1.8v16.4M1.8 7.17h16.4M1.8 12.83h16.4" stroke="var(--line-2)" stroke-width="1"/>
-          <rect x="7.55" y="7.55" width="4.9" height="4.9" rx="1" fill="var(--accent)"/>
-        </svg>
-      </span>
-      <div class="brandtext">
-        <span class="brandname">Lattice</span>
-        <span class="brandsub">Formula Spreadsheet</span>
-      </div>
-      <div class="brand-spacer"></div>
-      <span class="sample-pill" id="sample-pill" title="This sheet starts with a clearly-labeled demo. Clear it any time.">
-        <span class="dot" aria-hidden="true"></span><span class="ptext">Sample sheet</span>
-      </span>
-      <span class="save-status" id="save-status" role="status" aria-live="off">
-        <span class="sdot" aria-hidden="true"></span><span class="stext" id="save-text">Saved</span>
-      </span>
-    </header>
+<section class="bar" id="bar" aria-label="Formula bar">
+	<output id="where" class="fig"></output>
+	<label class="hush" for="fx">What is in this cell</label>
+	<input class="fx fig" id="fx" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="number, words or =sum">
+	<div class="words" id="words" aria-live="polite"></div>
+	<button type="button" class="undo" data-do="undo">Undo</button>
+	<button type="button" class="more" id="more" aria-expanded="false" aria-controls="tools">More</button>
+</section>
 
-    <!-- TOOLBAR -->
-    <div class="toolbar" role="toolbar" aria-label="Spreadsheet tools">
-      <div class="tgroup">
-        <button class="tbtn icon-only" id="btn-undo" type="button" aria-label="Undo (Ctrl+Z)" title="Undo  ·  Ctrl+Z">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5H11a4 4 0 0 1 0 8H6"/><path d="M6.5 6.5 3.5 3.5M6.5 6.5l-3 3"/></svg>
-        </button>
-        <button class="tbtn icon-only" id="btn-redo" type="button" aria-label="Redo (Ctrl+Y)" title="Redo  ·  Ctrl+Y">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6.5H7a4 4 0 0 0 0 8h5"/><path d="m11.5 6.5 3-3M11.5 6.5l3 3"/></svg>
-        </button>
-      </div>
+<main class="sheet" id="sheet" tabindex="0" role="grid" aria-label="Sheet. Arrow keys move, Enter edits, Alt with up or down pulls a number.">
+	<div class="canvas" id="canvas">
+		<div class="cols" id="cols" aria-hidden="true"></div>
+		<svg class="threads" id="threads" width="1" height="1" aria-hidden="true"><g id="rings"></g></svg>
+		<div class="sel" id="sel"></div>
+		<div class="corner" id="corner" title="Drag to fill"></div>
+		<div class="grip" id="grip" role="slider" tabindex="0" aria-label="Pull this number up or down"><span><svg viewBox="0 0 10 24"><path d="M5 0l5 7H0zM5 24l-5-7h10z"/><path d="M2 11h6v2H2z"/></svg></span></div>
+		<input class="editor fig" id="editor" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Edit cell" hidden>
+		<div class="clean" id="clean" hidden><p>A clean page. Type anywhere, or paste rows from another sheet.</p><button type="button" class="act main" data-do="reset">Put the van sums back</button></div>
+	</div>
+</main>
 
-      <div class="tdiv" aria-hidden="true"></div>
+<div class="list" id="list"></div>
 
-      <div class="segmented tgroup" role="group" aria-label="Number format">
-        <button class="tbtn icon-only" id="fmt-general" type="button" aria-pressed="true" aria-label="General (automatic) format" title="General  ·  automatic format">
-          <svg width="22" height="16" viewBox="0 0 26 16" fill="none"><text x="1" y="12.4" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="currentColor" letter-spacing="0.4">123</text></svg>
-        </button>
-        <button class="tbtn icon-only" id="fmt-number" type="button" aria-pressed="false" aria-label="Number format (thousands)" title="Number  ·  1,234.00">
-          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4.2 4.6 13.8M11.4 4.2 10 13.8M3.4 7.3h10.8M2.9 10.7h10.8"/></svg>
-        </button>
-        <button class="tbtn icon-only" id="fmt-percent" type="button" aria-pressed="false" aria-label="Percent format" title="Percent  ·  12.0%">
-          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 13.5 13.5 4.5"/><circle cx="5.6" cy="5.6" r="2"/><circle cx="12.4" cy="12.4" r="2"/></svg>
-        </button>
-        <button class="tbtn icon-only" id="fmt-currency" type="button" aria-pressed="false" aria-label="Currency format" title="Currency  ·  $1,234.00">
-          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.6v12.8"/><path d="M12 5.2a3.1 3.1 0 0 0-3-1.9c-1.7 0-3 1-3 2.5 0 3.4 6 1.8 6 5.1 0 1.6-1.4 2.7-3.2 2.7A3.3 3.3 0 0 1 5.7 13"/></svg>
-        </button>
-      </div>
+<footer class="foot">
+	<div class="tabs" id="tabs" role="tablist" aria-label="Pages"></div>
+	<div class="tools" id="tools" role="toolbar" aria-label="Sheet tools">
+		<button type="button" data-do="undo">Undo</button>
+		<button type="button" data-do="redo">Redo</button><i></i>
+		<button type="button" data-do="pound" aria-label="Pounds">£</button>
+		<button type="button" data-do="percent" aria-label="Per cent">%</button>
+		<button type="button" data-do="comma" aria-label="Thousands separator">1,000</button>
+		<button type="button" data-do="less" aria-label="Fewer decimal places">−.0</button>
+		<button type="button" data-do="moreDp" aria-label="More decimal places">+.0</button><i></i>
+		<button type="button" data-do="fill">Fill down</button>
+		<button type="button" data-do="up">Sort A–Z</button>
+		<button type="button" data-do="down">Sort Z–A</button><i></i>
+		<button type="button" data-do="import">Paste CSV</button>
+		<button type="button" data-do="export">Save CSV</button>
+		<button type="button" data-do="reset">Start again</button>
+	</div>
+</footer>
 
-      <div class="tgroup">
-        <button class="tbtn icon-only" id="dec-less" type="button" aria-label="Decrease decimal places" title="Decrease decimals">
-          <svg width="22" height="18" viewBox="0 0 24 18" fill="none"><text x="1" y="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="currentColor" letter-spacing="-.3">.0</text><path d="M15.5 7.5 18.5 10.5 21.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="tbtn icon-only" id="dec-more" type="button" aria-label="Increase decimal places" title="Increase decimals">
-          <svg width="24" height="18" viewBox="0 0 26 18" fill="none"><text x="0.5" y="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="currentColor" letter-spacing="-.3">.00</text><path d="M17.5 10.5 20.5 7.5 23.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </div>
-
-      <div class="tdiv" aria-hidden="true"></div>
-
-      <div class="tgroup">
-        <button class="tbtn" id="btn-fill" type="button" aria-label="Fill down (Ctrl+D)" title="Fill down  ·  Ctrl+D">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v9"/><path d="m5.5 8.5 3.5 3.5 3.5-3.5"/><path d="M4 15h10"/></svg>
-          <span class="tlabel">Fill</span>
-        </button>
-        <button class="tbtn" id="btn-clear" type="button" aria-label="Clear contents of selection (Delete)" title="Clear selection  ·  Delete">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h12"/><path d="M7.2 4.5V3.4h3.6v1.1"/><path d="M5 4.5 5.7 14a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L13 4.5"/></svg>
-          <span class="tlabel">Clear</span>
-        </button>
-      </div>
-
-      <div class="brand-spacer"></div>
-
-      <div class="tgroup">
-        <button class="tbtn ghost-danger" id="btn-reset" type="button" aria-label="Clear the whole sheet" title="Clear the whole sheet (undoable)">
-          <span class="tlabel">Clear sheet</span>
-          <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9a5.5 5.5 0 1 1 1.7 4"/><path d="M3.2 14.2 5.2 13l-.9 2.3"/></svg>
-        </button>
-        <button class="tbtn" id="btn-sample" type="button" aria-label="Load the sample sheet" title="Load the sample sheet">
-          <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M3 7h12M7 7v8"/></svg>
-          <span class="tlabel">Sample</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- FORMULA BAR -->
-    <div class="formulabar">
-      <div class="namebox" id="namebox" aria-hidden="true">A1</div>
-      <div class="fx" aria-hidden="true">
-        <svg width="20" height="14" viewBox="0 0 24 16" fill="none"><text x="2" y="13" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="15" fill="currentColor">fx</text></svg>
-      </div>
-      <div class="fwrap">
-        <label class="visually-hidden" for="finput">Formula or value for the active cell</label>
-        <input class="finput" id="finput" type="text" spellcheck="false" autocomplete="off"
-               autocapitalize="off" placeholder="Enter a value, or =A1+B1 to start a formula" />
-      </div>
-    </div>
-
-    <!-- GRID -->
-    <main class="grid-frame" id="grid-frame" tabindex="-1">
-      <div class="sheet" id="sheet" role="grid" aria-label="Spreadsheet" aria-rowcount="50" aria-colcount="26">
-        <!-- built by JS -->
-        <div class="ov sel-rect hidden" id="sel-rect" aria-hidden="true"></div>
-        <div class="ov active-rect hidden" id="active-rect" aria-hidden="true"></div>
-        <div class="fill-handle hidden" id="fill-handle" aria-hidden="true"></div>
-        <input class="cell-input hidden" id="cell-input" type="text" spellcheck="false"
-               autocomplete="off" autocapitalize="off" aria-label="Cell editor" />
-      </div>
-      <div class="empty-state" id="empty-state" aria-hidden="true">
-        <div class="empty-card">
-          <div class="em-mark" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 20 20" fill="none"><rect x="1.5" y="1.5" width="17" height="17" rx="3.2" stroke="var(--line-2)" stroke-width="1.3"/><path d="M7.17 1.8v16.4M12.83 1.8v16.4M1.8 7.17h16.4M1.8 12.83h16.4" stroke="var(--line-2)" stroke-width="1"/><rect x="7.55" y="7.55" width="4.9" height="4.9" rx="1" fill="var(--accent)"/></svg>
-          </div>
-          <h2>An empty sheet</h2>
-          <p>Click any cell and start typing. Begin a formula with <strong>=</strong>, like <code>=SUM(A1:A3)</code>.</p>
-          <button class="btn-primary" id="empty-load-sample" type="button">Load the sample sheet</button>
-        </div>
-      </div>
-    </main>
-
-    <!-- STATUS BAR -->
-    <footer class="statusbar" aria-label="Selection summary">
-      <span class="status-sel tnum" id="status-sel">A1</span>
-      <div class="status-stats" id="status-stats" aria-hidden="true"></div>
-      <span class="status-spacer"></span>
-      <span class="status-hint" id="status-hint">Type to edit · Enter / Tab to commit · arrows to move</span>
-      <span class="status-meta tnum" id="status-meta"></span>
-    </footer>
-  </div>
-
-  <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
-  <div class="visually-hidden" id="aria-live" aria-live="polite" role="status"></div>
+<dialog id="csv" aria-labelledby="csvTitle">
+	<h2 id="csvTitle">Bring rows in</h2>
+	<label for="csvText">Paste from another sheet or a CSV file’s text. They go on the sheet starting at <b id="csvAt"></b>.</label>
+	<textarea id="csvText" spellcheck="false" placeholder="Saturday,Bunches&#10;2 Jan,64"></textarea>
+	<p class="bad" id="csvBad" role="alert"></p>
+	<div class="row-end"><button type="button" class="act" id="csvNo">Cancel</button><button type="button" class="act main" id="csvGo">Put them on the sheet</button></div>
+</dialog>
 
 <script>
-"use strict";
-/* =====================================================================
-   LATTICE — a real formula engine + a calm spreadsheet UI (vanilla JS)
-   Pipeline: tokenizer -> Pratt/precedence-climbing parser -> AST ->
-   evaluator with a function table; A1<->(row,col); a dependency DAG with
-   Kahn topological recalc (only the edited cell's dependency subtree is
-   recomputed) and cycle detection -> #CIRCULAR.
-   ===================================================================== */
-(function () {
-  const NROWS = 50, NCOLS = 26;          // sheet bounds (A..Z, 1..50)
-  const LS_KEY = "lattice.sheet.v1";
-
-  /* ---------------------------------------------------------------
-     A1 <-> (row, col)
-     --------------------------------------------------------------- */
-  function colToIndex(letters) {         // "A"->0, "Z"->25, "AA"->26
-    let n = 0;
-    for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
-    return n - 1;
-  }
-  function indexToCol(i) {                // 0->"A"
-    let s = "", x = i + 1;
-    while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); }
-    return s;
-  }
-  const cellKey = (r, c) => r * NCOLS + c;
-  const a1 = (r, c) => indexToCol(c) + (r + 1);
-  function parseA1(ref) {                 // "A1" / "$A$1" -> {r,c,absR,absC} | null
-    const m = /^(\$?)([A-Za-z]+)(\$?)(\d+)$/.exec(ref);
-    if (!m) return null;
-    const c = colToIndex(m[2].toUpperCase());
-    const r = parseInt(m[4], 10) - 1;
-    return { r, c, absR: m[3] === "$", absC: m[1] === "$" };
-  }
-  const inBounds = (r, c) => r >= 0 && r < NROWS && c >= 0 && c < NCOLS;
-
-  /* ---------------------------------------------------------------
-     Errors — first-class values that propagate through evaluation
-     --------------------------------------------------------------- */
-  const ERR = {
-    DIV0: "#DIV/0!", REF: "#REF!", NAME: "#NAME?", VALUE: "#VALUE!",
-    CIRC: "#CIRCULAR", NA: "#N/A", NUM: "#NUM!", PARSE: "#ERROR!"
-  };
-  class CellError {
-    constructor(type, msg) { this.type = type; this.message = msg || ""; this.isError = true; }
-    toString() { return this.type; }
-  }
-  const isErr = (v) => v instanceof CellError;
-  const isRange = (v) => v && v.isRange === true;
-
-  /* ---------------------------------------------------------------
-     TOKENIZER
-     --------------------------------------------------------------- */
-  const T = { NUM:"num", STR:"str", BOOL:"bool", REF:"ref", IDENT:"ident",
-              OP:"op", LP:"lp", RP:"rp", COMMA:"comma", COLON:"colon",
-              PERCENT:"percent", ERRLIT:"errlit", EOF:"eof" };
-
-  function tokenize(src) {
-    const toks = []; let i = 0; const n = src.length;
-    const peek = () => src[i];
-    while (i < n) {
-      const ch = src[i];
-      if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") { i++; continue; }
-      // number (incl. leading dot + scientific)
-      if ((ch >= "0" && ch <= "9") || (ch === "." && src[i + 1] >= "0" && src[i + 1] <= "9")) {
-        let j = i;
-        while (j < n && src[j] >= "0" && src[j] <= "9") j++;
-        if (src[j] === ".") { j++; while (j < n && src[j] >= "0" && src[j] <= "9") j++; }
-        if (src[j] === "e" || src[j] === "E") {
-          let k = j + 1; if (src[k] === "+" || src[k] === "-") k++;
-          if (src[k] >= "0" && src[k] <= "9") { j = k; while (j < n && src[j] >= "0" && src[j] <= "9") j++; }
-        }
-        toks.push({ t: T.NUM, v: parseFloat(src.slice(i, j)) }); i = j; continue;
-      }
-      // string
-      if (ch === '"') {
-        let j = i + 1, out = "";
-        while (j < n) {
-          if (src[j] === '"') { if (src[j + 1] === '"') { out += '"'; j += 2; continue; } break; }
-          out += src[j++];
-        }
-        if (j >= n) throw new SyntaxError("Unterminated string");
-        toks.push({ t: T.STR, v: out }); i = j + 1; continue;
-      }
-      // error literal (#DIV/0! etc.)
-      if (ch === "#") {
-        const m = /^#(DIV\/0!|REF!|NAME\?|VALUE!|N\/A|NUM!|CIRCULAR|ERROR!)/.exec(src.slice(i));
-        if (m) { toks.push({ t: T.ERRLIT, v: "#" + m[1] }); i += m[0].length; continue; }
-        throw new SyntaxError("Unexpected '#'");
-      }
-      // identifier / cell-ref / boolean / function name
-      if (/[A-Za-z_]/.test(ch)) {
-        let j = i + 1;
-        while (j < n && /[A-Za-z0-9_.]/.test(src[j])) j++;
-        const word = src.slice(i, j);
-        const up = word.toUpperCase();
-        // a cell ref is letters+digits NOT immediately followed by '(' (function call)
-        let k = j; while (k < n && (src[k] === " " || src[k] === "\t")) k++;
-        if (/^[A-Za-z]+[0-9]+$/.test(word) && src[k] !== "(") {
-          toks.push({ t: T.REF, v: up }); i = j; continue;
-        }
-        if (up === "TRUE" || up === "FALSE") { toks.push({ t: T.BOOL, v: up === "TRUE" }); i = j; continue; }
-        toks.push({ t: T.IDENT, v: up }); i = j; continue;
-      }
-      // multi-char operators
-      const two = src.slice(i, i + 2);
-      if (two === "<>" || two === "<=" || two === ">=") { toks.push({ t: T.OP, v: two }); i += 2; continue; }
-      // single-char
-      if ("+-*/^&=<>".includes(ch)) { toks.push({ t: T.OP, v: ch }); i++; continue; }
-      if (ch === "(") { toks.push({ t: T.LP }); i++; continue; }
-      if (ch === ")") { toks.push({ t: T.RP }); i++; continue; }
-      if (ch === ",") { toks.push({ t: T.COMMA }); i++; continue; }
-      if (ch === ":") { toks.push({ t: T.COLON }); i++; continue; }
-      if (ch === "%") { toks.push({ t: T.PERCENT }); i++; continue; }
-      if (ch === "$") {  // part of an absolute ref like $A$1
-        const m = /^(\$[A-Za-z]+\$?[0-9]+|\$?[A-Za-z]+\$[0-9]+)/.exec(src.slice(i));
-        if (m) { toks.push({ t: T.REF, v: m[0].toUpperCase() }); i += m[0].length; continue; }
-        throw new SyntaxError("Unexpected '$'");
-      }
-      throw new SyntaxError("Unexpected character '" + ch + "'");
-    }
-    toks.push({ t: T.EOF });
-    return toks;
-  }
-
-  /* ---------------------------------------------------------------
-     PARSER  (precedence climbing)
-     Unary +/- bind tighter than ^ (Excel: -2^2 = 4). All binary ops
-     are left-associative.
-     --------------------------------------------------------------- */
-  const INFIX_BP = {
-    "=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1,   // comparison
-    "&": 2,                                               // concat
-    "+": 3, "-": 3,                                       // additive
-    "*": 4, "/": 4,                                       // multiplicative
-    "^": 5                                                // power (left-assoc here)
-  };
-
-  function makeRefNode(word) {
-    const p = parseA1(word);
-    return { type: "ref", r: p.r, c: p.c, absR: p.absR, absC: p.absC };
-  }
-
-  function parse(src) {
-    const toks = tokenize(src);
-    let pos = 0;
-    const peek = () => toks[pos];
-    const next = () => toks[pos++];
-    const expect = (t) => { if (peek().t !== t) throw new SyntaxError("Expected " + t); return next(); };
-
-    function parseExpr(minBp) {
-      let left = parseOperand();
-      for (;;) {
-        const tk = peek();
-        if (tk.t !== T.OP) break;
-        const bp = INFIX_BP[tk.v];
-        if (bp == null || bp < minBp) break;
-        next();
-        const right = parseExpr(bp + 1);             // left-assoc
-        left = { type: "binary", op: tk.v, left, right };
-      }
-      return left;
-    }
-    // operand = unary signs (tightest) -> postfix % -> primary
-    function parseOperand() {
-      const tk = peek();
-      if (tk.t === T.OP && (tk.v === "+" || tk.v === "-")) {
-        next();
-        return { type: "unary", op: tk.v, arg: parseOperand() };
-      }
-      return parsePostfix();
-    }
-    function parsePostfix() {
-      let node = parsePrimary();
-      while (peek().t === T.PERCENT) { next(); node = { type: "postfix", op: "%", arg: node }; }
-      return node;
-    }
-    function parsePrimary() {
-      const tk = next();
-      switch (tk.t) {
-        case T.NUM:    return { type: "num", value: tk.v };
-        case T.STR:    return { type: "str", value: tk.v };
-        case T.BOOL:   return { type: "bool", value: tk.v };
-        case T.ERRLIT: return { type: "err", value: new CellError(tk.v) };
-        case T.LP: {
-          const e = parseExpr(0); expect(T.RP); return e;
-        }
-        case T.REF: {
-          const a = makeRefNode(tk.v);
-          if (peek().t === T.COLON) {
-            next();
-            const rt = next();
-            if (rt.t !== T.REF) throw new SyntaxError("Expected cell after ':'");
-            const b = makeRefNode(rt.v);
-            return { type: "range", a, b };
-          }
-          return a;
-        }
-        case T.IDENT: {
-          // function call
-          if (peek().t === T.LP) {
-            next();
-            const args = [];
-            if (peek().t !== T.RP) {
-              args.push(parseExpr(0));
-              while (peek().t === T.COMMA) { next(); args.push(parseExpr(0)); }
-            }
-            expect(T.RP);
-            return { type: "call", name: tk.v, args };
-          }
-          // bare name (e.g. PI) -> zero-arg function if known, else #NAME?
-          return { type: "call", name: tk.v, args: [], bare: true };
-        }
-        default:
-          throw new SyntaxError("Unexpected token");
-      }
-    }
-
-    const ast = parseExpr(0);
-    if (peek().t !== T.EOF) throw new SyntaxError("Unexpected trailing input");
-    return ast;
-  }
-
-  /* ---------------------------------------------------------------
-     Collect the precedent cell keys a formula reads (ranges expanded
-     and clamped to the sheet) — drives the dependency DAG.
-     --------------------------------------------------------------- */
-  function collectPrecedents(ast, set) {
-    if (!ast || typeof ast !== "object") return;
-    switch (ast.type) {
-      case "ref":
-        if (inBounds(ast.r, ast.c)) set.add(cellKey(ast.r, ast.c));
-        break;
-      case "range": {
-        const r1 = Math.min(ast.a.r, ast.b.r), r2 = Math.max(ast.a.r, ast.b.r);
-        const c1 = Math.min(ast.a.c, ast.b.c), c2 = Math.max(ast.a.c, ast.b.c);
-        for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++)
-          if (inBounds(r, c)) set.add(cellKey(r, c));
-        break;
-      }
-      case "unary": case "postfix": collectPrecedents(ast.arg, set); break;
-      case "binary": collectPrecedents(ast.left, set); collectPrecedents(ast.right, set); break;
-      case "call": ast.args.forEach((a) => collectPrecedents(a, set)); break;
-    }
-  }
-
-  /* ---------------------------------------------------------------
-     VALUE COERCION
-     --------------------------------------------------------------- */
-  function toNum(v) {
-    if (isErr(v)) return v;
-    if (v == null || v === "") return 0;          // empty cell behaves as 0 in arithmetic
-    if (typeof v === "number") return v;
-    if (typeof v === "boolean") return v ? 1 : 0;
-    if (typeof v === "string") {
-      const s = v.trim();
-      if (s === "") return 0;
-      const n = Number(s);
-      return isNaN(n) ? new CellError(ERR.VALUE, "‘" + v + "’ is not a number") : n;
-    }
-    return new CellError(ERR.VALUE);
-  }
-  function toStr(v) {
-    if (isErr(v)) return v;
-    if (v == null) return "";
-    if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
-    if (typeof v === "number") return fmtGeneral(v);
-    return String(v);
-  }
-  function toBool(v) {
-    if (isErr(v)) return v;
-    if (typeof v === "boolean") return v;
-    if (typeof v === "number") return v !== 0;
-    if (v == null || v === "") return false;
-    if (typeof v === "string") {
-      const s = v.trim().toUpperCase();
-      if (s === "TRUE") return true; if (s === "FALSE") return false;
-      const n = Number(s); if (!isNaN(n)) return n !== 0;
-    }
-    return new CellError(ERR.VALUE);
-  }
-
-  /* ---------------------------------------------------------------
-     FUNCTION TABLE
-     --------------------------------------------------------------- */
-  // flatten args to a numeric list; returns CellError if any error present.
-  function numericList(args, opts) {
-    opts = opts || {};
-    const out = [];
-    for (const a of args) {
-      if (isErr(a)) return a;
-      if (isRange(a)) {
-        for (const cell of a.cells) {
-          const v = cell.v;
-          if (isErr(v)) return v;
-          if (typeof v === "number") out.push(v);
-          else if (typeof v === "boolean" && opts.boolInRange) out.push(v ? 1 : 0);
-          // text & blank inside ranges are ignored (Excel behavior)
-        }
-      } else {
-        if (a == null || a === "") { if (opts.keepBlankScalar) out.push(0); continue; }
-        const n = toNum(a);
-        if (isErr(n)) return n;
-        out.push(n);
-      }
-    }
-    return out;
-  }
-  function flattenAll(args) {     // every value (for COUNTA / CONCAT), errors propagate
-    const out = [];
-    for (const a of args) {
-      if (isErr(a)) return a;
-      if (isRange(a)) { for (const cell of a.cells) { if (isErr(cell.v)) return cell.v; out.push(cell.v); } }
-      else out.push(a);
-    }
-    return out;
-  }
-  const numGuard = (x) => (isFinite(x) ? x : new CellError(ERR.NUM));
-
-  function matchCriteria(value, crit) {
-    // crit like ">5", "<=3", "<>x", "=foo", or a bare value
-    let op = "=", rhs = crit;
-    const m = /^(<=|>=|<>|<|>|=)?\s*(.*)$/s.exec(String(crit));
-    if (m && m[1]) { op = m[1]; rhs = m[2]; }
-    const rn = Number(rhs);
-    const numeric = rhs !== "" && !isNaN(rn) && typeof value === "number";
-    if (numeric) {
-      switch (op) { case "=": return value === rn; case "<>": return value !== rn;
-        case "<": return value < rn; case ">": return value > rn;
-        case "<=": return value <= rn; case ">=": return value >= rn; }
-    }
-    const a = (value == null ? "" : String(value)).toLowerCase();
-    const b = String(rhs).toLowerCase();
-    switch (op) { case "=": return a === b; case "<>": return a !== b;
-      case "<": return a < b; case ">": return a > b; case "<=": return a <= b; case ">=": return a >= b; }
-    return false;
-  }
-
-  const FUNCS = {
-    // --- aggregation ---
-    SUM:     { fn: (a) => { const l = numericList(a); return isErr(l) ? l : l.reduce((s, x) => s + x, 0); } },
-    PRODUCT: { fn: (a) => { const l = numericList(a); return isErr(l) ? l : l.reduce((s, x) => s * x, 1); } },
-    AVERAGE: { fn: (a) => { const l = numericList(a); if (isErr(l)) return l; return l.length ? l.reduce((s, x) => s + x, 0) / l.length : new CellError(ERR.DIV0); } },
-    MIN:     { fn: (a) => { const l = numericList(a); if (isErr(l)) return l; return l.length ? Math.min(...l) : 0; } },
-    MAX:     { fn: (a) => { const l = numericList(a); if (isErr(l)) return l; return l.length ? Math.max(...l) : 0; } },
-    MEDIAN:  { fn: (a) => { const l = numericList(a); if (isErr(l)) return l; if (!l.length) return new CellError(ERR.NUM); const s = [...l].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; } },
-    COUNT:   { fn: (a) => { const l = numericList(a); return isErr(l) ? l : l.length; } },
-    COUNTA:  { fn: (a) => { const l = flattenAll(a); if (isErr(l)) return l; return l.filter((v) => v != null && v !== "").length; } },
-    COUNTBLANK: { fn: (a) => { const l = flattenAll(a); if (isErr(l)) return l; return l.filter((v) => v == null || v === "").length; } },
-
-    // --- conditional aggregation ---
-    SUMIF:   { fn: (a) => condAgg(a, "sum") },
-    COUNTIF: { fn: (a) => condAgg(a, "count") },
-    AVERAGEIF: { fn: (a) => condAgg(a, "avg") },
-
-    // --- logic (lazy where useful) ---
-    IF:      { lazy: true, fn: (n, ev) => { const c = ev(n[0]); if (isErr(c)) return c; const b = toBool(c); if (isErr(b)) return b; return b ? ev(n[1]) : (n[2] !== undefined ? ev(n[2]) : false); } },
-    IFERROR: { lazy: true, fn: (n, ev) => { const v = ev(n[0]); return isErr(v) ? (n[1] !== undefined ? ev(n[1]) : "") : v; } },
-    AND:     { lazy: true, fn: (n, ev) => { for (const node of n) { const b = toBool(ev(node)); if (isErr(b)) return b; if (!b) return false; } return true; } },
-    OR:      { lazy: true, fn: (n, ev) => { for (const node of n) { const b = toBool(ev(node)); if (isErr(b)) return b; if (b) return true; } return false; } },
-    NOT:     { fn: (a) => { const b = toBool(a[0]); return isErr(b) ? b : !b; } },
-    TRUE:    { fn: () => true },
-    FALSE:   { fn: () => false },
-    ISERROR: { lazy: true, fn: (n, ev) => isErr(ev(n[0])) },
-    ISBLANK: { lazy: true, fn: (n, ev) => { const v = ev(n[0]); return v == null || v === ""; } },
-    ISNUMBER:{ fn: (a) => typeof a[0] === "number" },
-
-    // --- math ---
-    ABS:   { fn: (a) => { const n = toNum(a[0]); return isErr(n) ? n : Math.abs(n); } },
-    ROUND: { fn: (a) => roundTo(a, "round") },
-    ROUNDUP:   { fn: (a) => roundTo(a, "up") },
-    ROUNDDOWN: { fn: (a) => roundTo(a, "down") },
-    INT:   { fn: (a) => { const n = toNum(a[0]); return isErr(n) ? n : Math.floor(n); } },
-    TRUNC: { fn: (a) => { const n = toNum(a[0]); return isErr(n) ? n : Math.trunc(n); } },
-    SIGN:  { fn: (a) => { const n = toNum(a[0]); return isErr(n) ? n : Math.sign(n); } },
-    SQRT:  { fn: (a) => { const n = toNum(a[0]); if (isErr(n)) return n; return n < 0 ? new CellError(ERR.NUM, "sqrt of a negative") : Math.sqrt(n); } },
-    POWER: { fn: (a) => { const x = toNum(a[0]), y = toNum(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; return numGuard(Math.pow(x, y)); } },
-    EXP:   { fn: (a) => { const n = toNum(a[0]); return isErr(n) ? n : numGuard(Math.exp(n)); } },
-    LN:    { fn: (a) => { const n = toNum(a[0]); if (isErr(n)) return n; return n <= 0 ? new CellError(ERR.NUM) : Math.log(n); } },
-    LOG10: { fn: (a) => { const n = toNum(a[0]); if (isErr(n)) return n; return n <= 0 ? new CellError(ERR.NUM) : Math.log10(n); } },
-    LOG:   { fn: (a) => { const n = toNum(a[0]); if (isErr(n)) return n; const b = a[1] !== undefined ? toNum(a[1]) : 10; if (isErr(b)) return b; return n <= 0 ? new CellError(ERR.NUM) : Math.log(n) / Math.log(b); } },
-    MOD:   { fn: (a) => { const x = toNum(a[0]), y = toNum(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; if (y === 0) return new CellError(ERR.DIV0); return x - Math.floor(x / y) * y; } },
-    FLOOR: { fn: (a) => { const x = toNum(a[0]); const s = a[1] !== undefined ? toNum(a[1]) : 1; if (isErr(x)) return x; if (isErr(s)) return s; if (s === 0) return new CellError(ERR.DIV0); return Math.floor(x / s) * s; } },
-    CEILING:{ fn: (a) => { const x = toNum(a[0]); const s = a[1] !== undefined ? toNum(a[1]) : 1; if (isErr(x)) return x; if (isErr(s)) return s; if (s === 0) return new CellError(ERR.DIV0); return Math.ceil(x / s) * s; } },
-    PI:    { fn: () => Math.PI },
-    SUMPRODUCT: { fn: (a) => { const l = numericList(a); return isErr(l) ? l : l.reduce((s, x) => s + x, 0); } },
-
-    // --- text ---
-    CONCAT:      { fn: (a) => concatFn(a) },
-    CONCATENATE: { fn: (a) => concatFn(a) },
-    LEN:   { fn: (a) => { const s = toStr(a[0]); return isErr(s) ? s : s.length; } },
-    LEFT:  { fn: (a) => { const s = toStr(a[0]); if (isErr(s)) return s; const n = a[1] !== undefined ? toNum(a[1]) : 1; return isErr(n) ? n : s.slice(0, Math.max(0, n)); } },
-    RIGHT: { fn: (a) => { const s = toStr(a[0]); if (isErr(s)) return s; const n = a[1] !== undefined ? toNum(a[1]) : 1; return isErr(n) ? n : (n <= 0 ? "" : s.slice(-n)); } },
-    MID:   { fn: (a) => { const s = toStr(a[0]); if (isErr(s)) return s; const st = toNum(a[1]), ln = toNum(a[2]); if (isErr(st)) return st; if (isErr(ln)) return ln; return s.substr(Math.max(0, st - 1), Math.max(0, ln)); } },
-    UPPER: { fn: (a) => { const s = toStr(a[0]); return isErr(s) ? s : s.toUpperCase(); } },
-    LOWER: { fn: (a) => { const s = toStr(a[0]); return isErr(s) ? s : s.toLowerCase(); } },
-    TRIM:  { fn: (a) => { const s = toStr(a[0]); return isErr(s) ? s : s.replace(/\s+/g, " ").trim(); } },
-    REPT:  { fn: (a) => { const s = toStr(a[0]); if (isErr(s)) return s; const n = toNum(a[1]); if (isErr(n)) return n; return n > 0 ? s.repeat(Math.min(n, 10000)) : ""; } },
-    VALUE: { fn: (a) => { const n = toNum(a[0]); return n; } }
-  };
-
-  function concatFn(args) {
-    const flat = flattenAll(args);
-    if (isErr(flat)) return flat;
-    let out = "";
-    for (const v of flat) { const s = toStr(v); if (isErr(s)) return s; out += s; }
-    return out;
-  }
-  function roundTo(args, mode) {
-    const n = toNum(args[0]); if (isErr(n)) return n;
-    let d = args[1] !== undefined ? toNum(args[1]) : 0; if (isErr(d)) return d;
-    d = Math.trunc(d);
-    const f = Math.pow(10, d);
-    const x = n * f;
-    let r;
-    if (mode === "up") r = (x < 0 ? -Math.ceil(-x) : Math.ceil(x));
-    else if (mode === "down") r = Math.trunc(x);
-    else r = Math.round(Math.abs(x)) * Math.sign(x || 1) * (x === 0 ? 0 : 1);
-    return r / f;
-  }
-  function condAgg(args, mode) {
-    const rangeVal = args[0];
-    if (!isRange(rangeVal)) return new CellError(ERR.VALUE, "first argument must be a range");
-    const crit = args[1];
-    if (isErr(crit)) return crit;
-    const sumRange = args[2];
-    let total = 0, count = 0;
-    rangeVal.cells.forEach((cell, idx) => {
-      if (isErr(cell.v)) return;
-      if (matchCriteria(cell.v, crit)) {
-        let target = cell.v;
-        if (mode !== "count" && isRange(sumRange) && sumRange.cells[idx]) target = sumRange.cells[idx].v;
-        if (mode === "count") count++;
-        else if (typeof target === "number") { total += target; count++; }
-      }
-    });
-    if (mode === "count") return count;
-    if (mode === "avg") return count ? total / count : new CellError(ERR.DIV0);
-    return total;
-  }
-
-  /* =====================================================================
-     SHEET MODEL + DEPENDENCY DAG
-     ===================================================================== */
-  // cell: { raw, isFormula, ast, value, format, decimals, precedents:Set, dependents:Set, evals }
-  const cells = new Map();     // key -> cell (only non-default cells stored)
-  const state = { evalCount: 0 };
-
-  function getCell(r, c) { return cells.get(cellKey(r, c)); }
-  function ensureCell(r, c) {
-    const k = cellKey(r, c);
-    let cell = cells.get(k);
-    if (!cell) { cell = { r, c, raw: "", isFormula: false, ast: null, value: null, format: "general", decimals: null, precedents: new Set(), dependents: new Set(), evals: 0 }; cells.set(k, cell); }
-    return cell;
-  }
-  function cellValue(r, c) {            // for ref evaluation
-    if (!inBounds(r, c)) return new CellError(ERR.REF);
-    const cell = getCell(r, c);
-    return cell ? cell.value : null;
-  }
-
-  /* ---- classify a literal cell input ---- */
-  function classifyLiteral(raw) {
-    const s = raw.trim();
-    if (s === "") return { value: null, format: "general", decimals: null };
-    let m;
-    if ((m = /^(-?)(?:\$\s?)(\d[\d,]*\.?\d*)$/.exec(s))) {   // $1,234.50
-      const num = parseFloat((m[1] || "") + m[2].replace(/,/g, ""));
-      if (!isNaN(num)) return { value: num, format: "currency", decimals: 2 };
-    }
-    if ((m = /^(-?\d*\.?\d+)\s?%$/.exec(s))) {               // 12.5%
-      const num = parseFloat(m[1]) / 100;
-      if (!isNaN(num)) return { value: num, format: "percent", decimals: countDecimals(m[1]) };
-    }
-    if (/^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) {     // plain number
-      const num = Number(s);
-      if (!isNaN(num)) return { value: num, format: "preserve", decimals: null };
-    }
-    const up = s.toUpperCase();
-    if (up === "TRUE") return { value: true, format: "general", decimals: null };
-    if (up === "FALSE") return { value: false, format: "general", decimals: null };
-    return { value: raw, format: "text", decimals: null };    // string (keep original, incl. leading spaces)
-  }
-  function countDecimals(s) { const i = s.indexOf("."); return i < 0 ? 0 : (s.length - i - 1); }
-
-  /* ---- set a cell's raw content; updates DAG; recomputes the subtree ---- */
-  function setCellRaw(r, c, raw, opts) {
-    opts = opts || {};
-    if (!inBounds(r, c)) return;
-    const cell = ensureCell(r, c);
-
-    // remove old DAG edges
-    cell.precedents.forEach((pk) => { const p = cells.get(pk); if (p) p.dependents.delete(cell.r * NCOLS + cell.c); });
-    cell.precedents.clear();
-
-    cell.raw = raw;
-    cell.isFormula = raw.length > 0 && raw[0] === "=";
-
-    if (cell.isFormula) {
-      const body = raw.slice(1);
-      try {
-        cell.ast = parse(body);
-        cell.parseError = null;
-        collectPrecedents(cell.ast, cell.precedents);
-        // add reverse edges
-        cell.precedents.forEach((pk) => { const p = cells.get(pk) || (() => { const nr = Math.floor(pk / NCOLS), nc = pk % NCOLS; return ensureCell(nr, nc); })(); p.dependents.add(cellKey(r, c)); });
-        cell.value = undefined;   // pending eval
-      } catch (e) {
-        cell.ast = null;
-        cell.parseError = e.message || "Could not parse formula";
-        cell.value = new CellError(ERR.PARSE, cell.parseError);
-      }
-      // formula keeps current display format unless still general
-    } else {
-      cell.ast = null; cell.parseError = null;
-      const lit = classifyLiteral(raw);
-      cell.value = lit.value;
-      // A typed $ / % literal sets that display format; a plain number keeps the cell's
-      // existing numeric format (or clears a stale "text" one); text/boolean leave it be.
-      if (lit.format === "currency" || lit.format === "percent") { cell.format = lit.format; cell.decimals = lit.decimals; }
-      else if (lit.format === "preserve") { if (cell.format === "text") cell.format = "general"; }
-    }
-
-    // Recompute this cell + its dependency subtree. When called silently the caller
-    // (applyEdits / load / restore) owns a single recompute over the union of edits, so
-    // we defer — recomputing here too would evaluate every dependent twice per edit.
-    if (!opts.silent) { recompute(closure([cellKey(r, c)])); afterMutation(opts); }
-  }
-
-  /* ---- the dependency subtree to recompute: edited cells + all transitive dependents ---- */
-  function closure(rootKeys) {
-    const dirty = new Set(rootKeys);
-    const stack = [...rootKeys];
-    while (stack.length) {
-      const k = stack.pop();
-      const cell = cells.get(k);
-      if (!cell) continue;
-      cell.dependents.forEach((dk) => { if (!dirty.has(dk)) { dirty.add(dk); stack.push(dk); } });
-    }
-    return dirty;
-  }
-
-  /* ---- Kahn topological recalc over the dirty set; leftovers => cycle => #CIRCULAR ---- */
-  function recompute(dirty) {
-    // induced subgraph in-degrees (precedents that are themselves dirty)
-    const indeg = new Map();
-    dirty.forEach((k) => {
-      const cell = cells.get(k);
-      let d = 0;
-      if (cell) cell.precedents.forEach((pk) => { if (dirty.has(pk)) d++; });
-      indeg.set(k, d);
-    });
-    const queue = [];
-    indeg.forEach((d, k) => { if (d === 0) queue.push(k); });
-    const order = [];
-    while (queue.length) {
-      const k = queue.shift();
-      order.push(k);
-      const cell = cells.get(k);
-      if (cell) cell.dependents.forEach((dk) => {
-        if (indeg.has(dk)) { const nd = indeg.get(dk) - 1; indeg.set(dk, nd); if (nd === 0) queue.push(dk); }
-      });
-    }
-    const inOrder = new Set(order);
-    // cycle members
-    dirty.forEach((k) => { if (!inOrder.has(k)) { const cell = cells.get(k); if (cell) cell.value = new CellError(ERR.CIRC, "This formula refers back to itself"); } });
-    // evaluate the acyclic part in dependency order
-    for (const k of order) {
-      const cell = cells.get(k);
-      if (!cell) continue;
-      if (cell.isFormula) cell.value = evalCell(cell);
-      // literal cells already have value set by setCellRaw
-    }
-  }
-
-  /* ---- evaluate one formula cell (counts toward the eval counter) ---- */
-  function evalCell(cell) {
-    cell.evals++; state.evalCount++;
-    if (!cell.ast) return new CellError(ERR.PARSE, cell.parseError || "");
-    try {
-      const v = evalNode(cell.ast);
-      if (isRange(v)) return new CellError(ERR.VALUE, "a range is not a single value");
-      return v;
-    } catch (e) {
-      return new CellError(ERR.PARSE, e.message || "evaluation error");
-    }
-  }
-
-  /* ---- AST evaluator ---- */
-  function evalNode(node) {
-    switch (node.type) {
-      case "num":  return node.value;
-      case "str":  return node.value;
-      case "bool": return node.value;
-      case "err":  return node.value;
-      case "ref": {
-        if (!inBounds(node.r, node.c)) return new CellError(ERR.REF);
-        return cellValue(node.r, node.c);
-      }
-      case "range": {
-        const r1 = Math.min(node.a.r, node.b.r), r2 = Math.max(node.a.r, node.b.r);
-        const c1 = Math.min(node.a.c, node.b.c), c2 = Math.max(node.a.c, node.b.c);
-        if (!inBounds(r1, c1) || !inBounds(r2, c2)) return new CellError(ERR.REF);
-        const list = [];
-        for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) list.push({ r, c, v: cellValue(r, c) });
-        return { isRange: true, cells: list, r1, c1, r2, c2 };
-      }
-      case "unary": {
-        const v = toNum(evalNode(node.arg));
-        if (isErr(v)) return v;
-        return node.op === "-" ? -v : +v;
-      }
-      case "postfix": {     // percent
-        const v = toNum(evalNode(node.arg));
-        return isErr(v) ? v : v / 100;
-      }
-      case "binary": return evalBinary(node);
-      case "call":   return evalCall(node);
-    }
-    return new CellError(ERR.VALUE);
-  }
-
-  function evalBinary(node) {
-    const op = node.op;
-    const L = evalNode(node.left);
-    if (isErr(L)) return L;
-    const R = evalNode(node.right);
-    if (isErr(R)) return R;
-    if (isRange(L) || isRange(R)) return new CellError(ERR.VALUE);
-    if (op === "&") { const a = toStr(L), b = toStr(R); if (isErr(a)) return a; if (isErr(b)) return b; return a + b; }
-    if ("=<>".includes(op) || op === "<>" || op === "<=" || op === ">=") return compare(op, L, R);
-    // arithmetic
-    const a = toNum(L), b = toNum(R);
-    if (isErr(a)) return a; if (isErr(b)) return b;
-    switch (op) {
-      case "+": return a + b;
-      case "-": return a - b;
-      case "*": return a * b;
-      case "/": return b === 0 ? new CellError(ERR.DIV0, "division by zero") : a / b;
-      case "^": return numGuard(Math.pow(a, b));
-    }
-    return new CellError(ERR.VALUE);
-  }
-  function compare(op, L, R) {
-    let a = L, b = R, cmp;
-    const bothNum = typeof a === "number" && typeof b === "number";
-    if (bothNum) cmp = a < b ? -1 : a > b ? 1 : 0;
-    else {
-      // Excel: number < text < FALSE < TRUE; case-insensitive text compare
-      const rank = (v) => typeof v === "number" ? 0 : typeof v === "string" ? 1 : v === false ? 2 : 3;
-      const ra = rank(a), rb = rank(b);
-      if (ra !== rb) cmp = ra < rb ? -1 : 1;
-      else if (typeof a === "string") { const x = a.toLowerCase(), y = b.toLowerCase(); cmp = x < y ? -1 : x > y ? 1 : 0; }
-      else cmp = (a === b) ? 0 : (a ? 1 : -1);
-    }
-    switch (op) {
-      case "=":  return cmp === 0;
-      case "<>": return cmp !== 0;
-      case "<":  return cmp < 0;
-      case ">":  return cmp > 0;
-      case "<=": return cmp <= 0;
-      case ">=": return cmp >= 0;
-    }
-  }
-  function evalCall(node) {
-    const def = FUNCS[node.name];
-    if (!def) return new CellError(ERR.NAME, "Unknown function " + node.name + "()");
-    if (def.lazy) return def.fn(node.args, (n) => evalNode(n));
-    const args = node.args.map((a) => evalNode(a));
-    for (const a of args) if (isErr(a)) { /* let each fn decide; most propagate via helpers */ }
-    return def.fn(args);
-  }
-
-  /* ---------------------------------------------------------------
-     SERIALIZE AST back to a formula string (for fill-down ref shift)
-     --------------------------------------------------------------- */
-  const SER_PREC = { "=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 5 };
-  function refStr(n) { return (n.absC ? "$" : "") + indexToCol(n.c) + (n.absR ? "$" : "") + (n.r + 1); }
-  function serialize(node, parentPrec, isRight) {
-    parentPrec = parentPrec || 0;
-    switch (node.type) {
-      case "num":  return numToStr(node.value);
-      case "str":  return '"' + String(node.value).replace(/"/g, '""') + '"';
-      case "bool": return node.value ? "TRUE" : "FALSE";
-      case "err":  return node.value.type;
-      case "ref":  return node.bad ? "#REF!" : refStr(node);
-      case "range": return (node.a.bad ? "#REF!" : refStr(node.a)) + ":" + (node.b.bad ? "#REF!" : refStr(node.b));
-      case "unary":   return node.op + serialize(node.arg, 6, false);
-      case "postfix": return serialize(node.arg, 6, false) + "%";
-      case "call":    return node.name + "(" + node.args.map((a) => serialize(a, 0, false)).join(",") + ")";
-      case "binary": {
-        const p = SER_PREC[node.op];
-        const s = serialize(node.left, p, false) + node.op + serialize(node.right, p, true);
-        const wrap = p < parentPrec || (p === parentPrec && isRight);
-        return wrap ? "(" + s + ")" : s;
-      }
-    }
-    return "";
-  }
-  function numToStr(n) { return Number(n.toPrecision(15)).toString(); }
-
-  function shiftRefNode(n, dr, dc) {
-    const nr = n.absR ? n.r : n.r + dr;
-    const nc = n.absC ? n.c : n.c + dc;
-    const bad = !inBounds(nr, nc);
-    return { r: nr, c: nc, absR: n.absR, absC: n.absC, bad };
-  }
-  function shiftAst(node, dr, dc) {
-    switch (node.type) {
-      case "ref":   return Object.assign({ type: "ref" }, shiftRefNode(node, dr, dc));
-      case "range": return { type: "range", a: shiftRefNode(node.a, dr, dc), b: shiftRefNode(node.b, dr, dc) };
-      case "unary":   return { type: "unary", op: node.op, arg: shiftAst(node.arg, dr, dc) };
-      case "postfix": return { type: "postfix", op: node.op, arg: shiftAst(node.arg, dr, dc) };
-      case "binary":  return { type: "binary", op: node.op, left: shiftAst(node.left, dr, dc), right: shiftAst(node.right, dr, dc) };
-      case "call":    return { type: "call", name: node.name, args: node.args.map((a) => shiftAst(a, dr, dc)) };
-      default:        return node;
-    }
-  }
-
-  /* =====================================================================
-     NUMBER FORMATTING / DISPLAY
-     ===================================================================== */
-  function fmtGeneral(n) {
-    if (typeof n !== "number") return String(n);
-    if (!isFinite(n)) return n > 0 ? "∞" : "-∞";
-    if (n === 0) return "0";
-    // kill floating-point noise (0.1+0.2) by rounding to 12 significant digits
-    const cleaned = Number(n.toPrecision(12));
-    const a = Math.abs(cleaned);
-    if (a !== 0 && (a >= 1e12 || a < 1e-9)) return cleaned.toExponential(6).replace(/\.?0+e/, "e");
-    return cleaned.toString();
-  }
-  function formatValue(cell) {
-    const v = cell.value;
-    if (v == null || v === "") return { text: "", cls: "t-text" };
-    if (isErr(v)) return { text: v.type, cls: "t-err", err: v };
-    if (typeof v === "boolean") return { text: v ? "TRUE" : "FALSE", cls: "t-bool" };
-    if (typeof v === "string") return { text: v, cls: "t-text" };
-    // number
-    const fmt = cell.format || "general";
-    const d = cell.decimals;
-    let text;
-    try {
-      if (fmt === "percent") text = (v * 100).toLocaleString("en-US", { minimumFractionDigits: d ?? 1, maximumFractionDigits: d ?? 1 }) + "%";
-      else if (fmt === "currency") text = v.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 });
-      else if (fmt === "number") text = v.toLocaleString("en-US", { minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 });
-      else text = fmtGeneral(v);    // general
-    } catch (e) { text = fmtGeneral(v); }
-    return { text, cls: "t-num" };
-  }
-  const FORMAT_LABEL = { general: "General", number: "Number", percent: "Percent", currency: "Currency", text: "General" };
-
-  /* =====================================================================
-     RENDER — build the grid once, then patch cells/selection on change
-     ===================================================================== */
-  const sheetEl = document.getElementById("sheet");
-  const frame = document.getElementById("grid-frame");
-  const selRect = document.getElementById("sel-rect");
-  const activeRect = document.getElementById("active-rect");
-  const fillHandle = document.getElementById("fill-handle");
-  const cellInput = document.getElementById("cell-input");
-  const finput = document.getElementById("finput");
-  const namebox = document.getElementById("namebox");
-  const tooltip = document.getElementById("tooltip");
-  const ariaLive = document.getElementById("aria-live");
-  const emptyState = document.getElementById("empty-state");
-  const saveStatusEl = document.getElementById("save-status");
-  const saveTextEl = document.getElementById("save-text");
-  const samplePill = document.getElementById("sample-pill");
-  const statusSel = document.getElementById("status-sel");
-  const statusStats = document.getElementById("status-stats");
-  const statusMeta = document.getElementById("status-meta");
-
-  const cellEls = [];     // cellEls[r][c]
-  const chEls = [];       // column headers
-  const rhEls = [];       // row headers
-
-  function buildGrid() {
-    sheetEl.style.gridTemplateColumns = `var(--rowhead-w) repeat(${NCOLS}, var(--col-w))`;
-    const frag = document.createDocumentFragment();
-
-    // header row
-    const corner = document.createElement("div");
-    corner.className = "corner"; corner.id = "corner"; corner.setAttribute("role", "presentation");
-    corner.title = "Select all";
-    corner.innerHTML = `<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M3 9 9 3M9 3v4M9 3H5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    frag.appendChild(corner);
-
-    for (let c = 0; c < NCOLS; c++) {
-      const ch = document.createElement("div");
-      ch.className = "ch"; ch.textContent = indexToCol(c);
-      ch.setAttribute("role", "columnheader"); ch.dataset.c = c;
-      ch.style.gridColumn = (c + 2); ch.style.gridRow = 1;
-      chEls.push(ch); frag.appendChild(ch);
-    }
-
-    for (let r = 0; r < NROWS; r++) {
-      const rh = document.createElement("div");
-      rh.className = "rh"; rh.textContent = (r + 1);
-      rh.setAttribute("role", "rowheader"); rh.dataset.r = r;
-      rh.style.gridColumn = 1; rh.style.gridRow = (r + 2);
-      rhEls.push(rh); frag.appendChild(rh);
-
-      const row = [];
-      for (let c = 0; c < NCOLS; c++) {
-        const el = document.createElement("div");
-        el.className = "cell t-text";
-        el.setAttribute("role", "gridcell");
-        el.tabIndex = -1;
-        el.dataset.r = r; el.dataset.c = c;
-        el.style.gridColumn = (c + 2); el.style.gridRow = (r + 2);
-        el.setAttribute("aria-label", a1(r, c));
-        row.push(el); frag.appendChild(el);
-      }
-      cellEls.push(row);
-    }
-    // overlays must remain last children for stacking; re-append them
-    sheetEl.insertBefore(frag, selRect);
-  }
-
-  function renderCell(r, c) {
-    const el = cellEls[r][c];
-    const cell = getCell(r, c);
-    if (!cell || (cell.raw === "" && cell.value == null)) {
-      el.textContent = "";
-      el.className = "cell t-text" + (isInRange(r, c) ? " in-range" : "");
-      el.removeAttribute("title");
-      return;
-    }
-    const f = formatValue(cell);
-    el.textContent = f.text;
-    let cls = "cell " + f.cls;
-    if (isInRange(r, c)) cls += " in-range";
-    el.className = cls;
-    if (f.err) {
-      el.title = f.err.type + (f.err.message ? " — " + f.err.message : "");
-    } else el.removeAttribute("title");
-  }
-
-  function renderCells(keys) {
-    keys.forEach((k) => { const r = Math.floor(k / NCOLS), c = k % NCOLS; if (cellEls[r]) renderCell(r, c); });
-  }
-  function renderAll() {
-    for (let r = 0; r < NROWS; r++) for (let c = 0; c < NCOLS; c++) renderCell(r, c);
-  }
-
-  /* =====================================================================
-     SELECTION
-     ===================================================================== */
-  const sel = { ar: 0, ac: 0, fr: 0, fc: 0 };   // anchor + focus
-  let editing = null;                            // { r, c, from:'cell'|'bar' } | null
-
-  const selBox = () => ({ r1: Math.min(sel.ar, sel.fr), r2: Math.max(sel.ar, sel.fr),
-                          c1: Math.min(sel.ac, sel.fc), c2: Math.max(sel.ac, sel.fc) });
-  function isInRange(r, c) { const b = selBox(); return r >= b.r1 && r <= b.r2 && c >= b.c1 && c <= b.c2; }
-
-  let prevRangeKeys = new Set();
-  function paintSelection() {
-    // range wash: clear previous, set new
-    const b = selBox();
-    const newKeys = new Set();
-    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) newKeys.add(cellKey(r, c));
-    prevRangeKeys.forEach((k) => { if (!newKeys.has(k)) { const r = Math.floor(k / NCOLS), c = k % NCOLS; cellEls[r][c].classList.remove("in-range"); } });
-    newKeys.forEach((k) => { const r = Math.floor(k / NCOLS), c = k % NCOLS; cellEls[r][c].classList.add("in-range"); });
-    prevRangeKeys = newKeys;
-
-    // headers
-    chEls.forEach((el, c) => { el.classList.toggle("hl", c >= b.c1 && c <= b.c2); el.classList.toggle("active", c === sel.fc); });
-    rhEls.forEach((el, r) => { el.classList.toggle("hl", r >= b.r1 && r <= b.r2); el.classList.toggle("active", r === sel.fr); });
-
-    // overlays
-    const af = cellEls[sel.fr][sel.fc];
-    activeRect.classList.remove("hidden");
-    activeRect.style.transform = `translate(${af.offsetLeft}px, ${af.offsetTop}px)`;
-    activeRect.style.width = af.offsetWidth + "px";
-    activeRect.style.height = af.offsetHeight + "px";
-
-    const tl = cellEls[b.r1][b.c1], br = cellEls[b.r2][b.c2];
-    const single = (b.r1 === b.r2 && b.c1 === b.c2);
-    selRect.classList.toggle("hidden", single);
-    if (!single) {
-      selRect.style.transform = `translate(${tl.offsetLeft}px, ${tl.offsetTop}px)`;
-      selRect.style.width = (br.offsetLeft + br.offsetWidth - tl.offsetLeft) + "px";
-      selRect.style.height = (br.offsetTop + br.offsetHeight - tl.offsetTop) + "px";
-    }
-    // fill handle at bottom-right of the selection
-    if (!editing) {
-      fillHandle.classList.remove("hidden");
-      fillHandle.style.transform = `translate(${br.offsetLeft + br.offsetWidth - 5}px, ${br.offsetTop + br.offsetHeight - 5}px)`;
-    } else fillHandle.classList.add("hidden");
-
-    // roving tabindex
-    if (lastFocusCell && lastFocusCell !== af) lastFocusCell.tabIndex = -1;
-    af.tabIndex = 0;
-    lastFocusCell = af;
-
-    // gridcell aria-selected
-    updateAriaSelected(newKeys);
-
-    syncFormulaBar();
-    updateStatus();
-    refreshToolbarState();   // keep format buttons in sync with the active cell
-  }
-  let lastFocusCell = null;
-  let prevSelectedAria = new Set();
-  function updateAriaSelected(newKeys) {
-    prevSelectedAria.forEach((k) => { if (!newKeys.has(k)) { const r = Math.floor(k / NCOLS), c = k % NCOLS; cellEls[r][c].removeAttribute("aria-selected"); } });
-    newKeys.forEach((k) => { const r = Math.floor(k / NCOLS), c = k % NCOLS; cellEls[r][c].setAttribute("aria-selected", "true"); });
-    prevSelectedAria = newKeys;
-  }
-
-  function setSelection(ar, ac, fr, fc, opts) {
-    opts = opts || {};
-    sel.ar = clamp(ar, 0, NROWS - 1); sel.ac = clamp(ac, 0, NCOLS - 1);
-    sel.fr = clamp(fr === undefined ? ar : fr, 0, NROWS - 1);
-    sel.fc = clamp(fc === undefined ? ac : fc, 0, NCOLS - 1);
-    paintSelection();
-    if (opts.focus !== false) { try { cellEls[sel.fr][sel.fc].focus({ preventScroll: true }); } catch (e) {} }
-    ensureVisible(sel.fr, sel.fc);
-    announceSelection();
-  }
-  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-
-  function ensureVisible(r, c) {
-    const el = cellEls[r][c];
-    const headW = rhEls[0] ? rhEls[0].offsetWidth : 50;
-    const headH = chEls[0] ? chEls[0].offsetHeight : 30;
-    const left = el.offsetLeft, top = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
-    if (left - headW < frame.scrollLeft) frame.scrollLeft = left - headW;
-    else if (left + w > frame.scrollLeft + frame.clientWidth) frame.scrollLeft = left + w - frame.clientWidth;
-    if (top - headH < frame.scrollTop) frame.scrollTop = top - headH;
-    else if (top + h > frame.scrollTop + frame.clientHeight) frame.scrollTop = top + h - frame.clientHeight;
-  }
-
-  /* =====================================================================
-     FORMULA BAR + STATUS
-     ===================================================================== */
-  function activeRaw() { const cell = getCell(sel.fr, sel.fc); return cell ? cell.raw : ""; }
-  function syncFormulaBar() {
-    namebox.textContent = a1(sel.fr, sel.fc);
-    if (!editing || editing.from === "cell") finput.value = activeRaw();
-  }
-  function announceSelection() {
-    const cell = getCell(sel.fr, sel.fc);
-    let val = "";
-    if (cell && cell.value != null && cell.value !== "") {
-      val = isErr(cell.value) ? cell.value.type : formatValue(cell).text;
-    }
-    const raw = cell && cell.isFormula ? (", formula " + cell.raw) : "";
-    ariaLive.textContent = a1(sel.fr, sel.fc) + (val ? ", " + val : ", empty") + raw;
-  }
-
-  function updateStatus() {
-    const b = selBox();
-    const count = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);
-    if (count === 1) {
-      const cell = getCell(sel.fr, sel.fc);
-      statusSel.textContent = a1(sel.fr, sel.fc);
-      const typeLabel = cell && cell.isFormula ? "Formula" : (cell && typeof cell.value === "number" ? FORMAT_LABEL[cell.format] || "Number" : (cell && typeof cell.value === "string" && cell.value !== "" ? "Text" : (cell && typeof cell.value === "boolean" ? "Boolean" : "Empty")));
-      statusStats.innerHTML = "";
-      addStat("Type", typeLabel);
-    } else {
-      statusSel.textContent = a1(b.r1, b.c1) + ":" + a1(b.r2, b.c2) + "  ·  " + count + " cells";
-      // aggregate numeric values in the selection
-      const nums = [];
-      for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
-        const cl = getCell(r, c);
-        if (cl && typeof cl.value === "number") nums.push(cl.value);
-      }
-      statusStats.innerHTML = "";
-      if (nums.length) {
-        const sum = nums.reduce((s, x) => s + x, 0);
-        addStat("Sum", fmtGeneral(sum));
-        addStat("Avg", fmtGeneral(sum / nums.length));
-        addStat("Min", fmtGeneral(Math.min(...nums)));
-        addStat("Max", fmtGeneral(Math.max(...nums)));
-      }
-      addStat("Count", String(nums.length));
-    }
-    statusMeta.textContent = "evals " + state.evalCount.toLocaleString("en-US");
-  }
-  function addStat(k, v) {
-    const s = document.createElement("span"); s.className = "stat";
-    s.innerHTML = `<span class="k">${k}</span><span class="v">${escapeHtml(v)}</span>`;
-    statusStats.appendChild(s);
-  }
-  function escapeHtml(s) { return String(s).replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m])); }
-
-  /* =====================================================================
-     EDITING
-     ===================================================================== */
-  function beginEdit(mode, initialChar) {
-    const r = sel.fr, c = sel.fc;
-    editing = { r, c, from: "cell" };
-    const el = cellEls[r][c];
-    cellInput.classList.remove("hidden");
-    cellInput.style.transform = `translate(${el.offsetLeft}px, ${el.offsetTop}px)`;
-    cellInput.style.height = el.offsetHeight + "px";
-    cellInput.style.minWidth = el.offsetWidth + "px";
-    fillHandle.classList.add("hidden");
-    let val;
-    if (mode === "replace") val = (initialChar !== undefined ? initialChar : "");
-    else val = activeRaw();
-    cellInput.value = val;
-    finput.value = val;
-    cellInput.focus();
-    if (mode === "replace") cellInput.setSelectionRange(val.length, val.length);
-    else { const L = val.length; cellInput.setSelectionRange(L, L); }
-    highlightRefs(val);
-  }
-  function syncEditors(srcVal, from) {
-    if (from === "cell") finput.value = srcVal; else cellInput.value = srcVal;
-    if (editing) editing.from = from;
-    highlightRefs(srcVal);
-  }
-  function commitEdit(moveDir) {
-    if (!editing) return;
-    const { r, c } = editing;
-    const raw = (editing.from === "bar" ? finput.value : cellInput.value);
-    clearRefHighlights();
-    cellInput.classList.add("hidden");
-    editing = null;
-    applyEdits([{ r, c, raw }]);          // records undo + recomputes
-    // move
-    if (moveDir === "down") setSelection(r + 1, c);
-    else if (moveDir === "up") setSelection(r - 1, c);
-    else if (moveDir === "right") setSelection(r, c + 1);
-    else if (moveDir === "left") setSelection(r, c - 1);
-    else setSelection(r, c);
-    frame.focus({ preventScroll: true });
-    if (sel.fr === r && sel.fc === c) cellEls[r][c].focus({ preventScroll: true });
-  }
-  function cancelEdit() {
-    if (!editing) return;
-    clearRefHighlights();
-    cellInput.classList.add("hidden");
-    const { r, c } = editing; editing = null;
-    syncFormulaBar();
-    paintSelection();
-    cellEls[r][c].focus({ preventScroll: true });
-  }
-
-  /* ---- reference highlighting while editing a formula ---- */
-  let refHlEls = [];
-  function clearRefHighlights() { refHlEls.forEach((el) => { el.classList.remove("ref-hl"); el.style.removeProperty("--ref-c"); }); refHlEls = []; }
-  const REF_COLORS = ["var(--ref-1)", "var(--ref-2)", "var(--ref-3)", "var(--ref-4)", "var(--ref-5)", "var(--ref-6)"];
-  function highlightRefs(buffer) {
-    clearRefHighlights();
-    if (!buffer || buffer[0] !== "=") return;
-    let toks;
-    try { toks = tokenize(buffer.slice(1)); } catch (e) { return; }   // tolerant: partial formulas still highlight
-    const seen = new Map(); let colorIdx = 0;
-    const mark = (r1, c1, r2, c2) => {
-      const id = r1 + "," + c1 + "," + r2 + "," + c2;
-      let color = seen.get(id);
-      if (color === undefined) { color = REF_COLORS[colorIdx % REF_COLORS.length]; colorIdx++; seen.set(id, color); }
-      for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++)
-        for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++)
-          if (inBounds(r, c)) { const el = cellEls[r][c]; el.classList.add("ref-hl"); el.style.setProperty("--ref-c", color); refHlEls.push(el); }
-    };
-    for (let i = 0; i < toks.length; i++) {
-      const tk = toks[i];
-      if (tk.t === T.REF) {
-        const p = parseA1(tk.v); if (!p) continue;
-        if (toks[i + 1] && toks[i + 1].t === T.COLON && toks[i + 2] && toks[i + 2].t === T.REF) {
-          const q = parseA1(toks[i + 2].v); if (q) { mark(p.r, p.c, q.r, q.c); i += 2; continue; }
-        }
-        mark(p.r, p.c, p.r, p.c);
-      }
-    }
-  }
-
-  /* =====================================================================
-     MUTATIONS + UNDO/REDO
-     ===================================================================== */
-  const undoStack = [], redoStack = [];
-  const MAX_UNDO = 200;
-
-  function snapshotCell(r, c) {
-    const cell = getCell(r, c);
-    return { r, c, raw: cell ? cell.raw : "", format: cell ? cell.format : "general", decimals: cell ? cell.decimals : null };
-  }
-  // edits: [{r,c,raw,(format),(decimals)}]
-  function applyEdits(edits, opts) {
-    opts = opts || {};
-    const before = edits.map((e) => snapshotCell(e.r, e.c));
-    const changedRoots = [];
-    edits.forEach((e) => {
-      if (e.raw !== undefined) { setCellRaw(e.r, e.c, e.raw, { silent: true }); }
-      if (e.format !== undefined) { const cell = ensureCell(e.r, e.c); cell.format = e.format; if (e.decimals !== undefined) cell.decimals = e.decimals; }
-      changedRoots.push(cellKey(e.r, e.c));
-    });
-    // recompute union subtree of all roots (covers multi-cell edits like fill/clear)
-    recompute(closure(changedRoots));
-    if (!opts.noUndo) {
-      undoStack.push({ before, after: edits.map((e) => snapshotCell(e.r, e.c)) });
-      if (undoStack.length > MAX_UNDO) undoStack.shift();
-      redoStack.length = 0;
-    }
-    renderAll();
-    paintSelection();
-    afterMutation();
-    refreshToolbarState();
-  }
-  function restoreSnapshots(list) {
-    const roots = [];
-    list.forEach((s) => {
-      const cell = ensureCell(s.r, s.c);
-      setCellRaw(s.r, s.c, s.raw, { silent: true });
-      cell.format = s.format; cell.decimals = s.decimals;
-      roots.push(cellKey(s.r, s.c));
-    });
-    recompute(closure(roots));
-    renderAll();
-  }
-  function undo() {
-    const op = undoStack.pop(); if (!op) return;
-    restoreSnapshots(op.before);
-    redoStack.push(op);
-    paintSelection(); afterMutation(); refreshToolbarState();
-    flashAria("Undo");
-  }
-  function redo() {
-    const op = redoStack.pop(); if (!op) return;
-    restoreSnapshots(op.after);
-    undoStack.push(op);
-    paintSelection(); afterMutation(); refreshToolbarState();
-    flashAria("Redo");
-  }
-  function flashAria(msg) { ariaLive.textContent = msg; }
-
-  /* =====================================================================
-     PERSISTENCE
-     ===================================================================== */
-  let saveTimer = null, isSampleLoaded = false;
-  function afterMutation() {
-    updateEmptyState();
-    scheduleSave();
-  }
-  function scheduleSave() {
-    saveStatusEl.classList.add("saving"); saveTextEl.textContent = "Saving…";
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveNow, 350);
-  }
-  function saveNow() {
-    try {
-      const data = { v: 1, sample: isSampleLoaded, cells: {} };
-      cells.forEach((cell, k) => {
-        if (cell.raw !== "" || cell.format !== "general" || cell.decimals != null) {
-          data.cells[k] = { raw: cell.raw, format: cell.format, decimals: cell.decimals };
-        }
-      });
-      data.sel = { ar: sel.ar, ac: sel.ac, fr: sel.fr, fc: sel.fc };
-      localStorage.setItem(LS_KEY, JSON.stringify(data));
-    } catch (e) { /* storage may be unavailable; degrade silently */ }
-    saveStatusEl.classList.remove("saving"); saveStatusEl.classList.add("flash");
-    saveTextEl.textContent = "Saved";
-    setTimeout(() => saveStatusEl.classList.remove("flash"), 280);
-  }
-  function loadFromStorage() {
-    let data;
-    try { data = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { data = null; }
-    if (!data || !data.cells) return false;
-    isSampleLoaded = !!data.sample;
-    // set literals first, then formulas, so refs resolve; but recompute handles order anyway
-    const keys = Object.keys(data.cells);
-    keys.forEach((k) => {
-      const r = Math.floor(k / NCOLS), c = k % NCOLS;
-      if (!inBounds(r, c)) return;
-      const d = data.cells[k];
-      const cell = ensureCell(r, c);
-      setCellRaw(r, c, d.raw || "", { silent: true });
-      if (d.format) cell.format = d.format;
-      if (d.decimals !== undefined) cell.decimals = d.decimals;
-    });
-    recompute(closure([...cells.keys()]));
-    if (data.sel) { sel.ar = data.sel.ar; sel.ac = data.sel.ac; sel.fr = data.sel.fr; sel.fc = data.sel.fc; }
-    return true;
-  }
-
-  /* =====================================================================
-     SAMPLE SHEET  (clearly labeled demo content — not real data)
-     ===================================================================== */
-  function loadSample(opts) {
-    cells.clear(); state.evalCount = 0;
-    const S = [
-      // header row
-      ["A1", "Item (sample)"], ["B1", "Qty"], ["C1", "Unit price"], ["D1", "Line total"], ["E1", "Share"],
-      ["A2", "Notebook"],  ["B2", "3"],  ["C2", "$4.50"],  ["D2", "=B2*C2"], ["E2", "=D2/$D$7"],
-      ["A3", "Pen pack"],  ["B3", "5"],  ["C3", "$2.20"],  ["D3", "=B3*C3"], ["E3", "=D3/$D$7"],
-      ["A4", "Folder"],    ["B4", "8"],  ["C4", "$1.10"],  ["D4", "=B4*C4"], ["E4", "=D4/$D$7"],
-      ["A5", "Marker set"],["B5", "2"],  ["C5", "$6.75"],  ["D5", "=B5*C5"], ["E5", "=D5/$D$7"],
-      ["A6", "Tape"],      ["B6", "4"],  ["C6", "$3.00"],  ["D6", "=B6*C6"], ["E6", "=D6/$D$7"],
-      // totals
-      ["A7", "Total"], ["B7", "=SUM(B2:B6)"], ["C7", "=AVERAGE(C2:C6)"], ["D7", "=SUM(D2:D6)"], ["E7", "=SUM(E2:E6)"],
-      // a couple of demonstrative formulas
-      ["A9", "Avg line total"], ["D9", "=ROUND(AVERAGE(D2:D6),2)"],
-      ["A10", "Over $15?"],     ["D10", "=IF(D7>15,\"Yes\",\"No\")"],
-      ["A11", "Items counted"], ["D11", "=COUNT(D2:D6)"]
-    ];
-    // set formats for currency/percent display
-    S.forEach(([ref, raw]) => { const p = parseA1(ref); setCellRaw(p.r, p.c, raw, { silent: true }); });
-    // apply percent format to the Share column + currency where natural
-    for (let r = 1; r <= 5; r++) { const cell = ensureCell(r, 4); cell.format = "percent"; cell.decimals = 1; }
-    { const e7 = ensureCell(6, 4); e7.format = "percent"; e7.decimals = 1; }
-    for (let r = 1; r <= 6; r++) { const d = ensureCell(r, 3); d.format = "currency"; d.decimals = 2; }
-    { const d7 = ensureCell(6, 3); d7.format = "currency"; d7.decimals = 2; }
-    { const c7 = ensureCell(6, 2); c7.format = "currency"; c7.decimals = 2; }
-    { const d9 = ensureCell(8, 3); d9.format = "currency"; d9.decimals = 2; }
-    recompute(closure([...cells.keys()]));
-    isSampleLoaded = true;
-    undoStack.length = 0; redoStack.length = 0;
-    renderAll();
-    setSelection(0, 0);
-    if (!(opts && opts.silent)) { saveNow(); }
-    updateEmptyState(); refreshToolbarState();
-  }
-
-  function clearSheet(record) {
-    const before = [];
-    cells.forEach((cell, k) => { if (cell.raw !== "" || cell.format !== "general" || cell.decimals != null) before.push(snapshotCell(cell.r, cell.c)); });
-    cells.clear(); state.evalCount = 0;
-    isSampleLoaded = false;
-    if (record !== false && before.length) {
-      undoStack.push({ before, after: before.map((s) => ({ r: s.r, c: s.c, raw: "", format: "general", decimals: null })) });
-      redoStack.length = 0;
-    }
-    renderAll();
-    setSelection(0, 0);
-    afterMutation(); refreshToolbarState();
-  }
-
-  function updateEmptyState() {
-    let any = false;
-    cells.forEach((cell) => { if (cell.raw !== "") any = true; });
-    emptyState.classList.toggle("show", !any);
-    samplePill.style.display = isSampleLoaded ? "" : "none";
-  }
-
-  /* =====================================================================
-     TOOLBAR ACTIONS
-     ===================================================================== */
-  const fmtButtons = {
-    general: document.getElementById("fmt-general"),
-    number: document.getElementById("fmt-number"),
-    percent: document.getElementById("fmt-percent"),
-    currency: document.getElementById("fmt-currency")
-  };
-  function applyFormatToSelection(fmt) {
-    const b = selBox(); const edits = [];
-    const defDec = fmt === "percent" ? 1 : (fmt === "currency" || fmt === "number") ? 2 : null;
-    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
-      const cur = getCell(r, c);
-      const dec = (cur && cur.decimals != null && fmt !== "general") ? cur.decimals : defDec;
-      edits.push({ r, c, raw: cur ? cur.raw : "", format: fmt, decimals: dec });
-    }
-    applyEdits(edits);
-  }
-  function changeDecimals(delta) {
-    const b = selBox(); const edits = [];
-    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
-      const cur = ensureCell(r, c);
-      let fmt = cur.format;
-      if (fmt === "general" || fmt === "text") fmt = "number";   // adding decimals implies a numeric format
-      let dec = cur.decimals; if (dec == null) dec = (fmt === "percent" ? 1 : 2);
-      dec = clamp(dec + delta, 0, 10);
-      edits.push({ r, c, raw: cur.raw, format: fmt, decimals: dec });
-    }
-    applyEdits(edits);
-  }
-  function refreshToolbarState() {
-    const cell = getCell(sel.fr, sel.fc);
-    const fmt = cell ? (cell.format === "text" ? "general" : cell.format) : "general";
-    Object.keys(fmtButtons).forEach((k) => fmtButtons[k].setAttribute("aria-pressed", String(k === fmt)));
-    document.getElementById("btn-undo").disabled = undoStack.length === 0;
-    document.getElementById("btn-redo").disabled = redoStack.length === 0;
-  }
-  function fillDown() {
-    const b = selBox();
-    if (b.r1 === b.r2) return;                  // need >1 row
-    const edits = [];
-    for (let c = b.c1; c <= b.c2; c++) {
-      const src = getCell(b.r1, c);
-      const srcRaw = src ? src.raw : "";
-      const srcFmt = src ? src.format : "general";
-      const srcDec = src ? src.decimals : null;
-      for (let r = b.r1 + 1; r <= b.r2; r++) {
-        let raw = srcRaw;
-        if (srcRaw && srcRaw[0] === "=" && src.ast) {
-          try { raw = "=" + serialize(shiftAst(src.ast, r - b.r1, 0)); } catch (e) { raw = srcRaw; }
-        }
-        edits.push({ r, c, raw, format: srcFmt, decimals: srcDec });
-      }
-    }
-    applyEdits(edits);
-  }
-  function clearSelectionContents() {
-    const b = selBox(); const edits = [];
-    for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) {
-      const cur = getCell(r, c);
-      if (cur && cur.raw !== "") edits.push({ r, c, raw: "", format: cur.format, decimals: cur.decimals });
-    }
-    if (edits.length) applyEdits(edits);
-  }
-
-  /* =====================================================================
-     EVENTS
-     ===================================================================== */
-  // --- mouse: select / drag-select / edit ---
-  let dragging = false, fillDrag = null;
-  sheetEl.addEventListener("pointerdown", (e) => {
-    const cellEl = e.target.closest(".cell");
-    const chEl = e.target.closest(".ch");
-    const rhEl = e.target.closest(".rh");
-    const cornerEl = e.target.closest(".corner");
-    if (e.target === fillHandle) {
-      e.preventDefault();
-      fillDrag = { startBox: selBox() };
-      sheetEl.setPointerCapture(e.pointerId);
-      return;
-    }
-    if (editing) commitEdit(null);
-    if (cornerEl) { setSelection(0, 0, NROWS - 1, NCOLS - 1); return; }
-    if (chEl) { const c = +chEl.dataset.c; setSelection(0, c, NROWS - 1, c); return; }
-    if (rhEl) { const r = +rhEl.dataset.r; setSelection(r, 0, r, NCOLS - 1); return; }
-    if (!cellEl) return;
-    const r = +cellEl.dataset.r, c = +cellEl.dataset.c;
-    if (e.shiftKey) { setSelection(sel.ar, sel.ac, r, c); }
-    else { setSelection(r, c); dragging = true; sheetEl.setPointerCapture(e.pointerId); }
-  });
-  sheetEl.addEventListener("pointermove", (e) => {
-    if (!dragging && !fillDrag) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const cellEl = el && el.closest && el.closest(".cell");
-    if (!cellEl) return;
-    const r = +cellEl.dataset.r, c = +cellEl.dataset.c;
-    if (fillDrag) {
-      // preview the fill target as an extended selection (single column-band downward)
-      const sb = fillDrag.startBox;
-      const rr = Math.max(sb.r2, r);
-      setSelection(sb.r1, sb.c1, rr, sb.c2, { focus: false });
-    } else {
-      setSelection(sel.ar, sel.ac, r, c, { focus: false });
-    }
-  });
-  sheetEl.addEventListener("pointerup", (e) => {
-    if (fillDrag) { fillDown(); fillDrag = null; try { sheetEl.releasePointerCapture(e.pointerId); } catch (x) {} }
-    dragging = false;
-  });
-  sheetEl.addEventListener("dblclick", (e) => {
-    const cellEl = e.target.closest(".cell"); if (!cellEl) return;
-    const r = +cellEl.dataset.r, c = +cellEl.dataset.c;
-    setSelection(r, c); beginEdit("edit");
-  });
-
-  // --- keyboard on the grid ---
-  frame.addEventListener("keydown", (e) => {
-    if (editing) return;            // editor handles its own keys
-    const k = e.key;
-    const ext = e.shiftKey;
-    const stepRow = (dr) => { if (ext) setSelection(sel.ar, sel.ac, sel.fr + dr, sel.fc); else setSelection(sel.fr + dr, sel.fc); };
-    const stepCol = (dc) => { if (ext) setSelection(sel.ar, sel.ac, sel.fr, sel.fc + dc); else setSelection(sel.fr, sel.fc + dc); };
-
-    if (k === "ArrowUp")    { e.preventDefault(); stepRow(-1); return; }
-    if (k === "ArrowDown")  { e.preventDefault(); stepRow(1); return; }
-    if (k === "ArrowLeft")  { e.preventDefault(); stepCol(-1); return; }
-    if (k === "ArrowRight") { e.preventDefault(); stepCol(1); return; }
-    if (k === "Tab")        { e.preventDefault(); setSelection(sel.fr, sel.fc + (ext ? -1 : 1)); return; }
-    if (k === "Enter")      { e.preventDefault(); if (ext) setSelection(sel.fr - 1, sel.fc); else beginEdit("edit"); return; }
-    if (k === "F2")         { e.preventDefault(); beginEdit("edit"); return; }
-    if (k === "Home")       { e.preventDefault(); if (e.ctrlKey || e.metaKey) setSelection(0, 0); else setSelection(sel.fr, 0); return; }
-    if (k === "End")        { e.preventDefault(); if (e.ctrlKey || e.metaKey) setSelection(NROWS - 1, NCOLS - 1); else setSelection(sel.fr, NCOLS - 1); return; }
-    if (k === "PageUp")     { e.preventDefault(); setSelection(sel.fr - 10, sel.fc); return; }
-    if (k === "PageDown")   { e.preventDefault(); setSelection(sel.fr + 10, sel.fc); return; }
-    if (k === "Delete" || k === "Backspace") { e.preventDefault(); clearSelectionContents(); return; }
-
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-      const lk = k.toLowerCase();
-      if (lk === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
-      if (lk === "y") { e.preventDefault(); redo(); return; }
-      if (lk === "d") { e.preventDefault(); fillDown(); return; }
-      if (lk === "a") { e.preventDefault(); setSelection(0, 0, NROWS - 1, NCOLS - 1); return; }
-      return;
-    }
-    // printable char -> start replace-edit
-    if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault(); beginEdit("replace", k);
-    }
-  });
-
-  // --- in-cell editor keys ---
-  // NOTE: stopPropagation is essential — the editor lives inside the grid frame, so a
-  // committing Enter/Tab would otherwise bubble to the grid handler (now editing===null)
-  // and immediately reopen an edit on the cell we just moved to.
-  cellInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commitEdit(e.shiftKey ? "up" : "down"); }
-    else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); commitEdit(e.shiftKey ? "left" : "right"); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelEdit(); }
-  });
-  cellInput.addEventListener("input", () => syncEditors(cellInput.value, "cell"));
-
-  // --- formula bar ---
-  finput.addEventListener("focus", () => { if (!editing) { editing = { r: sel.fr, c: sel.fc, from: "bar" }; highlightRefs(finput.value); } });
-  finput.addEventListener("input", () => { if (editing) syncEditors(finput.value, "bar"); });
-  finput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); commitEdit("down"); }
-    else if (e.key === "Tab") { e.preventDefault(); commitEdit(e.shiftKey ? "left" : "right"); }
-    else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
-  });
-  finput.addEventListener("blur", () => {
-    // commit when focus leaves the bar for something other than the cell editor
-    if (editing && editing.from === "bar") { setTimeout(() => { if (editing && editing.from === "bar" && document.activeElement !== cellInput) commitEdit(null); }, 0); }
-  });
-
-  // --- toolbar wiring ---
-  document.getElementById("btn-undo").addEventListener("click", undo);
-  document.getElementById("btn-redo").addEventListener("click", redo);
-  fmtButtons.general.addEventListener("click", () => applyFormatToSelection("general"));
-  fmtButtons.number.addEventListener("click", () => applyFormatToSelection("number"));
-  fmtButtons.percent.addEventListener("click", () => applyFormatToSelection("percent"));
-  fmtButtons.currency.addEventListener("click", () => applyFormatToSelection("currency"));
-  document.getElementById("dec-less").addEventListener("click", () => changeDecimals(-1));
-  document.getElementById("dec-more").addEventListener("click", () => changeDecimals(1));
-  document.getElementById("btn-fill").addEventListener("click", fillDown);
-  document.getElementById("btn-clear").addEventListener("click", clearSelectionContents);
-  document.getElementById("btn-reset").addEventListener("click", () => clearSheet(true));
-  document.getElementById("btn-sample").addEventListener("click", () => loadSample());
-  document.getElementById("empty-load-sample").addEventListener("click", () => loadSample());
-
-  // --- error tooltip on hover over an error cell ---
-  sheetEl.addEventListener("pointerover", (e) => {
-    const cellEl = e.target.closest(".cell.t-err"); if (!cellEl) return;
-    const r = +cellEl.dataset.r, c = +cellEl.dataset.c; const cell = getCell(r, c);
-    if (!cell || !isErr(cell.value)) return;
-    const msg = cell.value.message || defaultErrMsg(cell.value.type);
-    tooltip.innerHTML = `<strong>${cell.value.type}</strong>${msg ? " — " + escapeHtml(msg) : ""}`;
-    const rect = cellEl.getBoundingClientRect();
-    tooltip.style.left = Math.min(rect.left, window.innerWidth - 270) + "px";
-    tooltip.style.top = (rect.bottom + 6) + "px";
-    tooltip.classList.add("show");
-  });
-  sheetEl.addEventListener("pointerout", (e) => { if (e.target.closest(".cell.t-err")) tooltip.classList.remove("show"); });
-  function defaultErrMsg(type) {
-    return ({
-      "#DIV/0!": "division by zero", "#REF!": "reference is out of range",
-      "#NAME?": "unknown name or function", "#VALUE!": "wrong type of value",
-      "#CIRCULAR": "this formula refers back to itself", "#ERROR!": "the formula could not be parsed"
-    })[type] || "";
-  }
-
-  // --- scroll shadows under sticky headers ---
-  frame.addEventListener("scroll", () => {
-    frame.classList.toggle("scrolled-y", frame.scrollTop > 0);
-    frame.classList.toggle("scrolled-x", frame.scrollLeft > 0);
-  }, { passive: true });
-
-  // keep overlays aligned if the viewport resizes (token col widths change at breakpoints)
-  let resizeRaf = 0;
-  window.addEventListener("resize", () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => paintSelection()); });
-
-  /* =====================================================================
-     TEST API  (drives the headless self-test; never used by the UI)
-     ===================================================================== */
-  window.__lattice = {
-    setRaw(ref, raw) { const p = parseA1(ref); if (!p) throw new Error("bad ref " + ref); applyEdits([{ r: p.r, c: p.c, raw }]); },
-    getRaw(ref) { const p = parseA1(ref); const cell = getCell(p.r, p.c); return cell ? cell.raw : ""; },
-    getDisplay(ref) { const p = parseA1(ref); const cell = getCell(p.r, p.c); if (!cell) return ""; return formatValue(cell).text; },
-    getValue(ref) { const p = parseA1(ref); const cell = getCell(p.r, p.c); if (!cell) return null; return isErr(cell.value) ? cell.value.type : cell.value; },
-    evalCountOf(ref) { const p = parseA1(ref); const cell = getCell(p.r, p.c); return cell ? cell.evals : 0; },
-    totalEvals() { return state.evalCount; },
-    select(ref) { const p = parseA1(ref); setSelection(p.r, p.c); },
-    formulaBarValue() { return finput.value; },
-    nameBoxValue() { return namebox.textContent; },
-    clearAll() { try { localStorage.removeItem(LS_KEY); } catch (e) {} clearSheet(false); },
-    loadSample() { loadSample(); },
-    flush() { clearTimeout(saveTimer); saveNow(); },
-    isSample() { return isSampleLoaded; }
-  };
-
-  /* =====================================================================
-     BOOT
-     ===================================================================== */
-  buildGrid();
-  const restored = loadFromStorage();
-  if (!restored) loadSample({ silent: false });
-  else { renderAll(); setSelection(sel.ar, sel.ac, sel.fr, sel.fc); updateEmptyState(); refreshToolbarState(); }
-  // initial scroll-shadow state
-  frame.classList.toggle("scrolled-y", frame.scrollTop > 0);
-  frame.classList.toggle("scrolled-x", frame.scrollLeft > 0);
-})();
+'use strict';
+const COLS = 26, ROWS = 500, HEAD = 30, ROW = 38, GUTTER = 38, STORE = 'lattice-van-2';
+const $ = q => document.querySelector(q);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const key = (r, c) => r * COLS + c, rowOf = k => Math.floor(k / COLS), colOf = k => k % COLS;
+const letter = c => String.fromCharCode(65 + c), addr = (r, c) => letter(c) + (r + 1);
+const inside = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const phone = matchMedia('(max-width: 760px)');
+
+/* ── formulas: words → tree → number ── */
+class Fail { constructor(code, info = {}) { this.code = code; this.info = info; } }
+const fail = (code, info) => { throw new Fail(code, info); };
+const TOKEN = /\s*(?:(\d+(?:\.\d*)?|\.\d+)|"((?:[^"]|"")*)"|(\$?[A-Z]+\$?\d+)(?![\w(])|([A-Z_][\w.]*)|(#(?:DIV\/0!|REF!|NAME\?|VALUE!|NUM!|CIRCULAR|ERROR!))|(<>|<=|>=|[-+*/^&=<>%(),:]))/iy;
+const PREC = { '=': 1, '<>': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '&': 2, '+': 3, '-': 3, '*': 4, '/': 4, '^': 5 };
+const COMPARE = { '=': (a, b) => a === b, '<>': (a, b) => a !== b, '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b };
+
+function tokenize(src) {
+	const out = []; src = src.replace(/£(?=\s*\d)/g, '').trim();
+	let at = 0;
+	while (at < src.length) {
+		TOKEN.lastIndex = at;
+		const m = TOKEN.exec(src);
+		if (!m) { const ch = src.slice(at).trim()[0]; throw new Error(ch === '"' ? 'a speech mark is missing' : `I don’t understand the “${ch}”`); }
+		at = TOKEN.lastIndex;
+		if (m[1] !== undefined) out.push({ t: 'num', v: +m[1] });
+		else if (m[2] !== undefined) out.push({ t: 'str', v: m[2].replace(/""/g, '"') });
+		else if (m[3]) out.push({ t: 'at', v: m[3].toUpperCase() });
+		else if (m[4]) out.push({ t: 'word', v: m[4].toUpperCase() });
+		else if (m[5]) out.push({ t: 'err', v: m[5].toUpperCase() });
+		else out.push({ t: m[6] });
+	}
+	return out;
+}
+function refNode(word) {
+	const [, ac, col, ar, row] = /^(\$?)([A-Z]+)(\$?)(\d+)$/.exec(word);
+	return { t: 'ref', r: row - 1, c: col.length === 1 ? col.charCodeAt(0) - 65 : COLS, ac: !!ac, ar: !!ar };
+}
+function parse(src) {
+	const tk = tokenize(src); let i = 0;
+	const is = t => tk[i]?.t === t;
+	const need = t => { if (!is(t)) throw new Error('a closing bracket is missing'); i++; };
+	const expr = min => {
+		let a = unary();
+		while (tk[i] && PREC[tk[i].t] >= min) { const o = tk[i++].t; a = { t: 'op', o, a, b: expr(PREC[o] + 1) }; }
+		return a;
+	};
+	const unary = () => {
+		if (is('-') || is('+')) { const o = tk[i++].t, x = unary(); return o === '-' ? { t: 'neg', x } : x; }
+		let a = atom();
+		while (is('%')) { i++; a = { t: 'pct', x: a }; }
+		return a;
+	};
+	const atom = () => {
+		const k = tk[i++];
+		if (!k) throw new Error('something is missing at the end');
+		if (k.t === 'num' || k.t === 'str' || k.t === 'err') return k;
+		if (k.t === '(') { const e = expr(1); need(')'); return e; }
+		if (k.t === 'at') {
+			const a = refNode(k.v);
+			if (!is(':')) return a;
+			i++; if (!is('at')) throw new Error('the range needs a cell after the “:”');
+			return { t: 'range', a, b: refNode(tk[i++].v) };
+		}
+		if (k.t === 'word') {
+			if (k.v === 'TRUE' || k.v === 'FALSE') return { t: 'bool', v: k.v === 'TRUE' };
+			if (!is('(')) return { t: 'name', v: k.v };
+			i++; const args = [];
+			if (!is(')')) do args.push(expr(1)); while (is(',') && ++i);
+			need(')'); return { t: 'fn', n: k.v, args };
+		}
+		throw new Error(`a number or a cell is missing before the “${k.t}”`);
+	};
+	if (!tk.length) throw new Error('there is nothing after the “=”');
+	const tree = expr(1);
+	if (i < tk.length) throw new Error('there is something left over at the end');
+	return tree;
+}
+function print(n, dr = 0, dc = 0, min = 0) {
+	const ref = x => { const r = x.ar ? x.r : x.r + dr, c = x.ac ? x.c : x.c + dc; return inside(r, c) ? (x.ac ? '$' : '') + letter(c) + (x.ar ? '$' : '') + (r + 1) : '#REF!'; };
+	switch (n.t) {
+		case 'num': return String(n.v);
+		case 'str': return `"${n.v.replace(/"/g, '""')}"`;
+		case 'bool': return n.v ? 'TRUE' : 'FALSE';
+		case 'err': case 'name': return n.v;
+		case 'ref': return ref(n);
+		case 'range': return ref(n.a) + ':' + ref(n.b);
+		case 'neg': return '-' + print(n.x, dr, dc, 6);
+		case 'pct': return print(n.x, dr, dc, 6) + '%';
+		case 'fn': return `${n.n}(${n.args.map(a => print(a, dr, dc)).join(',')})`;
+		default: { const p = PREC[n.o], s = print(n.a, dr, dc, p) + n.o + print(n.b, dr, dc, p + 1); return p < min ? `(${s})` : s; }
+	}
+}
+function span(n) {
+	const out = [];
+	for (let r = Math.min(n.a.r, n.b.r); r <= Math.max(n.a.r, n.b.r) && r < ROWS; r++)
+		for (let c = Math.min(n.a.c, n.b.c); c <= Math.max(n.a.c, n.b.c) && c < COLS; c++) out.push(key(r, c));
+	return out;
+}
+function eachRef(n, visit) {
+	if (n.t === 'ref') visit(n, n);
+	else if (n.t === 'range') visit(n.a, n.b);
+	else for (const x of [n.x, n.a, n.b, ...(n.args || [])]) if (x) eachRef(x, visit);
+}
+function refsOf(tree) {
+	const out = [];
+	eachRef(tree, (a, b) => { if (inside(a.r, a.c) && inside(b.r, b.c)) out.push(...span({ a, b })); });
+	return out;
+}
+
+const num = v => {
+	if (typeof v === 'number') return v;
+	if (v == null || v === '') return 0;
+	if (typeof v === 'boolean') return +v;
+	if (Array.isArray(v)) fail('#VALUE!');
+	return isNaN(Number(v)) ? fail('#VALUE!', { text: v }) : Number(v);
+};
+const numbers = args => args.flatMap(a => Array.isArray(a) ? a.filter(v => typeof v === 'number') : [num(a)]);
+const sum = list => list.reduce((t, v) => t + v, 0);
+const mean = list => list.length ? sum(list) / list.length : fail('#DIV/0!');
+function matching(range, crit, values = range) {
+	if (!Array.isArray(range)) fail('#VALUE!');
+	const [, op = '=', want] = /^(<=|>=|<>|<|>|=)?(.*)$/.exec(String(crit ?? ''));
+	return values.filter((v, i) => {
+		const asNum = want !== '' && !isNaN(want) && typeof range[i] === 'number';
+		return COMPARE[op](asNum ? range[i] : String(range[i] ?? '').toLowerCase(), asNum ? +want : want.toLowerCase());
+	}).filter(v => values === range || typeof v === 'number');
+}
+const rounder = how => (x, d) => { const f = 10 ** Math.trunc(num(d)), y = +(num(x) * f).toPrecision(14); return how(Math.abs(y)) * Math.sign(y) / f; };
+const FN = {
+	SUM: (...a) => sum(numbers(a)),
+	AVERAGE: (...a) => mean(numbers(a)),
+	MIN: (...a) => { const l = numbers(a); return l.length ? Math.min(...l) : 0; },
+	MAX: (...a) => { const l = numbers(a); return l.length ? Math.max(...l) : 0; },
+	COUNT: (...a) => a.flat().filter(v => typeof v === 'number').length,
+	COUNTA: (...a) => a.flat().filter(v => v != null && v !== '').length,
+	COUNTIF: (range, crit) => matching(range, crit).length,
+	SUMIF: (range, crit, values) => sum(matching(range, crit, values)),
+	AVERAGEIF: (range, crit, values) => mean(matching(range, crit, values)),
+	ROUND: rounder(Math.round), ROUNDUP: rounder(Math.ceil), ROUNDDOWN: rounder(Math.floor),
+	INT: x => Math.floor(num(x)), ABS: x => Math.abs(num(x)),
+	SQRT: x => num(x) < 0 ? fail('#NUM!') : Math.sqrt(num(x)),
+	MOD: (x, y) => num(y) === 0 ? fail('#DIV/0!') : num(x) - Math.floor(num(x) / num(y)) * num(y),
+	CONCAT: (...a) => a.flat().join('')
+};
+const LAZY = {
+	IF: (go, [c, a, b]) => num(go(c)) ? (a ? go(a) : true) : (b ? go(b) : false),
+	IFERROR: (go, [a, b]) => { try { return go(a); } catch (e) { return b ? go(b) : ''; } },
+	AND: (go, list) => list.every(x => num(go(x))),
+	OR: (go, list) => list.some(x => num(go(x))),
+	NOT: (go, [x]) => !num(go(x))
+};
+function run(n, get) {
+	const go = x => run(x, get);
+	const read = k => { const v = get(k); if (v instanceof Fail) throw v; return v; };
+	switch (n.t) {
+		case 'num': case 'str': case 'bool': return n.v;
+		case 'err': return fail(n.v);
+		case 'name': return fail('#NAME?', { name: n.v });
+		case 'ref': return inside(n.r, n.c) ? read(key(n.r, n.c)) : fail('#REF!');
+		case 'range': return inside(n.a.r, n.a.c) && inside(n.b.r, n.b.c) ? span(n).map(read) : fail('#REF!');
+		case 'neg': return -num(go(n.x));
+		case 'pct': return num(go(n.x)) / 100;
+		case 'fn': return LAZY[n.n] ? LAZY[n.n](go, n.args) : (FN[n.n] || fail('#NAME?', { name: n.n }))(...n.args.map(go));
+		default: {
+			const a = go(n.a), b = go(n.b);
+			if (n.o === '&') return String(a ?? '') + String(b ?? '');
+			if (COMPARE[n.o]) { const low = v => typeof v === 'string' ? v.toLowerCase() : v ?? 0; return COMPARE[n.o](low(a), low(b)); }
+			const x = num(a), y = num(b);
+			if (n.o === '/') return y ? x / y : fail('#DIV/0!', { by: n.b });
+			return n.o === '+' ? x + y : n.o === '-' ? x - y : n.o === '*' ? x * y : x ** y;
+		}
+	}
+}
+/* work out every cell; a circular sum keeps the whole circle, to explain it */
+function work(s) {
+	const val = new Map(), busy = [], looped = new Map();
+	const get = k => {
+		if (val.has(k)) return val.get(k);
+		const cell = s.cells.get(k);
+		if (!cell) return null;
+		if (!cell.ast) return cell.bad ? new Fail('#ERROR!', { why: cell.bad }) : cell.v;
+		const at = busy.indexOf(k);
+		if (at >= 0) { const loop = busy.slice(at), f = new Fail('#CIRCULAR', { loop }); loop.forEach(x => looped.set(x, f)); return f; }
+		busy.push(k);
+		let v;
+		try {
+			v = run(cell.ast, get) ?? 0;
+			if (Array.isArray(v)) fail('#VALUE!');
+			if (typeof v === 'number' && !isFinite(v)) fail('#NUM!');
+		} catch (e) { v = e instanceof Fail ? e : new Fail('#ERROR!', { why: 'it is too tangled to work out' }); }
+		busy.pop();
+		if (looped.has(k)) v = looped.get(k);
+		val.set(k, v);
+		return v;
+	};
+	for (const k of s.cells.keys()) val.set(k, get(k));
+	s.val = val;
+}
+
+/* ── cells ── */
+function literal(raw) {
+	const t = raw.trim();
+	if (!t) return { v: null };
+	const m = /^([-−])?\s*(£)?\s*(\d{1,3}(?:,\d{3})+|\d*)(\.\d+)?\s*(%)?$/.exec(t);
+	if (m && (m[3] || m[4])) {
+		const v = +((m[1] ? '-' : '') + m[3].replace(/,/g, '') + (m[4] || '')), dp = (m[4] || '.').length - 1;
+		if (m[5]) return { v: v / 100, fmt: '%', dp };
+		const fmt = m[2] ? '£' : m[3].includes(',') ? ',' : '';
+		return { v, fmt, dp: fmt ? dp : null };
+	}
+	if (/^(true|false)$/i.test(t)) return { v: t.toUpperCase() === 'TRUE' };
+	return { v: raw };
+}
+function makeCell(raw, fmt = '', dp = null) {
+	const cell = { raw, fmt, dp };
+	if (raw.length > 1 && raw[0] === '=') { try { cell.ast = parse(raw.slice(1)); } catch (e) { cell.bad = e.message; } }
+	else cell.v = literal(raw).v;
+	return cell;
+}
+/* typed or pasted: keep the cell's look, and give a new sum the pounds of what it adds */
+function typed(raw, old, s) {
+	const lit = literal(raw);
+	let fmt = old?.fmt ?? '', dp = old?.dp ?? null;
+	if (lit.fmt) ({ fmt, dp } = lit);
+	if (raw === '') return null;
+	const cell = makeCell(raw, fmt, dp);
+	if (cell.ast && !fmt && !/^=\s*count/i.test(raw) && !(cell.ast.o === '/') && refsOf(cell.ast).some(k => s.cells.get(k)?.fmt === '£')) cell.fmt = '£';
+	return cell;
+}
+const shifted = (cell, dr, dc) => cell?.ast ? makeCell('=' + print(cell.ast, dr, dc), cell.fmt, cell.dp) : cell;
+const carried = (cell, dr, dc) => { const names = Object.keys(MONTHS), i = names.indexOf(cell?.raw); return i < 0 ? shifted(cell, dr, dc) : makeCell(names[(i + dr + dc) % 12]); };
+function money(v, dp) {
+	const d = dp ?? (Math.abs(v - Math.round(v)) > .004 ? 2 : 0);
+	return (v < -.004 ? '−' : '') + '£' + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function show(cell, v) {
+	if (v instanceof Fail) return v.code;
+	if (v == null) return '';
+	if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+	if (typeof v !== 'number') return v;
+	const fmt = cell?.fmt, dp = cell?.dp;
+	if (fmt === '£') return money(v, dp);
+	if (fmt === '%') return (v * 100).toLocaleString('en-GB', { minimumFractionDigits: dp ?? 0, maximumFractionDigits: dp ?? 1 }).replace('-', '−') + '%';
+	const places = dp ?? (fmt === ',' ? 2 : null);
+	return v.toLocaleString('en-GB', { useGrouping: fmt === ',', minimumFractionDigits: places ?? 0, maximumFractionDigits: places ?? 6 }).replace('-', '−');
+}
+
+/* ── the two pages ── */
+function page(name, widths, rows) {
+	const s = { name, w: widths, cells: new Map() };
+	rows.forEach((line, r) => line.forEach((item, c) => {
+		if (item === '' || item == null) return;
+		const [raw, fmt, dp] = Array.isArray(item) ? item : [item];
+		const lit = literal(raw);
+		s.cells.set(key(r, c), makeCell(raw, fmt ?? lit.fmt ?? '', dp ?? lit.dp ?? null));
+	}));
+	return s;
+}
+function samplePages() {
+	const months = ['E', 'F', 'G', 'H', 'I', 'J'], pounds = f => [f, '£'];
+	const each = make => months.map((m, i) => make(m, i));
+	const van = [
+		['What we charge and pay', '', '', 'Saturdays, 2027', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+		['Bunches a week', '70', '', 'Saturdays', '5', '4', '4', '4', '5', '4'],
+		['Price of a bunch', '£9.00', '', 'Extra bunches on big days', '0', '60', '70', '0', '0', '0'],
+		['Flowers and paper per bunch', '£3.50', '', 'Bunches sold', ...each(m => `=$B$2*${m}2+${m}3`)],
+		['Pitch fee each Saturday', '£45', '', 'Money in', ...each(m => pounds(`=${m}4*$B$3`))],
+		['Petrol each Saturday', '£30', '', 'Flowers and paper', ...each(m => pounds(`=${m}4*$B$4`))],
+		['We take home each Saturday', '£220', '', 'Pitch and petrol', ...each(m => pounds(`=${m}2*($B$5+$B$6)`))],
+		['In the tin now', '£900', '', 'We take home', ...each(m => pounds(`=${m}2*$B$7`))],
+		['The van costs', '£6,400', '', 'Left over', ...each(m => pounds(`=${m}5-${m}6-${m}7-${m}8`))],
+		['', '', '', 'In the tin', ...each((m, i) => pounds(i ? `=${months[i - 1]}10+${m}9` : '=$B$8+E9'))],
+		['', '', '', 'After the van', ...each(m => pounds(`=${m}10-$B$9`))]
+	];
+	const sold = [42,48,55,51,58,66,152,71,64,72,139,75,70,84,96,73,78,82,90,77,69,86,94,88,79,91,76,68,63,71,54,49,57,46,60,67,74,65,72,69,61,58,66,62,55,52,59,63,81,93,128,45];
+	const weather = 'crccd cddc ddrd sddr sdrcs sdcd dcrd rrcrd dscd crcrc rccr ccdr'.replace(/ /g, '');
+	const says = { d: 'dry', r: 'rain', c: 'cold', s: 'sun' };
+	const side = [
+		['What last year says'], ['A usual Saturday', '=ROUND(AVERAGE(B2:B53),0)'], ['The best one', '=MAX(B2:B53)'],
+		['A usual rainy one', '=ROUND(AVERAGEIF(C2:C53,"rain",B2:B53),0)'], ['Our target', '88'],
+		['Saturdays that hit it', '=COUNTIF(B2:B53,">="&G5)'], ['Money taken', ['=SUM(D2:D53)', '£']]
+	];
+	const past = [['Saturday, 2026', 'Bunches', 'Weather', 'Takings', '', ...side[0]]];
+	sold.forEach((n, i) => {
+		const day = new Date(Date.UTC(2026, 0, 3 + 7 * i)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+		past.push([day, String(n), says[weather[i]], [`=B${i + 2}*8.5`, '£'], '', ...(side[i + 1] || [])]);
+	});
+	return [page('The van', { 0: 248, 1: 90, 2: 26, 3: 232 }, van), page('Last year', { 0: 152, 3: 114, 4: 38, 5: 247, 6: 114 }, past)];
+}
+
+let book, cur = 0, sel = { ar: 1, ac: 1, r: 1, c: 1 };
+let undos = [], redos = [], editing = null, pull = null, note = '', clip = null, X = [];
+const sheet = () => book[cur];
+const only = k => ({ ar: rowOf(k), ac: colOf(k), r: rowOf(k), c: colOf(k) });
+const at = (r, c) => sheet().cells.get(key(r, c));
+const valueAt = k => sheet().val.get(k);
+const MONTHS = { Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December' };
+
+/* columns that touch make a block; its first line of words names the columns */
+function findBlocks(s) {
+	const used = [...s.cells].filter(([, c]) => c.raw !== '').map(([k]) => k);
+	const blocks = [];
+	[...new Set(used.map(colOf))].sort((a, b) => a - b).forEach(c => {
+		const last = blocks.at(-1);
+		if (last && c === last.c1 + 1) last.c1 = c; else blocks.push({ c0: c, c1: c });
+	});
+	for (const b of blocks) {
+		b.rows = [...new Set(used.filter(k => colOf(k) >= b.c0 && colOf(k) <= b.c1).map(rowOf))].sort((x, y) => x - y);
+		const top = b.rows[0], names = [];
+		for (let c = b.c0 + 1; c <= b.c1; c++) { const v = s.val.get(key(top, c)); if (v != null) names.push(v); }
+		b.head = names.length && names.every(v => typeof v === 'string') ? top : null;
+	}
+	s.blocks = blocks;
+}
+function recalc(only) { for (const s of only ? [only] : book) { work(s); findBlocks(s); } }
+const blockAt = c => sheet().blocks.find(b => c >= b.c0 && c <= b.c1);
+const textAt = (r, c) => { const v = valueAt(key(r, c)); return typeof v === 'string' ? v : ''; };
+const rowName = (r, c) => { const b = blockAt(c); return b && c > b.c0 ? textAt(r, b.c0) : ''; };
+const colName = (r, c) => { const b = blockAt(c); return b && b.head != null && r !== b.head && c > b.c0 && b.c1 - b.c0 > 1 ? textAt(b.head, c) : ''; };
+const lower = t => /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+const full = m => MONTHS[m] || lower(m);
+const joined = (row, head) => MONTHS[head] ? `${row}${/\bin$/i.test(row) ? ' for ' : ' in '}${MONTHS[head]}` : `${lower(head)} for ${row}`;
+function nameOf(k) {
+	const r = rowOf(k), c = colOf(k), row = rowName(r, c), head = colName(r, c);
+	if (!row) return head || addr(r, c);
+	return head ? joined(row, head) : row;
+}
+
+/* ── sums read out in words ── */
+const SAY = { '+': 'plus', '-': 'less', '*': 'times', '/': 'divided by', '&': 'joined to', '^': 'to the power of', '=': 'is the same as', '<>': 'is different from', '<': 'is less than', '>': 'is more than', '<=': 'is no more than', '>=': 'is at least' };
+const named = t => `<span class="n">${esc(t)}</span>`;
+function cellWords(r, c, from) {
+	const row = lower(rowName(r, c)), head = colName(r, c);
+	if (!row) return head ? lower(head) : valueAt(key(r, c)) == null ? addr(r, c) + ' (empty)' : addr(r, c);
+	if (!head || (from != null && c === colOf(from))) return row;
+	if (from != null && r === rowOf(from) && c === colOf(from) - 1 && MONTHS[head]) return `last month’s ${row}`;
+	return joined(row, head);
+}
+function phrase(r, c, from) {
+	if (!inside(r, c)) return 'a cell off the sheet';
+	const k = key(r, c), v = valueAt(k);
+	return named(cellWords(r, c, from)) + (from != null && typeof v === 'number' ? `<i class="fig">${show(sheet().cells.get(k), v)}</i>` : '');
+}
+function rangeWords(n) {
+	const r1 = Math.min(n.a.r, n.b.r), r2 = Math.max(n.a.r, n.b.r), c1 = Math.min(n.a.c, n.b.c), c2 = Math.max(n.a.c, n.b.c);
+	if (!inside(r1, c1) || !inside(r2, c2)) return 'a range off the sheet';
+	if (c1 === c2) {
+		const head = colName(r1, c1), from = lower(rowName(r1, c1)), to = lower(rowName(r2, c1));
+		if (head && !MONTHS[head]) return named(`all the ${lower(head)}`);
+		if (from && to) return named(`${from} down to ${to}${head ? ' in ' + full(head) : ''}`);
+	}
+	if (r1 === r2 && colName(r1, c1) && colName(r1, c2)) return named(`${lower(rowName(r1, c1))} from ${full(colName(r1, c1))} to ${full(colName(r1, c2))}`);
+	return named(`everything from ${addr(r1, c1)} to ${addr(r2, c2)}`);
+}
+function words(n, from, min = 0) {
+	const w = (x, p) => words(x, from, p);
+	switch (n.t) {
+		case 'num': return n.v.toLocaleString('en-GB');
+		case 'str': return `“${esc(n.v)}”`;
+		case 'bool': return n.v ? 'true' : 'false';
+		case 'err': case 'name': return esc(n.v);
+		case 'ref': return phrase(n.r, n.c, from);
+		case 'range': return rangeWords(n);
+		case 'neg': return 'minus ' + w(n.x, 6);
+		case 'pct': return w(n.x, 6) + ' per cent';
+		case 'fn': {
+			const a = n.args.map(x => w(x)), all = a.join(' and ');
+			const test = x => x?.t === 'str' ? x.v.replace(/^(<=|>=|<>|<|>|=)?/, (m) => SAY[m || '='].replace(/^is /, '') + ' ') : x?.t === 'op' && x.o === '&' && x.a.t === 'str' ? `${(SAY[x.a.v] || x.a.v).replace(/^is /, '')} ${w(x.b)}` : x ? w(x) : '';
+			return {
+				SUM: `${all}, all added up`, AVERAGE: `the average of ${all}`, MAX: `the biggest of ${all}`, MIN: `the smallest of ${all}`,
+				COUNT: `how many numbers are in ${all}`, ROUND: `${a[0]}, rounded`, ROUNDUP: `${a[0]}, rounded up`, ROUNDDOWN: `${a[0]}, rounded down`,
+				IF: `${a[1]} if ${a[0]}, otherwise ${a[2] ?? 'nothing'}`, IFERROR: `${a[0]}, or ${a[1]} if that goes wrong`,
+				COUNTIF: `how many of ${a[0]} are ${test(n.args[1])}`,
+				AVERAGEIF: `the average of ${a[2] || a[0]} where ${a[0]} is ${test(n.args[1])}`,
+				SUMIF: `the total of ${a[2] || a[0]} where ${a[0]} is ${test(n.args[1])}`
+			}[n.n] || `${esc(n.n)} of ${all}`;
+		}
+		default: {
+			const p = PREC[n.o], join = p === 3 && n.a.o && PREC[n.a.o] === 4 ? ', ' : ' ';
+			const s = w(n.a, p) + join + SAY[n.o] + ' ' + w(n.b, p + 1);
+			return p < min ? `(${s})` : s;
+		}
+	}
+}
+const closest = word => Object.keys({ ...FN, ...LAZY }).find(f => f.startsWith(word.slice(0, 3)) || word.startsWith(f));
+function explain(f, k) {
+	const who = x => phrase(rowOf(x), colOf(x));
+	switch (f.code) {
+		case '#DIV/0!': return f.info.by ? `This divides by ${words(f.info.by, k)}, and that is nothing just now. You can’t share something out between none. Put a number there.` : 'There are no numbers there to average, so there is nothing to divide by.';
+		case '#CIRCULAR': {
+			const loop = f.info.loop, from = loop.includes(k) ? k : loop[0], next = loop[(loop.indexOf(from) + 1) % loop.length], more = loop.length - 2;
+			const way = loop.length === 1 ? `${who(from)} needs its own answer` : `${who(from)} needs ${who(next)}, ${more ? `which leads through ${more} more ${more > 1 ? 'cells' : 'cell'} and` : 'which'} comes straight back`;
+			return `${loop.includes(k) ? 'This goes' : 'It leans on a sum that goes'} round in a circle: ${way}. A sum can’t use its own answer${phone.matches ? '' : '. The red thread shows the way round'}.`;
+		}
+		case '#NAME?': { const near = closest(f.info.name); return `There is no sum called ${esc(f.info.name)}. ${near ? `Did you mean ${near}?` : 'Words inside a sum need “speech marks”.'}`; }
+		case '#VALUE!': return f.info.text != null ? `It is trying to do sums with words: “${esc(f.info.text)}” is not a number.` : 'A whole run of cells is where one number should be. Try SUM( ) round it.';
+		case '#REF!': return 'This points off the edge of the sheet.';
+		case '#NUM!': return 'The answer is too big to write, or can’t exist.';
+		default: return `I couldn’t read this sum: ${esc(f.info.why || 'something is off')}.`;
+	}
+}
+
+/* ── saving, changing, undoing ── */
+let saveTimer;
+function saveNow() {
+	clearTimeout(saveTimer);
+	try { localStorage.setItem(STORE, JSON.stringify({ cur, pages: book.map(s => ({ name: s.name, w: s.w, cells: [...s.cells].map(([k, c]) => [k, c.raw, c.fmt, c.dp]) })) })); } catch (e) {}
+}
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 250); };
+function load() {
+	try {
+		const data = JSON.parse(localStorage.getItem(STORE));
+		book = data.pages.map(p => ({ name: p.name, w: p.w, cells: new Map(p.cells.map(([k, raw, fmt, dp]) => [k, makeCell(raw, fmt, dp)])) }));
+		cur = data.cur || 0;
+	} catch (e) { book = samplePages(); }
+}
+const same = (a, b) => a?.raw === b?.raw && a?.fmt === b?.fmt && a?.dp === b?.dp;
+function change(label, edit, page = cur) {
+	const s = book[page], before = new Map();
+	edit((k, cell) => { if (!before.has(k)) before.set(k, s.cells.get(k)); cell ? s.cells.set(k, cell) : s.cells.delete(k); }, s);
+	const list = [...before].map(([k, b]) => [page, k, b, s.cells.get(k)]).filter(e => !same(e[2], e[3]));
+	if (list.length) { undos.push({ label, list }); redos = []; }
+	recalc(); note = ''; draw(); save();
+}
+function step(from, to, forward) {
+	stopEditing();
+	const entry = from.pop();
+	if (!entry) return;
+	for (const [page, k, before, after] of entry.list) { const cell = forward ? after : before; cell ? book[page].cells.set(k, cell) : book[page].cells.delete(k); }
+	to.push(entry); recalc(); fadeThreads(0);
+	const [page, k] = entry.list[0];
+	if (page !== cur) openPage(page);
+	sel = only(k); reveal();
+	note = `${forward ? 'Done again' : 'Undone'}: ${esc(entry.label)}.`;
+	draw(); save();
+}
+
+/* ── what would it take ── */
+/* the value of one typed cell that brings another to `want`, rounded as a person would say it */
+function solve(s, target, lever, want, unit) {
+	const keep = s.cells.get(lever), x0 = num(s.val.get(lever));
+	const miss = x => { s.cells.set(lever, { ...keep, raw: String(x), ast: null, bad: null, v: x }); work(s); const v = s.val.get(target); return typeof v === 'number' ? v - want : NaN; };
+	let a = x0, fa = miss(a), b = x0 ? x0 * 1.1 : 1, fb = miss(b), found = null;
+	for (let i = 0; i < 40 && Math.abs(fb) > 1e-6 && isFinite(fb) && fa !== fb; i++) { const n = b - fb * (b - a) / (fb - fa); a = b; fa = fb; b = n; fb = miss(b); }
+	if (Math.abs(fb) < .005) found = b;
+	else for (let reach = Math.abs(x0) + 1; reach < 1e7 && found == null; reach *= 2) {
+		let lo = x0 - reach, hi = x0 + reach, low = miss(lo);
+		const high = miss(hi);
+		if (low >= 0 === high >= 0 || isNaN(low + high)) continue;
+		for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2, f = miss(mid); if (f >= 0 === low >= 0) { lo = mid; low = f; } else hi = mid; }
+		found = low >= 0 ? lo : hi;
+	}
+	if (found != null && unit) {
+		const near = [Math.floor(found / unit + 1e-7), Math.ceil(found / unit - 1e-7)].map(n => +(n * unit).toFixed(6));
+		found = near.find(x => miss(x) >= -.005) ?? near[0];
+	}
+	s.cells.set(lever, keep); work(s);
+	return found;
+}
+const unitFor = (cell, v) => cell.fmt === '%' ? .005 : cell.dp > 0 && Math.abs(v) < 50 ? .05 : Math.abs(v) < 200 ? (Number.isInteger(v) ? 1 : .1) : Math.abs(v) < 600 ? 5 : Math.abs(v) < 3000 ? 25 : 50;
+function rawFor(v, cell) {
+	if (cell.fmt === '%') return +(v * 100).toFixed(2) + '%';
+	if (cell.fmt !== '£') return String(+v.toFixed(4));
+	const dp = Math.max(cell.dp || 0, Math.abs(v - Math.round(v)) > .001 ? 2 : 0);
+	return (v < 0 ? '-' : '') + '£' + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+const numberCell = (v, cell) => { const raw = rawFor(v, cell); return makeCell(raw, cell.fmt, cell.dp && literal(raw).dp != null ? Math.max(cell.dp, literal(raw).dp) : cell.dp); };
+function leversBehind(k) {
+	const s = sheet(), seen = new Set(), out = [];
+	const walk = x => {
+		if (seen.has(x)) return;
+		seen.add(x);
+		const cell = s.cells.get(x);
+		if (cell?.ast) refsOf(cell.ast).forEach(walk); else if (typeof s.val.get(x) === 'number') out.push(x);
+	};
+	walk(k);
+	return out;
+}
+const favourite = list => list.find(k => textAt(rowOf(k), blockAt(colOf(k)).c0) === 'Bunches a week') ?? list[0];
+
+/* ── the answer at the top ── */
+const WAYS = [
+	{ label: 'Bunches a week', unit: 1, get: v => `sell <b>${v}</b> bunches a week`, keep: v => `<b>${v}</b> bunches a week` },
+	{ label: 'Price of a bunch', unit: .1, get: v => `charge <b>${money(v, 2)}</b> a bunch`, keep: v => `<b>${money(v, 2)}</b> a bunch` },
+	{ label: 'We take home each Saturday', unit: 5, get: v => `take home <b>${money(v, 0)}</b>`, keep: v => `<b>${money(v, 0)}</b> take-home` },
+	{ label: 'The van costs', unit: 5, get: v => `find a <b>${money(v, 0)}</b> van`, keep: v => `a <b>${money(v, 0)}</b> van` }
+];
+function findCell(s, text) { for (const [k, c] of s.cells) if (c.raw === text) return k; return null; }
+/* the van page is read by its row names, so moving things about does no harm */
+function vanFacts() {
+	const s = book[0], row = findCell(s, 'After the van'), price = findCell(s, 'The van costs');
+	if (row == null || price == null) return null;
+	const heads = s.blocks.find(b => colOf(row) >= b.c0 && colOf(row) <= b.c1), months = [];
+	for (let k = row + 1; colOf(k) && typeof s.val.get(k) === 'number'; k++) months.push({ k, left: s.val.get(k), name: s.val.get(key(heads.head ?? 0, colOf(k))) });
+	const cost = s.val.get(price + 1);
+	if (s.val.get(row + 1) instanceof Fail || cost instanceof Fail) return { stuck: true };
+	return months.length && typeof cost === 'number' && cost > 0 ? { s, months, cost } : null;
+}
+let vanMonth = null;
+function drawAnswer(quick) {
+	const f = vanFacts(), ans = $('#answer');
+	if (!f?.months) {
+		ans.innerHTML = f ? 'The sums are <span class="short">stuck.</span>' : 'The van sums aren’t all here.';
+		$('#ways').innerHTML = f ? '<p>A red cell is in the way. Pick it and the bar below says why.</p><button type="button" class="plain" data-do="undo">Undo the last change</button>'
+			: '<p>The top of the page reads the rows “The van costs” and “After the van”.</p><button type="button" class="plain" data-do="reset">Put them back</button>';
+		$('#proof').textContent = ''; vanMonth = null; paintVan(0, ''); drawRings(); return;
+	}
+	const last = f.months.at(-1), ok = last.left >= -.004;
+	let first = f.months.length - 1;
+	while (ok && first > 0 && f.months[first - 1].left >= -.004) first--;
+	vanMonth = ok ? f.months[first].k : null;
+	const names = f.months.map(m => m.name), month = esc(monthSays(names, ok ? first : names.length - 1)), end = esc(monthSays(names, names.length - 1));
+	const spare = first < f.months.length - 1 ? ` to spare by ${end}.` : ' to spare.';
+	ans.innerHTML = ok
+		? `<span class="yes">Yes, ${month.startsWith('next') ? '' : 'in '}${month}.</span> ${last.left < 1 ? 'Only just.' : money(Math.floor(last.left), 0) + spare}`
+		: `Not by ${month}. <span class="short">${money(Math.ceil(-last.left - .004), 0)} short.</span>`;
+	paintVan(clamp((f.cost + last.left) / f.cost, 0, 1), `<b>${money(Math.round(f.cost + last.left), 0)}</b> of ${money(f.cost)} in the tin by ${end}`);
+	drawRings();
+	if (quick) return;
+	const items = [];
+	let bunches = null;
+	for (const way of WAYS) {
+		const label = findCell(f.s, way.label);
+		if (label == null) continue;
+		const lever = label + 1, cell = f.s.cells.get(lever);
+		if (!cell || cell.ast || typeof f.s.val.get(lever) !== 'number') continue;
+		const x = solve(f.s, last.k, lever, 0, way.unit);
+		if (x == null || x < 0) continue;
+		if (way.label === 'Bunches a week') bunches = x;
+		items.push(`<button type="button" class="way" data-lever="${lever}" data-to="${x}">${ok ? way.keep(x) : way.get(x)}</button>`);
+	}
+	const lead = ok ? 'Still enough with:' : 'Change just one:';
+	$('#ways').innerHTML = items.length ? `<p>${lead}</p>${items.join('')}` : '<p>No single change gets there. Try two together.</p>';
+	const year = book[1], head = year && findCell(year, 'Bunches');
+	let proof = '';
+	if (bunches != null && head != null) {
+		const sold = [];
+		for (let k = head + COLS; typeof year.val.get(k) === 'number'; k += COLS) sold.push(year.val.get(k));
+		if (sold.length) proof = `Last year you sold ${bunches} or more on ${sold.filter(n => n >= bunches).length} of ${sold.length} Saturdays.`;
+	}
+	$('#proof').textContent = proof;
+}
+const monthSays = (names, i) => (names.indexOf(names[i]) < i ? 'next ' : '') + full(String(names[i]));
+function applyWay(lever, x) {
+	stopEditing();
+	if (cur !== 0) openPage(0);
+	const cell = sheet().cells.get(lever);
+	sel = only(lever);
+	const name = nameOf(lever), was = show(cell, valueAt(lever)), next = numberCell(x, cell);
+	change(`${lower(name)} ${was} to ${show(next, next.v)}`, set => set(lever, next));
+	reveal(); drawThreads(lever, true); fadeThreads(3200);
+	note = `${named(name)} is now ${show(next, next.v)}. It was ${was}. <button type="button" class="act" data-do="undo">Undo</button>`;
+	drawBar();
+}
+
+/* ── the van, filled in like a colouring book as the money comes ── */
+function paintVan(part, says) {
+	$('#vanReveal').setAttribute('width', 20 + part * 330);
+	document.querySelectorAll('.bunch').forEach(b => b.classList.toggle('on', part >= +b.dataset.at - .0001));
+	$('#vanFig').classList.toggle('full', part >= 1);
+	$('#vanSays').innerHTML = says;
+	$('#van').setAttribute('aria-label', `A flower van, ${Math.round(part * 100)} per cent colored in: the share of its price you will have`);
+}
+function buildVan() {
+	let seed = 7;
+	const jit = (amount = 1) => ((seed = (seed * 16807) % 2147483647) / 2147483647 - .5) * amount;
+	const path = (pts, close = true) => pts.reduce((d, [x, y], i) => {
+		const X1 = (x + jit()).toFixed(1), Y1 = (y + jit()).toFixed(1);
+		if (!i) return `M${X1} ${Y1}`;
+		const [px, py] = pts[i - 1];
+		return `${d}Q${((px + x) / 2 + jit(1.8)).toFixed(1)} ${((py + y) / 2 + jit(1.8)).toFixed(1)} ${X1} ${Y1}`;
+	}, '') + (close ? 'Z' : '');
+	const ring = (cx, cy, r, n = 11) => Array.from({ length: n + 2 }, (_, i) => [cx + r * Math.cos(i / n * 6.283), cy + r * Math.sin(i / n * 6.283)]);
+	const pencil = (pts, close = true, cls = 'line') => `<path class="${cls}" d="${path(pts, close)}"/>` + (cls === 'line' ? `<path class="faint" d="${path(pts, close)}"/>` : '');
+	const body = [[28,146],[28,64],[31,50],[42,43],[120,39],[212,38],[236,40],[251,50],[281,92],[306,96],[328,102],[340,113],[343,130],[342,146],[313,146],[309,133],[299,124],[284,121],[269,124],[259,133],[255,146],[118,146],[114,133],[104,124],[89,121],[74,124],[64,133],[60,146],[28,146]];
+	const glass = [[221,50],[242,52],[269,89],[221,89]], hatch = [[52,66],[196,66],[196,112],[52,112]];
+	let lines = '';
+	for (let x = -90; x < 350; x += 6.5) lines += `M${(x + jit(3)).toFixed(1)} ${(158 + jit(5)).toFixed(1)}L${(x + 92 + jit(3)).toFixed(1)} ${(30 + jit(5)).toFixed(1)}`;
+	const petals = ['#e0523c', '#eba91c', '#6c7fe0', '#de6f98'];
+	const bunch = (x, y, w, h, level, colour) => {
+		let stems = '', heads = '', leaves = '';
+		[[-.34, 17, 0], [.02, 28, 1], [.36, 19, 2], [-.14, 11, 3], [.2, 9, 1]].forEach(([dx, up, c]) => {
+			const hx = x + w / 2 + dx * w * 1.15 + jit(3), hy = y - up + jit(3);
+			stems += `M${x + w / 2 + dx * w * .3} ${y + 3}Q${hx} ${y - up / 2} ${hx} ${hy}`;
+			leaves += `<path class="leaf" d="M${hx} ${y - up / 3}q${dx < 0 ? -10 : 10} -7 ${dx < 0 ? -11 : 11} 1q${dx < 0 ? 5 : -5} 6 ${dx < 0 ? 11 : -11} -1"/>`;
+			heads += `<path class="head" style="--petal:${petals[(c + colour) % 4]}" d="${path(ring(hx, hy, 1, 10).map(([px, py], i) => { const r = i % 2 ? 3.9 : 6.2; return [hx + (px - hx) * r, hy + (py - hy) * r]; }))}"/><circle cx="${hx}" cy="${hy}" r="1.6" fill="#2a2d35"/>`;
+		});
+		return `<g class="bunch" data-at="${level}"><path class="line" d="${stems}"/>${leaves}${heads}<path class="paper" d="M${x} ${y}h${w}l-3 ${h}h${6 - w}z"/>${pencil([[x, y], [x + w, y], [x + w - 3, y + h], [x + 3, y + h]])}<path class="faint" d="M${x + 2} ${y + 5}h${w - 4}"/></g>`;
+	};
+	const wheel = x => `<path class="paper" d="${path(ring(x, 149, 21))}"/><path class="tyre" d="${path(ring(x, 149, 16))}"/>${pencil(ring(x, 149, 20))}${pencil(ring(x, 149, 8))}<circle cx="${x}" cy="149" r="2.5" fill="#2a2d35"/>`;
+	$('#van').innerHTML = `
+		<defs><clipPath id="vanBody"><path d="${path(body)}"/></clipPath><clipPath id="vanPart"><rect id="vanReveal" x="0" y="0" height="180" width="20"/></clipPath></defs>
+		<path class="faint" d="M4 171Q90 168 176 171T356 170M20 175h60M250 175h84"/>
+		<path class="paper" d="${path(body)}"/>
+		<g clip-path="url(#vanBody)"><g clip-path="url(#vanPart)"><rect fill="#d5e0f8" y="30" width="360" height="130"/><path class="hatch" d="${lines}"/></g></g>
+		${pencil(body)}
+		<path class="paper" d="${path(glass)}"/>${pencil(glass)}<path class="faint" d="M228 58l18 22M236 56l10 12"/>
+		<path class="paper" d="${path(hatch)}"/>${pencil(hatch)}
+		<path class="paper" d="M44 66L56 50H194L204 66Q194 75 184 66Q174 75 164 66Q154 75 144 66Q134 75 124 66Q114 75 104 66Q94 75 84 66Q74 75 64 66Q54 75 44 66Z"/>
+		<path class="line" d="M44 66L56 50H194L204 66Q194 75 184 66Q174 75 164 66Q154 75 144 66Q134 75 124 66Q114 75 104 66Q94 75 84 66Q74 75 64 66Q54 75 44 66M75 50L64 66M95 50L84 66M115 50L104 66M135 50L124 66M155 50L144 66M175 50L164 66"/>
+		<path class="line" d="M213 43V143M222 101h12M341 133h-12M270 86q10 -12 10 -2"/>
+		<path class="lamp line" d="${path(ring(334, 116, 5, 8))}"/>
+		${bunch(64, 93, 27, 17, .24, 0)}${bunch(110, 93, 27, 17, .42, 1)}${bunch(157, 93, 27, 17, .6, 2)}
+		<path class="line" d="M50 112H198"/>
+		${wheel(89)}${wheel(284)}
+		${bunch(132, 149, 29, 22, .78, 3)}${bunch(176, 152, 26, 19, .9, 0)}${bunch(216, 150, 28, 21, 1, 2)}
+		<path class="line" d="M276 82Q284 66 296 59"/><path class="paper line" d="M290 57l11 -13h55v26h-55z"/><circle cx="299" cy="57" r="2.4" fill="#2a2d35"/><text x="307" y="61">£6,400</text><path class="tick" d="M335 29l8 9l15 -20"/>`;
+}
+function tagPrice() { const f = vanFacts(); if (f?.months) $('#van text').textContent = money(f.cost, 0); }
+
+/* ── the grid ── */
+const scroller = $('#sheet'), canvas = $('#canvas'), svg = $('#threads'), rows = new Map();
+const width = c => sheet().w[c] ?? 106;
+const rect = (r, c) => ({ x: X[c], y: HEAD + r * ROW, w: X[c + 1] - X[c], h: ROW });
+function place(node, box) { node.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`; }
+function buildGrid() {
+	X = [GUTTER];
+	for (let c = 0; c < COLS; c++) X.push(X[c] + width(c));
+	canvas.style.width = X[COLS] + 'px';
+	canvas.style.height = HEAD + ROWS * ROW + 'px';
+	$('#cols').innerHTML = `<span style="left:0;width:${GUTTER}px"></span>` + Array.from({ length: COLS }, (_, c) => `<span style="left:${X[c]}px;width:${width(c)}px">${letter(c)}</span>`).join('');
+	rows.forEach(e => e.remove());
+	rows.clear();
+}
+function makeRow(r) {
+	const cells = Array.from({ length: COLS }, (_, c) => `<div class="cell" role="gridcell" id="c${r}-${c}" data-c="${c}" style="left:${X[c]}px;width:${width(c)}px"></div>`);
+	const row = el('div', 'row', `<span class="rn fig" role="rowheader">${r + 1}</span>${cells.join('')}`);
+	row.setAttribute('role', 'row');
+	row.setAttribute('aria-rowindex', r + 1);
+	row.dataset.r = r;
+	row.style.top = HEAD + r * ROW + 'px';
+	return row;
+}
+function classFor(k) {
+	const s = sheet(), cell = s.cells.get(k), v = s.val.get(k), r = rowOf(k), c = colOf(k), b = blockAt(c);
+	let cls = '';
+	if (v instanceof Fail) cls = ' num err';
+	else if (typeof v === 'number') cls = ' num' + (cell.ast ? '' : ' in') + (v < -.004 ? ' neg' : '');
+	if (b && (b.head === r || (r === b.rows[0] && typeof v === 'string'))) cls += ' title';
+	else if (b && textAt(r, b.c0) === 'After the van') cls += ' total';
+	if (pull?.was.has(k) && pull.was.get(k) !== v) cls += ' moved';
+	return cls;
+}
+function paintGrid() {
+	const first = Math.max(0, Math.floor(scroller.scrollTop / ROW) - 3);
+	const last = Math.min(ROWS - 1, first + Math.ceil((scroller.clientHeight || 600) / ROW) + 7);
+	for (const [r, e] of rows) if (r < first || r > last) { e.remove(); rows.delete(r); }
+	for (let r = first; r <= last; r++) {
+		let row = rows.get(r);
+		if (!row) { row = makeRow(r); rows.set(r, row); canvas.append(row); }
+		for (let c = 0; c < COLS; c++) {
+			const e = row.children[c + 1], k = key(r, c), cell = sheet().cells.get(k);
+			const text = cell ? show(cell, valueAt(k)) : '', cls = 'cell' + (cell ? classFor(k) : '');
+			if (e.className !== cls) e.className = cls;
+			if (e.textContent !== text) { e.textContent = text; e.title = text.length > 24 ? text : ''; }
+		}
+	}
+}
+const selBox = () => ({ r1: Math.min(sel.ar, sel.r), r2: Math.max(sel.ar, sel.r), c1: Math.min(sel.ac, sel.c), c2: Math.max(sel.ac, sel.c) });
+const single = () => sel.ar === sel.r && sel.ac === sel.c;
+function drawSel() {
+	const b = selBox(), a = rect(b.r1, b.c1), z = rect(b.r2, b.c2), k = key(sel.r, sel.c), cell = sheet().cells.get(k);
+	const node = $('#sel');
+	place(node, { x: a.x - 1, y: a.y - 1, w: z.x + z.w - a.x + 1, h: z.y + z.h - a.y + 1 });
+	node.className = single() ? 'sel' : 'sel many';
+	const grip = $('#grip'), v = valueAt(k), pullable = single() && typeof v === 'number';
+	grip.hidden = !pullable;
+	if (pullable) {
+		grip.style.left = z.x + z.w - 11 + 'px'; grip.style.top = z.y - 3 + 'px';
+		grip.setAttribute('aria-valuetext', `${nameOf(k)} ${show(cell, v)}`); grip.setAttribute('aria-valuenow', v);
+	}
+	$('#corner').style.left = z.x + z.w - 7 + 'px';
+	$('#corner').style.top = z.y + z.h - 7 + 'px';
+	$('#corner').hidden = pullable;
+	canvas.querySelectorAll('.refbox').forEach(e => e.remove());
+	if (single() && cell?.ast && !pull) eachRef(cell.ast, (from, to) => {
+		if (!inside(from.r, from.c) || !inside(to.r, to.c)) return;
+		const p = rect(Math.min(from.r, to.r), Math.min(from.c, to.c)), q = rect(Math.max(from.r, to.r), Math.max(from.c, to.c)), mark = el('div', 'refbox');
+		place(mark, { x: p.x + 2, y: p.y + 2, w: q.x + q.w - p.x - 5, h: q.y + q.h - p.y - 5 });
+		canvas.append(mark);
+	});
+	scroller.setAttribute('aria-activedescendant', `c${sel.r}-${sel.c}`);
+	canvas.querySelectorAll('.rn.on, .cols .on').forEach(e => e.classList.remove('on'));
+	$('#cols').children[sel.c + 1]?.classList.add('on');
+	rows.get(sel.r)?.firstChild.classList.add('on');
+}
+function reveal() {
+	if (phone.matches) return;
+	const box = rect(sel.r, sel.c), s = scroller;
+	if (box.y - HEAD < s.scrollTop) s.scrollTop = box.y - HEAD;
+	else if (box.y + box.h > s.scrollTop + s.clientHeight) s.scrollTop = box.y + box.h - s.clientHeight;
+	/* stay at the left edge whenever the cell fits there, so the names stay in view */
+	if (box.x + box.w + 30 <= s.clientWidth) s.scrollLeft = 0;
+	else if (box.x - GUTTER < s.scrollLeft) s.scrollLeft = box.x - GUTTER;
+	else if (box.x + box.w + 30 > s.scrollLeft + s.clientWidth) s.scrollLeft = box.x + box.w + 30 - s.clientWidth;
+}
+function select(r, c, extend) {
+	r = clamp(r, 0, ROWS - 1); c = clamp(c, 0, COLS - 1);
+	sel = extend ? { ...sel, r, c } : { ar: r, ac: c, r, c };
+	note = '';
+	if (!pull) fadeThreads(0);
+	reveal(); paintGrid(); drawSel(); drawBar(); drawList();
+}
+
+/* ── threads: who moves when this number moves ── */
+function dependents() {
+	const map = new Map();
+	for (const [k, cell] of sheet().cells) if (cell.ast) for (const p of new Set(refsOf(cell.ast))) { if (!map.has(p)) map.set(p, []); map.get(p).push(k); }
+	return map;
+}
+function draw_(parent, tag, attributes) {
+	const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+	for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+	parent.append(node);
+	return node;
+}
+function stroke(group, d, opacity, delay) {
+	const p = draw_(group, 'path', { d, opacity });
+	if (delay != null) { p.setAttribute('pathLength', 1); p.setAttribute('class', 'draw'); p.style.animationDelay = delay + 's'; }
+}
+const knot = (group, cx, cy, opacity) => draw_(group, 'circle', { cx, cy, r: 2.6, opacity });
+/* out to a gutter, along to the other row, along the bottom of it: wiring, never across a number */
+function wire(a, x, y) {
+	const x0 = a.x + a.w - 5, y0 = a.y + a.h / 2, forward = x > x0, gutter = forward ? a.x + a.w + 17 : x0, turn = y > y0 ? 10 : -10;
+	const out = forward ? `Q${gutter} ${y0} ${gutter} ${y0 + turn}` : '';
+	return `M${x0} ${y0}${out}L${gutter} ${y - turn}Q${gutter} ${y} ${gutter + (forward ? 10 : -10)} ${y}L${x} ${y}`;
+}
+function thread(group, from, to, opacity, delay) {
+	const a = rect(rowOf(from), colOf(from)), b = rect(rowOf(to), colOf(to));
+	let d, x, y;
+	if (a.x === b.x) {
+		x = b.x + 7; y = b.y + b.h / 2;
+		d = `M${x} ${a.y + a.h / 2}L${x} ${y}`;
+	} else if (a.y === b.y) {
+		y = b.y + b.h - 5; x = b.x > a.x ? b.x + 12 : b.x + b.w - 12;
+		d = `M${b.x > a.x ? a.x + a.w - 12 : a.x + 12} ${y}L${x} ${y}`;
+	} else {
+		x = b.x + b.w - 12; y = b.y + b.h - 5;
+		d = wire(a, x, y);
+	}
+	stroke(group, d, opacity, delay);
+	knot(group, x, y, opacity);
+}
+let fadeTimer;
+function fadeThreads(after) {
+	clearTimeout(fadeTimer);
+	const groups = () => svg.querySelectorAll('.flow');
+	if (!after) return groups().forEach(g => g.remove());
+	fadeTimer = setTimeout(() => { groups().forEach(g => g.classList.add('gone')); fadeTimer = setTimeout(fadeThreads, 1000, 0); }, after);
+}
+function drawThreads(start, animate) {
+	fadeThreads(0);
+	if (phone.matches) return;
+	const next = dependents(), depth = new Map([[start, 0]]), queue = [start], group = draw_(svg, 'g', { class: 'flow' });
+	for (let i = 0; i < queue.length && queue.length < 300; i++) {
+		const from = queue[i];
+		for (const to of next.get(from) || []) if (!depth.has(to)) { depth.set(to, depth.get(from) + 1); queue.push(to); }
+	}
+	for (const from of queue) {
+		const d = depth.get(from), strength = d === 0 ? .92 : d === 1 ? .42 : .3, delay = animate ? Math.min(d * .12, .7) : null;
+		let used = [...new Set(next.get(from) || [])].filter(to => depth.get(to) >= d);
+		for (const row of new Set(used.map(rowOf))) {
+			const along = used.filter(to => rowOf(to) === row && colOf(to) > colOf(from) + 1);
+			if (along.length < 3 || row === rowOf(from)) continue;
+			stitch(group, from, along, strength, delay);
+			used = used.filter(to => !along.includes(to));
+		}
+		used.forEach(to => thread(group, from, to, strength, delay));
+	}
+}
+function stitch(group, from, targets, opacity, delay) {
+	const last = rect(rowOf(targets.at(-1)), colOf(targets.at(-1))), y = last.y + last.h - 5;
+	stroke(group, wire(rect(rowOf(from), colOf(from)), last.x + last.w - 12, y), opacity, delay);
+	for (const to of targets) { const b = rect(rowOf(to), colOf(to)); knot(group, b.x + b.w - 12, y, opacity); }
+}
+function drawLoop() {
+	svg.querySelectorAll('.loop').forEach(g => g.remove());
+	const v = valueAt(key(sel.r, sel.c));
+	if (!(v instanceof Fail) || v.code !== '#CIRCULAR' || phone.matches) return;
+	const loop = v.info.loop, group = draw_(svg, 'g', { class: 'loop' });
+	loop.forEach((k, i) => thread(group, loop[(i + 1) % loop.length], k, 1));
+}
+/* a ring of blue biro round the first month you can afford it */
+let ringed = '';
+function drawRings() {
+	const where = cur === 0 && vanMonth != null && !phone.matches ? vanMonth : null, id = String(where);
+	if (id === ringed) return;
+	ringed = id;
+	const g = $('#rings');
+	g.textContent = '';
+	if (where == null) return;
+	const b = rect(rowOf(where), colOf(where)), cx = b.x + b.w / 2 + 3, cy = b.y + b.h / 2, rx = b.w / 2 + 2, ry = b.h / 2 + 3;
+	let d = '';
+	for (let i = 0; i <= 30; i++) {
+		const t = -2.6 + i / 30 * 6.9, grow = 1 + i / 300;
+		d += `${i ? 'L' : 'M'}${(cx + rx * grow * Math.cos(t)).toFixed(1)} ${(cy + ry * grow * Math.sin(t) - (i - 15) / 9).toFixed(1)}`;
+	}
+	stroke(g, d, 1, 0);
+	g.firstChild.classList.add('ring');
+}
+
+/* ── formula bar, list, footer ── */
+function drawBar() {
+	const b = selBox(), k = key(sel.r, sel.c), cell = sheet().cells.get(k), v = valueAt(k);
+	$('#where').textContent = single() ? addr(sel.r, sel.c) : `${addr(b.r1, b.c1)}:${addr(b.r2, b.c2)}`;
+	if (!editing) { $('#fx').value = cell?.raw ?? ''; $('#fx').removeAttribute('aria-invalid'); }
+	const out = $('#words'), name = cell ? named(nameOf(k)) : '';
+	let html;
+	if (note) html = `<span>${note}</span>`;
+	else if (!single()) html = `<span>${(b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1)} cells picked.${b.r2 > b.r1 ? '' : ' Drag the corner to fill further.'}</span>${b.r2 > b.r1 ? '<button type="button" class="act" data-do="fill">Fill down</button>' : ''}`;
+	else if (v instanceof Fail) html = `<span class="bad">${explain(v, k)}</span>${undos.length ? '<button type="button" class="act" data-do="undo">Undo</button>' : ''}`;
+	else if (cell?.ast) html = `<span><b>${name}</b> is ${words(cell.ast, k)}.</span>${typeof v === 'number' && leversBehind(k).length ? '<button type="button" class="act" data-do="back">Work it backwards</button>' : ''}`;
+	else if (typeof v === 'number') html = phone.matches ? `<span><b>${name}</b>: slide the number sideways to try another.</span>` : `<span><b>${name}</b>. You typed this one. Hold it and pull up or down to try another.</span>`;
+	else html = cell ? `<span>${esc(v)}</span>` : '<span>Empty. Type a number, some words, or a sum that starts with =</span>';
+	out.innerHTML = html;
+	document.querySelectorAll('[data-do=undo]').forEach(e => e.disabled = !undos.length);
+	document.querySelectorAll('[data-do=redo]').forEach(e => e.disabled = !redos.length);
+	drawLoop();
+}
+const picked = {};
+let listShape = '';
+const button = (cls, html, data) => { const b = el('button', cls, html); b.type = 'button'; Object.assign(b.dataset, data); return b; };
+function drawList() {
+	if (!phone.matches) return;
+	const s = sheet(), list = $('#list');
+	const blocks = [...s.blocks].sort((a, b) => (a.rows.length > 15) - (b.rows.length > 15));
+	const cols = blocks.map(b => picked[cur + ':' + b.c0] ?? (b.head != null && MONTHS[textAt(b.head, b.c1)] ? b.c1 : Math.min(b.c0 + 1, b.c1)));
+	const shape = JSON.stringify([cur, cols, blocks.map(b => [b.c0, b.c1, b.head, b.rows])]);
+	if (shape !== listShape) {
+		listShape = shape;
+		list.textContent = blocks.length ? '' : 'A clean page.';
+		blocks.forEach((b, i) => {
+			if (b.head != null) {
+				list.append(el('h2', '', esc(textAt(b.head, b.c0) || 'Sheet')));
+				if (b.c1 - b.c0 > 1) {
+					const picks = el('div', 'picks');
+					for (let c = b.c0 + 1; c <= b.c1; c++) {
+						const btn = button('', esc(textAt(b.head, c) || letter(c)), { pick: `${b.c0}:${c}` });
+						btn.setAttribute('aria-pressed', c === cols[i]);
+						picks.append(btn);
+					}
+					list.append(picks);
+				}
+			}
+			for (const r of b.rows) {
+				if (r === b.head) continue;
+				const rest = [];
+				for (let c = b.c0 + 1; c <= b.c1; c++) if (s.cells.get(key(r, c))?.raw) rest.push(c);
+				if (!rest.length && r === b.rows[0] && b.c1 > b.c0) { list.append(el('h2', '', esc(textAt(r, b.c0)))); continue; }
+				const line = el('div', 'line' + (textAt(r, b.c0) === 'After the van' ? ' total' : ''));
+				const col = rest.length === 1 && rest[0] === b.c0 + 1 && b.c1 - b.c0 > 1 ? b.c0 + 1 : cols[i];
+				for (const c of b.c1 > b.c0 ? [b.c0, col] : [b.c0]) line.append(button('', '', { k: key(r, c), value: c === col && b.c1 > b.c0 ? 1 : '' }));
+				list.append(line);
+			}
+			if (b.rows.length > 1) list.append(button('add', 'Add a line', { add: `${b.rows.at(-1) + 1}:${b.c0}` }));
+		});
+	}
+	const chosen = key(sel.r, sel.c);
+	list.querySelectorAll('[data-k]').forEach(btn => {
+		const k = +btn.dataset.k, cell = s.cells.get(k), text = cell ? show(cell, valueAt(k)) : '';
+		if (btn.textContent !== text) btn.textContent = text;
+		const cls = (btn.dataset.value ? 'v' + classFor(k).replace(/ (title|total)/, '') : pull?.was.has(k) && pull.was.get(k) !== valueAt(k) ? 'moved' : '') + (k === chosen ? ' on' : '');
+		btn.className = cls;
+		if (btn.dataset.value) btn.setAttribute('aria-label', `${nameOf(k)}: ${text || 'empty'}`);
+	});
+}
+function drawTabs() {
+	$('#tabs').innerHTML = book.map((s, i) => `<button type="button" role="tab" aria-selected="${i === cur}" data-page="${i}">${esc(s.name)}</button>`).join('');
+}
+function draw() {
+	paintGrid(); drawSel(); drawAnswer(!!pull); tagPrice(); drawBar(); drawList();
+	$('#clean').hidden = [...sheet().cells.values()].some(c => c.raw !== '');
+}
+function openPage(i) {
+	stopEditing();
+	cur = i; sel = { ar: 1, ac: 1, r: 1, c: 1 }; note = '';
+	fadeThreads(0); ringed = ''; scroller.scrollTo(0, 0);
+	buildGrid(); drawTabs(); draw(); save();
+}
+
+/* ── pulling a number ── */
+function startPull(k) {
+	if (editing) stopEditing();
+	const cell = sheet().cells.get(k), v = valueAt(k);
+	if (typeof v !== 'number') return false;
+	let lever = k;
+	if (cell.ast) lever = favourite(leversBehind(k));
+	if (lever == null) { note = 'Nothing typed feeds this one, so there is nothing to pull.'; drawBar(); return false; }
+	const old = sheet().cells.get(lever), start = valueAt(lever);
+	pull = { k, lever, old, start, from: v, unit: unitFor(cell, v), leverUnit: unitFor(old, start), was: new Map(sheet().val), steps: 0 };
+	if (pull.leverUnit >= 1 && Number.isInteger(start) && old.fmt !== '£') pull.leverUnit = 1;
+	note = '';
+	drawThreads(lever, true);
+	return true;
+}
+function pullBy(steps) {
+	if (!pull || steps === pull.steps) return;
+	pull.steps = steps;
+	const { k, lever, old, unit, leverUnit, from, start } = pull, s = sheet();
+	let next;
+	if (lever === k) next = +((Math.round(start / unit) + steps) * unit).toFixed(6);
+	else {
+		const want = +((Math.round(from / unit) + steps) * unit).toFixed(6);
+		s.cells.set(lever, old); work(s);
+		next = solve(s, k, lever, want, leverUnit);
+		if (next == null) next = start;
+	}
+	if (next < 0 && start >= 0) next = 0;
+	s.cells.set(lever, next === start ? old : numberCell(next, old));
+	recalc(cur === 0 ? s : null);
+	if (lever === key(sel.r, sel.c)) $('#fx').value = s.cells.get(lever).raw;
+	paintGrid(); drawSel(); drawAnswer(true); tagPrice(); drawList(); pullTag();
+}
+function pullTag() {
+	const { k, lever, start, old } = pull, cell = sheet().cells.get(k), movedCell = sheet().cells.get(lever), moved = valueAt(lever);
+	const f = vanFacts(), end = f?.months?.at(-1);
+	const june = end ? `${full(String(end.name))}: ${end.left < -.004 ? money(Math.ceil(-end.left), 0) + ' short' : money(Math.floor(end.left), 0) + ' to spare'}` : '';
+	if (phone.matches) { $('#words').innerHTML = `<span><b>${show(movedCell, moved)}</b> ${esc(lower(nameOf(lever)))}, was ${show(old, start)}. ${cur === 0 ? june + '.' : ''}</span>`; return; }
+	let tag = $('.tag');
+	if (!tag) canvas.append(tag = el('div', 'tag'));
+	const backwards = lever !== k;
+	tag.innerHTML = backwards ? `${esc(lower(nameOf(lever)))} would need to be<b class="fig">${show(movedCell, moved)}</b>it is ${show(old, start)} now`
+		: `<b class="fig">${show(movedCell, moved)}</b> was ${show(old, start)}`;
+	tag.classList.toggle('tall', backwards);
+	/* a typed number is tagged to its left, over its own name; a sum underneath */
+	const box = rect(rowOf(k), colOf(k)), w = tag.offsetWidth, left = box.x - w - 8;
+	const below = backwards || left < scroller.scrollLeft + 40;
+	tag.style.left = (below ? Math.max(scroller.scrollLeft + 44, box.x + box.w - w) : left) + 'px';
+	tag.style.top = (below ? box.y + box.h + 8 : box.y + 1) + 'px';
+}
+function endPull() {
+	if (!pull) return;
+	const { k, lever, old, start } = pull, s = sheet(), next = s.cells.get(lever);
+	const wasTarget = lever === k ? '' : ` (from pulling ${lower(nameOf(k))})`;
+	pull = null;
+	canvas.querySelectorAll('.tag').forEach(e => e.remove());
+	if (next !== old && !same(next, old)) { undos.push({ label: `${lower(nameOf(lever))} ${show(old, start)} to ${show(next, next.v)}${wasTarget}`, list: [[cur, lever, old, next]] }); redos = []; }
+	else s.cells.set(lever, old);
+	recalc(); draw(); save(); fadeThreads(2400);
+}
+function nudge(k, steps) { if (startPull(k)) { pullBy(steps); endPull(); } }
+function follow(move, up) {
+	const done = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', done); removeEventListener('pointercancel', done); up?.(); };
+	addEventListener('pointermove', move);
+	addEventListener('pointerup', done);
+	addEventListener('pointercancel', done);
+}
+function cellUnder(e) {
+	const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+	const c = X.findIndex((left, i) => x >= left && x < X[i + 1]);
+	return { r: clamp(Math.floor((y - HEAD) / ROW), 0, ROWS - 1), c: c < 0 ? (x < X[0] ? 0 : COLS - 1) : c };
+}
+function dragPull(e, k) {
+	const from = e.clientY;
+	let going = false;
+	follow(move => {
+		const d = from - move.clientY;
+		if (!going && Math.abs(d) > 4) going = startPull(k);
+		if (going) pullBy(Math.round(d / 5));
+	}, () => going && endPull());
+}
+
+canvas.addEventListener('pointerdown', e => {
+	const node = e.target.closest('.cell');
+	if (!node || e.button) return;
+	const r = +node.parentElement.dataset.r, c = +node.dataset.c, k = key(r, c);
+	if (editing) {
+		const input = editing.input, caret = input.selectionStart;
+		if (/^=(.*[=+\-*/^&(,:<>])?$/.test(input.value.slice(0, caret)) && k !== editing.k) {
+			e.preventDefault();
+			input.setRangeText(addr(r, c), caret, input.selectionEnd, 'end');
+			$('#fx').value = input.value;
+			return;
+		}
+		stopEditing();
+	}
+	e.preventDefault();
+	scroller.focus({ preventScroll: true });
+	select(r, c, e.shiftKey);
+	if (e.pointerType === 'touch') return;
+	const cell = sheet().cells.get(k), typedNumber = cell && !cell.ast && typeof valueAt(k) === 'number';
+	const sx = e.clientX, sy = e.clientY;
+	let mode = null;
+	follow(move => {
+		const dx = move.clientX - sx, dy = move.clientY - sy;
+		if (!mode) {
+			if (Math.hypot(dx, dy) < 5) return;
+			mode = typedNumber && !e.shiftKey && Math.abs(dy) > Math.abs(dx) ? 'pull' : 'range';
+			if (mode === 'pull') startPull(k);
+		}
+		if (mode === 'pull') pullBy(Math.round(-dy / 5));
+		else { const hit = cellUnder(move); if (hit.r !== sel.r || hit.c !== sel.c) select(hit.r, hit.c, true); }
+	}, () => mode === 'pull' && endPull());
+});
+canvas.addEventListener('dblclick', e => { if (e.target.closest('.cell')) startEdit(); });
+$('#grip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); $('#grip').focus({ preventScroll: true }); dragPull(e, key(sel.r, sel.c)); });
+function arrowPull(e) {
+	const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+	if (dir) { e.preventDefault(); nudge(key(sel.r, sel.c), dir * (e.shiftKey ? 10 : 1)); }
+	else if (e.key === 'Escape') scroller.focus();
+}
+$('#grip').addEventListener('keydown', arrowPull);
+$('#corner').addEventListener('pointerdown', e => {
+	e.preventDefault(); e.stopPropagation();
+	stopEditing();
+	const source = selBox(), mark = el('div', 'dash');
+	let target = source;
+	canvas.append(mark);
+	follow(move => {
+		const hit = cellUnder(move);
+		const down = hit.r - source.r2, across = hit.c - source.c2;
+		target = down >= across ? { ...source, r2: Math.max(source.r2, hit.r) } : { ...source, c2: Math.max(source.c2, hit.c) };
+		const a = rect(target.r1, target.c1), z = rect(target.r2, target.c2);
+		place(mark, { x: a.x, y: a.y, w: z.x + z.w - a.x, h: z.y + z.h - a.y });
+	}, () => { mark.remove(); if (target.r2 > source.r2 || target.c2 > source.c2) fill(source, target); });
+});
+
+/* ── typing in a cell ── */
+function startEdit(text, input = $('#editor')) {
+	if (editing) return;
+	const k = key(sel.r, sel.c), was = sheet().cells.get(k)?.raw ?? '';
+	editing = { k, input, was };
+	note = '';
+	if (input.id === 'editor') {
+		const box = rect(sel.r, sel.c);
+		input.hidden = false;
+		input.style.left = box.x + 'px'; input.style.top = box.y + 'px'; input.style.width = box.w + 'px';
+		input.value = text ?? was;
+		input.focus({ preventScroll: true });
+		input.setSelectionRange(input.value.length, input.value.length);
+		$('#fx').value = input.value;
+	}
+}
+/* returns false if the sum can't be read, and keeps you in it */
+function commit(anyway) {
+	if (!editing) return true;
+	const { k, input, was } = editing, raw = input.value;
+	if (raw !== was && !anyway && raw.length > 1 && raw[0] === '=') {
+		try { parse(raw.slice(1)); } catch (e) {
+			input.setAttribute('aria-invalid', 'true'); $('#fx').setAttribute('aria-invalid', 'true');
+			$('#words').innerHTML = `<span class="bad">I couldn’t read that: ${esc(e.message)}. Fix it, or press Escape to leave the cell as it was.</span>`;
+			return false;
+		}
+	}
+	closeEditor();
+	if (raw !== was) {
+		const name = lower(nameOf(k));
+		change(raw ? `${name} set to ${raw}` : `${name} cleared`, (set, s) => set(k, typed(raw, s.cells.get(k), s)));
+		const v = valueAt(k);
+		if (!(v instanceof Fail) && refsOf(at(rowOf(k), colOf(k))?.ast ?? { t: 'num' }).length === 0 && typeof v === 'number') { drawThreads(k, true); fadeThreads(2400); }
+	} else drawBar();
+	return true;
+}
+function closeEditor() {
+	editing = null;
+	$('#editor').hidden = true; $('#editor').removeAttribute('aria-invalid'); $('#fx').removeAttribute('aria-invalid');
+}
+function stopEditing() { if (editing) commit(true); }
+function editKeys(e) {
+	if (e.key === 'Escape') { e.preventDefault(); closeEditor(); drawBar(); scroller.focus({ preventScroll: true }); }
+	else if (e.key === 'Enter' || e.key === 'Tab') {
+		if (e.key === 'Tab' && !editing) return;
+		e.preventDefault();
+		if (!commit()) return;
+		if (phone.matches) return e.target.blur();
+		scroller.focus({ preventScroll: true });
+		const back = e.shiftKey ? -1 : 1;
+		e.key === 'Enter' ? select(sel.r + back, sel.c) : select(sel.r, sel.c + back);
+	}
+}
+for (const input of [$('#editor'), $('#fx')]) {
+	input.addEventListener('keydown', editKeys);
+	input.addEventListener('input', () => { if (!editing) startEdit(undefined, input); if (input !== $('#fx')) $('#fx').value = input.value; });
+	input.addEventListener('blur', () => { if (editing?.input === input) commit(true); });
+}
+$('#fx').addEventListener('focus', () => startEdit(undefined, $('#fx')));
+
+/* ── things done to a block of cells ── */
+function eachPicked(label, make) {
+	const b = selBox();
+	change(label, (set, s) => { for (const [k, cell] of [...s.cells]) if (rowOf(k) >= b.r1 && rowOf(k) <= b.r2 && colOf(k) >= b.c1 && colOf(k) <= b.c2) set(k, make(cell, k)); });
+}
+function fill(source, target) {
+	const tall = source.r2 - source.r1 + 1, wide = source.c2 - source.c1 + 1;
+	change('filled ' + ((target.r2 - target.r1 + 1) * (target.c2 - target.c1 + 1) - tall * wide) + ' cells', (set, s) => {
+		for (let r = target.r1; r <= target.r2; r++) for (let c = target.c1; c <= target.c2; c++) {
+			if (r <= source.r2 && c <= source.c2) continue;
+			const fr = source.r1 + (r - source.r1) % tall, fc = source.c1 + (c - source.c1) % wide;
+			set(key(r, c), carried(s.cells.get(key(fr, fc)), r - fr, c - fc));
+		}
+	});
+	sel = { ar: target.r1, ac: target.c1, r: target.r2, c: target.c2 };
+	draw();
+}
+function fillDirection(down) {
+	const b = selBox();
+	if (down ? b.r1 === b.r2 : b.c1 === b.c2) {
+		if (down ? !b.r1 : !b.c1) return;
+		fill(down ? { ...b, r1: b.r1 - 1, r2: b.r1 - 1 } : { ...b, c1: b.c1 - 1, c2: b.c1 - 1 }, down ? { ...b, r1: b.r1 - 1 } : { ...b, c1: b.c1 - 1 });
+		sel = { ar: b.r1, ac: b.c1, r: b.r2, c: b.c2 }; draw();
+	} else fill(down ? { ...b, r2: b.r1 } : { ...b, c2: b.c1 }, b);
+}
+function sortRows(direction) {
+	const b = blockAt(sel.c);
+	if (!b) { note = 'Pick a cell in the rows you want sorted.'; return drawBar(); }
+	let list;
+	const box = selBox();
+	if (box.r1 !== box.r2) list = Array.from({ length: box.r2 - box.r1 + 1 }, (_, i) => box.r1 + i);
+	else {
+		list = b.rows.filter(r => r !== b.head && r >= sel.r);
+		for (let r = sel.r - 1; b.rows.includes(r) && r !== b.head; r--) list.unshift(r);
+		list = list.filter((r, i) => !i || r === list[i - 1] + 1);
+	}
+	const col = sel.c, items = list.map(r => ({ r, v: valueAt(key(r, col)), cells: Array.from({ length: b.c1 - b.c0 + 1 }, (_, i) => sheet().cells.get(key(r, b.c0 + i))) }));
+	const rank = v => typeof v === 'number' ? 0 : v == null || v === '' ? 2 : 1;
+	items.sort((p, q) => rank(p.v) - rank(q.v) || direction * (rank(p.v) ? String(p.v).localeCompare(String(q.v), 'en-GB', { numeric: true }) : p.v - q.v));
+	if (items.every((item, i) => item.r === list[i])) { note = 'Those rows are in that order already.'; return drawBar(); }
+	const title = nameOf(key(b.head ?? list[0], col));
+	change(`sorted by ${lower(b.head != null ? textAt(b.head, col) || title : title)}`, set => items.forEach((item, i) => item.cells.forEach((cell, j) => set(key(list[i], b.c0 + j), shifted(cell, list[i] - item.r, 0)))));
+	note = `Sorted ${list.length} rows. <button type="button" class="act" data-do="undo">Undo</button>`; drawBar();
+}
+function format(fmt) { eachPicked('changed how numbers look', cell => ({ ...cell, fmt: cell.fmt === fmt ? '' : fmt, dp: null })); }
+function places(by) { eachPicked('changed decimal places', (cell, k) => { const v = valueAt(k); if (typeof v !== 'number') return cell; const now = cell.dp ?? (show(cell, v).split('.')[1] || '').replace(/\D/g, '').length; return { ...cell, dp: clamp(now + by, 0, 6) }; }); }
+function clearPicked() { eachPicked('cleared cells', () => null); }
+
+/* ── in and out: clipboard and CSV ── */
+function rowsFrom(text) {
+	const sep = text.includes('\t') ? '\t' : text.split(';').length > text.split(',').length ? ';' : ',';
+	const value = new RegExp(`("(?:[^"]|"")*"|[^${sep}\\n]*)(${sep}|\\n|$)`, 'g'), out = [[]];
+	for (const [, raw, end] of text.replace(/\r/g, '').matchAll(value)) {
+		out.at(-1).push(raw[0] === '"' ? raw.slice(1, -1).replace(/""/g, '"') : raw);
+		if (end === '\n') out.push([]); else if (!end) break;
+	}
+	return out.filter(line => line.join(''));
+}
+function putRows(data, r0, c0) {
+	const widest = Math.max(...data.map(line => line.length));
+	change(`pasted ${data.length} ${data.length > 1 ? 'rows' : 'row'}`, (set, s) => data.forEach((line, i) => line.forEach((raw, j) => {
+		if (inside(r0 + i, c0 + j)) set(key(r0 + i, c0 + j), typed(raw.trim(), s.cells.get(key(r0 + i, c0 + j)), s));
+	})));
+	sel = { ar: r0, ac: c0, r: Math.min(ROWS - 1, r0 + data.length - 1), c: Math.min(COLS - 1, c0 + widest - 1) };
+	reveal(); draw();
+	note = `${data.length} ${data.length > 1 ? 'rows' : 'row'} in at ${addr(r0, c0)}. <button type="button" class="act" data-do="undo">Undo</button>`; drawBar();
+}
+function copyPicked() {
+	const b = selBox(), cells = [];
+	for (let r = b.r1; r <= b.r2; r++) cells.push(Array.from({ length: b.c2 - b.c1 + 1 }, (_, i) => at(r, b.c1 + i)));
+	const text = cells.map((line, i) => line.map((cell, j) => cell ? show(cell, valueAt(key(b.r1 + i, b.c1 + j))) : '').join('\t')).join('\n');
+	clip = { text, cells, r: b.r1, c: b.c1 };
+	return text;
+}
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+for (const kind of ['copy', 'cut']) document.addEventListener(kind, e => {
+	if (typing() || $('#csv').open) return;
+	e.preventDefault();
+	e.clipboardData.setData('text/plain', copyPicked());
+	if (kind === 'cut') clearPicked();
+	note = `${kind === 'cut' ? 'Cut' : 'Copied'}. Pick where it goes and paste.`; drawBar();
+});
+document.addEventListener('paste', e => {
+	if (typing() || $('#csv').open) return;
+	const text = e.clipboardData.getData('text/plain');
+	if (!text) return;
+	e.preventDefault();
+	if (clip && text === clip.text) {
+		const { cells, r, c } = clip;
+		change('pasted cells', set => cells.forEach((line, i) => line.forEach((cell, j) => { if (inside(sel.r + i, sel.c + j)) set(key(sel.r + i, sel.c + j), shifted(cell, sel.r - r, sel.c - c)); })));
+	} else putRows(rowsFrom(text), sel.r, sel.c);
+});
+function openImport() {
+	stopEditing();
+	/* onto an empty cell if one is picked, otherwise under everything, so nothing is written over by accident */
+	const used = [...sheet().cells].filter(([, c]) => c.raw !== '').map(([k]) => k);
+	const free = !at(sel.r, sel.c)?.raw;
+	const spot = free ? { r: sel.r, c: sel.c } : { r: used.length ? Math.max(...used.map(rowOf)) + 2 : 0, c: 0 };
+	$('#csv').dataset.spot = `${spot.r}:${spot.c}`;
+	$('#csvAt').textContent = addr(spot.r, spot.c);
+	$('#csvText').value = ''; $('#csvBad').textContent = '';
+	$('#csv').showModal();
+	$('#csvText').focus();
+}
+$('#csvGo').addEventListener('click', () => {
+	const data = rowsFrom($('#csvText').value);
+	if (!data.length) { $('#csvBad').textContent = 'There is nothing to bring in yet. Paste some rows first.'; return $('#csvText').focus(); }
+	const [r, c] = $('#csv').dataset.spot.split(':').map(Number);
+	$('#csv').close();
+	putRows(data, r, c);
+});
+$('#csvNo').addEventListener('click', () => $('#csv').close());
+function exportCsv() {
+	const used = [...sheet().cells].filter(([, c]) => c.raw !== '').map(([k]) => k);
+	if (!used.length) { note = 'There is nothing on this page to save yet.'; return drawBar(); }
+	const lines = [];
+	for (let r = 0; r <= Math.max(...used.map(rowOf)); r++) lines.push(Array.from({ length: Math.max(...used.map(colOf)) + 1 }, (_, c) => { const t = at(r, c) ? String(show(at(r, c), valueAt(key(r, c)))).replace(/−/g, '-') : ''; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; }).join(','));
+	const a = el('a');
+	a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
+	a.download = sheet().name.toLowerCase().replace(/\W+/g, '-') + '.csv';
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	note = `Saved ${a.download} with ${lines.length} rows.`; drawBar();
+}
+function reset() {
+	stopEditing();
+	const fresh = samplePages(), list = [];
+	fresh.forEach((s, page) => {
+		for (const k of new Set([...book[page].cells.keys(), ...s.cells.keys()])) if (!same(book[page].cells.get(k), s.cells.get(k))) list.push([page, k, book[page].cells.get(k), s.cells.get(k)]);
+		book[page] = s;
+	});
+	if (list.length) { undos.push({ label: 'started again with the first sums', list }); redos = []; }
+	recalc(); openPage(0);
+	note = list.length ? 'Back to the first sums. <button type="button" class="act" data-do="undo">Undo</button>' : 'These are the first sums already.'; drawBar();
+}
+
+/* ── ask it backwards ── */
+function askBackwards() {
+	const k = key(sel.r, sel.c), levers = leversBehind(k), best = favourite(levers);
+	$('#words').innerHTML = `<form class="back" novalidate><label for="want">Make <b>${named(lower(nameOf(k)))}</b> come to</label><input class="fig" id="want" inputmode="decimal" value="0"><label for="by">by changing</label><select id="by">${levers.map(l => `<option value="${l}"${l === best ? ' selected' : ''}>${esc(lower(nameOf(l)))}</option>`).join('')}</select><button class="act main">Find it</button></form>`;
+	const form = $('.back');
+	form.addEventListener('submit', e => {
+		e.preventDefault();
+		const want = literal($('#want').value).v, lever = +$('#by').value;
+		if (typeof want !== 'number') { $('#want').setAttribute('aria-invalid', 'true'); $('#want').focus(); note = ''; if (!form.querySelector('.bad')) form.append(el('span', 'bad', 'Type a number, like 0 or £500.')); return; }
+		const cell = sheet().cells.get(lever), now = valueAt(lever);
+		const x = solve(sheet(), k, lever, want, unitFor(cell, now));
+		const goal = show(sheet().cells.get(k), want);
+		if (x == null || (x < 0 && now >= 0)) note = `No ${esc(lower(nameOf(lever)))} gets ${named(lower(nameOf(k)))} to ${goal}${x < 0 ? ': it would have to be less than nothing' : ''}. Try changing something else. <button type="button" class="act" data-do="back">Ask again</button>`;
+		else {
+			const next = numberCell(x, cell);
+			note = `${named(nameOf(lever))} would need to be <b>${show(next, x)}</b>. It is ${show(cell, now)} now. <button type="button" class="act main" data-lever="${lever}" data-to="${x}">Use ${show(next, x)}</button> <button type="button" class="act" data-do="back">Ask again</button>`;
+		}
+		drawBar();
+		$('#words button')?.focus();
+	});
+	$('#want').focus();
+	$('#want').select();
+}
+
+/* ── buttons and keys ── */
+const DO = {
+	undo: () => step(undos, redos, false), redo: () => step(redos, undos, true), reset,
+	pound: () => format('£'), percent: () => format('%'), comma: () => format(','), less: () => places(-1), moreDp: () => places(1),
+	fill: () => fillDirection(true), up: () => sortRows(1), down: () => sortRows(-1), import: openImport, export: exportCsv, back: askBackwards
+};
+function toggleMore(open) { $('#tools').classList.toggle('open', open); $('#more').setAttribute('aria-expanded', open); }
+document.addEventListener('click', e => {
+	const b = e.target.closest('button');
+	if (b?.id === 'more') return toggleMore(!$('#tools').classList.contains('open'));
+	if ($('#tools').classList.contains('open')) toggleMore(false);
+	if (!b) return;
+	if (b.dataset.do) { stopEditing(); DO[b.dataset.do](); }
+	else if (b.dataset.lever) applyWay(+b.dataset.lever, +b.dataset.to);
+	else if (b.dataset.page) { openPage(+b.dataset.page); $(`[data-page="${cur}"]`).focus(); }
+	else if (b.dataset.pick) { const [c0, c] = b.dataset.pick.split(':').map(Number); picked[cur + ':' + c0] = c; if (blockAt(sel.c)?.c0 === c0 && sel.c > c0) sel = { ar: sel.r, ac: c, r: sel.r, c }; listShape = ''; drawList(); drawSel(); drawBar(); }
+	else if (b.dataset.add) { const [r, c] = b.dataset.add.split(':').map(Number); select(r, c); $('#fx').focus(); }
+});
+let slid = false;
+$('#list').addEventListener('pointerdown', e => {
+	const b = e.target.closest('[data-k]');
+	slid = false;
+	if (!b?.dataset.value) return;
+	const k = +b.dataset.k, sx = e.clientX, sy = e.clientY;
+	let going = false;
+	follow(move => {
+		const dx = move.clientX - sx;
+		if (!going && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(move.clientY - sy) * 1.3) { stopEditing(); select(rowOf(k), colOf(k)); going = startPull(k); slid = true; }
+		if (going) pullBy(Math.round(dx / 7));
+	}, () => going && endPull());
+});
+$('#list').addEventListener('click', e => {
+	const b = e.target.closest('[data-k]');
+	if (!b || slid) return;
+	const k = +b.dataset.k, again = k === key(sel.r, sel.c);
+	stopEditing();
+	select(rowOf(k), colOf(k));
+	if (again) $('#fx').focus();
+});
+document.addEventListener('keydown', e => {
+	if (e.key === 'Escape') toggleMore(false);
+	const k = e.key.toLowerCase();
+	if ((e.metaKey || e.ctrlKey) && !typing() && !$('#csv').open && (k === 'z' || k === 'y')) { e.preventDefault(); (k === 'y' || e.shiftKey ? DO.redo : DO.undo)(); }
+});
+scroller.addEventListener('keydown', e => {
+	if (e.target !== scroller) return;
+	const k = e.key, mod = e.metaKey || e.ctrlKey;
+	if (mod) {
+		const act = { d: () => fillDirection(true), r: () => fillDirection(false), a: () => { const list = [...sheet().cells.keys()]; sel = { ar: 0, ac: 0, r: Math.max(0, ...list.map(rowOf)), c: Math.max(0, ...list.map(colOf)) }; drawSel(); drawBar(); drawTally(); } }[k.toLowerCase()];
+		if (act) { e.preventDefault(); act(); }
+		return;
+	}
+	if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); return nudge(key(sel.r, sel.c), (k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
+	const move = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], PageUp: [-12, 0], PageDown: [12, 0], Home: [0, -COLS], End: [0, (blockAt(sel.c)?.c1 ?? sel.c) - sel.c] }[k];
+	if (move) { e.preventDefault(); select(sel.r + move[0], sel.c + move[1], e.shiftKey); }
+	else if (k === 'Enter' || k === 'F2') { e.preventDefault(); startEdit(); }
+	else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); clearPicked(); }
+	else if (k === 'Escape') select(sel.r, sel.c);
+	else if (k.length === 1) { e.preventDefault(); startEdit(k); }
+});
+let painting = false;
+scroller.addEventListener('scroll', () => { if (painting) return; painting = true; requestAnimationFrame(() => { painting = false; paintGrid(); }); }, { passive: true });
+addEventListener('resize', () => { paintGrid(); drawSel(); });
+addEventListener('pagehide', () => { stopEditing(); saveNow(); });
+phone.addEventListener('change', () => { listShape = ''; ringed = ''; fadeThreads(0); draw(); });
+new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+const view = window.visualViewport;
+const lift = () => { $('#bar').style.bottom = phone.matches ? Math.max(0, innerHeight - view.height - view.offsetTop) + 'px' : ''; };
+view?.addEventListener('resize', lift);
+view?.addEventListener('scroll', lift);
+
+$('#grip').classList.add('hello');
+$('#grip').addEventListener('animationend', () => $('#grip').classList.remove('hello'));
+load();
+recalc();
+buildVan();
+buildGrid();
+drawTabs();
+draw();
+document.fonts.ready.then(() => { paintGrid(); drawSel(); });
 </script>
 </body>
 </html>

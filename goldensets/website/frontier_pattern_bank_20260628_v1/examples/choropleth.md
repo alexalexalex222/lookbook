@@ -1,6 +1,7 @@
-# CHOROS · County Atlas — A Choropleth Explorer (synthetic sample data)
+# Shaded: the same numbers, three maps
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- CHOROS · County Atlas — A Choropleth Explorer (synthetic sample data) is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+An atlas plate of Georgia where the legend is the tool. Every county is a dot on a line, and dragging a color break changes how many look like a problem.
+
+- **Take:** Make the legend draggable, so the choices behind a map are visible.
+- **Pick it for:** maps by county or region, honest data teaching.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

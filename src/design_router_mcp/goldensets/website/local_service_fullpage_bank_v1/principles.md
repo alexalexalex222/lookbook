@@ -1,3 +1,7 @@
-- Use the donor bank to widen the design vocabulary without losing the anchor pack's center of gravity.
-- Prefer donor websites that solve a specific layout, proof, or page-depth problem the task actually has.
-- Keep the routed donor slate small and surgical, then mine sub-patterns from those donors instead of widening to the whole corpus.
+# Local businesses, whole pages
+
+22 of the local business pages, whole, for when a build needs to see how one idea runs from the first screen to the last line.
+
+- **Take:** what each page leaves out, and how the phone version differs from the desktop one.
+- **Look at two or three** at most.
+- **Then:** find the one thing only your own business has.

@@ -58,12 +58,11 @@ class VerticalRule(BaseModel):
     hero_reference_pack_ids: list[str] = Field(default_factory=list)
     prefer_example_tokens: list[str] = Field(default_factory=list)
     blocked_example_tokens: list[str] = Field(default_factory=list)
+    weak_keywords: list[str] = Field(default_factory=list)  # on a page, these only count next to a stronger word
+    pages_only: bool = False  # a trade that has websites here but no tools
     auto_donor_first: bool = False
-    support_role: str = ""
-    section_plan: list[str] = Field(default_factory=list)
     visual_direction: list[str] = Field(default_factory=list)
     claim_guardrails: list[str] = Field(default_factory=list)
-    reject_patterns: list[str] = Field(default_factory=list)
     ux_role_fallback: list[str] = Field(default_factory=list)
 
     @property
@@ -84,7 +83,6 @@ class RoutingRules(BaseModel):
     preference_tag_expansions: dict[str, TagExpansion] = Field(default_factory=dict)
     donor_first_support_bank_ids: list[str] = Field(default_factory=list)
     generic_example_stop_tokens: list[str] = Field(default_factory=list)
-    artifact_vocabularies: list[str] = Field(default_factory=list)
     composition_recipes: dict[str, dict[str, Any]] = Field(default_factory=dict)
     task_archetypes: dict[str, TaskArchetypeRule] = Field(default_factory=dict)
     verticals: dict[str, VerticalRule] = Field(default_factory=dict)

@@ -1,1723 +1,1585 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Regex Lab — a regex that explains itself, live</title>
-<meta name="description" content="A live regular-expression laboratory: real-time match highlighting, capture-group breakdown, a plain-English explainer, substitution, cheatsheet and an example library." />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regex Lab</title>
 <style>
-  /* ============================================================
-     DESIGN TOKENS
-     ============================================================ */
-  :root{
-    color-scheme: dark;
+@font-face { font-family: Mono; src: url(assets/jetbrains-mono.woff2) format('woff2'); font-weight: 100 800; font-display: swap }
+@font-face { font-family: Chart; src: url(assets/barlow-condensed-600.woff2) format('woff2'); font-weight: 600; font-display: swap }
+:root {
+  --chalk: #e9ede8; --paper: #fbfcf9; --navy: #102a43; --soft: #47607a; --line: #bfccd2;
+  --sea: #103557; --foam: #e8f1f4; --mist: #a9c4d8;
+  --red: #b42a14; --float: #e2472c; --coral: #ff9579;
+  --g1: #1a5e9e; --g2: #0a6b5c; --g3: #875100; --g4: #7b2d6d; --g5: #9a3412;
+}
+* { box-sizing: border-box }
+html { color-scheme: light; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--chalk); color: var(--navy); font: 600 18px/1.3 Chart, 'Arial Narrow', sans-serif; letter-spacing: .01em }
+code { font-family: Mono, ui-monospace, Menlo, monospace; font-weight: 500; letter-spacing: 0 }
+[hidden] { display: none !important }
+h2, p, ul, ol { margin: 0; padding: 0 }
+ul, ol { list-style: none }
+h2 { font-size: 24px; font-weight: 600 }
+h2 b { font-size: 46px; line-height: 1; vertical-align: -3px; margin-right: 4px; font-variant-numeric: tabular-nums }
+button { font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; min-height: 44px; min-width: 44px; padding: 6px 14px; border: 2px solid var(--navy); border-radius: 8px; background: var(--paper) }
+button:hover { background: #dfeaee }
+button:disabled { opacity: .4; cursor: default }
+button.go { background: var(--red); border-color: var(--red); color: #fff }
+button.go:hover { background: #93200e }
+button.quiet { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--float); outline-offset: 2px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.g1 { --c: var(--g1) } .g2 { --c: var(--g2) } .g3 { --c: var(--g3) } .g4 { --c: var(--g4) } .g5 { --c: var(--g5) }
 
-    /* Neutral ramp (cool slate) */
-    --n-0:#070b14;
-    --n-1:#0b111d;
-    --n-2:#111a2b;
-    --n-3:#172339;
-    --n-4:#1f2f4d;
-    --n-5:#2c3f63;
-    --n-6:#42577e;
-    --n-7:#6a80a8;
-    --n-8:#9fb1cf;
-    --n-9:#cdd8ec;
-    --n-10:#eef3fb;
+.bar { display: flex; align-items: center; gap: 8px; padding: 6px 24px; background: var(--navy); color: var(--foam) }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 30px; line-height: 1 }
+.bar button { background: transparent; border-color: #6c8aa8; color: var(--foam) }
+.bar button:hover:enabled { background: #224a70 }
 
-    /* Semantic surfaces */
-    --bg:            var(--n-0);
-    --surface:       var(--n-1);
-    --surface-raised:var(--n-2);
-    --surface-input: var(--n-3);
-    --line:          var(--n-4);
-    --line-soft:     var(--n-3);
+.chart { position: relative; margin: 14px 24px 0; padding: 14px 20px 8px; background: var(--paper) linear-gradient(#e3eaec 1px, transparent 1px) 0 0 / 56px 56px; border: 1px solid var(--line); box-shadow: 0 2px 0 var(--line) }
+.chart::before, .chart::after { content: ""; position: absolute; top: -7px; left: 12px; width: 14px; height: 14px; border-radius: 50%; background: var(--float); box-shadow: 2px 3px 0 #102a4340 }
+.chart::after { left: auto; right: 12px }
+.netline { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center }
+.field { flex: 1 1 560px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 2px 14px; background: #fff; border: 2px solid var(--navy); border-radius: 10px }
+.field:focus-within { outline: 3px solid var(--float); outline-offset: 2px }
+.field.torn { border-color: var(--red) }
+.field > code { font-size: 26px; color: var(--soft) }
+.pat { position: relative; flex: 1; min-width: 0 }
+.paint, .pat textarea { font: 500 20px/1.5 Mono, ui-monospace, monospace; letter-spacing: 0; padding: 9px 0; margin: 0; white-space: pre-wrap; word-break: break-all; font-variant-ligatures: none }
+.paint { min-height: 48px; pointer-events: none }
+.pat textarea { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; outline: 0; background: transparent; color: transparent; caret-color: var(--navy); resize: none; overflow: hidden }
+.pat textarea::placeholder { color: var(--soft) }
+.paint .gr { color: var(--c); font-weight: 700 }
+.paint .rep { color: var(--red) }
+.paint .spot { color: var(--g4) }
+.paint .bad { background: #ffd3c8; text-decoration: underline wavy var(--red) }
+.flags { display: flex; gap: 5px }
+.flags button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 62px; height: 52px; padding: 0; border-color: var(--line); background: #fff; line-height: 1.05 }
+.flags code { font-size: 17px; font-weight: 700 }
+.flags span { font-size: 14px; color: var(--soft) }
+.flags button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff }
+.flags button[aria-pressed=true] span { color: #cfe0ee }
 
-    /* Text */
-    --text:        var(--n-10);
-    --text-muted:  var(--n-8);
-    --text-dim:    var(--n-7);
+.trouble { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; padding: 8px 8px 8px 16px; background: #ffe3dc; border-left: 6px solid var(--red); font-size: 21px }
+.trouble p { flex: 1 1 300px }
+.trouble code { font-size: .8em; background: #fff; padding: 1px 5px; border-radius: 4px }
 
-    /* Brand / accent */
-    --accent:      #5eead4;   /* teal */
-    --accent-ink:  #032420;
-    --accent-2:    #a78bfa;   /* violet — groups */
-    --accent-3:    #f0abfc;   /* pink — named */
+.net { --stop: 60px; --head: 26px; padding-top: 4px }
+.track { display: flex; flex-wrap: wrap; align-items: flex-start }
+.track > li { position: relative; display: flex; align-items: center; flex-direction: column; padding: var(--head) 9px 32px }
+.track > li::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--head) + var(--stop) / 2 - 6px); height: 12px; border: solid var(--navy); border-width: 2px 0; background: repeating-linear-gradient(90deg, transparent 0 4px, #6d879d 4px 8px, transparent 8px 12px) }
+.net > .track > li:first-child:not(.siding)::before { left: 16px; box-shadow: -6px 0 0 -1px var(--navy) }
+.net > .track > li:last-child:not(.siding)::before { right: 16px; box-shadow: 6px 0 0 -1px var(--navy) }
+.track .track > li { padding: 0 8px }
+.track .track > li::before { top: calc(var(--stop) / 2 - 6px) }
+.stop { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; height: var(--stop); min-width: 58px; max-width: 230px; padding: 2px 12px; line-height: 1.05; background: #fff; border-radius: 12px }
+.stop b { font-size: 20px; font-weight: 600; text-align: center }
+.stop code { font-size: 12px; color: var(--soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.stop b.sym { font: 800 27px/1 Mono, monospace }
+.stop.end { background: var(--navy); color: #fff }
+.stop.end code { color: #cfe0ee }
+.stop.on, .stop.on:hover { background: #ffe08a; color: var(--navy) }
+.stop.on code { color: var(--navy) }
+.stop.snagged { outline: 4px solid var(--float); outline-offset: 3px }
+.stop.broken { border: 3px dashed var(--red); color: var(--red); background: #ffe3dc }
+.loop, .skip { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 22px; height: 11px; border: 2px solid var(--red); border-top: 0; border-radius: 0 0 14px 14px }
+.loop::after { content: ""; position: absolute; left: -6px; top: -3px; border: 5px solid transparent; border-bottom: 7px solid var(--red); border-top: 0 }
+.skip { bottom: auto; top: 14px; border: 2px dashed var(--red); border-bottom: 0; border-radius: 14px 14px 0 0 }
+.track > li > .times { position: absolute; bottom: 1px; font-size: 15px; color: var(--red); white-space: nowrap }
+.track .track .times { bottom: -24px }
+.track .track .loop { bottom: -5px; height: 9px }
+.track .track .skip { top: -9px; height: 9px }
+.siding.again > .track, .siding.again > .fork { margin-bottom: 30px }
+.siding::after { content: ""; position: absolute; inset: 13px 3px 4px; border: 2px dashed var(--c, var(--navy)); border-radius: 16px; background: color-mix(in srgb, var(--c, var(--navy)) 8%, transparent) }
+.track > li.siding { min-width: 86px }
+.siding > .tag { white-space: nowrap; position: absolute; top: 1px; left: 18px; z-index: 2; padding: 0 8px; background: var(--paper); color: var(--c, var(--navy)); font-size: 19px }
+.siding .stop { border-color: var(--c, var(--navy)) }
+.siding.again::after { bottom: 36px }
+.track .track > .siding { margin: 0 6px }
+.track .track > .siding::after { inset: -6px 0 -27px }
+.track .track > .siding.again::after { bottom: 3px }
+.siding:has(.siding) > .tag { left: auto; right: 14px }
+.track .track > .siding > .tag { top: -17px; left: 12px; font-size: 15px; line-height: 20px; padding: 0 5px }
+.fork { display: flex; flex-direction: column; gap: 22px; border: solid var(--navy); border-width: 0 3px; border-radius: 16px }
+@media (min-width: 1200px) {
+  .net { --stop: 66px }
+  .stop { min-width: 86px; max-width: 280px; padding-inline: 20px }
+  .stop b { font-size: 23px }
+  .stop code { font-size: 13px }
+  .stop b.sym { font-size: 30px }
+  .net > .track > li:not(.siding):not(:first-child):not(:last-child) { flex: 1 1 0; min-width: max-content; max-width: 190px }
+}
+.buoy { position: absolute; z-index: 3; top: -19px; right: -15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--float); background: #fff; color: var(--navy); font: 800 14px/1 Mono, monospace; box-shadow: 0 0 0 2px #fff }
+.about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 26px; font-size: 19px }
+.about:empty { min-height: 0 }
+.about code { font-size: 15px; background: #ffe08a; padding: 1px 6px; border-radius: 4px; word-break: break-all }
+.about .took { font-size: 14px; color: var(--soft) }
 
-    /* Status */
-    --ok:   #4ade80;
-    --warn: #fbbf24;
-    --err:  #fb7185;
-    --err-bg:#2a0f18;
-    --info: #60a5fa;
+.tabs { display: none }
+.haul { display: grid; grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; margin: 16px 24px 28px }
+.list { background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 0 var(--line) }
+.list header { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 8px }
+.list header span { color: var(--soft) }
+.scroller { display: flex; align-items: flex-start; max-height: 520px; overflow: auto; border-block: 1px solid var(--line) }
+.gutter { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; padding: 8px 0; background: #f0f3ef; font: 500 11.5px/26px Mono, monospace; color: var(--soft); text-align: right }
+.gutter span { position: relative; display: block; height: 26px; padding-right: 8px }
+.gutter span.in::before, .gutter span.out::before { content: ""; position: absolute; left: 8px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--navy) }
+.gutter span.out::before { left: 6px; top: 7px; width: 12px; height: 12px; background: linear-gradient(var(--float) 0 35%, #fff 35% 65%, var(--float) 65%); border: 1px solid var(--red) }
+.sheet { position: relative; flex: 1 0 auto; min-height: 120px }
+.marks, .sheet textarea { margin: 0; padding: 8px 12px; font: 500 13px/26px Mono, monospace; letter-spacing: 0; white-space: pre; font-variant-ligatures: none; tab-size: 4 }
+.marks { color: transparent; min-height: 120px }
+.marks mark { color: transparent; background: #d3e6f3; border-radius: 3px }
+.marks i { font-style: normal; background: #ffb3a1; box-shadow: 0 0 0 1px var(--red) }
+.sheet textarea { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color: var(--navy); resize: none; overflow: hidden }
+.sheet textarea:focus-visible { outline-offset: -3px }
+.listfoot { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px }
 
-    /* Match highlight palette (alternating + named) */
-    --m-a-bg: rgba(94,234,212,.16);
-    --m-a-ln: #5eead4;
-    --m-b-bg: rgba(96,165,250,.18);
-    --m-b-ln: #60a5fa;
-    --m-active-bg: rgba(250,204,21,.26);
-    --m-active-ln: #facc15;
+.water { min-width: 0 }
+.deck { padding: 10px 18px 14px; border-radius: 12px 12px 0 0; background: #e6dcbb repeating-linear-gradient(transparent 0 51px, #102a431f 51px 53px) }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.head h2 { margin-right: auto }
+.rewrite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; padding: 8px 10px; background: var(--paper); border-radius: 8px }
+.rewrite label { display: flex; flex: 1 1 280px; align-items: center; gap: 10px }
+.rewrite input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border: 2px solid var(--navy); border-radius: 8px; font: 500 16px Mono, monospace; color: var(--navy) }
+button[aria-pressed=true].switch { background: var(--navy); color: #fff }
+.shoal { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px }
+.fish { position: relative; display: block; min-height: 46px; padding: 0; border: 0; border-radius: 22px; background: none; line-height: 0 }
+.fish:hover { background: none }
+.fish svg { display: block; overflow: visible }
+.fish .shade { fill: #102a4324; translate: 2px 4px }
+.sea .shade { display: none }
+.shoal li:nth-child(3n+1) .fish { rotate: -.9deg }
+.shoal li:nth-child(4n+3) .fish { rotate: 1.1deg }
+.fish .body { fill: var(--paper); stroke: var(--navy); stroke-width: 1.6; stroke-linejoin: round }
+.fish:hover .body, .fish[aria-expanded=true] .body { fill: #fff3c4 }
+.fish .gill { fill: none; stroke: var(--navy); stroke-width: 1.2; opacity: .45 }
+.fish .eye { fill: var(--navy) }
+.fish .txt { position: absolute; left: 30px; top: 0; height: 46px; line-height: 46px; font: 500 14px/46px Mono, monospace; letter-spacing: 0; white-space: pre; font-variant-ligatures: none }
+.txt .gr { color: var(--c) }
+.txt .hl { background: #ffd84d; color: var(--navy) }
+.txt .add { background: var(--red); color: #fff }
+.fish.up .body { stroke: var(--red); stroke-width: 2.6 }
+.slip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; padding: 8px 8px 8px 14px; background: var(--paper); border-radius: 8px; border: 2px solid var(--navy) }
+.slip code { font-size: 14px; color: var(--c, var(--navy)) }
+.slip .offer { flex: 1 1 100% }
+.quietline { padding: 8px 0 4px; font-size: 21px }
 
-    /* Group color chips */
-    --g1:#5eead4; --g2:#a78bfa; --g3:#f0abfc; --g4:#fbbf24; --g5:#60a5fa; --g6:#fb7185;
+.netstrip { position: relative; z-index: 1; height: 36px; background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='36'%3E%3Cpath d='M0 20C36 20 52 10 82 10S128 20 164 20' fill='none' stroke='%23102a43' stroke-width='3'/%3E%3Cellipse cx='82' cy='10' rx='15' ry='8.5' fill='%23e2472c' stroke='%23102a43' stroke-width='1.6'/%3E%3Cpath d='M75 3v14M89 3v14' stroke='%23fff' stroke-width='3.5'/%3E%3C/svg%3E") repeat-x,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M0 0l16 14M16 0L0 14' stroke='%23102a43' stroke-width='1' fill='none' opacity='.55'/%3E%3C/svg%3E") 0 20px / 16px 14px repeat-x,
+  linear-gradient(#e6dcbb 27px, #17466f 27px) }
+.sea { position: relative; padding: 10px 18px 22px; min-height: 230px; color: var(--foam); border-radius: 0 0 12px 12px; background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='300' fill='%236f9cc0' font-family='Georgia' font-style='italic' font-size='12' opacity='.3'%3E%3Ctext x='318' y='96'%3E11%3C/text%3E%3Ctext x='470' y='186'%3E9%3C/text%3E%3Ctext x='208' y='262'%3E12%3C/text%3E%3Ctext x='404' y='282'%3E15%3C/text%3E%3Cpath d='M0 170q90-30 180 0t190-6t150 6' fill='none' stroke='%236f9cc0' stroke-width='.8'/%3E%3C/svg%3E"),
+  linear-gradient(#17466f, var(--sea) 45%, #0b2845) }
+.sea button { background: #113a62; border-color: var(--mist) }
+.sea button:hover { background: #1f5382 }
+.sea button.go { background: var(--coral); border-color: var(--coral); color: #0b2845 }
+.sea .fish { border: 0; background: none }
+.sea .fish::before { content: ""; position: absolute; left: -11px; top: 3px; width: 6px; height: 6px; border: 1.5px solid var(--mist); border-radius: 50% }
+.sea .fish::after { content: ""; position: absolute; left: -5px; top: -7px; width: 3px; height: 3px; border: 1.5px solid var(--mist); border-radius: 50% }
+.schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 18px 24px; align-items: start; margin-top: 12px }
+.school { display: flex; flex-direction: column; align-items: flex-start; gap: 8px }
+.school .fish:nth-of-type(1) { rotate: -1.6deg }
+.school:nth-child(even) .fish:nth-of-type(1) { rotate: 1.4deg; margin-left: 14px }
+.sea .fish .body { fill: #0c2a47; stroke: var(--mist) }
+.sea .fish:hover .body, .sea .fish[aria-expanded=true] .body { fill: #1b4a73 }
+.sea .fish .gill { stroke: var(--mist) }
+.sea .fish .eye { fill: var(--foam) }
+.sea .txt { color: #a3bfd4 }
+.sea .txt .got { color: #fff; font-weight: 700 }
+.sea .txt .snag { background: var(--coral); color: #0b2845; font-weight: 800; padding: 3px 1px; border-radius: 3px }
+.why { font-size: 22px; line-height: 1.2; text-wrap: balance }
+.also { font-size: 17px; color: var(--mist) }
+.offer { width: 100%; padding: 12px 14px; background: var(--paper); color: var(--navy); border-radius: 10px }
+.offer > p:first-child { font-size: 21px; line-height: 1.2 }
+.offer ul { margin: 0 0 4px; padding-left: 18px; list-style: disc; font-size: 20px }
+.diff { display: block; margin: 8px 0; padding: 8px 10px; background: var(--chalk); border-radius: 6px; font-size: 14.5px; line-height: 1.8; word-break: break-all; font-variant-ligatures: none }
+.diff ins { background: var(--red); color: #fff; text-decoration: none; padding: 2px 1px; border-radius: 3px }
+.diff del { color: var(--soft) }
+.offer .small { font-size: 17px; color: var(--soft); margin-bottom: 8px }
+.offer .row { display: flex; flex-wrap: wrap; gap: 8px }
+.sea .offer button { background: var(--paper); border-color: var(--navy); color: var(--navy) }
+.sea .offer button:hover { background: #dfeaee }
+.sea .offer button.go { background: var(--red); border-color: var(--red); color: #fff }
+.plan { margin-top: 12px; max-width: 760px }
+.calm { padding: 18px 0 8px; font-size: 24px }
+.calm svg { display: block; margin-bottom: 8px }
+.rest { margin-top: 14px; font-size: 17px; color: var(--mist) }
 
-    /* Type scale (fluid, ratio-locked) */
-    --fs-300: clamp(.75rem, .72rem + .15vw, .82rem);
-    --fs-400: clamp(.875rem,.84rem + .2vw, .95rem);
-    --fs-500: clamp(1rem,   .96rem + .25vw, 1.0625rem);
-    --fs-600: clamp(1.18rem,1.1rem + .5vw, 1.4rem);
-    --fs-700: clamp(1.5rem, 1.32rem + .9vw, 2.1rem);
+dialog { width: min(460px, 100%); height: 100%; max-height: 100%; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 5px solid var(--navy); background: var(--paper); color: var(--navy) }
+dialog::backdrop { background: #0b2845a8 }
+.dhead { position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--line); padding: 10px 16px }
+.dhead > div { display: flex; align-items: center; gap: 6px }
+.dhead h2 { margin-right: auto }
+.dtabs { margin-top: 8px }
+.dtabs button { flex: 1; border-color: var(--line) }
+.dtabs button[aria-selected=true] { background: var(--navy); border-color: var(--navy); color: #fff }
+#dbody { padding: 12px 16px 30px }
+.nets li { display: flex; gap: 6px; margin-bottom: 8px }
+.nets .pick { flex: 1; min-width: 0; text-align: left; border-color: var(--line); padding: 8px 12px }
+.nets .pick b { display: block; font-size: 21px; font-weight: 600 }
+.nets .pick code { display: block; font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.save { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+.save label { flex: 1 1 100% }
+.save input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border: 2px solid var(--navy); border-radius: 8px; font: inherit; color: inherit }
+.save p { flex: 1 1 100%; color: var(--red) }
+#dbody h3 { font-size: 21px; margin: 14px 0 6px }
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.parts button { display: flex; align-items: center; gap: 10px; text-align: left; border-color: var(--line); padding: 4px 10px; line-height: 1.15; font-size: 16px }
+.parts code { font-size: 14px; flex: none; min-width: 34px }
 
-    /* Spacing (4px) */
-    --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px;
-    --s-6:24px; --s-8:32px; --s-10:40px; --s-12:48px;
+.note { position: fixed; left: 50%; bottom: 14px; translate: -50% 0; z-index: 40; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px; background: var(--navy); color: #fff; border-radius: 10px; box-shadow: 0 6px 0 #102a4326; font-size: 20px }
+.note button { background: transparent; border-color: var(--mist) }
+.note button:hover { background: #224a70 }
 
-    /* Radii */
-    --r-1:6px; --r-2:10px; --r-3:14px; --r-4:20px; --r-pill:999px;
-
-    /* Elevation */
-    --e-1: 0 1px 2px rgba(0,0,0,.4);
-    --e-2: 0 6px 22px -8px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
-    --e-3: 0 24px 60px -18px rgba(0,0,0,.7), 0 8px 20px rgba(0,0,0,.45);
-
-    /* Motion */
-    --dur-1:130ms; --dur-2:200ms; --dur-3:320ms;
-    --ease: cubic-bezier(.2,.7,.2,1);
-
-    /* Fonts */
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, Consolas, monospace;
-
-    /* Editor metrics — SHARED by textarea + overlay (alignment-critical) */
-    --ed-fs: 15px;
-    --ed-lh: 1.65;
-    --ed-pad: 16px;
-  }
-
-  *,*::before,*::after{ box-sizing:border-box; }
-  html,body{ margin:0; padding:0; }
-  body{
-    background:
-      radial-gradient(1200px 700px at 88% -8%, rgba(94,234,212,.07), transparent 60%),
-      radial-gradient(1000px 620px at -6% 6%, rgba(167,139,250,.08), transparent 58%),
-      var(--bg);
-    color:var(--text);
-    font-family:var(--font-sans);
-    font-size:var(--fs-500);
-    line-height:1.55;
-    -webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility;
-    min-height:100vh;
-  }
-  ::selection{ background:rgba(94,234,212,.3); color:#fff; }
-
-  a{ color:var(--accent); }
-
-  /* Focus visibility */
-  :focus-visible{
-    outline:2px solid var(--accent);
-    outline-offset:2px;
-    border-radius:var(--r-1);
-  }
-
-  .skip{
-    position:absolute; left:var(--s-3); top:-60px;
-    background:var(--accent); color:var(--accent-ink);
-    padding:var(--s-2) var(--s-4); border-radius:var(--r-2);
-    font-weight:650; z-index:100; transition:top var(--dur-2) var(--ease);
-  }
-  .skip:focus{ top:var(--s-3); }
-
-  /* ============================================================
-     LAYOUT
-     ============================================================ */
-  .shell{ max-width:1320px; margin:0 auto; padding:clamp(12px,3vw,28px); }
-
-  header.top{
-    display:flex; align-items:center; gap:var(--s-4);
-    flex-wrap:wrap; margin-bottom:var(--s-5);
-  }
-  .brand{ display:flex; align-items:center; gap:var(--s-3); min-width:0; }
-  .brand .mark{
-    width:42px; height:42px; flex:0 0 auto;
-    border-radius:var(--r-2);
-    background:linear-gradient(145deg, var(--n-3), var(--n-1));
-    border:1px solid var(--line);
-    display:grid; place-items:center;
-    box-shadow:var(--e-1), inset 0 1px 0 rgba(255,255,255,.04);
-  }
-  .brand h1{
-    font-size:var(--fs-600); margin:0; letter-spacing:-.02em; line-height:1.05;
-    font-weight:720;
-  }
-  .brand h1 b{ color:var(--accent); font-weight:720; }
-  .brand p{ margin:2px 0 0; color:var(--text-dim); font-size:var(--fs-300); }
-  .top .spacer{ flex:1 1 auto; }
-  .top .toolbar{ display:flex; gap:var(--s-2); flex-wrap:wrap; }
-
-  /* Buttons */
-  .btn{
-    appearance:none; cursor:pointer; font-family:inherit;
-    font-size:var(--fs-400); font-weight:600;
-    display:inline-flex; align-items:center; gap:var(--s-2);
-    padding:10px var(--s-4); min-height:40px;
-    border-radius:var(--r-2);
-    border:1px solid var(--line);
-    background:var(--surface-raised); color:var(--text);
-    transition:background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-  }
-  .btn svg{ width:16px; height:16px; flex:0 0 auto; }
-  .btn:hover{ background:var(--surface-input); border-color:var(--n-5); }
-  .btn:active{ transform:translateY(1px); }
-  .btn:disabled{ opacity:.45; cursor:not-allowed; }
-  .btn.primary{
-    background:linear-gradient(180deg, #6df0db, var(--accent));
-    color:var(--accent-ink); border-color:transparent; font-weight:700;
-  }
-  .btn.primary:hover{ box-shadow:0 0 0 3px rgba(94,234,212,.2); }
-  .btn.ghost{ background:transparent; }
-  .btn.sm{ min-height:34px; padding:6px 10px; font-size:var(--fs-300); }
-
-  .workspace{
-    display:grid;
-    grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
-    gap:clamp(14px,2vw,22px);
-    align-items:start;
-  }
-  .workspace > section{ min-width:0; }
-  @media (max-width:960px){
-    .workspace{ grid-template-columns:1fr; }
-  }
-
-  .panel{
-    background:linear-gradient(180deg, var(--surface), var(--n-0));
-    border:1px solid var(--line);
-    border-radius:var(--r-3);
-    box-shadow:var(--e-2);
-  }
-  .panel + .panel{ margin-top:clamp(14px,2vw,22px); }
-  .panel-h{
-    display:flex; align-items:center; gap:var(--s-3);
-    padding:var(--s-4) var(--s-5);
-    border-bottom:1px solid var(--line-soft);
-  }
-  .panel-h h2{
-    margin:0; font-size:var(--fs-400); font-weight:680;
-    letter-spacing:.02em; text-transform:uppercase; color:var(--text-muted);
-  }
-  .panel-h .right{ margin-left:auto; display:flex; gap:var(--s-2); align-items:center; flex-wrap:wrap; }
-  .panel-b{ padding:var(--s-5); }
-
-  /* ============================================================
-     PATTERN BAR
-     ============================================================ */
-  .pattern-row{ display:flex; align-items:stretch; gap:var(--s-2); }
-  .re-field{
-    flex:1 1 auto; min-width:0;
-    display:flex; align-items:stretch;
-    background:var(--surface-input);
-    border:1px solid var(--line);
-    border-radius:var(--r-2);
-    transition:border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-    overflow:hidden;
-  }
-  .re-field:focus-within{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(94,234,212,.16); }
-  .re-field.invalid{ border-color:var(--err); box-shadow:0 0 0 3px rgba(251,113,133,.16); }
-  .re-delim{
-    display:grid; place-items:center; padding:0 12px;
-    color:var(--text-dim); font-family:var(--font-mono); font-size:18px;
-    background:rgba(255,255,255,.02); user-select:none;
-  }
-  #pattern{
-    flex:1 1 auto; min-width:0;
-    background:transparent; border:0; outline:none;
-    color:var(--text); font-family:var(--font-mono);
-    font-size:16px; padding:14px 8px; letter-spacing:0;
-  }
-  #pattern::placeholder{ color:var(--text-dim); }
-  .re-flags-inline{
-    display:grid; place-items:center; padding:0 12px;
-    color:var(--accent); font-family:var(--font-mono); font-size:16px;
-    border-left:1px solid var(--line); min-width:38px;
-    background:rgba(94,234,212,.05);
-  }
-
-  .flags{ display:flex; flex-wrap:wrap; gap:var(--s-2); margin:var(--s-4) 0 0; padding:0; border:0; min-width:0; }
-  .flag{
-    position:relative;
-    display:inline-flex; align-items:center; gap:8px;
-    padding:8px 12px; min-height:40px;
-    border:1px solid var(--line); border-radius:var(--r-2);
-    background:var(--surface-raised); cursor:pointer;
-    font-size:var(--fs-300); color:var(--text-muted);
-    transition:all var(--dur-1) var(--ease); user-select:none;
-  }
-  .flag:hover{ border-color:var(--n-5); color:var(--text); }
-  .flag input{ position:absolute; opacity:0; width:1px; height:1px; }
-  .flag .key{
-    font-family:var(--font-mono); font-size:14px; font-weight:700;
-    width:22px; height:22px; display:grid; place-items:center;
-    border-radius:6px; background:var(--n-1); color:var(--text-dim);
-    border:1px solid var(--line);
-    transition:all var(--dur-1) var(--ease);
-  }
-  .flag .desc{ color:var(--text-dim); }
-  .flag:has(input:checked){ border-color:var(--accent); background:rgba(94,234,212,.08); color:var(--text); }
-  .flag:has(input:checked) .key{ background:var(--accent); color:var(--accent-ink); border-color:transparent; }
-  .flag:has(input:focus-visible){ outline:2px solid var(--accent); outline-offset:2px; }
-
-  /* ============================================================
-     EDITOR (textarea + highlight overlay)
-     ============================================================ */
-  .editor-wrap{ position:relative; margin-top:var(--s-2); }
-  .editor{
-    position:relative;
-    border:1px solid var(--line);
-    border-radius:var(--r-2);
-    background:var(--n-0);
-    overflow:hidden;
-    transition:border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-  }
-  .editor:focus-within{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(94,234,212,.14); }
-
-  /* The two stacked layers MUST share identical box metrics. */
-  .backdrop, #sample{
-    margin:0;
-    font-family:var(--font-mono);
-    font-size:var(--ed-fs);
-    line-height:var(--ed-lh);
-    padding:var(--ed-pad);
-    border:0;
-    width:100%;
-    height:340px;
-    letter-spacing:0;
-    tab-size:2;
-    -moz-tab-size:2;
-    white-space:pre-wrap;
-    overflow-wrap:break-word;
-    word-break:break-word;
-    box-sizing:border-box;
-  }
-  .backdrop{
-    position:absolute; inset:0;
-    color:transparent;
-    overflow:auto;
-    pointer-events:none;
-    z-index:1;
-    -ms-overflow-style:none;
-    scrollbar-width:none;
-  }
-  .backdrop::-webkit-scrollbar{ width:0; height:0; }
-  #sample{
-    position:relative; z-index:2;
-    background:transparent;
-    color:var(--text);
-    caret-color:var(--accent);
-    resize:vertical;
-    outline:none;
-    display:block;
-  }
-  #sample::placeholder{ color:var(--text-dim); }
-
-  mark.hl{
-    border-radius:3px;
-    color:transparent;
-    background:var(--m-a-bg);
-    box-shadow:inset 0 -2px 0 var(--m-a-ln);
-    padding:.5px 0;
-  }
-  mark.hl.alt{ background:var(--m-b-bg); box-shadow:inset 0 -2px 0 var(--m-b-ln); }
-  mark.hl.active{ background:var(--m-active-bg); box-shadow:inset 0 -2px 0 var(--m-active-ln); }
-  mark.hl.zero{ box-shadow:inset 1px 0 0 var(--accent-3); background:transparent; }
-
-  .editor-foot{
-    display:flex; align-items:center; gap:var(--s-3);
-    padding:var(--s-3) var(--s-4);
-    border-top:1px solid var(--line-soft);
-    background:var(--surface); flex-wrap:wrap;
-    position:relative; z-index:3;
-  }
-  .editor-foot .hint{ color:var(--text-dim); font-size:var(--fs-300); }
-  .editor-foot .grow{ flex:1 1 auto; }
-
-  /* ============================================================
-     STATS STRIP
-     ============================================================ */
-  .stats{ display:flex; flex-wrap:wrap; gap:var(--s-2); }
-  .stat{
-    display:flex; flex-direction:column; gap:2px;
-    padding:8px 14px; border-radius:var(--r-2);
-    background:var(--surface-raised); border:1px solid var(--line);
-    min-width:86px;
-  }
-  .stat .v{ font-family:var(--font-mono); font-size:var(--fs-500); font-weight:700; color:var(--text); }
-  .stat .l{ font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-dim); }
-  .stat.accent .v{ color:var(--accent); }
-
-  .notice{
-    display:flex; gap:var(--s-3); align-items:flex-start;
-    padding:var(--s-3) var(--s-4); border-radius:var(--r-2);
-    font-size:var(--fs-400); margin-top:var(--s-3);
-    border:1px solid transparent;
-  }
-  .notice svg{ width:18px; height:18px; flex:0 0 auto; margin-top:1px; }
-  .notice.err{ background:var(--err-bg); border-color:rgba(251,113,133,.35); color:#ffd9df; }
-  .notice.warn{ background:rgba(251,191,36,.08); border-color:rgba(251,191,36,.3); color:#ffe9b8; }
-  .notice.info{ background:rgba(96,165,250,.08); border-color:rgba(96,165,250,.3); color:#cfe2ff; }
-  .notice code{ font-family:var(--font-mono); background:rgba(0,0,0,.3); padding:1px 5px; border-radius:5px; }
-
-  /* ============================================================
-     TABS
-     ============================================================ */
-  .tabs{ display:flex; gap:2px; padding:6px; background:var(--n-0); border-bottom:1px solid var(--line-soft); flex-wrap:wrap; }
-  .tab{
-    appearance:none; cursor:pointer; font-family:inherit;
-    font-size:var(--fs-400); font-weight:600;
-    display:inline-flex; align-items:center; gap:7px;
-    padding:9px 13px; min-height:40px;
-    border:1px solid transparent; border-radius:var(--r-2);
-    background:transparent; color:var(--text-dim);
-    transition:all var(--dur-1) var(--ease);
-  }
-  .tab svg{ width:15px; height:15px; }
-  .tab:hover{ color:var(--text); background:var(--surface-raised); }
-  .tab[aria-selected="true"]{ color:var(--accent-ink); background:var(--accent); border-color:transparent; }
-  .tab[aria-selected="true"] .badge{ background:rgba(0,0,0,.22); color:var(--accent-ink); }
-  .badge{
-    font-family:var(--font-mono); font-size:11px; font-weight:700;
-    padding:1px 7px; border-radius:var(--r-pill);
-    background:var(--n-2); color:var(--text-muted);
-  }
-
-  .tabpane{ display:none; padding:var(--s-5); }
-  .tabpane.active{ display:block; animation:fade var(--dur-2) var(--ease); }
-  @keyframes fade{ from{ opacity:0; transform:translateY(4px);} to{ opacity:1; transform:none; } }
-
-  /* ---- Matches list ---- */
-  .matchlist{ display:flex; flex-direction:column; gap:var(--s-3); }
-  .match{
-    border:1px solid var(--line); border-radius:var(--r-2);
-    background:var(--surface-raised); overflow:hidden;
-    transition:border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-  }
-  .match.active{ border-color:var(--m-active-ln); box-shadow:0 0 0 2px rgba(250,204,21,.2); }
-  .match-h{
-    display:flex; align-items:center; gap:var(--s-3); width:100%;
-    padding:11px var(--s-4); cursor:pointer; text-align:left;
-    background:transparent; border:0; color:inherit; font-family:inherit; font-size:var(--fs-400);
-    min-height:48px;
-  }
-  .match-h:hover{ background:rgba(255,255,255,.025); }
-  .match-h .idx{
-    font-family:var(--font-mono); font-weight:700; font-size:13px;
-    width:30px; height:30px; flex:0 0 auto; border-radius:8px;
-    display:grid; place-items:center; color:var(--accent-ink);
-  }
-  .match-h .val{
-    flex:1 1 auto; min-width:0; font-family:var(--font-mono);
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text);
-  }
-  .match-h .off{ font-family:var(--font-mono); font-size:12px; color:var(--text-dim); flex:0 0 auto; }
-  .match-h .chev{ flex:0 0 auto; transition:transform var(--dur-2) var(--ease); color:var(--text-dim); }
-  .match.open .chev{ transform:rotate(90deg); }
-  .match-b{ display:none; padding:0 var(--s-4) var(--s-4); }
-  .match.open .match-b{ display:block; }
-  .grouprow{
-    display:grid; grid-template-columns:auto 1fr; gap:var(--s-3);
-    align-items:baseline; padding:8px 0; border-top:1px dashed var(--line-soft);
-  }
-  .grouprow .gname{ display:flex; align-items:center; gap:7px; font-size:var(--fs-300); color:var(--text-muted); }
-  .gchip{ width:9px; height:9px; border-radius:3px; flex:0 0 auto; }
-  .grouprow .gval{ font-family:var(--font-mono); font-size:var(--fs-400); color:var(--text); word-break:break-all; }
-  .grouprow .gval.empty{ color:var(--text-dim); font-style:italic; word-break:normal; overflow-wrap:anywhere; }
-  .grouprow .gval .nm{ color:var(--accent-3); }
-
-  /* ---- Explainer ---- */
-  .explainer{ display:flex; flex-direction:column; gap:6px; }
-  .ex-row{
-    display:grid; grid-template-columns:auto 1fr; gap:var(--s-3);
-    align-items:baseline; padding:9px 11px;
-    border:1px solid transparent; border-radius:var(--r-1);
-    transition:background var(--dur-1) var(--ease);
-  }
-  .ex-row:hover{ background:var(--surface-raised); }
-  .ex-tok{
-    font-family:var(--font-mono); font-size:var(--fs-400); font-weight:600;
-    color:var(--accent); white-space:pre; padding:2px 8px;
-    background:rgba(94,234,212,.08); border-radius:6px;
-    border:1px solid rgba(94,234,212,.18);
-  }
-  .ex-row[data-kind="group"] .ex-tok{ color:var(--accent-2); background:rgba(167,139,250,.1); border-color:rgba(167,139,250,.22); }
-  .ex-row[data-kind="anchor"] .ex-tok{ color:var(--accent-3); background:rgba(240,171,252,.08); border-color:rgba(240,171,252,.2); }
-  .ex-row[data-kind="quant"]  .ex-tok{ color:var(--warn); background:rgba(251,191,36,.08); border-color:rgba(251,191,36,.2); }
-  .ex-row[data-kind="literal"] .ex-tok{ color:var(--text); background:var(--n-2); border-color:var(--line); }
-  .ex-desc{ color:var(--text-muted); font-size:var(--fs-400); }
-  .ex-desc b{ color:var(--text); font-weight:600; }
-  .ex-depth{ box-shadow:inset 2px 0 0 var(--line); }
-
-  /* ---- Replace ---- */
-  .field-label{ display:block; font-size:var(--fs-300); color:var(--text-muted); margin-bottom:6px; font-weight:600; letter-spacing:.01em; }
-  .text-input{
-    width:100%; background:var(--surface-input); color:var(--text);
-    border:1px solid var(--line); border-radius:var(--r-2);
-    font-family:var(--font-mono); font-size:var(--fs-400);
-    padding:12px 14px; outline:none;
-    transition:border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
-  }
-  .text-input:focus-visible{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(94,234,212,.16); outline:none; }
-  .replace-out{
-    margin-top:var(--s-4);
-    background:var(--n-0); border:1px solid var(--line); border-radius:var(--r-2);
-    padding:var(--s-4); font-family:var(--font-mono); font-size:var(--ed-fs);
-    line-height:var(--ed-lh); white-space:pre-wrap; overflow-wrap:break-word; word-break:break-word;
-    max-height:320px; overflow:auto; color:var(--text);
-  }
-  .replace-out ins{ background:rgba(74,222,128,.16); box-shadow:inset 0 -2px 0 var(--ok); text-decoration:none; border-radius:3px; }
-
-  /* ---- Cheatsheet ---- */
-  .cheat-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:var(--s-4); }
-  .cheat-card{ border:1px solid var(--line); border-radius:var(--r-2); background:var(--surface-raised); overflow:hidden; }
-  .cheat-card h3{ margin:0; padding:11px var(--s-4); font-size:var(--fs-300); text-transform:uppercase; letter-spacing:.05em; color:var(--accent); background:rgba(94,234,212,.05); border-bottom:1px solid var(--line-soft); }
-  .cheat-card dl{ margin:0; padding:6px var(--s-3) var(--s-3); }
-  .cheat-item{
-    display:grid; grid-template-columns:auto 1fr; gap:var(--s-3); align-items:baseline;
-    padding:7px 8px; border-radius:var(--r-1); cursor:pointer; width:100%;
-    background:transparent; border:0; text-align:left; font-family:inherit; color:inherit;
-  }
-  .cheat-item:hover{ background:rgba(255,255,255,.03); }
-  .cheat-item code{ font-family:var(--font-mono); font-size:13px; color:var(--accent); white-space:nowrap; }
-  .cheat-item span{ font-size:var(--fs-300); color:var(--text-muted); }
-
-  /* ---- Library ---- */
-  .lib-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:var(--s-3); }
-  .lib-card{
-    display:flex; flex-direction:column; gap:8px; text-align:left;
-    padding:var(--s-4); border:1px solid var(--line); border-radius:var(--r-2);
-    background:var(--surface-raised); cursor:pointer; color:inherit; font-family:inherit;
-    transition:all var(--dur-1) var(--ease);
-  }
-  .lib-card:hover{ border-color:var(--accent); transform:translateY(-2px); box-shadow:var(--e-2); }
-  .lib-card .lt{ display:flex; align-items:center; gap:8px; font-weight:650; font-size:var(--fs-400); color:var(--text); }
-  .lib-card .lp{ font-family:var(--font-mono); font-size:12px; color:var(--accent); word-break:break-all; line-height:1.45; }
-  .lib-card .ld{ font-size:var(--fs-300); color:var(--text-dim); }
-
-  /* Empty / states */
-  .state{
-    display:flex; flex-direction:column; align-items:center; text-align:center;
-    gap:var(--s-3); padding:var(--s-10) var(--s-5); color:var(--text-dim);
-  }
-  .state svg{ width:46px; height:46px; opacity:.85; }
-  .state h3{ margin:0; font-size:var(--fs-500); color:var(--text-muted); font-weight:650; }
-  .state p{ margin:0; font-size:var(--fs-400); max-width:42ch; }
-  .state.err svg{ color:var(--err); }
-  .state.ok svg{ color:var(--accent); }
-
-  /* Toast */
-  .toast{
-    position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px);
-    background:var(--n-2); border:1px solid var(--line);
-    color:var(--text); padding:11px 18px; border-radius:var(--r-pill);
-    box-shadow:var(--e-3); font-size:var(--fs-400); font-weight:600;
-    display:flex; align-items:center; gap:9px;
-    opacity:0; pointer-events:none; z-index:200;
-    transition:opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
-  }
-  .toast.show{ opacity:1; transform:translate(-50%,0); }
-  .toast svg{ width:17px; height:17px; color:var(--accent); }
-
-  .foot{ text-align:center; color:var(--text-dim); font-size:var(--fs-300); padding:var(--s-8) var(--s-4) var(--s-5); line-height:1.6; }
-  .foot a{ color:var(--text-muted); }
-
-  @media (prefers-reduced-motion: reduce){
-    *{ animation-duration:.001ms !important; transition-duration:.001ms !important; }
-  }
-
-  @media (max-width:520px){
-    .flag .desc{ display:none; }
-    .stat{ flex:1 1 calc(50% - var(--s-2)); min-width:0; }
-    .match-h .off{ display:none; }
-  }
+@media (max-width: 900px) {
+  .bar { padding: 6px 10px; gap: 5px }
+  .brand { font-size: 24px; gap: 7px; white-space: nowrap }
+  .brand svg { width: 15px }
+  .bar button { padding: 4px 9px; font-size: 17px }
+  #open-save, #open-parts { display: none }
+  .chart { margin: 10px 10px 0; padding: 12px 8px 6px }
+  .netline { gap: 8px }
+  .field { flex-basis: 100%; padding: 0 10px; gap: 6px }
+  .field > code { font-size: 20px }
+  .paint, .pat textarea { font-size: 16px }
+  .flags { width: 100% }
+  .flags button { flex: 1; width: auto; min-width: 44px; height: 46px }
+  .flags span { font-size: 13px }
+  .net { --stop: 52px; --head: 22px }
+  .track > li { padding: var(--head) 6px 24px }
+  .track .track > li { padding: 0 6px }
+  .stop { min-width: 46px; max-width: none; padding: 2px 11px }
+  .stop b { font-size: 17px; line-height: 1; white-space: nowrap }
+  .stop code { font-size: 12px }
+  .stop b.sym { font-size: 22px }
+  .net > .track > li:first-child:not(.siding)::before { left: 10px }
+  .net > .track > li:last-child:not(.siding)::before { right: 10px }
+  .loop, .skip { left: 9px; right: 9px; bottom: 19px; height: 9px }
+  .skip { top: 11px; bottom: auto }
+  .track > li > .times { font-size: 13px; bottom: 0; line-height: 16px }
+  .siding::after { inset: 11px 1px -4px }
+  .siding.again::after { bottom: 28px }
+  .siding > .tag { left: 9px; font-size: 16px; top: 0 }
+  .buoy { top: -15px; right: -11px; width: 24px; height: 24px; font-size: 12.5px }
+  /* on a phone the line runs on past the edge, the way a railway does */
+  .net { overflow-x: auto; scrollbar-width: none; margin: 0 -8px; padding: 4px 8px 7px; -webkit-mask: linear-gradient(90deg, #0000, #000 8px, #000 calc(100% - 26px), #0000) }
+  .net > .track { flex-wrap: nowrap; width: max-content; padding-right: 22px }
+  .net .track .track { flex-wrap: nowrap }
+  .tabs { position: sticky; top: 0; z-index: 30; display: flex; margin: 10px 10px 0; background: var(--navy); padding: 4px; border-radius: 10px; gap: 4px }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--foam); font-size: 19px; padding: 4px }
+  .tabs button:hover { background: #224a70 }
+  .tabs button[aria-selected=true] { background: var(--paper); color: var(--navy) }
+  .tabs b { margin-left: 5px; font-weight: 600 }
+  .haul { display: block; margin: 8px 10px 80px }
+  .haul [data-pane]:not(.show) { display: none }
+  .deck { padding: 8px 10px 14px; border-radius: 12px }
+  .rewrite label { flex-direction: column; align-items: stretch; flex-basis: 100%; gap: 4px }
+  .rewrite input { flex: none }
+  .shoal { flex-direction: column; flex-wrap: nowrap; align-items: flex-start }
+  .shoal li:nth-child(even) { align-self: flex-end }
+  .shoal li:nth-child(even) .fish svg { transform: scaleX(-1) }
+  .shoal li:nth-child(even) .fish .txt { left: 50px }
+  .sea { padding: 10px 10px 20px; border-radius: 12px }
+  .netstrip { display: none }
+  .scroller { max-height: 60vh }
+  .marks, .sheet textarea { font-size: 16px }
+  .parts { grid-template-columns: 1fr }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important } }
 </style>
 </head>
 <body>
-<a class="skip" href="#sample">Skip to sample text</a>
-
-<div class="shell">
-  <header class="top">
-    <div class="brand">
-      <span class="mark" aria-hidden="true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v18"/><path d="M4.5 7.5l15 9"/><path d="M19.5 7.5l-15 9"/>
-          <circle cx="12" cy="12" r="2.4" fill="var(--accent)" stroke="none"/>
-        </svg>
-      </span>
-      <div>
-        <h1>Regex&nbsp;<b>Lab</b></h1>
-        <p>A regular expression that explains itself — live.</p>
-      </div>
-    </div>
-    <span class="spacer"></span>
-    <div class="toolbar">
-      <button class="btn ghost sm" id="btn-share" type="button" title="Copy a shareable /pattern/flags literal">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/><path d="M20 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
-        Copy literal
-      </button>
-      <button class="btn ghost sm" id="btn-reset-all" type="button" title="Reset pattern, flags and sample text to defaults">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-        Reset
-      </button>
-    </div>
-  </header>
-
-  <main class="workspace">
-    <!-- LEFT: editor column -->
-    <section aria-label="Pattern and sample text">
-      <div class="panel">
-        <div class="panel-h">
-          <h2>Pattern</h2>
-          <div class="right">
-            <span id="re-status" class="badge" aria-live="polite">ready</span>
-          </div>
-        </div>
-        <div class="panel-b">
-          <div class="pattern-row">
-            <div class="re-field" id="re-field">
-              <span class="re-delim" aria-hidden="true">/</span>
-              <input id="pattern" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
-                     aria-label="Regular expression pattern"
-                     aria-describedby="re-status"
-                     placeholder="type a pattern…  e.g. \w+@\w+\.\w+" />
-              <span class="re-delim" aria-hidden="true">/</span>
-              <span class="re-flags-inline" id="flags-inline" aria-hidden="true"></span>
-            </div>
-          </div>
-
-          <fieldset class="flags" id="flags" aria-label="Regex flags">
-            <!-- flags injected -->
-          </fieldset>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-h">
-          <h2>Sample text</h2>
-          <div class="right">
-            <span id="match-count-badge" class="badge">0 matches</span>
-          </div>
-        </div>
-        <div class="panel-b" style="padding-bottom:0;">
-          <div class="editor-wrap">
-            <div class="editor">
-              <div class="backdrop" id="backdrop" aria-hidden="true"></div>
-              <textarea id="sample" spellcheck="false" autocomplete="off"
-                aria-label="Sample text to test the pattern against"
-                placeholder="Paste or type the text you want to search…"></textarea>
-            </div>
-          </div>
-        </div>
-        <div class="editor-foot">
-          <span class="hint" id="char-count">0 chars</span>
-          <span class="grow"></span>
-          <button class="btn ghost sm" id="btn-reset-text" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-            Reset text
-          </button>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-h">
-          <h2>Statistics</h2>
-        </div>
-        <div class="panel-b">
-          <div class="stats" id="stats">
-            <div class="stat accent"><span class="v" id="st-count">0</span><span class="l">Matches</span></div>
-            <div class="stat"><span class="v" id="st-len">0</span><span class="l">Matched chars</span></div>
-            <div class="stat"><span class="v" id="st-unique">0</span><span class="l">Unique</span></div>
-            <div class="stat"><span class="v" id="st-groups">0</span><span class="l">Groups / match</span></div>
-            <div class="stat"><span class="v" id="st-time">0.0ms</span><span class="l">Exec time</span></div>
-          </div>
-          <div id="guard-notice"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- RIGHT: analysis column -->
-    <section aria-label="Analysis">
-      <div class="panel">
-        <div class="tabs" role="tablist" aria-label="Analysis views">
-          <button class="tab" role="tab" id="tab-explain" aria-controls="pane-explain" aria-selected="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
-            Explain
-          </button>
-          <button class="tab" role="tab" id="tab-matches" aria-controls="pane-matches" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
-            Matches <span class="badge" id="badge-matches">0</span>
-          </button>
-          <button class="tab" role="tab" id="tab-replace" aria-controls="pane-replace" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M21 7H8a4 4 0 0 0-4 4v1"/><path d="M7 21l-4-4 4-4"/><path d="M3 17h13a4 4 0 0 0 4-4v-1"/></svg>
-            Replace
-          </button>
-          <button class="tab" role="tab" id="tab-cheat" aria-controls="pane-cheat" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            Reference
-          </button>
-          <button class="tab" role="tab" id="tab-lib" aria-controls="pane-lib" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v16H4z"/><path d="M14 4h6v16h-6z"/><path d="M4 9h6"/><path d="M14 9h6"/></svg>
-            Library
-          </button>
-        </div>
-
-        <!-- EXPLAIN -->
-        <div class="tabpane active" id="pane-explain" role="tabpanel" aria-labelledby="tab-explain" tabindex="0">
-          <div id="explainer-out" class="explainer"></div>
-        </div>
-
-        <!-- MATCHES -->
-        <div class="tabpane" id="pane-matches" role="tabpanel" aria-labelledby="tab-matches" tabindex="0">
-          <div class="panel-h" style="padding:0 0 14px; border:0;">
-            <h2 style="text-transform:none; font-size:var(--fs-300);">Each match, with capture groups & offsets</h2>
-            <div class="right">
-              <button class="btn ghost sm" id="btn-json" type="button">Copy JSON</button>
-              <button class="btn ghost sm" id="btn-csv" type="button">Copy CSV</button>
-            </div>
-          </div>
-          <div id="matches-out"></div>
-        </div>
-
-        <!-- REPLACE -->
-        <div class="tabpane" id="pane-replace" role="tabpanel" aria-labelledby="tab-replace" tabindex="0">
-          <label class="field-label" for="replacement">Replacement string — use <code>$1</code>, <code>$&lt;name&gt;</code>, <code>$&amp;</code>, <code>$`</code>, <code>$'</code></label>
-          <input class="text-input" id="replacement" type="text" spellcheck="false" autocomplete="off"
-                 placeholder="e.g.  $&lt;day&gt;/$&lt;month&gt;/$&lt;year&gt;" />
-          <div class="panel-h" style="padding:18px 0 8px; border:0;">
-            <h2 style="text-transform:none; font-size:var(--fs-300);">Result (replaced spans highlighted)</h2>
-            <div class="right">
-              <button class="btn ghost sm" id="btn-copy-replaced" type="button">Copy result</button>
-            </div>
-          </div>
-          <div class="replace-out" id="replace-out"></div>
-          <div class="notice info" style="margin-top:14px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-            <span>Replacement only rewrites occurrences when the <code>g</code> flag is on; otherwise the first match is replaced.</span>
-          </div>
-        </div>
-
-        <!-- REFERENCE -->
-        <div class="tabpane" id="pane-cheat" role="tabpanel" aria-labelledby="tab-cheat" tabindex="0">
-          <p style="margin:0 0 16px; color:var(--text-dim); font-size:var(--fs-400);">Click any token to insert it into your pattern.</p>
-          <div class="cheat-grid" id="cheat-out"></div>
-        </div>
-
-        <!-- LIBRARY -->
-        <div class="tabpane" id="pane-lib" role="tabpanel" aria-labelledby="tab-lib" tabindex="0">
-          <div class="notice warn" style="margin:0 0 16px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            <span>These are <b>illustrative examples</b> for learning, not authoritative validators. Real-world email / URL validation needs far stricter rules than a single regex.</span>
-          </div>
-          <div class="lib-grid" id="lib-out"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <p class="foot">
-    Regex Lab runs entirely in your browser using the native JavaScript <code style="font-family:var(--font-mono)">RegExp</code> engine —
-    nothing is sent anywhere. Pattern, flags and text persist locally.<br>
-    Inspired by the real-time, capture-group workflow of regexr.com.
+<header class="bar">
+  <p class="brand">
+    <svg width="20" height="34" viewBox="0 0 20 34" aria-hidden="true"><path d="M10 0v8M10 30v4" stroke="#e8f1f4" stroke-width="2"/><ellipse cx="10" cy="19" rx="9" ry="12" fill="#e2472c"/><path d="M1.3 16h17.4v6H1.3z" fill="#fff"/></svg>
+    Regex Lab
   </p>
-</div>
+  <button id="open-library" type="button">Library</button>
+  <button id="open-save" type="button">Save</button>
+  <button id="open-parts" type="button">Parts</button>
+  <button id="copy" type="button">Copy</button>
+  <button id="undo" type="button" disabled>Undo</button>
+</header>
 
-<div class="toast" id="toast" role="status" aria-live="polite">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-  <span id="toast-msg">Copied</span>
-</div>
+<main>
+  <h1 class="sr">Regex Lab. Test a pattern against your list and see what slips through.</h1>
+  <section class="chart" aria-label="The net">
+    <div class="netline">
+      <div class="field" id="field">
+        <code aria-hidden="true">/</code>
+        <div class="pat">
+          <div class="paint" id="paint" aria-hidden="true"></div>
+          <textarea id="pattern" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Pattern" placeholder="write a pattern"></textarea>
+        </div>
+        <code aria-hidden="true">/</code>
+      </div>
+      <div class="flags" id="flags" role="group" aria-label="Flags"></div>
+    </div>
+    <div class="trouble" id="trouble" role="alert" hidden></div>
+    <div class="net" id="net"></div>
+    <div class="about" id="about" aria-live="polite"></div>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Results" id="tabs">
+    <button type="button" role="tab" data-tab="deck" aria-controls="p-deck">On deck<b></b></button>
+    <button type="button" role="tab" data-tab="sea" aria-controls="p-sea">Slipped<b></b></button>
+    <button type="button" role="tab" data-tab="list" aria-controls="p-list">Your list<b></b></button>
+  </div>
+
+  <div class="haul">
+    <section class="list" id="p-list" data-pane="list" aria-label="Your list">
+      <header><h2>Your list</h2><span id="linecount"></span></header>
+      <div class="scroller">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="sheet">
+          <pre class="marks" id="marks" aria-hidden="true"></pre>
+          <textarea id="text" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Text to search, one thing per line" placeholder="Paste your list here"></textarea>
+        </div>
+      </div>
+      <div class="listfoot">
+        <button class="quiet" id="clear" type="button">Empty it</button>
+        <button class="quiet" id="sample" type="button">Use the sample list</button>
+      </div>
+    </section>
+
+    <div class="water">
+      <section class="deck" id="p-deck" data-pane="deck" aria-label="Caught">
+        <div class="head">
+          <h2 id="h-deck" tabindex="-1"></h2>
+          <button class="switch" id="rewrite" type="button" aria-pressed="false">Rewrite the catch</button>
+        </div>
+        <div class="rewrite" id="rewritebar" hidden>
+          <label>Write each one as <input id="repl" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+          <button id="copy-new" type="button">Copy the new list</button>
+        </div>
+        <div id="slip"></div>
+        <ul class="shoal" id="caught"></ul>
+      </section>
+      <div class="netstrip" aria-hidden="true"></div>
+      <section class="sea" id="p-sea" data-pane="sea" aria-label="Slipped through">
+        <div id="below"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<dialog id="drawer" aria-labelledby="dtitle">
+  <div class="dhead">
+    <div><h2 id="dtitle">Nets</h2><button type="button" id="dclose">Close</button></div>
+    <div class="dtabs" role="tablist" aria-label="Drawer">
+      <button type="button" role="tab" data-d="library">Library</button>
+      <button type="button" role="tab" data-d="yours">Yours</button>
+      <button type="button" role="tab" data-d="parts">Parts</button>
+    </div>
+  </div>
+  <div id="dbody" role="tabpanel"></div>
+</dialog>
+<div class="note" id="note" role="status" hidden></div>
 
 <script>
-"use strict";
-(function(){
-  // ===========================================================
-  // CONSTANTS & STATE
-  // ===========================================================
-  var LS_KEY = "regexlab.v1";
-  var MAX_TEXT = 200000;       // perf cap on sample length
-  var MAX_MATCHES = 50000;     // runaway-match guard
-  var TIME_BUDGET = 180;       // ms budget for the global match loop
-  var GROUP_COLORS = ["--g1","--g2","--g3","--g4","--g5","--g6"];
+'use strict';
 
-  var DEFAULT = {
-    pattern: "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})",
-    flags: "gm",
-    sample:
-      "Release log\n" +
-      "------------------------------\n" +
-      "v2.4.0   shipped 2026-03-14   (audio engine)\n" +
-      "v2.4.1   shipped 2026-04-02   hotfix\n" +
-      "v2.5.0   shipped 2026-05-28   regex lab\n" +
-      "next     planned 2026-07-01\n\n" +
-      "Contact: dev@regexlab.dev or support@regexlab.dev\n" +
-      "Mirror: https://regexlab.dev/builds\n" +
-      "Build host: 192.168.1.42 / #5eEAd4 accent.",
-    replacement: "$<day>/$<month>/$<year>"
-  };
+/* ---------- reading a pattern (used by the page and by the worker) ---------- */
 
-  var FLAG_DEFS = [
-    { f:"g", name:"global",      desc:"find all matches" },
-    { f:"i", name:"ignore case", desc:"case-insensitive" },
-    { f:"m", name:"multiline",   desc:"^ $ match line ends" },
-    { f:"s", name:"dotAll",      desc:". matches newline" },
-    { f:"u", name:"unicode",     desc:"full unicode + \\u{…}" },
-    { f:"y", name:"sticky",      desc:"anchor at lastIndex" }
-  ];
-
-  var LIBRARY = [
-    { title:"Email (approx.)", flags:"gi",
-      pattern:"[\\w.+-]+@[\\w-]+\\.[\\w.-]+",
-      desc:"A loose, illustrative email shape.",
-      sample:"Reach us: ada@example.com, t.hopper+news@mail.co.uk, not-an-email@, bob@localhost" },
-    { title:"URL (approx.)", flags:"gi",
-      pattern:"https?:\\/\\/[^\\s/$.?#][^\\s]*",
-      desc:"http/https links, illustrative only.",
-      sample:"Docs at https://regexlab.dev/guide and http://example.org?q=1#top. Bare example.com is skipped." },
-    { title:"IPv4 address", flags:"g",
-      pattern:"\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b",
-      desc:"Four dotted octets (doesn't bound 0–255).",
-      sample:"Hosts: 192.168.1.42, 10.0.0.1, 255.255.255.0, and 999.1.1.1 (still shape-matches)." },
-    { title:"ISO date (named)", flags:"gm",
-      pattern:"(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})",
-      desc:"Named groups: year / month / day.",
-      sample:"Dates 2026-05-28 and 1999-12-31 parse; 26-5-2 does not." },
-    { title:"Hex color", flags:"g",
-      pattern:"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b",
-      desc:"3- or 6-digit CSS hex colors.",
-      sample:"Palette: #5eead4, #a78bfa, #fff, #07f, and #zzz (rejected)." },
-    { title:"Words", flags:"g",
-      pattern:"\\b[A-Za-z']+\\b",
-      desc:"Simple word tokenizer.",
-      sample:"The quick brown fox didn't jump — it strolled, calmly." },
-    { title:"Quoted strings", flags:"g",
-      pattern:"\"(?<content>[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"",
-      desc:"Double-quoted, escape-aware.",
-      sample:"name = \"Ada\", note = \"she said \\\"hi\\\"\", empty = \"\"." },
-    { title:"Trailing whitespace", flags:"gm",
-      pattern:"[ \\t]+$",
-      desc:"Spaces/tabs at line ends.",
-      sample:"clean line\ntrailing spaces here   \ntabs\there\t\nok" }
-  ];
-
-  var CHEAT = [
-    { h:"Character classes", items:[
-      [".","any char (except newline)"],["\\d","digit 0–9"],["\\D","non-digit"],
-      ["\\w","word char A–Z a–z 0–9 _"],["\\W","non-word"],["\\s","whitespace"],
-      ["\\S","non-whitespace"],["[abc]","a, b or c"],["[^abc]","not a, b, c"],["[a-z]","range a to z"]
-    ]},
-    { h:"Anchors & boundaries", items:[
-      ["^","start of string/line"],["$","end of string/line"],
-      ["\\b","word boundary"],["\\B","non-boundary"]
-    ]},
-    { h:"Quantifiers", items:[
-      ["*","0 or more"],["+","1 or more"],["?","0 or 1 (optional)"],
-      ["{3}","exactly 3"],["{2,}","2 or more"],["{2,5}","between 2 and 5"],["+?","lazy (fewest)"]
-    ]},
-    { h:"Groups & refs", items:[
-      ["(…)","capturing group"],["(?:…)","non-capturing"],["(?<n>…)","named group n"],
-      ["\\1","backref to group 1"],["\\k<n>","backref to name n"],["a|b","a OR b"]
-    ]},
-    { h:"Lookaround", items:[
-      ["(?=…)","followed by"],["(?!…)","not followed by"],
-      ["(?<=…)","preceded by"],["(?<!…)","not preceded by"]
-    ]},
-    { h:"Escapes", items:[
-      ["\\.","literal dot"],["\\n","newline"],["\\t","tab"],
-      ["\\uHHHH","unicode codepoint"],["\\xHH","hex char code"]
-    ]}
-  ];
-
-  var state = {
-    pattern: DEFAULT.pattern,
-    flags: DEFAULT.flags,
-    sample: DEFAULT.sample,
-    replacement: DEFAULT.replacement,
-    tab: "explain",
-    matches: [],
-    active: -1,
-    compiled: null,
-    error: null
-  };
-
-  // ===========================================================
-  // DOM
-  // ===========================================================
-  var $ = function(id){ return document.getElementById(id); };
-  var elPattern   = $("pattern");
-  var elFlags     = $("flags");
-  var elFlagsInline = $("flags-inline");
-  var elField     = $("re-field");
-  var elStatus    = $("re-status");
-  var elSample    = $("sample");
-  var elBackdrop  = $("backdrop");
-  var elCharCount = $("char-count");
-  var elMatchBadge= $("match-count-badge");
-  var elGuard     = $("guard-notice");
-  var elExplain   = $("explainer-out");
-  var elMatches   = $("matches-out");
-  var elReplacement = $("replacement");
-  var elReplaceOut= $("replace-out");
-  var elCheat     = $("cheat-out");
-  var elLib       = $("lib-out");
-  var elToast     = $("toast");
-  var elToastMsg  = $("toast-msg");
-
-  // ===========================================================
-  // UTIL
-  // ===========================================================
-  function escHTML(s){
-    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  }
-  function gvar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-
-  var toastTimer = null;
-  function toast(msg){
-    elToastMsg.textContent = msg;
-    elToast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ elToast.classList.remove("show"); }, 1900);
-  }
-  function copy(text, label){
-    function done(){ toast(label || "Copied"); }
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text); done(); });
-    } else { fallbackCopy(text); done(); }
-  }
-  function fallbackCopy(text){
-    var ta = document.createElement("textarea");
-    ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
-    document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); }catch(e){}
-    document.body.removeChild(ta);
-  }
-
-  function save(){
-    try{
-      localStorage.setItem(LS_KEY, JSON.stringify({
-        pattern:state.pattern, flags:state.flags, sample:state.sample,
-        replacement:state.replacement, tab:state.tab
-      }));
-    }catch(e){ /* storage may be unavailable; non-fatal */ }
-  }
-  function load(){
-    try{
-      var raw = localStorage.getItem(LS_KEY);
-      if(!raw) return;
-      var o = JSON.parse(raw);
-      if(typeof o.pattern==="string") state.pattern=o.pattern;
-      if(typeof o.flags==="string")   state.flags=o.flags;
-      if(typeof o.sample==="string")  state.sample=o.sample;
-      if(typeof o.replacement==="string") state.replacement=o.replacement;
-      if(typeof o.tab==="string")     state.tab=o.tab;
-    }catch(e){ /* ignore corrupt storage */ }
-  }
-
-  // ===========================================================
-  // REGEX ENGINE (compile + collect, guarded)
-  // ===========================================================
-  function normalizeFlags(f){
-    // de-dupe, keep only legal flags, deterministic order
-    var order = "gimsuy", seen = {}, out = "";
-    for(var i=0;i<f.length;i++){
-      var c=f[i];
-      if(order.indexOf(c)>=0 && !seen[c]){ seen[c]=1; }
+function parse(src) {
+  let i = 0, groups = 0, id = 0;
+  const torn = (at, say) => { throw { at, say }; };
+  function branches(depth) {
+    const list = [[]];
+    while (i < src.length && src[i] !== ')') {
+      if (src[i] === '|') { i++; list.push([]); continue; }
+      const start = i, a = atom(depth), aEnd = i, q = repeat(a);
+      list[list.length - 1].push({ id: id++, a, q, start, aEnd, end: i });
     }
-    for(var j=0;j<order.length;j++){ if(seen[order[j]]) out+=order[j]; }
-    return out;
+    if (src[i] === ')' && !depth) torn(i, 'There is a ) here with no ( before it.');
+    return list;
   }
-
-  function compile(){
-    state.error = null; state.compiled = null;
-    var src = state.pattern;
-    if(src === ""){ return; }            // empty pattern => idle, not an error
-    try{
-      // internal exec regex: always add d (indices) + g (iterate);
-      // sticky preserved if user asked for it.
-      var execFlags = state.flags;
-      if(execFlags.indexOf("g")<0 && execFlags.indexOf("y")<0) execFlags += "g";
-      if(execFlags.indexOf("d")<0) execFlags += "d";
-      state.compiled = new RegExp(src, execFlags);
-      // also validate the user-facing flags compile (e.g. u-mode escapes)
-      // eslint-disable-next-line no-new
-      new RegExp(src, state.flags);
-    }catch(err){
-      state.error = err;
-      state.compiled = null;
+  function atom(depth) {
+    const at = i, c = src[i++], rest = src.slice(at);
+    if (c === '(') {
+      const open = /^\((\?(?:[:=!]|<[=!]|<[A-Za-z_$][\w$]*>))?/.exec(rest)[0];
+      if (rest[1] === '?' && open === '(') torn(at, 'A bracket that starts (? needs : or = or ! or <name> after it.');
+      i = at + open.length;
+      const name = (/^\(\?<([^=!>]+)>$/.exec(open) || [])[1];
+      const kind = open === '(' || name ? 'take' : open === '(?:' ? 'hold' : 'look';
+      const num = kind === 'take' ? ++groups : 0;
+      const inner = branches(depth + 1);
+      if (src[i] !== ')') torn(at, 'This ( is never closed. Add a ) or write \\( for a real bracket.');
+      i++;
+      return { type: 'group', kind, name, num, open, branches: inner };
     }
+    if (c === '[') {
+      let j = i;
+      while (j < src.length && src[j] !== ']') j += src[j] === '\\' ? 2 : 1;
+      if (j >= src.length) torn(at, 'This [ starts a set of characters and is never closed.');
+      i = j + 1;
+      return { type: 'set', src: src.slice(at, i) };
+    }
+    if (c === '\\') {
+      if (i >= src.length) torn(at, 'The pattern ends on a lone \\. It needs a character after it.');
+      const m = /^\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|k<[^>]*>|[pP]\{[^}]*\}|c[A-Za-z]|\d+|[^])/.exec(rest)[0];
+      i = at + m.length;
+      if (/^\\([dDwWsS]|[pP]\{)/.test(m)) return { type: 'esc', src: m };
+      if (/^\\[bB]$/.test(m)) return { type: 'anchor', src: m };
+      if (/^\\(k<|[1-9])/.test(m)) return { type: 'ref', src: m };
+      return { type: 'lit', src: m, ch: { '\\n': '\n', '\\t': '\t', '\\r': '\r' }[m] || (m.length === 2 ? m[1] : m) };
+    }
+    if (c === '^' || c === '$') return { type: 'anchor', src: c };
+    if (c === '.') return { type: 'dot', src: c };
+    if (c === '*' || c === '+' || c === '?' || (c === '{' && /^\{\d+(,\d*)?\}/.test(rest))) torn(at, `The ${c} has nothing in front of it to repeat.`);
+    return { type: 'lit', ch: c, src: c };
   }
+  function repeat(a) {
+    const m = /^(?:([*+?])|\{(\d+)(,(\d*))?\})\??/.exec(src.slice(i));
+    if (!m) return null;
+    if (a.type === 'anchor') torn(i, 'A place in the line, like ^ or $, cannot be repeated.');
+    const [all, sign, low, comma, high] = m;
+    const min = sign ? (sign === '+' ? 1 : 0) : +low;
+    const max = sign ? (sign === '?' ? 1 : Infinity) : comma ? (high ? +high : Infinity) : +low;
+    if (max < min) torn(i, 'In {low,high} the smaller number has to come first.');
+    i += all.length;
+    return { min, max };
+  }
+  return branches(0);
+}
 
-  function collect(){
-    state.matches = []; state.active = -1;
-    var guard = { tooMany:false, timedOut:false, time:0 };
-    if(!state.compiled || state.error) return guard;
-    var text = state.sample;
-    var re = state.compiled;
+/* the parts in the order a line meets them; plain brackets are opened up */
+function flatParts(seq, pattern, group) {
+  return seq.flatMap(t => {
+    const a = t.a;
+    if (a.type === 'group' && !t.q && a.kind !== 'look' && a.branches.length === 1 && !/\\[k1-9]/.test(pattern))
+      return flatParts(a.branches[0], pattern, a.name || group);
+    return [{ id: t.id, a, q: t.q, start: t.start, aEnd: t.aEnd, end: t.end, src: pattern.slice(t.start, t.end), group }];
+  });
+}
+
+function thing(ch) {
+  const names = { ' ': 'a space', '\t': 'a tab', '.': 'a dot', ',': 'a comma', '-': 'a hyphen', _: 'an underscore', '@': 'an @', '/': 'a slash', '(': 'a bracket', ')': 'a bracket', "'": 'an apostrophe', '"': 'a quote mark', ':': 'a colon', ';': 'a semicolon', '+': 'a + sign', '\\': 'a backslash' };
+  return names[ch] || (/\d/.test(ch) ? `the number ${ch}` : /[A-Z]/.test(ch) ? `a capital ${ch}` : /[a-z]/.test(ch) ? `the letter ${ch}` : `a ${ch}`);
+}
+
+function setWords(a) {
+  if (a.type === 'dot') return 'anything';
+  if (a.type === 'esc') return { d: 'digits', D: 'not digits', w: 'letters digits\u00a0_', W: 'symbols', s: 'spaces', S: 'not spaces' }[a.src[1]] || a.src;
+  if (a.type !== 'set') return a.src;
+  const not = a.src[1] === '^';
+  const bits = a.src.slice(not ? 2 : 1, -1).match(/a-z|A-Z|0-9|\\.|[^\\]-[^\\]|[^]/g) || [];
+  const words = bits.map(b => ({ 'a-z': 'letters', 'A-Z': 'letters', '0-9': 'digits', '\\w': 'letters digits _', '\\d': 'digits', '\\s': 'space', ' ': 'space' })[b] || (b[0] === '\\' ? b[1] : b.length === 3 ? b.replace('-', '–') : b));
+  const unique = [...new Set(words)], named = unique.filter(w => w.length > 2), signs = unique.filter(w => w.length <= 2);
+  return (not ? 'not ' : '') + [named.join(' '), ...signs].filter(Boolean).join('\u00a0');
+}
+
+function escaped(ch) {
+  return /\s/.test(ch) ? '\\s' : /[.*+?^${}()|[\]\\\/]/.test(ch) ? '\\' + ch : ch;
+}
+
+/* ---------- the worker: everything that runs a pattern lives here, on a clock ---------- */
+
+function fisher() {
+  const run = (re, text, cap = 3000) => {
+    const out = [];
+    let m;
     re.lastIndex = 0;
-    var userGlobal = state.flags.indexOf("g") >= 0;
-    var t0 = performance.now();
-    var m;
-    while((m = re.exec(text)) !== null){
-      state.matches.push(m);
-      if(m.index === re.lastIndex){ re.lastIndex++; } // zero-width advance
-      if(!userGlobal && state.flags.indexOf("y")<0){ break; } // single match wanted
-      if(state.matches.length >= MAX_MATCHES){ guard.tooMany = true; break; }
-      if(performance.now() - t0 > TIME_BUDGET){ guard.timedOut = true; break; }
+    while (out.length < cap && (m = re.exec(text))) {
+      out.push(m);
+      if (!re.global && !re.sticky) break;
+      if (!m[0]) re.lastIndex++;
     }
-    guard.time = performance.now() - t0;
-    return guard;
-  }
-
-  // ===========================================================
-  // HIGHLIGHT OVERLAY
-  // ===========================================================
-  function renderHighlights(){
-    var text = state.sample;
-    var matches = state.matches;
-    if(!matches.length || state.error){
-      // show plain (escaped) text behind transparent textarea
-      elBackdrop.innerHTML = escHTML(text) + "\n";
-      return;
-    }
-    var html = "", pos = 0;
-    for(var i=0;i<matches.length;i++){
-      var m = matches[i];
-      var s = m.index, e = m.index + m[0].length;
-      if(s < pos) continue;            // safety against overlap
-      if(s > pos) html += escHTML(text.slice(pos, s));
-      var cls = "hl" + (i % 2 ? " alt" : "") + (i === state.active ? " active" : "");
-      if(e > s){
-        html += '<mark class="'+cls+'" data-i="'+i+'">' + escHTML(text.slice(s, e)) + "</mark>";
-      } else {
-        html += '<mark class="hl zero" data-i="'+i+'"></mark>';
-      }
-      pos = e;
-    }
-    html += escHTML(text.slice(pos));
-    elBackdrop.innerHTML = html + "\n";   // trailing newline mirrors textarea metrics
-    syncScroll();
-  }
-  function syncScroll(){
-    elBackdrop.scrollTop = elSample.scrollTop;
-    elBackdrop.scrollLeft = elSample.scrollLeft;
-  }
-
-  // ===========================================================
-  // EXPLAINER — hand-written tokenizer → plain English
-  // ===========================================================
-  var ESCAPE_MAP = {
-    "d":["\\d","any <b>digit</b> (0–9)","literal"],
-    "D":["\\D","any <b>non-digit</b>","literal"],
-    "w":["\\w","any <b>word character</b> (A–Z, a–z, 0–9, _)","literal"],
-    "W":["\\W","any <b>non-word</b> character","literal"],
-    "s":["\\s","any <b>whitespace</b> (space, tab, newline…)","literal"],
-    "S":["\\S","any <b>non-whitespace</b>","literal"],
-    "b":["\\b","a <b>word boundary</b>","anchor"],
-    "B":["\\B","a <b>non-boundary</b> position","anchor"],
-    "n":["\\n","a <b>newline</b>","literal"],
-    "r":["\\r","a <b>carriage return</b>","literal"],
-    "t":["\\t","a <b>tab</b>","literal"],
-    "f":["\\f","a <b>form feed</b>","literal"],
-    "v":["\\v","a <b>vertical tab</b>","literal"],
-    "0":["\\0","a <b>NUL</b> character","literal"]
+    return out;
   };
-
-  function explain(pattern){
-    var rows = [];
-    var groupNum = 0;
-    var depth = 0;
-    var i = 0, n = pattern.length;
-
-    function push(tok, desc, kind){ rows.push({ tok:tok, desc:desc, kind:kind||"literal", depth:depth }); }
-
-    function quantSuffix(){
-      // peek for a quantifier directly following a token; consumed by caller loop normally,
-      // but we describe quantifiers as their own rows for clarity.
-      return;
+  const rowsOf = text => { let at = 0; return text.split('\n').map((s, i) => { const row = { n: i + 1, at, s }; at += s.length + 1; return row; }); };
+  const caughtRows = (found, rows) => {
+    const set = new Set();
+    let j = 0;
+    for (const m of found) {
+      if (!m[0]) continue;
+      while (j < rows.length - 1 && rows[j + 1].at <= m.index) j++;
+      for (let k = j; k < rows.length && rows[k].at < m.index + m[0].length; k++) set.add(rows[k].n);
     }
+    return set;
+  };
+  const loose = flags => flags.replace(/[gydm]/g, '');
+  const alone = (pattern, flags, s) => run(new RegExp(pattern, loose(flags) + 'g'), s, 40).filter(m => m[0]);
 
-    while(i < n){
-      var c = pattern[i];
-
-      // ---- escapes ----
-      if(c === "\\"){
-        var nx = pattern[i+1];
-        if(nx === undefined){ push("\\","a trailing backslash (incomplete escape)","literal"); i++; continue; }
-        if(ESCAPE_MAP[nx]){ var d=ESCAPE_MAP[nx]; push(d[0], d[1], d[2]); i+=2; continue; }
-        if(nx === "k"){
-          var nm = /^\\k<([^>]+)>/.exec(pattern.slice(i));
-          if(nm){ push("\\k<"+nm[1]+">","a <b>backreference</b> to named group <b>"+escHTML(nm[1])+"</b>","group"); i+=nm[0].length; continue; }
-        }
-        if(/[1-9]/.test(nx)){
-          var bn = /^\\(\d+)/.exec(pattern.slice(i));
-          push("\\"+bn[1], "a <b>backreference</b> to group <b>"+bn[1]+"</b>", "group"); i+=bn[0].length; continue;
-        }
-        if(nx === "u"){
-          var u1 = /^\\u\{([0-9a-fA-F]+)\}/.exec(pattern.slice(i));
-          var u2 = /^\\u([0-9a-fA-F]{4})/.exec(pattern.slice(i));
-          if(u1){ push(u1[0], "unicode codepoint <b>U+"+u1[1].toUpperCase()+"</b>", "literal"); i+=u1[0].length; continue; }
-          if(u2){ push(u2[0], "unicode char <b>U+"+u2[1].toUpperCase()+"</b>", "literal"); i+=u2[0].length; continue; }
-        }
-        if(nx === "x"){
-          var hx = /^\\x([0-9a-fA-F]{2})/.exec(pattern.slice(i));
-          if(hx){ push(hx[0], "hex char code <b>0x"+hx[1].toUpperCase()+"</b>", "literal"); i+=hx[0].length; continue; }
-        }
-        // generic escaped literal
-        push("\\"+nx, "a literal <b>"+escHTML(nx)+"</b>", "literal"); i+=2; continue;
+  /* how far along the net does this line get? */
+  function reach(pattern, flags, s) {
+    let best = null;
+    for (const seq of parse(pattern)) {
+      const parts = flatParts(seq, pattern), tries = [];
+      for (let k = 1; k <= parts.length; k++) {
+        try { tries[k] = new RegExp(parts.slice(0, k).map(p => p.src).join(''), loose(flags) + 'y'); } catch (e) {}
       }
-
-      // ---- character class ----
-      if(c === "["){
-        var j = i+1, neg = false;
-        if(pattern[j] === "^"){ neg = true; j++; }
-        if(pattern[j] === "]"){ j++; } // leading ] is literal
-        while(j < n && pattern[j] !== "]"){
-          if(pattern[j] === "\\") j++;
-          j++;
+      for (let from = 0; from <= Math.min(s.length, 160); from++) {
+        for (let k = parts.length; k > 0 && (!best || k >= best.k); k--) {
+          if (!tries[k]) continue;
+          tries[k].lastIndex = from;
+          const m = tries[k].exec(s);
+          if (!m) continue;
+          const more = from + m[0].length < s.length, had = best && best.e < s.length;
+          if (!best || k > best.k || (more && !had) || (more === had && m[0].length > best.e - best.from)) best = { k, from, e: from + m[0].length, parts, tries };
+          break;
         }
-        var raw = pattern.slice(i, j+1);
-        var inner = pattern.slice(i + (neg?2:1), j);
-        push(raw, (neg ? "any character <b>except</b> " : "any one of ") + describeClass(inner), "literal");
-        i = j+1; continue;
       }
-
-      // ---- groups ----
-      if(c === "("){
-        var rest = pattern.slice(i);
-        var gm;
-        if((gm = /^\(\?<([A-Za-z_$][\w$]*)>/.exec(rest))){
-          groupNum++;
-          push("(?<"+gm[1]+">", "start <b>named group</b> «"+escHTML(gm[1])+"» (group "+groupNum+")", "group");
-          i += gm[0].length; depth++; continue;
-        }
-        if(/^\(\?:/.test(rest)){ push("(?:", "start <b>non-capturing</b> group", "group"); i+=3; depth++; continue; }
-        if(/^\(\?=/.test(rest)){ push("(?=", "start <b>lookahead</b> — must be <b>followed by</b>", "group"); i+=3; depth++; continue; }
-        if(/^\(\?!/.test(rest)){ push("(?!", "start <b>negative lookahead</b> — must <b>not be followed by</b>", "group"); i+=3; depth++; continue; }
-        if(/^\(\?<=/.test(rest)){ push("(?<=", "start <b>lookbehind</b> — must be <b>preceded by</b>", "group"); i+=4; depth++; continue; }
-        if(/^\(\?<!/.test(rest)){ push("(?<!", "start <b>negative lookbehind</b> — must <b>not be preceded by</b>", "group"); i+=4; depth++; continue; }
-        groupNum++;
-        push("(", "start <b>capturing group "+groupNum+"</b>", "group");
-        i++; depth++; continue;
-      }
-      if(c === ")"){ depth = Math.max(0, depth-1); push(")", "end of group", "group"); i++; continue; }
-
-      // ---- anchors ----
-      if(c === "^"){ push("^", "<b>start</b> of string (or line with <code>m</code>)", "anchor"); i++; continue; }
-      if(c === "$"){ push("$", "<b>end</b> of string (or line with <code>m</code>)", "anchor"); i++; continue; }
-
-      // ---- alternation ----
-      if(c === "|"){ push("|", "<b>OR</b> — either the left or right side", "group"); i++; continue; }
-
-      // ---- dot ----
-      if(c === "."){ push(".", "<b>any character</b> except newline (any with <code>s</code>)", "literal"); i++; continue; }
-
-      // ---- quantifiers ----
-      if(c === "*" || c === "+" || c === "?"){
-        var lazy = pattern[i+1] === "?";
-        var base = c==="*" ? "zero or more" : c==="+" ? "one or more" : "optional (zero or one)";
-        push(c + (lazy?"?":""), "<b>"+base+"</b> of the preceding" + (lazy?" — <b>lazy</b> (as few as possible)":" — greedy"), "quant");
-        i += lazy?2:1; continue;
-      }
-      if(c === "{"){
-        var qm = /^\{(\d+)(,(\d*)?)?\}(\?)?/.exec(pattern.slice(i));
-        if(qm){
-          var lo=qm[1], comma=qm[2], hi=qm[3], lz=qm[4];
-          var txt;
-          if(!comma) txt = "exactly <b>"+lo+"</b> times";
-          else if(hi===undefined||hi==="") txt = "<b>"+lo+" or more</b> times";
-          else txt = "between <b>"+lo+"</b> and <b>"+hi+"</b> times";
-          push(qm[0], txt + (lz?" — lazy":""), "quant");
-          i += qm[0].length; continue;
-        }
-        push("{", "a literal <b>{</b>", "literal"); i++; continue;
-      }
-
-      // ---- literal run ----
-      var run = "";
-      while(i < n && "\\[(){}|^$.*+?".indexOf(pattern[i]) < 0){
-        run += pattern[i]; i++;
-      }
-      if(run){
-        if(run.length === 1) push(run, "the literal character <b>"+escHTML(run)+"</b>", "literal");
-        else push(run, "the literal text <b>"+escHTML(run)+"</b>", "literal");
-      } else {
-        // single structural char not otherwise consumed
-        push(pattern[i], "a literal <b>"+escHTML(pattern[i])+"</b>", "literal"); i++;
-      }
+      best = best || { k: 0, from: 0, e: 0, parts, tries };
     }
-    return rows;
+    return best;
   }
 
-  function describeClass(inner){
-    if(inner === "") return "an empty set";
-    var parts = [];
-    var i=0;
-    while(i < inner.length){
-      var ch = inner[i];
-      if(ch === "\\"){
-        var nx = inner[i+1];
-        if(ESCAPE_MAP[nx]){ parts.push(ESCAPE_MAP[nx][1].replace(/<\/?b>/g,"")); }
-        else parts.push("'"+escHTML(nx)+"'");
-        i+=2; continue;
-      }
-      if(inner[i+1] === "-" && inner[i+2] && inner[i+2] !== "]"){
-        parts.push(escHTML(ch)+"–"+escHTML(inner[i+2]));
-        i+=3; continue;
-      }
-      parts.push("'"+escHTML(ch)+"'");
-      i++;
-    }
-    return parts.join(", ");
+  /* is this a line the person meant to catch, or just other text? */
+  function isNear(s, r) {
+    const eats = r.parts.filter(p => p.a.type !== 'anchor');
+    if (!s.trim() || !eats.length) return false;
+    const got = r.parts.slice(0, r.k).filter(p => p.a.type !== 'anchor').length;
+    const musts = eats.filter(p => p.a.type === 'lit' && !(p.q && !p.q.min)).map(p => p.a.ch.toLowerCase());
+    const have = musts.filter(c => s.toLowerCase().includes(c)).length;
+    if (musts.length && have === musts.length) return true;
+    if (eats[0].a.src === '\\d' && /\d[,.:\/ -]\d/.test(s)) return true;
+    if (eats[0].q && eats[0].q.min > 1 && (got || (!musts.length && /\d\d/.test(s)))) return true;
+    return got > 0 && r.e - r.from > 1 && (musts.length ? have >= musts.length / 2 : got >= eats.length / 2);
   }
 
-  function renderExplainer(){
-    var src = state.pattern;
-    if(src === ""){
-      elExplain.innerHTML = stateBlock("idle",
-        "Nothing to explain yet",
-        "Type a pattern above and every token will be broken down into plain English here, live.");
-      return;
+  /* one plain sentence: how far it got, and what stopped it */
+  function story(flags, s, r) {
+    const { parts, k, e, from, tries } = r, cur = parts[k], prev = parts[k - 1], ch = s[e] || '';
+    const bare = c => thing(c).replace(/^an? /, 'the ');
+    const wants = p => !p ? 'more' : p.a.type === 'lit' ? thing(p.a.ch)
+      : p.a.type === 'anchor' ? (p.src === '$' ? 'the end of the line' : p.src === '^' ? 'the start of a line' : 'the end of a word')
+      : p.group ? `the ${p.group}` : p.a.type === 'group' ? 'the part in brackets'
+      : p.q && p.q.min > 1 ? `${p.q.min} ${setWords(p.a)}` : `one of: ${setWords(p.a)}`;
+    if (cur && cur.q && cur.q.min > 1 && cur.a.type !== 'group') {
+      const all = run(new RegExp(`(?:${cur.a.src})+`, loose(flags) + 'g'), k ? s.slice(e) : s);
+      const n = k ? (all[0] && all[0].index === 0 ? all[0][0].length : 0) : Math.max(0, ...all.map(m => m[0].length));
+      if (n && n < cur.q.min) return `has only ${n} of the ${cur.q.min} ${setWords(cur.a)} the net wants${k ? ' there' : ''}.`;
     }
-    var rows;
-    try{ rows = explain(src); }
-    catch(e){ rows = null; }
-    if(state.error){
-      // Still attempt to explain what we can; lead with the error.
-      var head = '<div class="notice err" style="margin-bottom:14px;">'+
-        iconErr()+'<span><b>'+escHTML(state.error.name||"Error")+':</b> '+escHTML(state.error.message)+
-        '<br>The breakdown below is best-effort up to the problem.</span></div>';
-      elExplain.innerHTML = head + (rows ? rowsHTML(rows) : "");
-      return;
+    let j = k - 1;
+    while (j >= 0 && parts[j].a.type === 'anchor') j--;
+    if (j < 0) return `starts with ${thing(s[from] || ' ')}, and the net wants ${wants(cur)} first.`;
+    let before = from;
+    if (j > 0 && tries[j]) {
+      tries[j].lastIndex = from;
+      const m = tries[j].exec(s);
+      if (m) before = from + m[0].length;
     }
-    if(!rows || !rows.length){
-      elExplain.innerHTML = stateBlock("idle","Empty pattern","Add some tokens to see the explanation.");
-      return;
+    let far;
+    if (parts[j].a.type === 'lit' && !/\w/.test(parts[j].a.ch)) far = bare(parts[j].a.ch);
+    else {
+      let i = j;
+      while (i > 0 && parts[j].a.type === 'lit' && parts[i - 1].a.type === 'lit' && /\w/.test(parts[i - 1].a.ch)) i--;
+      const lead = i && parts[i - 1].a.type === 'lit' && !/\w|@/.test(parts[i - 1].a.ch) ? parts[i - 1].a.ch : '';
+      const took = lead + (i < j ? s.slice(e - (j - i + 1), e) : s.slice(before, e) || s.slice(from, e));
+      far = `“${took.length > 22 ? '…' + took.slice(-20) : took}”`;
     }
-    elExplain.innerHTML = rowsHTML(rows);
+    if (!ch) return `got as far as ${far}, then stopped. The net still wanted ${wants(cur)}.`;
+    if (cur && cur.src === '$') {
+      if (prev.q && prev.q.max < Infinity && prev.a.type !== 'group' && new RegExp(`^(?:${prev.a.src})$`, loose(flags)).test(ch))
+        return `got as far as ${far}, but had more ${setWords(prev.a)} than the ${prev.q.max} the net allows.`;
+      return `got as far as ${far}, then there was ${thing(ch)} where the line should end.`;
+    }
+    return `got as far as ${far}, then there was ${thing(ch)}.`;
   }
 
-  function rowsHTML(rows){
-    var out = "";
-    for(var i=0;i<rows.length;i++){
-      var r = rows[i];
-      var pad = r.depth>0 ? ' style="margin-left:'+(r.depth*14)+'px;" class="ex-row ex-depth"' : ' class="ex-row"';
-      out += '<div'+pad+' data-kind="'+r.kind+'">'+
-        '<span class="ex-tok">'+escHTML(r.tok)+'</span>'+
-        '<span class="ex-desc">'+r.desc+'</span>'+
-      '</div>';
+  /* a set of characters, made to take one more */
+  function widen(a, src, ch, flags) {
+    const inSet = c => /\s/.test(c) ? '\\s' : '\\]^['.includes(c) ? '\\' + c : c;
+    let body;
+    if (a.type === 'lit') body = inSet(a.ch);
+    else if (a.type === 'esc' && /^\\[dws]$/.test(src)) body = src;
+    else if (a.type === 'set' && src[1] !== '^') body = src.slice(1, -1);
+    else return null;
+    if (new RegExp(`^(?:${src})$`, loose(flags)).test(ch)) return null;
+    if (ch === '-') return `[${body}-]`;
+    return body.endsWith('-') && !body.endsWith('\\-') ? `[${body.slice(0, -1)}${inSet(ch)}-]` : `[${body}${inSet(ch)}]`;
+  }
+
+  /* every small change that might let this line in. Only punctuation people really mistype
+     is ever added: a change that swallows @ signs or brackets would let rubbish in. */
+  const SLIPS = /^[\w.\-+'\s\/,:]$/;
+  const SEPARATOR = /^[ \-.\/:_,]$/;
+
+  function ideas(pattern, flags, s, r) {
+    const out = [], { parts, k, e } = r, ch = s[e] || '', cur = parts[k], prev = parts[k - 1];
+    const add = (start, end, by, say, extra = 0) => out.push({ pattern: pattern.slice(0, start) + by + pattern.slice(end), flags, say, extra });
+    const who = p => p.group ? `the ${p.group}` : p.a.type === 'lit' ? thing(p.a.ch).replace(/^an? /, 'the ') : p.a.type === 'group' ? 'the part in brackets' : `the ${setWords(p.a)}`;
+    const times = (low, high) => high === Infinity ? `{${low},}` : low === high ? `{${low}}` : `{${low},${high}}`;
+    const usual = SLIPS.test(ch);
+    if (usual) parts.slice(0, k + 1).forEach((p, i) => {
+      if (i < k && !(p.q && p.q.max > 1)) return;
+      if (p.a.type === 'lit' && /\w/.test(p.a.ch + ch)) return;
+      const wider = widen(p.a, pattern.slice(p.start, p.aEnd), ch, flags);
+      const say = p.a.type === 'lit' ? `Take ${thing(ch)} where ${thing(p.a.ch)} goes.`
+        : !p.group && !/[a-z]/i.test(setWords(p.a)) ? `Take ${thing(ch)} there too.` : `Let ${who(p)} have ${thing(ch)} in it.`;
+      if (wider) add(p.start, p.aEnd, wider, say, (/\s/.test(ch) ? 9 : 0) + (k - i) * .1);
+      const alike = parts.filter(q => q.a.type === 'lit' && !q.q && q.src === p.src);
+      if (wider && i === k && p.a.type === 'lit' && alike.length > 1) out.push({
+        pattern: alike.reduceRight((text, q) => text.slice(0, q.start) + wider + text.slice(q.end), pattern),
+        flags, say: `Take ${thing(ch)} wherever ${thing(p.a.ch)} goes.`, extra: -6
+      });
+    });
+    if (usual && prev && !/\w/.test(ch)) add(prev.end, prev.end, `${escaped(ch)}?`, `Allow ${thing(ch)} after ${who(prev)}, if there is one.`, 1);
+    /* " at " or "(at)" written out, where one sign was wanted */
+    const written = [3, 4, 5].map(n => s.slice(e, e + n)).filter(w => /^\W+[a-z]{1,3}\W+$/i.test(w));
+    for (const w of written) {
+      const spelled = [...w].map(escaped).join(''), say = `Accept “${w.trim()}” written out, too.`;
+      if (cur && cur.a.type === 'lit' && !cur.q && !/\w/.test(cur.a.ch)) add(cur.start, cur.end, `(?:${cur.src}|${spelled})`, say, 4);
+      if (cur && cur.a.type === 'group' && cur.a.open === '(?:' && cur.a.branches.length > 1) add(cur.aEnd - 1, cur.aEnd - 1, `|${spelled}`, say, 4);
     }
+    if (cur && cur.q && cur.q.min > 0) for (let n = cur.q.min - 1; n >= 1; n--) add(cur.aEnd, cur.end, times(n, cur.q.max), `Accept ${n} there, not only ${cur.q.min}.`, cur.q.min - n);
+    if (prev && prev.q && prev.q.max < Infinity) add(prev.aEnd, prev.end, times(prev.q.min, Infinity), `Let ${who(prev)} be longer than ${prev.q.max}.`, 2);
+    if (cur && cur.a.type === 'lit' && !cur.q && SEPARATOR.test(cur.a.ch)) add(cur.end, cur.end, '?', `Let ${who(cur)} be left out.`, 9);
+    parts.slice(0, k).forEach(p => {
+      if (usual && p.a.type === 'lit' && p.a.ch === ch) add(p.start, prev.end, `(?:${pattern.slice(p.start, prev.end)})+`, `Let the ${thing(ch).replace(/^an? /, '')} and what follows it come twice.`, 5);
+    });
+    if (cur && cur.src === '$' && prev) {
+      if (/^\s+$/.test(s.slice(e))) add(cur.start, cur.start, '\\s*', 'Allow spaces left at the end of a line.', -3);
+      const tail = /^([-.\/ ])(\d+)$/.exec(s.slice(e));
+      if (tail) add(cur.start, cur.start, `(?:${escaped(tail[1])}\\d{${tail[2].length}})?`, `Allow ${thing(tail[1])} and ${tail[2].length} more digits on the end.`, -12);
+    }
+    if (!flags.includes('i')) out.push({ pattern, flags: flags + 'i', say: 'Treat capitals and small letters as the same.', extra: .5 });
     return out;
   }
 
-  // ===========================================================
-  // MATCHES PANEL
-  // ===========================================================
-  function renderMatches(){
-    var badge = $("badge-matches");
-    badge.textContent = String(state.matches.length);
-    if(state.error){
-      elMatches.innerHTML = stateBlock("err","Invalid pattern", state.error.message);
-      return;
+  /* the smallest change that brings one line up and drops nothing */
+  function mend(base, s, sea, depth = 0) {
+    const r = reach(base.pattern, base.flags, s);
+    const old = run(new RegExp(base.pattern, base.flags), sea.text), had = caughtRows(old, sea.rows);
+    const tried = [];
+    for (const idea of ideas(base.pattern, base.flags, s, r)) {
+      let now;
+      try { now = run(new RegExp(idea.pattern, idea.flags), sea.text); } catch (e) { continue; }
+      let j = 0;
+      const keeps = old.every(m => {
+        while (j < now.length && now[j].index + now[j][0].length < m.index + m[0].length) j++;
+        return j < now.length && now[j].index <= m.index;
+      });
+      if (!keeps) continue;
+      const junk = [...caughtRows(now, sea.rows)].filter(n => !had.has(n) && !sea.near.has(n)).length;
+      idea.cost = Math.max(0, idea.pattern.length - base.pattern.length) + idea.extra + junk * 40;
+      tried.push(idea);
     }
-    if(state.pattern === ""){
-      elMatches.innerHTML = stateBlock("idle","No pattern yet","Type a regular expression to see each match listed here with its capture groups and offsets.");
-      return;
+    const covers = idea => alone(idea.pattern, idea.flags, s).some(m => r.e === r.from || (m.index <= r.from && (s[r.e] ? m.index + m[0].length > r.e : m.index + m[0].length >= r.e)));
+    const done = tried.filter(covers).sort((a, b) => a.cost - b.cost)[0];
+    if (done) return { pattern: done.pattern, flags: done.flags, says: [done.say] };
+    if (depth >= 1) return null;
+    const onward = tried.map(idea => ({ idea, e: reach(idea.pattern, idea.flags, s).e }))
+      .filter(x => x.e > r.e).sort((a, b) => b.e - a.e || a.idea.cost - b.idea.cost).slice(0, 3);
+    for (const { idea } of onward) {
+      const next = mend(idea, s, sea, depth + 1);
+      if (next) return { ...next, says: [idea.say, ...next.says] };
     }
-    if(!state.matches.length){
-      elMatches.innerHTML = stateBlock("nomatch","No matches",
-        "The pattern is valid but didn’t match anything in the sample text. Try relaxing it, or check the flags.");
-      return;
-    }
-    var groupNames = namedGroupOrder(state.pattern);
-    var html = '<div class="matchlist">';
-    for(var i=0;i<state.matches.length;i++){
-      html += matchHTML(state.matches[i], i, groupNames);
-    }
-    html += "</div>";
-    elMatches.innerHTML = html;
+    return null;
   }
 
-  function matchHTML(m, i, groupNames){
-    var start = m.index, end = m.index + m[0].length;
-    var color = "var("+GROUP_COLORS[i % GROUP_COLORS.length]+")";
-    var ngroups = m.length - 1;
-    var open = (state.matches.length <= 3) || i === state.active;
-    var rows = "";
-    // numbered groups
-    for(var g=1; g<m.length; g++){
-      var val = m[g];
-      var gc = "var("+GROUP_COLORS[(g-1) % GROUP_COLORS.length]+")";
-      var named = "";
-      if(groupNames[g]) named = ' · <span class="nm">&lt;'+escHTML(groupNames[g])+'&gt;</span>';
-      rows += '<div class="grouprow">'+
-        '<span class="gname"><span class="gchip" style="background:'+gc+'"></span>Group '+g+named+'</span>'+
-        (val===undefined
-          ? '<span class="gval empty">undefined (did not participate)</span>'
-          : (val===""
-              ? '<span class="gval empty">"" (empty match)</span>'
-              : '<span class="gval">'+escHTML(val)+'</span>'))+
-      '</div>';
-    }
-    if(ngroups === 0){
-      rows = '<div class="grouprow"><span class="gname">Capture groups</span><span class="gval empty">none in this pattern</span></div>';
-    }
-    var matchTextDisplay = m[0]==="" ? '<span style="color:var(--text-dim);font-style:italic">∅ zero-width</span>' : escHTML(m[0]);
-    return '<div class="match'+(open?" open":"")+(i===state.active?" active":"")+'" data-i="'+i+'">'+
-      '<button class="match-h" type="button" data-toggle="'+i+'" aria-expanded="'+open+'">'+
-        '<span class="idx" style="background:'+color+'">'+i+'</span>'+
-        '<span class="val">'+matchTextDisplay+'</span>'+
-        '<span class="off">'+start+'–'+end+'</span>'+
-        '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'+
-      '</button>'+
-      '<div class="match-b">'+rows+'</div>'+
-    '</div>';
-  }
+  const counted = (fix, sea, had) => {
+    const now = caughtRows(run(new RegExp(fix.pattern, fix.flags), sea.text), sea.rows);
+    const gained = [...now].filter(n => !had.has(n));
+    return { ...fix, rows: gained, junk: gained.filter(n => !sea.near.has(n)).length };
+  };
 
-  // Map group index -> name, in source order (so numbered + named align).
-  function namedGroupOrder(pattern){
-    var names = {};
-    var idx = 0, i = 0, n = pattern.length, inClass = false;
-    while(i < n){
-      var c = pattern[i];
-      if(c === "\\"){ i+=2; continue; }
-      if(inClass){ if(c==="]") inClass=false; i++; continue; }
-      if(c === "["){ inClass = true; i++; continue; }
-      if(c === "("){
-        if(pattern.substr(i,2) === "(?"){
-          var nm = /^\(\?<([A-Za-z_$][\w$]*)>/.exec(pattern.slice(i));
-          if(nm){ idx++; names[idx] = nm[1]; i += nm[0].length; continue; }
-          // non-capturing / lookaround — not a numbered group
-          i++; continue;
-        } else {
-          idx++; i++; continue;
-        }
-      }
-      i++;
-    }
-    return names;
-  }
-
-  // ===========================================================
-  // REPLACE
-  // ===========================================================
-  function renderReplace(){
-    if(state.error){
-      elReplaceOut.innerHTML = '<span style="color:var(--err)">Cannot replace — invalid pattern.</span>';
-      return;
-    }
-    if(state.pattern === ""){
-      elReplaceOut.innerHTML = '<span style="color:var(--text-dim)">Enter a pattern to preview replacement.</span>';
-      return;
-    }
-    var text = state.sample;
-    var repl = state.replacement;
-    // Build a replace-capable regex from the user's own flags (respects g).
-    var re;
-    try{ re = new RegExp(state.pattern, state.flags); }
-    catch(e){ elReplaceOut.textContent = "Cannot replace."; return; }
-
-    // Produce both the replaced string AND a visualization of changed spans.
-    var outHTML = "", lastPos = 0, replacedAny = false;
-    var reG = cloneForVisual(state.pattern, state.flags);
-    reG.lastIndex = 0;
-    var m, t0 = performance.now();
-    var singled = state.flags.indexOf("g") < 0;
-    while((m = reG.exec(text)) !== null){
-      replacedAny = true;
-      var s = m.index, e = m.index + m[0].length;
-      outHTML += escHTML(text.slice(lastPos, s));
-      var piece = applyReplacement(repl, m, text);
-      outHTML += '<ins>'+escHTML(piece)+'</ins>';
-      lastPos = e;
-      if(m.index === reG.lastIndex) reG.lastIndex++;
-      if(singled) break;
-      if(performance.now()-t0 > TIME_BUDGET) break;
-    }
-    outHTML += escHTML(text.slice(lastPos));
-    if(!replacedAny){
-      elReplaceOut.innerHTML = '<span style="color:var(--text-dim)">No matches to replace — output equals the input.</span>';
-      state._replacedPlain = text;
-      return;
-    }
-    elReplaceOut.innerHTML = outHTML;
-    // plain version for copy uses native replace for fidelity
-    try{
-      state._replacedPlain = text.replace(re, repl);
-    }catch(e){ state._replacedPlain = ""; }
-  }
-  function cloneForVisual(src, flags){
-    var f = flags;
-    if(f.indexOf("g")<0 && f.indexOf("y")<0) f += "g";
-    return new RegExp(src, f);
-  }
-  // Apply $1, $<name>, $&, $`, $', $$ on a single match (mirrors String.replace).
-  function applyReplacement(repl, m, whole){
-    return repl.replace(/\$(\$|&|`|'|<([A-Za-z_$][\w$]*)>|\d{1,2})/g, function(full, tok, name){
-      if(tok === "$") return "$";
-      if(tok === "&") return m[0];
-      if(tok === "`") return whole.slice(0, m.index);
-      if(tok === "'") return whole.slice(m.index + m[0].length);
-      if(name){ return (m.groups && m.groups[name] != null) ? m.groups[name] : ""; }
-      var num = parseInt(tok,10);
-      if(num >= 1 && num < m.length){ return m[num] == null ? "" : m[num]; }
-      return full; // leave $X untouched if no such group
+  function expand(repl, m, text) {
+    return repl.replace(/\$(\$|&|`|'|<([^>]*)>|\d\d?)/g, (all, t, name) => {
+      if (t === '$') return '$';
+      if (t === '&') return m[0];
+      if (t === '`') return text.slice(0, m.index);
+      if (t === "'") return text.slice(m.index + m[0].length);
+      if (name !== undefined) return m.groups ? m.groups[name] || '' : all;
+      return +t >= 1 && +t < m.length ? m[+t] || '' : all;
     });
   }
 
-  // ===========================================================
-  // STATS
-  // ===========================================================
-  function renderStats(guard){
-    var matches = state.matches;
-    var totalLen = 0, uniq = {};
-    var maxGroups = 0;
-    for(var i=0;i<matches.length;i++){
-      totalLen += matches[i][0].length;
-      uniq[matches[i][0]] = 1;
-      maxGroups = Math.max(maxGroups, matches[i].length-1);
+  function haul({ id, pattern, flags, text, repl }) {
+    const re = new RegExp(pattern, flags + 'd'), rows = rowsOf(text), found = run(re, text);
+    const tree = parse(pattern);
+    let trace = null;
+    if (tree.length === 1 && !/\\[k1-9]/.test(pattern)) {
+      const parts = flatParts(tree[0], pattern);
+      trace = { parts, re: new RegExp(parts.map((p, i) => `(?<__${i}>${p.src})`).join(''), flags.replace(/[gy]/g, '') + 'yd') };
     }
-    $("st-count").textContent = String(matches.length);
-    $("st-len").textContent = String(totalLen);
-    $("st-unique").textContent = String(Object.keys(uniq).length);
-    $("st-groups").textContent = String(maxGroups);
-    $("st-time").textContent = (guard.time||0).toFixed(2)+"ms";
+    const fish = found.map((m, i) => {
+      const spans = {};
+      if (trace && i < 300) {
+        trace.re.lastIndex = m.index;
+        const x = trace.re.exec(text);
+        if (x) trace.parts.forEach((p, n) => { const at = x.indices.groups['__' + n]; if (at) spans[p.id] = [at[0] - m.index, at[1] - m.index]; });
+      }
+      return {
+        at: m.index, text: m[0], spans, out: expand(repl, m, text),
+        groups: m.indices.slice(1).map((g, n) => g && [n + 1, g[0] - m.index, g[1] - m.index]).filter(Boolean)
+      };
+    });
+    postMessage({ id, kind: 'catch', fish, replaced: text.replace(new RegExp(pattern, flags), repl) });
 
-    elMatchBadge.textContent = matches.length === 1 ? "1 match" : matches.length + " matches";
+    const caught = caughtRows(found, rows);
+    const sea = { text, rows, near: new Set() };
+    const water = [], schools = new Map();
+    for (const row of rows.filter(r => !caught.has(r.n) && r.s.trim()).slice(0, 400)) {
+      const r = reach(pattern, flags, row.s);
+      const whole = alone(pattern, flags, row.s)[0];
+      const shouted = !whole && !flags.includes('i') && /[A-Z]/.test(row.s) && alone(pattern, flags + 'i', row.s)[0];
+      if (!whole && !shouted && !isNear(row.s, r)) { water.push(row.n); continue; }
+      sea.near.add(row.n);
+      const ch = row.s[r.e] || '';
+      const key = whole ? 'flag' : shouted ? 'case' : r.k + '|' + (/\s/.test(ch) ? ' ' : /\d/.test(ch) ? '0' : /[a-z]/i.test(ch) ? 'a' : ch);
+      if (!schools.has(key)) {
+        const at = r.parts[r.k] || r.parts[r.parts.length - 1];
+        schools.set(key, {
+          key, partId: whole || shouted ? null : at && at.id, lines: [],
+          why: whole ? `fits the net on its own. It was left behind because ${flags.includes('g') ? 'm' : 'g'} is off.`
+            : shouted ? 'has capitals where the net only takes small letters.' : story(flags, row.s, r)
+        });
+      }
+      const capital = row.s.search(/[A-Z]/);
+      schools.get(key).lines.push({ n: row.n, s: row.s, from: whole ? whole.index : shouted ? 0 : r.from, e: whole ? whole.index + whole[0].length : shouted ? capital : r.e });
+    }
 
-    // guard notices
-    var notes = "";
-    if(state.sample.length > MAX_TEXT){
-      notes += notice("warn","Sample text is very large ("+state.sample.length.toLocaleString()+" chars). Matching is capped for performance.");
+    const flagFix = n => {
+      for (const extra of ['g', 'm', 'gm']) {
+        const more = [...new Set(flags + extra)].join('');
+        if (caughtRows(run(new RegExp(pattern, more), text), rows).has(n))
+          return { pattern, flags: more, says: [extra === 'm' ? 'Turn on m, so ^ and $ mean the ends of each line.' : extra === 'g' ? 'Turn on g, so it keeps going after the first one.' : 'Turn on g and m.'] };
+      }
+      return null;
+    };
+    let plan = { pattern, flags, says: [] };
+    for (const school of schools.values()) {
+      const first = school.lines[0];
+      const anyCase = base => ({ pattern: base.pattern, flags: base.flags.includes('i') ? base.flags : base.flags + 'i', says: ['Treat capitals and small letters as the same.'] });
+      const answer = base => school.key === 'flag' ? flagFix(first.n) : school.key === 'case' ? anyCase(base) : mend(base, first.s, sea);
+      const fix = answer({ pattern, flags });
+      school.fix = fix && counted(fix, sea, caught);
+      if (caughtRows(run(new RegExp(plan.pattern, plan.flags), text), rows).has(first.n)) continue;
+      const next = answer(plan);
+      if (next) plan = { pattern: next.pattern, flags: next.flags, says: [...new Set(plan.says.concat(next.says))] };
     }
-    if(guard.tooMany){
-      notes += notice("warn","Stopped after "+MAX_MATCHES.toLocaleString()+" matches to keep the tab responsive. Narrow the pattern to see all results.");
-    }
-    if(guard.timedOut){
-      notes += notice("warn","Matching exceeded "+TIME_BUDGET+"ms and was halted — this often means catastrophic backtracking. Simplify the pattern (avoid nested quantifiers like <code>(a+)+</code>).");
-    }
-    elGuard.innerHTML = notes;
+    postMessage({ id, kind: 'miss', schools: [...schools.values()], water, plan: plan.says.length ? counted(plan, sea, caught) : null });
   }
 
-  // ===========================================================
-  // SHARED STATE BLOCKS / ICONS
-  // ===========================================================
-  function stateBlock(kind, title, body){
-    var icon, cls="";
-    if(kind==="err"){ cls="err"; icon=iconErr(); }
-    else if(kind==="nomatch"){ icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11h6"/></svg>'; }
-    else if(kind==="ok"){ cls="ok"; icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'; }
-    else { icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4"/><path d="M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg>'; }
-    return '<div class="state '+cls+'">'+icon+'<h3>'+escHTML(title)+'</h3><p>'+escHTML(body)+'</p></div>';
+  /* ways to throw one catch back without losing the others */
+  function throwBack({ id, pattern, flags, text, at }) {
+    const found = run(new RegExp(pattern, flags), text), m = found.find(x => x.index === at);
+    if (!m) return postMessage({ id, kind: 'back', ideas: [] });
+    const many = parse(pattern).length > 1;
+    const guard = (look, say) => {
+      const next = many ? `${look}(?:${pattern})` : pattern[0] === '^' ? '^' + look + pattern.slice(1) : look + pattern;
+      try {
+        const left = run(new RegExp(next, flags), text);
+        const gone = found.length - left.length;
+        return left.some(x => x.index === at && x[0] === m[0]) ? null : { pattern: next, flags, say, gone };
+      } catch (e) { return null; }
+    };
+    const spell = s => [...s].map(escaped).join('');
+    const out = [];
+    const first = m[1];
+    if (first && m[0].startsWith(first) && m[0].length > first.length) {
+      const start = m[0].slice(0, first.length + 1);
+      out.push(guard(`(?!${spell(start)})`, `Throw back everything that starts “${start}”.`));
+    }
+    const dot = m[0].lastIndexOf('.');
+    if (dot > 0 && pattern.endsWith('$')) out.push(guard(`(?!.*${spell(m[0].slice(dot))}$)`, `Throw back everything that ends “${m[0].slice(dot)}”.`));
+    out.push(guard(`(?!${spell(m[0])}${pattern.endsWith('$') ? '$' : ''})`, `Throw back only “${m[0]}”.`));
+    postMessage({ id, kind: 'back', ideas: out.filter(Boolean).slice(0, 2) });
   }
-  function iconErr(){
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+
+  onmessage = ({ data }) => data.job === 'back' ? throwBack(data) : haul(data);
+}
+
+/* ---------- the list and the nets on the shelf ---------- */
+
+const PIER = `ada.quill@harbour.org
+tom_reed@ferryhouse.com
+MARTA.OAKES@SALTMARSH.NET
+gus+bait@quayside.org
+j.okafor@net-loft.com
+priya@lanternrow.co
+sam.ferris88@gullwing.net
+harbourmaster@eastpier.gov
+lou.barnes@tideline.co.uk
+nils.b@kettlebay.io
+orders@icehouse.shop
+wren@chandlery.com
+bo.tran@breakwater.org
+rosa.diaz@ harbour.net`;
+const ADDRESS = String.raw`^(?<name>[\w.]+)@(?<host>[\w-]+)\.(?<end>[a-z]{2,4})$`;
+const START = { pattern: ADDRESS, flags: 'gim', text: PIER, repl: '$<name>@$<host>.$<end>;' };
+
+function mailingList() {
+  const first = 'ada tom marta gus priya sam lou nils wren bo rosa ines kofi hana pete june omar lena ravi dot'.split(' ');
+  const last = 'quill reed oakes okafor ferris barnes tran diaz marsh hale sato moreau lind pike crabbe'.split(' ');
+  const host = 'harbour ferryhouse saltmarsh quayside net-loft lanternrow gullwing eastpier tideline kettlebay icehouse chandlery breakwater'.split(' ');
+  const end = 'org com net co io gov shop'.split(' ');
+  return Array.from({ length: 200 }, (_, i) => {
+    const who = i % 3 ? `${first[i % 20]}.${last[(i * 7 + 3) % 15]}` : `${first[i % 20]}${i % 90 + 10}`;
+    const h = host[(i * 5 + 1) % 13], e = end[(i * 3 + 2) % 7];
+    if (i % 23 === 5) return `${who}+news@${h}.${e}`;
+    if (i % 29 === 11) return `${who}@${h}.co.uk`;
+    if (i % 31 === 13) return `${who}@ ${h}.${e}`;
+    if (i % 37 === 17) return `${who}@${h},${e}`;
+    if (i % 41 === 19) return `${who} at ${h}.${e}`;
+    if (i % 53 === 29) return `phone only, ${first[i % 20]}`;
+    if (i % 43 === 7) return `${who}@${h}.${e}  `;
+    return `${who}@${h}.${e}`;
+  }).join('\n');
+}
+
+const LIBRARY = [
+  { name: 'Addresses on the pier list', ...START },
+  { name: 'The whole mailing list, 200 lines', pattern: ADDRESS, flags: 'gim', text: mailingList },
+  { name: 'Dates in a release log', pattern: String.raw`(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})`, flags: 'gm', repl: '$<day>/$<month>/$<year>',
+    text: 'v2.4.0 shipped 2026-03-14, new engine\nv2.4.1 shipped 2026/04/02, hotfix\nv2.5.0 shipped 2026-05-28\nv2.5.1 shipped 26-06-09, typo\nnext is planned for 2026-07-01\nnothing dated on this line' },
+  { name: 'Phone numbers', pattern: String.raw`\b\d{3}-\d{3}-\d{4}\b`, flags: 'g', repl: '($&)',
+    text: 'Harbour office 912-555-0138\nFuel dock 912.555.0172\nIce house 912 555 0109\nNight watch 912-555-0190\nBoat yard, ask at the desk' },
+  { name: 'Web links', pattern: String.raw`https?:\/\/[^\s)]+`, flags: 'g', repl: '<$&>',
+    text: 'Tides: https://harbour.example/tides\nMoorings: http://harbour.example/moorings?row=3\nChart shop (HTTPS://CHARTS.EXAMPLE)\nNo link on this one' },
+  { name: 'Paint colours', pattern: String.raw`#(?:[0-9a-f]{6}|[0-9a-f]{3})\b`, flags: 'g', repl: 'colour: $&',
+    text: 'float red   #d0342c\nhull navy   #0f2740\nfoam white  #FFF\ndeck buff   #E6DCBB' },
+  { name: 'Network addresses', pattern: String.raw`\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b`, flags: 'g', repl: '[$&]',
+    text: 'office    192.168.1.42\ntide cam  10.0.0.7\nfuel pump 172.16.254.1\nradio     10,0,0,12' },
+  { name: 'Spaces left at line ends', pattern: String.raw`[ \t]+$`, flags: 'gm', repl: '',
+    text: 'tide table   \nmoorings\nfuel prices\t\nclosed Sunday ' },
+  { name: 'A net that never finishes', pattern: String.raw`^(\w+\s?)*$`, flags: 'gm', repl: '$&',
+    text: 'pinned by the door\nthe tide table for the whole of next week is pinned up beside the harbour office door!' }
+];
+
+const PARTS = [
+  ['Characters', [['.', 'any one'], [String.raw`\d`, 'a digit'], [String.raw`\w`, 'letter, digit, _'], [String.raw`\s`, 'a space'], ['[abc]', 'a, b or c'], ['[^abc]', 'anything else'], ['[a-z]', 'a to z'], [String.raw`\.`, 'a real dot']]],
+  ['How many', [['+', 'one or more'], ['*', 'any, or none'], ['?', 'may be missing'], ['{3}', 'exactly 3'], ['{2,4}', '2 to 4'], ['+?', 'as few as it can']]],
+  ['Where', [['^', 'start of line'], ['$', 'end of line'], [String.raw`\b`, 'edge of a word']]],
+  ['Brackets', [['(…)', 'keep as a group'], ['(?<name>…)', 'named group'], ['(?:…)', 'just hold together'], ['a|b', 'one or the other'], ['(?=…)', 'followed by'], ['(?!…)', 'not followed by']]]
+];
+
+const FLAGS = [['g', 'all', 'keep going after the first'], ['i', 'any case', 'capitals match small letters'], ['m', 'by line', '^ and $ mean each line'], ['s', 'dot all', 'a dot matches line breaks'], ['u', 'unicode', 'full unicode'], ['y', 'sticky', 'each match must follow the last']];
+
+/* ---------- the page ---------- */
+
+const $ = id => document.getElementById(id);
+const html = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 900px)');
+const STORE = 'regexlab.v2';
+const state = { ...START, rewrite: false, saved: [] };
+try {
+  const kept = JSON.parse(localStorage.getItem(STORE)) || {};
+  for (const key in state) if (typeof kept[key] === typeof state[key]) state[key] = kept[key];
+} catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+
+let view = {};            // what is on screen: the reading, the catch, what slipped
+let lastGood = { pattern: START.pattern, flags: START.flags, text: PIER };
+let swapped = false;      // the list on screen came with a net from the shelf
+let worker = null, job = 0, busy = false, clock = 0;
+const past = [];
+
+const SOURCE = [parse, flatParts, thing, setWords, escaped].map(String).join('\n') + `\n(${fisher})()`;
+const SOURCE_URL = URL.createObjectURL(new Blob([SOURCE], { type: 'text/javascript' }));
+
+function send(message, ms, late) {
+  if (busy) { worker.terminate(); worker = null; }
+  if (!worker) {
+    worker = new Worker(SOURCE_URL);
+    worker.onmessage = receive;
   }
-  function notice(kind, html){
-    var ic = kind==="warn"
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
-    return '<div class="notice '+kind+'" style="margin-top:10px;">'+ic+'<span>'+html+'</span></div>';
+  busy = true;
+  clearTimeout(clock);
+  clock = setTimeout(() => { worker.terminate(); worker = null; busy = false; late(); }, ms);
+  worker.postMessage(message);
+}
+
+function cast() {
+  save();
+  job++;
+  const s = view = { open: view.open, pick: null, sel: view.sel, tab: view.tab, leap: view.leap };
+  clearTimeout(clock);
+  if (busy) { worker.terminate(); worker = null; busy = false; }
+  if (!state.pattern) { s.idle = true; return render(); }
+  try {
+    s.tree = parse(state.pattern);
+    new RegExp(state.pattern, state.flags);
+  } catch (err) {
+    s.torn = err.say ? err : { at: -1, say: /flag/i.test(err.message) ? 'Those flags do not work together.' : `The browser cannot read this: ${err.message.replace(/^Invalid regular expression: /, '')}.` };
+    s.tree = readable(state.pattern);
+    return render();
   }
+  send({ id: job, pattern: state.pattern, flags: state.flags, text: state.text, repl: state.repl }, 1000, () => {
+    if (s.catch) s.miss = { schools: [], water: [], slow: true };
+    else s.stopped = true;
+    render();
+  });
+}
 
-  // ===========================================================
-  // MASTER RENDER
-  // ===========================================================
-  function run(){
-    state.pattern = elPattern.value;
-    compile();
+function receive({ data }) {
+  if (data.id !== job) return;
+  clearTimeout(clock);
+  if (data.kind === 'back') { busy = false; view.back = data.ideas; return drawSlip(true); }
+  if (data.kind === 'catch') {
+    view.catch = data;
+    clock = setTimeout(() => { worker.terminate(); worker = null; busy = false; view.miss = { schools: [], water: [], slow: true }; render(); }, 2500);
+    return;
+  }
+  busy = false;
+  view.miss = data;
+  lastGood = { pattern: state.pattern, flags: state.flags, text: state.text };
+  swapped = false;
+  render();
+}
 
-    // field + status
-    elField.classList.toggle("invalid", !!state.error && state.pattern!=="");
-    if(state.pattern===""){ elStatus.textContent="ready"; elStatus.style.color=""; }
-    else if(state.error){ elStatus.textContent="invalid"; elStatus.style.color="var(--err)"; }
-    else { elStatus.textContent="valid"; elStatus.style.color="var(--ok)"; }
+/* the longest part of a torn pattern that still reads, so the track shows where it breaks */
+function readable(pattern) {
+  for (let n = pattern.length - 1; n > 0; n--) {
+    for (const close of ['', ')', '))']) {
+      try { return parse(pattern.slice(0, n) + close); } catch (e) {}
+    }
+  }
+  return [[]];
+}
 
-    var guard = collect();
-    renderHighlights();
-    renderStats(guard);
-    renderExplainer();
-    renderMatches();
-    renderReplace();
+const slippedCount = () => view.miss ? view.miss.schools.reduce((n, s) => n + s.lines.length, 0) : 0;
+const catches = () => view.catch ? view.catch.fish.filter(f => f.text) : [];
+const lineOf = at => state.text.slice(0, at).split('\n').length;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('ch') ? 'es' : 's'}`;
 
-    elFlagsInline.textContent = state.flags;
-    elCharCount.textContent = state.sample.length.toLocaleString() + (state.sample.length===1?" char":" chars");
+function render() {
+  paintPattern();
+  drawTrouble();
+  drawTrack();
+  drawDeck();
+  drawSea();
+  drawList();
+  drawTabs();
+}
 
+/* ----- the pattern as typed ----- */
+function paintPattern() {
+  const src = state.pattern, classes = Array(src.length).fill('');
+  const mark = (from, to, name) => classes.fill(name, from, to);
+  const walk = seq => seq.forEach(t => {
+    const a = t.a;
+    if (a.type === 'group') {
+      const name = a.num ? `gr g${(a.num - 1) % 5 + 1}` : 'spot';
+      mark(t.start, t.start + a.open.length, name);
+      mark(t.aEnd - 1, t.aEnd, name);
+      a.branches.forEach(walk);
+    } else if (a.type === 'anchor') mark(t.start, t.aEnd, 'spot');
+    if (t.q) mark(t.aEnd, t.end, 'rep');
+  });
+  try { parse(src).forEach(walk); } catch (err) { if (err.at >= 0) mark(err.at, err.at + 1, 'bad'); }
+  let out = '';
+  for (let i = 0, j; i < src.length; i = j) {
+    for (j = i + 1; j < src.length && classes[j] === classes[i];) j++;
+    out += classes[i] ? `<span class="${classes[i]}">${html(src.slice(i, j))}</span>` : html(src.slice(i, j));
+  }
+  $('paint').innerHTML = out + '\u200b';
+  if ($('pattern').value !== src) $('pattern').value = src;
+  $('field').classList.toggle('torn', !!(view.torn || view.stopped));
+  for (const b of $('flags').children) b.setAttribute('aria-pressed', state.flags.includes(b.dataset.flag));
+}
+
+function drawTrouble() {
+  const box = $('trouble');
+  let say = '';
+  if (view.torn) say = `<b>The net is torn.</b> ${html(view.torn.say)}`;
+  if (view.stopped) {
+    const knot = findKnot(view.tree);
+    say = `<b>Stopped after 1 second.</b> This net was never going to finish. ${knot ? `<code>${html(knot)}</code> repeats something that already repeats, so it keeps trying the same letters in new ways.` : 'It keeps trying the same letters in new ways.'}`;
+  }
+  if (view.miss && view.miss.slow) say = 'The catch is in, but working out why the rest slipped took too long, so it was stopped.';
+  box.hidden = !say;
+  box.innerHTML = say ? `<p>${say}</p>${(view.torn || view.stopped) ? '<button type="button" id="putback">Put back the last net that worked</button>' : ''}` : '';
+}
+
+function findKnot(branches, inside) {
+  for (const seq of branches) for (const t of seq) {
+    if (inside && t.q && t.q.max > 1) return inside;
+    if (t.a.type === 'group') {
+      const found = findKnot(t.a.branches, t.q && t.q.max > 8 ? state.pattern.slice(t.start, t.end) : inside);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/* ----- the net drawn as a railway ----- */
+const SPOTS = { '^': 'start of line', $: 'end of line', '\\b': 'edge of a word', '\\B': 'inside a word' };
+const LOOKS = { '(?=': 'followed by', '(?!': 'not followed by', '(?<=': 'comes after', '(?<!': 'does not come after' };
+const isLetter = t => t && t.a.type === 'lit' && !t.q && /\w/.test(t.a.ch);
+let terms = new Map();
+
+function howMany(q, group) {
+  if (!q) return '';
+  const { min, max } = q;
+  const words = !min && max === 1 ? 'may be missing' : min === max ? `${min} times` : max === Infinity ? (min === 0 ? 'any number' : min === 1 ? '1 or more' : `${min} or more`) : `${min} to ${max}`;
+  return `${max > 1 ? '<span class="loop"></span>' : ''}${!min && !group ? '<span class="skip"></span>' : ''}<span class="times">${words}</span>`;
+}
+
+function railway(seq) {
+  let out = '';
+  for (let i = 0; i < seq.length; i++) {
+    const t = seq[i], a = t.a;
+    terms.set(t.id, t);
+    if (a.type === 'group') {
+      const name = a.kind === 'look' ? LOOKS[a.open] : a.name || (a.num ? `group ${a.num}` : a.branches.length > 1 ? 'one of' : '');
+      const inner = a.branches.map(b => `<ol class="track">${railway(b)}</ol>`).join('');
+      out += `<li class="siding ${t.q ? 'again ' : ''}${a.num ? 'g' + ((a.num - 1) % 5 + 1) : ''}">${name ? `<span class="tag">${html(name)}</span>` : ''}${a.branches.length > 1 ? `<div class="fork">${inner}</div>` : inner}${howMany(t.q, true)}</li>`;
+      continue;
+    }
+    const ids = [t.id];
+    let big, small = state.pattern.slice(t.start, t.aEnd), cls = '';
+    if (isLetter(t)) {
+      let word = a.ch;
+      while (isLetter(seq[i + 1])) { const n = seq[++i]; terms.set(n.id, n); ids.push(n.id); word += n.a.ch; }
+      big = `<b class="sym">${html(word)}</b>`;
+      small = 'as written';
+    } else if (a.type === 'lit') {
+      big = `<b class="sym">${html(a.ch.trim() ? a.ch : '␣')}</b>`;
+      small = thing(a.ch);
+    } else if (a.type === 'anchor') {
+      big = `<b>${state.flags.includes('m') ? SPOTS[a.src] : SPOTS[a.src].replace('line', 'text')}</b>`;
+      cls = 'end';
+    } else if (a.type === 'ref') big = '<b>same again</b>';
+    else big = `<b>${html(setWords(a))}</b>`;
+    out += `<li><button type="button" class="stop ${cls}" data-ids="${ids.join(' ')}" aria-pressed="false">${big}<code>${html(small)}</code></button>${howMany(t.q)}</li>`;
+  }
+  return out;
+}
+
+function drawTrack() {
+  terms = new Map();
+  const net = $('net');
+  if (view.idle) {
+    net.innerHTML = '<p class="quietline">No net in the water. Write a pattern above, or pick one from the Library.</p>';
+    $('about').innerHTML = '';
+    return;
+  }
+  const rows = view.tree.map(seq => `<ol class="track" aria-label="The pattern, part by part">${railway(seq)}${view.torn ? '<li><span class="stop broken"><b>torn here</b></span></li>' : ''}</ol>`);
+  net.innerHTML = rows.join('');
+  for (const school of view.miss ? view.miss.schools : []) {
+    const stop = school.partId != null && net.querySelector(`[data-ids~="${school.partId}"]`);
+    if (!stop) continue;
+    const n = school.lines.length + +(stop.dataset.stuck || 0);
+    stop.dataset.stuck = n;
+    let buoy = stop.querySelector('.buoy');
+    if (!buoy) stop.append(buoy = Object.assign(document.createElement('span'), { className: 'buoy' }));
+    buoy.textContent = n;
+    stop.title = `${plural(n, 'line')} stopped here`;
+  }
+  drawAbout();
+}
+
+function drawAbout() {
+  const stop = view.sel != null && $('net').querySelector(`[data-ids~="${view.sel}"]`);
+  for (const b of $('net').querySelectorAll('.stop')) {
+    b.classList.toggle('on', b === stop);
+    b.setAttribute('aria-pressed', b === stop);
+  }
+  if (!stop) { $('about').innerHTML = ''; return; }
+  const ids = stop.dataset.ids.split(' ').map(Number), t = terms.get(ids[0]), a = t.a;
+  const piece = state.pattern.slice(t.start, terms.get(ids[ids.length - 1]).end);
+  const many = t.q ? (t.q.max === Infinity ? `${t.q.min || 'no'} or more` : t.q.min === t.q.max ? `exactly ${t.q.min}` : `${t.q.min} to ${t.q.max}`) : 'one';
+  const say = a.type === 'anchor' ? `The catch has to sit at the ${SPOTS[a.src].replace(/ of (a )?/, ' of the ')}. It takes no characters.`
+    : a.type === 'lit' ? (t.q ? `${many} of ${thing(a.ch)}.` : `Has to be exactly ${ids.length > 1 ? 'these letters' : thing(a.ch)}.`)
+    : `Takes ${many} of: ${setWords(a)}.`;
+  const took = [...new Set(catches().map(f => {
+    const from = f.spans[ids[0]], to = f.spans[ids[ids.length - 1]];
+    return from && to ? f.text.slice(from[0], to[1]) : '';
+  }).filter(Boolean))];
+  $('about').innerHTML = `<code>${html(piece)}</code><span>${html(say)}</span>${took.length && a.type !== 'lit' ? `<span class="took">took <code>${took.slice(0, 4).map(html).join('</code> <code>')}</code>${took.length > 4 ? ` and ${took.length - 4} more` : ''}</span>` : ''}${stop.dataset.stuck ? `<span><b>${plural(+stop.dataset.stuck, 'line')}</b> stopped here.</span>` : ''}`;
+}
+
+/* ----- fish ----- */
+const shape = w => `M2 23C7 11 21 4 42 4H${w - 58}C${w - 42} 4 ${w - 33} 14 ${w - 21} 18C${w - 15} 13 ${w - 9} 8 ${w - 2} 6C${w - 7} 13 ${w - 9} 18 ${w - 9} 23S${w - 7} 33 ${w - 2} 40C${w - 9} 38 ${w - 15} 33 ${w - 21} 28C${w - 33} 32 ${w - 42} 42 ${w - 58} 42H42C21 42 7 35 2 23Z`;
+const glyph = (s, i) => s[i] === '\n' ? '⏎' : s[i] === '\t' ? '→' : s[i] === ' ' && (!s.slice(0, i).trim() || !s.slice(i).trim()) ? '␣' : s[i];
+
+/* colour a string character by character, cut to fit */
+function inked(s, classAt, room) {
+  const cut = s.length > room, n = cut ? room - 1 : s.length;
+  let out = '', run = '', was = '';
+  const flush = () => { if (run) out += was ? `<span class="${was}">${html(run)}</span>` : html(run); run = ''; };
+  for (let i = 0; i < n; i++) {
+    const c = classAt(i);
+    if (c !== was) { flush(); was = c; }
+    run += glyph(s, i);
+  }
+  flush();
+  return { out: out + (cut ? '…' : ''), length: cut ? room : s.length };
+}
+
+function fish({ out, length }, attrs) {
+  const w = Math.max(116, Math.round(30 + length * 8.45 + 50));
+  return `<button type="button" class="fish" ${attrs}><svg width="${w}" height="46" viewBox="0 0 ${w} 46" aria-hidden="true"><path class="shade" d="${shape(w)}"/><path class="body" d="${shape(w)}"/><path class="gill" d="M21 12q7 11 0 22"/><circle class="eye" cx="13" cy="20" r="2.4"/></svg><span class="txt" aria-hidden="true">${out}</span></button>`;
+}
+
+const roomFor = el => Math.max(12, Math.floor(((el.clientWidth || innerWidth - 40) - 84) / 8.45));
+
+/* which characters of the new text were not there before */
+function addedMask(before, after) {
+  const d = difference(before, after), mask = [];
+  d.forEach(([kind]) => { if (kind !== '-') mask.push(kind === '+'); });
+  return mask;
+}
+
+function difference(a, b) {
+  const L = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  for (let i = 0, j = 0; i < a.length || j < b.length;) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { out.push(['=', a[i]]); i++; j++; }
+    else if (j < b.length && (i >= a.length || L[i][j + 1] >= L[i + 1][j])) out.push(['+', b[j++]]);
+    else out.push(['-', a[i++]]);
+  }
+  return out;
+}
+
+const pieces = s => s.match(/\\.|\{\d*,?\d*\}|\(\?(?:[:=!]|<[=!]|<\w+>)|[^]/g) || [];
+
+function diffHTML(before, after) {
+  const runs = [];
+  for (const [kind, piece] of difference(pieces(before), pieces(after))) {
+    if (runs.length && runs[runs.length - 1][0] === kind) runs[runs.length - 1][1] += piece;
+    else runs.push([kind, piece]);
+  }
+  return runs.map(([kind, s]) => kind === '+' ? `<ins>${html(s)}</ins>` : kind === '-' ? `<del>${html(s)}</del>` : html(s)).join('');
+}
+
+/* ----- on deck ----- */
+function drawDeck() {
+  const list = $('caught'), all = catches();
+  const waiting = !view.catch && !view.idle && !view.torn && !view.stopped;
+  $('h-deck').innerHTML = `<b>${waiting ? '…' : all.length}</b> on deck`;
+  $('rewrite').setAttribute('aria-pressed', state.rewrite);
+  $('rewrite').disabled = !all.length && !state.rewrite;
+  $('rewritebar').hidden = !state.rewrite;
+  if (document.activeElement !== $('repl')) $('repl').value = state.repl;
+  if (waiting) return;
+  const room = roomFor($('p-deck'));
+  const shown = view.all ? all : all.slice(0, 40);
+  const up = view.leap ? view.leap.rows : [];
+  let note = '';
+  if (view.idle) note = 'Nothing to haul with yet.';
+  else if (view.torn) note = 'Nothing is hauled until the net is mended.';
+  else if (view.stopped) note = 'Nothing came up. The page is still yours: change the net.';
+  else if (!state.text) note = 'Nothing in the water. Paste your list, or use the sample list.';
+  else if (!all.length) note = 'Nothing on deck. Everything is still in the water.';
+  const empties = view.catch ? view.catch.fish.length - all.length : 0;
+  list.innerHTML = shown.map((f, i) => {
+    const line = lineOf(f.at);
+    let text = f.text, classAt;
+    if (state.rewrite) {
+      text = f.out;
+      const added = addedMask(f.text, f.out);
+      classAt = n => added[n] ? 'add' : '';
+    } else {
+      const lit = view.sel != null && f.spans[view.sel];
+      classAt = n => {
+        if (lit && n >= lit[0] && n < lit[1]) return 'hl';
+        let c = '';
+        for (const [g, from, to] of f.groups) if (n >= from && n < to) c = `gr g${(g - 1) % 5 + 1}`;
+        return c;
+      };
+    }
+    return `<li>${fish(inked(text || ' ', classAt, room), `data-fish="${i}" data-line="${line}" aria-expanded="${view.pick === i}" aria-label="Line ${line}: ${html(text)}"`)}</li>`;
+  }).join('')
+    + (all.length > shown.length ? `<li><button type="button" id="showall">Show all ${all.length}</button></li>` : '')
+    + (note ? `<li class="quietline">${note}</li>` : '')
+    + (empties ? `<li class="quietline">${plural(empties, 'empty match')} with nothing in ${empties === 1 ? 'it' : 'them'}.</li>` : '');
+  for (const b of list.querySelectorAll('[data-line]')) if (up.includes(+b.dataset.line)) b.classList.add('up');
+  drawSlip();
+  if (view.leap && view.catch && view.miss) leap();
+}
+
+function drawSlip(focus) {
+  const box = $('slip'), f = view.pick != null && catches()[view.pick];
+  if (!f) { box.innerHTML = ''; return; }
+  const tree = view.tree, names = {};
+  const walk = seq => seq.forEach(t => { if (t.a.type === 'group') { if (t.a.num) names[t.a.num] = t.a.name || `group ${t.a.num}`; t.a.branches.forEach(walk); } });
+  tree.forEach(walk);
+  const groups = f.groups.map(([g, from, to]) => `<span class="g${(g - 1) % 5 + 1}">${html(names[g])} <code>${html(f.text.slice(from, to)) || 'empty'}</code></span>`).join('');
+  const back = view.back;
+  box.innerHTML = `<div class="slip"><b>Line ${lineOf(f.at)}</b>${groups || `<code>${html(f.text)}</code>`}
+    <button type="button" id="throw">Throw it back</button><button type="button" class="quiet" id="shut">Close</button>
+    ${back ? (back.length ? back.map((idea, i) => `<div class="offer"><p>${html(idea.say)}</p><code class="diff">${diffHTML(state.pattern, idea.pattern)}</code><p class="small">Takes ${plural(idea.gone, 'catch')} off the deck.</p><div class="row"><button type="button" class="go" data-back="${i}">Make the change</button></div></div>`).join('') : '<p class="offer">No small change would throw only this one back.</p>') : ''}</div>`;
+  if (focus) (box.querySelector('[data-back]') || box.querySelector('#shut')).focus();
+}
+
+/* ----- under the water ----- */
+function offer(fix, key, all) {
+  const says = [...new Set(all)], n = fix.rows.length;
+  const effect = `Brings up ${plural(n, 'line')}. Everything on deck stays.${fix.junk ? ` It also lets in ${fix.junk} that ${fix.junk === 1 ? 'does' : 'do'} not look like the rest.` : ''}`;
+  return `<div class="offer">${says.length > 1 ? `<p>${says.length} small changes:</p><ul>${says.map(s => `<li>${html(s)}</li>`).join('')}</ul>` : `<p>${html(says[0])}</p>`}
+    <code class="diff">${diffHTML(state.pattern, fix.pattern)}${fix.flags !== state.flags ? `  flags: ${diffHTML(state.flags, fix.flags)}` : ''}</code>
+    <p class="small">${effect}</p>
+    <div class="row"><button type="button" class="go" data-make="${key}">Make the change</button><button type="button" data-leave>Leave it</button></div></div>`;
+}
+
+const CALM = '<svg width="220" height="34" viewBox="0 0 220 34" fill="none" stroke="#a9c4d8" stroke-width="2" aria-hidden="true"><path d="M2 12q14-10 28 0t28 0t28 0t28 0t28 0t28 0t28 0"/><path d="M30 26q14-8 28 0t28 0t28 0t28 0t28 0"/></svg>';
+
+function drawSea() {
+  const below = $('below'), miss = view.miss;
+  const head = (n, button = '') => `<div class="head"><h2>${n === '' ? 'Slipped through' : `<b>${n}</b> slipped through`}</h2>${button}</div>`;
+  if (view.idle || view.torn || view.stopped) { below.innerHTML = `${head('')}<p class="calm">The water is still. Mend the net to see what gets past it.</p>`; return; }
+  if (!miss) { below.innerHTML = head('…'); return; }
+  const total = slippedCount(), room = roomFor($('p-sea')) , plan = miss.plan;
+  const all = plan && total > 1 ? `<button type="button" class="go" id="all" aria-expanded="${view.open === 'plan'}">Catch ${plan.rows.length >= total ? `all ${total}` : plan.rows.length}</button>` : '';
+  let out = head(total, all);
+  if (view.open === 'plan' && plan) out += `<div class="plan">${offer(plan, 'plan', plan.says)}</div>`;
+  if (!total) {
+    out += `<p class="calm">${CALM}${!state.text ? 'There is nothing to catch yet.' : miss.slow ? 'No reasons this time.' : catches().length ? 'Nothing got away.' : 'Nothing here looks like it was meant to be caught.'}</p>${past.length ? '<button type="button" id="old-net">Put the old net back</button>' : ''}`;
+  }
+  out += '<ul class="schools">' + miss.schools.slice(0, 12).map((school, i) => {
+    const first = school.lines[0], others = school.lines.slice(1);
+    const perFish = Math.min(room, Math.floor(((narrow.matches ? room * 8.45 + 84 : 340) - 84) / 8.45));
+    const text = inked(first.s, n => n === first.e && school.key !== 'flag' ? 'snag' : n >= first.from && n < first.e ? 'got' : '', Math.max(perFish, 26));
+    const rows = others.slice(0, 4).map(l => l.n).join(', ');
+    return `<li class="school" data-i="${i}">${fish(text, `data-school="${i}" data-line="${first.n}" aria-expanded="${view.open === i}" aria-label="Line ${first.n}: ${html(first.s)}. Show the change that would catch it."`)}
+      <p class="why">Line ${first.n} ${html(school.why)}</p>
+      ${others.length ? `<p class="also">So did ${others.length > 4 ? `lines ${rows} and ${others.length - 4} more` : `line${others.length > 1 ? 's' : ''} ${rows}`}.</p>` : ''}
+      ${view.open === i && school.fix ? offer(school.fix, i, school.fix.says) : school.fix ? `<button type="button" data-want="${i}">I want this too</button>` : `<p class="also">No small change would catch this one. Better to fix the line itself.</p><button type="button" data-show="${first.n}">Show me the line</button>`}</li>`;
+  }).join('') + '</ul>';
+  if (miss.water.length) out += `<p class="rest">${plural(miss.water.length, 'other line')} had nothing like it: ${miss.water.slice(0, 8).join(', ')}${miss.water.length > 8 ? ' and more' : ''}.</p>`;
+  below.innerHTML = out;
+  point(view.open);
+}
+
+function point(i) {
+  const school = view.miss && view.miss.schools[i];
+  for (const stop of $('net').querySelectorAll('[data-ids]'))
+    stop.classList.toggle('snagged', !!school && stop.dataset.ids.split(' ').includes(String(school.partId)));
+}
+
+/* ----- the list ----- */
+function drawList() {
+  const lines = state.text.split('\n');
+  const ranges = [];
+  const caughtLines = new Set(), slipped = new Set();
+  let at = 0;
+  const starts = lines.map(l => { const s = at; at += l.length + 1; return s; });
+  for (const f of catches()) {
+    ranges.push([f.at, f.at + f.text.length, 'mark']);
+    let i = lineOf(f.at) - 1;
+    do caughtLines.add(i); while (++i < lines.length && starts[i] < f.at + f.text.length);
+  }
+  for (const school of view.miss ? view.miss.schools : []) for (const l of school.lines) {
+    slipped.add(l.n - 1);
+    if (school.key !== 'flag' && l.e < l.s.length) ranges.push([starts[l.n - 1] + l.e, starts[l.n - 1] + l.e + 1, 'i']);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  let out = '', pos = 0;
+  for (const [from, to, tag] of ranges) {
+    if (from < pos) continue;
+    out += `${html(state.text.slice(pos, from))}<${tag}>${html(state.text.slice(from, to))}</${tag}>`;
+    pos = to;
+  }
+  $('marks').innerHTML = out + html(state.text.slice(pos)) + '\n';
+  $('gutter').innerHTML = lines.slice(0, 2000).map((_, i) => `<span class="${caughtLines.has(i) ? 'in' : slipped.has(i) ? 'out' : ''}">${i + 1}</span>`).join('');
+  if ($('text').value !== state.text) $('text').value = state.text;
+  $('linecount').textContent = state.text ? plural(lines.length, 'line') : 'empty';
+}
+
+/* ----- phone tabs ----- */
+function drawTabs() {
+  const tab = view.tab || (slippedCount() ? 'sea' : 'deck');
+  const counts = { deck: catches().length, sea: slippedCount(), list: '' };
+  for (const b of $('tabs').children) {
+    const on = b.dataset.tab === tab;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+    b.querySelector('b').textContent = view.miss ? counts[b.dataset.tab] : '';
+    $('p-' + b.dataset.tab).classList.toggle('show', on);
+  }
+}
+
+/* ----- changes, with a way back ----- */
+function keep() {
+  past.push({ pattern: state.pattern, flags: state.flags, text: state.text, repl: state.repl });
+  if (past.length > 30) past.shift();
+  $('undo').disabled = false;
+}
+
+function undo() {
+  if (!past.length) return;
+  Object.assign(state, past.pop());
+  $('undo').disabled = !past.length;
+  view = { tab: view.tab };
+  $('note').hidden = true;
+  cast();
+}
+
+let noteTimer = 0;
+function note(words, undoable) {
+  const box = $('note');
+  box.innerHTML = `<span>${html(words)}</span>${undoable ? '<button type="button" id="note-undo">Undo</button>' : ''}`;
+  box.style.paddingRight = undoable ? '' : '18px';
+  box.hidden = false;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { box.hidden = true; }, undoable ? 5000 : 2600);
+}
+
+function make(change, words) {
+  const rows = change.rows || [];
+  const from = new Map([...$('below').querySelectorAll('.fish[data-line]')].map(b => [+b.dataset.line, b.getBoundingClientRect()]));
+  keep();
+  state.pattern = change.pattern;
+  state.flags = change.flags;
+  view = { tab: 'deck', leap: rows.length ? { rows, from, start: $('p-sea').getBoundingClientRect() } : null };
+  cast();
+  note(words, true);
+}
+
+/* the ones that just came up swim from where they were to the deck */
+function leap() {
+  const { rows, from, start } = view.leap;
+  const fishes = [...$('caught').querySelectorAll('.fish.up')];
+  view.leap = { rows, from: new Map(), start: null };
+  if (still.matches || !start) return;
+  if (narrow.matches) $('p-deck').scrollIntoView({ block: 'start' });
+  fishes.forEach((b, i) => {
+    const to = b.getBoundingClientRect(), was = from.get(+b.dataset.line);
+    const dx = was && was.width ? was.left - to.left : 0;
+    const dy = was && was.width ? was.top - to.top : 220;
+    b.animate([{ transform: `translate(${dx}px, ${dy}px) rotate(-8deg)`, opacity: .3 }, { transform: `translate(${dx / 2}px, ${dy / 2 - 46}px) rotate(5deg)`, opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }],
+      { duration: 750, delay: Math.min(i, 8) * 140, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
+  });
+}
+
+function copy(text, words) {
+  const done = () => note(words);
+  const old = () => {
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    note(ok ? words : 'This browser would not let the page copy.');
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, old); else old();
+}
+
+function load(net) {
+  keep();
+  state.pattern = net.pattern;
+  state.flags = net.flags;
+  if (net.text !== undefined) state.text = typeof net.text === 'function' ? net.text() : net.text;
+  if (net.repl !== undefined) state.repl = net.repl;
+  swapped = net.text !== undefined;
+  view = {};
+  cast();
+  $('drawer').close();
+  note(`Loaded: ${net.name}.`, true);
+  scrollTo(0, 0);
+}
+
+/* ----- drawer: library, saved nets, parts ----- */
+let shelf = 'library';
+function drawDrawer(focusName) {
+  for (const b of $('drawer').querySelectorAll('[data-d]')) {
+    const on = b.dataset.d === shelf;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+  }
+  $('dtitle').textContent = { library: 'Nets on the wall', yours: 'Your nets', parts: 'Parts for a net' }[shelf];
+  const row = (net, attr, extra = '') => `<li><button type="button" class="pick" ${attr}><b>${html(net.name)}</b><code>/${html(net.pattern)}/${net.flags}</code></button>${extra}</li>`;
+  let out;
+  if (shelf === 'library') out = `<ul class="nets">${LIBRARY.map((net, i) => row(net, `data-lib="${i}"`)).join('')}</ul>`;
+  else if (shelf === 'yours') {
+    out = `<form class="save" id="saveform" novalidate><label for="netname">Save the net you have now as</label><input id="netname" maxlength="40" autocomplete="off"><button class="go">Save it</button><p id="saveerr" role="alert"></p></form>
+      <ul class="nets">${state.saved.map((net, i) => row(net, `data-mine="${i}"`, `<button type="button" data-drop="${i}" aria-label="Delete ${html(net.name)}">✕</button>`)).join('')}</ul>
+      ${state.saved.length ? '' : '<p>Nothing saved yet. Saved nets stay on this computer.</p>'}`;
+  } else {
+    out = PARTS.map(([title, parts]) => `<h3>${title}</h3><div class="parts">${parts.map(([code, words]) => `<button type="button" data-part="${html(code)}"><code>${html(code)}</code>${words}</button>`).join('')}</div>`).join('');
+  }
+  $('dbody').innerHTML = out;
+  if (focusName && $('netname')) $('netname').focus();
+}
+
+function openDrawer(which) {
+  shelf = which;
+  drawDrawer();
+  $('drawer').showModal();
+  if (which === 'yours') $('netname').focus();
+}
+
+/* ---------- wiring ---------- */
+$('flags').innerHTML = FLAGS.map(([f, word, say]) => `<button type="button" data-flag="${f}" title="${say}" aria-label="${f}: ${say}"><code>${f}</code><span>${word}</span></button>`).join('');
+
+let typing = 0;
+const later = () => { $('note').hidden = true; clearTimeout(typing); typing = setTimeout(cast, 160); };
+const fresh = () => { view.open = view.pick = view.sel = view.leap = null; view.all = false; };
+
+$('pattern').addEventListener('input', e => {
+  state.pattern = e.target.value.replace(/\n/g, '');
+  fresh();
+  paintPattern();
+  later();
+});
+$('pattern').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+$('pattern').addEventListener('paste', e => {
+  const lit = /^\s*\/(.+)\/([dgimsuy]*)\s*$/.exec(e.clipboardData.getData('text'));
+  const box = e.target;
+  if (!lit || (box.value && !(box.selectionStart === 0 && box.selectionEnd === box.value.length))) return;
+  e.preventDefault();
+  keep();
+  state.pattern = lit[1];
+  state.flags = lit[2].replace('d', '') || state.flags;
+  fresh();
+  cast();
+});
+$('text').addEventListener('input', e => { state.text = e.target.value; fresh(); drawList(); later(); });
+$('repl').addEventListener('input', e => { state.repl = e.target.value; later(); });
+$('flags').addEventListener('click', e => {
+  const b = e.target.closest('[data-flag]');
+  if (!b) return;
+  const f = b.dataset.flag;
+  state.flags = [...'gimsuy'].filter(x => x === f ? !state.flags.includes(x) : state.flags.includes(x)).join('');
+  fresh();
+  cast();
+});
+$('net').addEventListener('click', e => {
+  const stop = e.target.closest('[data-ids]');
+  if (!stop) return;
+  const id = +stop.dataset.ids.split(' ')[0];
+  view.sel = view.sel === id ? null : id;
+  drawAbout();
+  drawDeck();
+});
+$('trouble').addEventListener('click', e => {
+  if (e.target.id !== 'putback') return;
+  keep();
+  const { pattern, flags, text } = lastGood;
+  Object.assign(state, swapped ? { pattern, flags, text } : { pattern, flags });
+  view = {};
+  cast();
+  $('pattern').focus();
+});
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  view.tab = b.dataset.tab;
+  drawTabs();
+  drawDeck();
+  drawSea();
+});
+for (const list of [$('tabs'), $('drawer').querySelector('.dtabs')]) list.addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  const all = [...list.children], next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length];
+  next.click();
+  next.focus();
+});
+$('clear').addEventListener('click', () => { keep(); state.text = ''; view = { tab: view.tab }; cast(); note('List emptied.', true); $('text').focus(); });
+$('sample').addEventListener('click', () => { load({ name: 'The pier list', ...START }); });
+$('rewrite').addEventListener('click', () => { state.rewrite = !state.rewrite; view.pick = null; save(); drawDeck(); if (state.rewrite) $('repl').focus(); });
+$('copy-new').addEventListener('click', () => view.catch && copy(view.catch.replaced, 'New list copied.'));
+$('copy').addEventListener('click', () => copy(`/${state.pattern}/${state.flags}`, 'Pattern copied.'));
+$('undo').addEventListener('click', undo);
+$('note').addEventListener('click', e => { if (e.target.id === 'note-undo') undo(); });
+
+$('p-deck').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.fish !== undefined) {
+    view.pick = view.pick === +b.dataset.fish ? null : +b.dataset.fish;
+    view.back = null;
+    for (const f of $('caught').querySelectorAll('[data-fish]')) f.setAttribute('aria-expanded', +f.dataset.fish === view.pick);
+    drawSlip();
+  } else if (b.id === 'showall') { view.all = true; drawDeck(); }
+  else if (b.id === 'shut') { const was = view.pick; view.pick = null; drawDeck(); const f = $('caught').querySelector(`[data-fish="${was}"]`); if (f) f.focus(); }
+  else if (b.id === 'throw') {
+    const f = catches()[view.pick];
+    send({ job: 'back', id: job, pattern: state.pattern, flags: state.flags, text: state.text, at: f.at }, 1500, () => { view.back = []; drawSlip(true); });
+  } else if (b.dataset.back !== undefined) {
+    const idea = view.back[+b.dataset.back];
+    make(idea, `Thrown back. ${plural(idea.gone, 'catch')} off the deck.`);
+  }
+});
+
+$('p-sea').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const open = which => {
+    view.open = view.open === which ? null : which;
+    drawSea();
+    const target = view.open === null ? $('below').querySelector(which === 'plan' ? '#all' : `[data-want="${which}"]`) : $('below').querySelector(`[data-make="${which}"]`);
+    if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' }); }
+  };
+  if (b.id === 'old-net') undo();
+  else if (b.id === 'all') open('plan');
+  else if (b.dataset.want !== undefined) open(+b.dataset.want);
+  else if (b.dataset.school !== undefined && view.miss.schools[b.dataset.school].fix) open(+b.dataset.school);
+  else if (b.dataset.leave !== undefined) open(view.open);
+  else if (b.dataset.make !== undefined) {
+    const fix = b.dataset.make === 'plan' ? view.miss.plan : view.miss.schools[b.dataset.make].fix;
+    make(fix, `The net is wider: ${fix.rows.length} more on deck.`);
+    $('h-deck').focus({ preventScroll: true });
+  } else if (b.dataset.show !== undefined) {
+    view.tab = 'list';
+    drawTabs();
+    const n = +b.dataset.show, lines = state.text.split('\n');
+    const at = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0);
+    $('text').focus();
+    $('text').setSelectionRange(at, at + lines[n - 1].length);
+  }
+});
+
+for (const type of ['pointerover', 'focusin']) $('p-sea').addEventListener(type, e => {
+  const school = e.target.closest('.school');
+  point(school ? +school.dataset.i : view.open);
+});
+$('p-sea').addEventListener('pointerleave', () => point(view.open));
+
+$('open-library').addEventListener('click', () => openDrawer('library'));
+$('open-save').addEventListener('click', () => openDrawer('yours'));
+$('open-parts').addEventListener('click', () => openDrawer('parts'));
+$('dclose').addEventListener('click', () => $('drawer').close());
+$('drawer').addEventListener('click', e => {
+  if (e.target === $('drawer')) return $('drawer').close();
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.d) { shelf = d.d; drawDrawer(); }
+  else if (d.lib !== undefined) load(LIBRARY[+d.lib]);
+  else if (d.mine !== undefined) load(state.saved[+d.mine]);
+  else if (d.drop !== undefined) {
+    const [gone] = state.saved.splice(+d.drop, 1);
     save();
+    drawDrawer(true);
+    $('saveerr').innerHTML = `Deleted “${html(gone.name)}”. <button type="button" id="restore">Undo</button>`;
+    $('restore').onclick = ev => { ev.stopPropagation(); state.saved.splice(+d.drop, 0, gone); save(); drawDrawer(true); };
+  } else if (d.part !== undefined) {
+    const box = $('pattern'), piece = d.part.replace('…', '');
+    const from = box.selectionStart, to = box.selectionEnd;
+    keep();
+    state.pattern = state.pattern.slice(0, from) + piece + state.pattern.slice(to);
+    fresh();
+    cast();
+    $('drawer').close();
+    box.focus();
+    box.setSelectionRange(from + piece.length, from + piece.length);
+    note(`Added ${d.part} to the pattern.`, true);
   }
-
-  // ===========================================================
-  // INTERACTIONS
-  // ===========================================================
-  function buildFlags(){
-    var html = "";
-    for(var i=0;i<FLAG_DEFS.length;i++){
-      var f = FLAG_DEFS[i];
-      var on = state.flags.indexOf(f.f) >= 0;
-      html += '<label class="flag" title="'+f.name+' — '+f.desc+'">'+
-        '<input type="checkbox" data-flag="'+f.f+'"'+(on?" checked":"")+' aria-label="'+f.name+' flag ('+f.f+'): '+f.desc+'">'+
-        '<span class="key">'+f.f+'</span>'+
-        '<span class="desc">'+f.name+'</span>'+
-      '</label>';
-    }
-    elFlags.innerHTML = html;
-    elFlags.addEventListener("change", function(e){
-      var t = e.target;
-      if(!t || !t.dataset || !t.dataset.flag) return;
-      var f = t.dataset.flag;
-      var has = state.flags.indexOf(f) >= 0;
-      state.flags = normalizeFlags(has ? state.flags.replace(f,"") : state.flags + f);
-      run();
-    });
+});
+$('drawer').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('netname').value.trim();
+  if (!name || !state.pattern) {
+    $('saveerr').textContent = name ? 'There is no pattern to save yet.' : 'Give it a name first.';
+    return $('netname').focus();
   }
+  const net = { name, pattern: state.pattern, flags: state.flags };
+  const same = state.saved.findIndex(n => n.name === name);
+  if (same < 0) state.saved.unshift(net); else state.saved[same] = net;
+  save();
+  drawDrawer(true);
+  $('saveerr').textContent = same < 0 ? `Saved “${name}”.` : `Replaced “${name}”.`;
+});
 
-  function buildCheat(){
-    var html = "";
-    for(var i=0;i<CHEAT.length;i++){
-      var c = CHEAT[i];
-      html += '<div class="cheat-card"><h3>'+escHTML(c.h)+'</h3><dl>';
-      for(var j=0;j<c.items.length;j++){
-        var it = c.items[j];
-        html += '<button class="cheat-item" type="button" data-insert="'+encodeURIComponent(it[0])+'">'+
-          '<code>'+escHTML(it[0])+'</code><span>'+escHTML(it[1])+'</span></button>';
-      }
-      html += "</dl></div>";
-    }
-    elCheat.innerHTML = html;
-    elCheat.addEventListener("click", function(e){
-      var b = e.target.closest("[data-insert]");
-      if(!b) return;
-      var ins = decodeURIComponent(b.dataset.insert);
-      insertAtCursor(elPattern, ins);
-      run();
-      toast("Inserted "+ins);
-    });
-  }
+let widthTimer = 0, width = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth === width) return;
+  width = innerWidth;
+  clearTimeout(widthTimer);
+  widthTimer = setTimeout(() => { drawDeck(); drawSea(); }, 150);
+});
 
-  function buildLib(){
-    var html = "";
-    for(var i=0;i<LIBRARY.length;i++){
-      var L = LIBRARY[i];
-      html += '<button class="lib-card" type="button" data-lib="'+i+'">'+
-        '<span class="lt"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>'+escHTML(L.title)+'</span>'+
-        '<span class="lp">/'+escHTML(L.pattern)+'/'+escHTML(L.flags)+'</span>'+
-        '<span class="ld">'+escHTML(L.desc)+'</span>'+
-      '</button>';
-    }
-    elLib.innerHTML = html;
-    elLib.addEventListener("click", function(e){
-      var b = e.target.closest("[data-lib]");
-      if(!b) return;
-      var L = LIBRARY[+b.dataset.lib];
-      state.pattern = L.pattern; elPattern.value = L.pattern;
-      state.flags = normalizeFlags(L.flags);
-      state.sample = L.sample; elSample.value = L.sample;
-      syncFlagCheckboxes();
-      run();
-      switchTab("matches");
-      toast("Loaded: "+L.title);
-    });
-  }
-
-  function syncFlagCheckboxes(){
-    var boxes = elFlags.querySelectorAll("input[data-flag]");
-    boxes.forEach(function(b){ b.checked = state.flags.indexOf(b.dataset.flag) >= 0; });
-  }
-
-  function insertAtCursor(input, text){
-    var s = input.selectionStart, e = input.selectionEnd;
-    if(s == null){ input.value += text; }
-    else { input.value = input.value.slice(0,s) + text + input.value.slice(e); input.selectionStart = input.selectionEnd = s + text.length; }
-    state.pattern = input.value;
-    input.focus();
-  }
-
-  // Tabs
-  var TAB_IDS = ["explain","matches","replace","cheat","lib"];
-  function switchTab(name){
-    state.tab = name;
-    TAB_IDS.forEach(function(t){
-      var tab = $("tab-"+t), pane = $("pane-"+t);
-      var sel = t === name;
-      tab.setAttribute("aria-selected", sel?"true":"false");
-      pane.classList.toggle("active", sel);
-    });
-    save();
-  }
-  function wireTabs(){
-    TAB_IDS.forEach(function(t){
-      $("tab-"+t).addEventListener("click", function(){ switchTab(t); });
-    });
-    // arrow-key roving
-    var tablist = document.querySelector('[role="tablist"]');
-    tablist.addEventListener("keydown", function(e){
-      var idx = TAB_IDS.indexOf(state.tab);
-      if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
-        e.preventDefault();
-        idx = (idx + (e.key==="ArrowRight"?1:TAB_IDS.length-1)) % TAB_IDS.length;
-        switchTab(TAB_IDS[idx]); $("tab-"+TAB_IDS[idx]).focus();
-      }
-    });
-  }
-
-  // Match <-> highlight linking
-  function setActive(i){
-    state.active = i;
-    renderHighlights();
-    // reflect in matches list
-    var nodes = elMatches.querySelectorAll(".match");
-    nodes.forEach(function(node){
-      var on = +node.dataset.i === i;
-      node.classList.toggle("active", on);
-      if(on){
-        node.classList.add("open");
-        var btn = node.querySelector(".match-h");
-        if(btn) btn.setAttribute("aria-expanded","true");
-      }
-    });
-  }
-  function jumpToMatchInText(i){
-    var m = state.matches[i];
-    if(!m) return;
-    var s = m.index, e = m.index + m[0].length;
-    elSample.focus();
-    try{ elSample.setSelectionRange(s, e); }catch(err){}
-    // scroll the matched line into view via the overlay mark
-    var mark = elBackdrop.querySelector('mark[data-i="'+i+'"]');
-    if(mark){
-      var target = mark.offsetTop - elSample.clientHeight/2 + mark.offsetHeight/2;
-      elSample.scrollTop = Math.max(0, target);
-      syncScroll();
-    }
-  }
-
-  function wireEditorLinking(){
-    // click a result row -> activate + jump in text
-    elMatches.addEventListener("click", function(e){
-      var toggle = e.target.closest("[data-toggle]");
-      if(toggle){
-        var node = toggle.closest(".match");
-        var open = node.classList.toggle("open");
-        toggle.setAttribute("aria-expanded", open?"true":"false");
-        var i = +toggle.dataset.toggle;
-        setActive(i);
-        jumpToMatchInText(i);
-      }
-    });
-    // click in the sample text -> find match under caret, activate result
-    elSample.addEventListener("click", function(){
-      var pos = elSample.selectionStart;
-      for(var i=0;i<state.matches.length;i++){
-        var m = state.matches[i];
-        if(pos >= m.index && pos <= m.index + m[0].length){
-          setActive(i);
-          var node = elMatches.querySelector('.match[data-i="'+i+'"]');
-          if(node && state.tab==="matches") node.scrollIntoView({block:"nearest", behavior:"smooth"});
-          return;
-        }
-      }
-    });
-  }
-
-  // Paste a /pattern/flags literal into the pattern field
-  function wirePatternPaste(){
-    elPattern.addEventListener("paste", function(e){
-      var txt = (e.clipboardData || window.clipboardData).getData("text");
-      var lit = /^\s*\/((?:\\.|[^\/\\])+)\/([gimsuy]*)\s*$/.exec(txt);
-      if(lit && elPattern.value === "" || (lit && elPattern.selectionStart===0 && elPattern.selectionEnd===elPattern.value.length)){
-        e.preventDefault();
-        state.pattern = lit[1]; elPattern.value = lit[1];
-        if(lit[2]){ state.flags = normalizeFlags(lit[2]); syncFlagCheckboxes(); }
-        run();
-        toast("Parsed /…/"+(lit[2]||"")+" literal");
-      }
-    });
-  }
-
-  // Export buttons
-  function matchesAsArray(){
-    var groupNames = namedGroupOrder(state.pattern);
-    return state.matches.map(function(m){
-      var groups = {};
-      for(var g=1; g<m.length; g++){
-        var key = groupNames[g] || ("$"+g);
-        groups[key] = m[g] == null ? null : m[g];
-      }
-      return { match:m[0], start:m.index, end:m.index+m[0].length, groups:groups };
-    });
-  }
-  function wireExports(){
-    $("btn-share").addEventListener("click", function(){
-      copy("/"+state.pattern+"/"+state.flags, "Copied /pattern/"+state.flags);
-    });
-    $("btn-json").addEventListener("click", function(){
-      if(!state.matches.length){ toast("No matches to export"); return; }
-      copy(JSON.stringify(matchesAsArray(), null, 2), "Matches copied as JSON");
-    });
-    $("btn-csv").addEventListener("click", function(){
-      if(!state.matches.length){ toast("No matches to export"); return; }
-      var rows = [["index","start","end","match"]];
-      var arr = matchesAsArray();
-      arr.forEach(function(r,i){ rows.push([i, r.start, r.end, r.match]); });
-      var csv = rows.map(function(r){
-        return r.map(function(c){ var s=String(c); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(",");
-      }).join("\n");
-      copy(csv, "Matches copied as CSV");
-    });
-    $("btn-copy-replaced").addEventListener("click", function(){
-      copy(state._replacedPlain != null ? state._replacedPlain : state.sample, "Replaced text copied");
-    });
-  }
-
-  function wireResets(){
-    $("btn-reset-text").addEventListener("click", function(){
-      state.sample = DEFAULT.sample; elSample.value = DEFAULT.sample; run(); toast("Sample text reset");
-    });
-    $("btn-reset-all").addEventListener("click", function(){
-      state.pattern = DEFAULT.pattern; elPattern.value = DEFAULT.pattern;
-      state.flags = normalizeFlags(DEFAULT.flags);
-      state.sample = DEFAULT.sample; elSample.value = DEFAULT.sample;
-      state.replacement = DEFAULT.replacement; elReplacement.value = DEFAULT.replacement;
-      syncFlagCheckboxes(); run(); toast("Reset to defaults");
-    });
-  }
-
-  // ===========================================================
-  // INIT
-  // ===========================================================
-  function init(){
-    load();
-    elPattern.value = state.pattern;
-    elSample.value = state.sample;
-    elReplacement.value = state.replacement;
-
-    buildFlags();
-    buildCheat();
-    buildLib();
-    wireTabs();
-    wireEditorLinking();
-    wirePatternPaste();
-    wireExports();
-    wireResets();
-
-    elPattern.addEventListener("input", run);
-    elSample.addEventListener("input", function(){ state.sample = elSample.value; run(); });
-    elSample.addEventListener("scroll", syncScroll);
-    elReplacement.addEventListener("input", function(){ state.replacement = elReplacement.value; renderReplace(); save(); });
-
-    switchTab(state.tab || "explain");
-    run();
-  }
-
-  if(document.readyState === "loading"){
-    document.addEventListener("DOMContentLoaded", init);
-  } else { init(); }
-})();
+cast();
 </script>
 </body>
 </html>

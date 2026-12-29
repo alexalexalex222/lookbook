@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata · follow one order through the shop</title>
+<meta name="description" content="Click an order number and everything that touches it comes to the table, joined by red thread. The query that did it is written underneath.">
+<style>
+@font-face{font-family:Label;src:url(assets/barlow-condensed.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Data;src:url(assets/plex-mono.woff2) format("woff2");font-display:swap}
+:root{--table:#d5ddd6;--steel:#bfcac1;--pale:#e4e9e4;--edge:#8b998f;--rule:#e1e6e1;--slip:#fefefd;--ink:#121513;--soft:#46504a;--thread:#ab1f29;--wash:#f6dcdd;--amber:#ffe39a;--label:Label, "Arial Narrow", sans-serif;--data:Data, ui-monospace, monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.45 var(--data);color:var(--ink);background:var(--table);height:100dvh;overflow:hidden;display:grid;grid-template:"top top" 64px "cab main" minmax(0, 1fr) "cab docket" auto / 172px minmax(0, 1fr)}
+button, input, select, textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btn{font:17px/1 var(--label);min-height:44px;min-width:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:3px;background:var(--slip);white-space:nowrap}
+.btn:hover{background:var(--pale)}
+.btn.dark, .btn[aria-pressed="true"]{background:var(--ink);color:#fff}
+.btn.quiet{border-color:transparent;background:none}
+.top{grid-area:top;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--pale);border-bottom:1.5px solid var(--edge)}
+.mark{display:flex;align-items:center;gap:9px;width:156px;font:26px/1 var(--label);letter-spacing:.14em}
+.find{display:flex;flex:1;min-width:0;max-width:520px}
+.find input{flex:1;min-width:0;height:44px;padding:0 14px;background:var(--slip);border:1.5px solid var(--ink);border-radius:3px 0 0 3px}
+.find input::placeholder{color:var(--soft)}
+.find .btn{border-radius:0 3px 3px 0}
+.tools{margin-left:auto;display:flex;gap:8px}
+.only-small, .cab .close, .peek, .shut, .tabs, .under, .ico{display:none}
+.ico{width:22px;height:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8}
+.cab{grid-area:cab;display:flex;flex-direction:column;gap:5px;padding:10px;background:var(--steel);border-right:1.5px solid var(--edge);overflow-y:auto}
+.drawer{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:9px 9px 8px;background:linear-gradient(#dbe2dc, #c3cec5);border:1px solid var(--edge);box-shadow:inset 0 1px #fff, 0 2px #95a399;transition:transform .2s}
+.card{width:100%;padding:4px 6px 3px;background:var(--slip);border:3px solid #728077;border-radius:3px;text-align:center}
+.card b{display:block;font:18px/1.1 var(--label)}
+.card small{font-size:12px;color:var(--soft)}
+.pull{width:46px;height:9px;border-radius:0 0 9px 9px;background:linear-gradient(#59665e, #8f9d93)}
+.drawer:hover{transform:translateX(3px)}
+.drawer.open{transform:translateX(10px);box-shadow:inset 0 1px #fff, -4px 3px #748278}
+.drawer.tied::after{content:"";position:absolute;left:14px;bottom:9px;width:9px;height:9px;border-radius:50%;background:var(--thread)}
+.cab p{margin-top:auto;padding-top:10px;font:15px/1.25 var(--label);color:#2b332e}
+main{grid-area:main;min-width:0;overflow:auto;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,#ffffff24 0 1px,transparent 1px 3px), var(--table)}
+.trail{display:flex;align-items:center;padding:6px 24px 0;min-height:50px}
+.trail ol{display:flex;list-style:none;min-width:0;overflow-x:auto;padding:3px;scrollbar-width:none}
+.trail li{display:flex;align-items:center;flex:none}
+.trail li + li::before{content:"";width:24px;height:2px;background:var(--thread)}
+.trail li button{min-height:44px;min-width:44px;padding:0 11px;font:16px/1 var(--label);border:1px solid var(--edge);background:var(--pale)}
+.trail li button[aria-current]{background:var(--slip);border:1.5px solid var(--thread)}
+.trail #clear{margin-left:auto}
+#back{margin:0 8px 0 -14px}
+.answer{padding:8px 27px 0}
+.answer h1{font:40px/1.04 var(--label);text-wrap:balance}
+.answer p{margin-top:5px;max-width:98ch;text-wrap:pretty}
+.board{position:relative;flex:1 0 auto;display:grid;grid-template-columns:minmax(0, 270px) minmax(0, 310px) minmax(0, 420px);column-gap:clamp(52px, 7.6vw, 110px);justify-content:center;padding:32px 24px 10px}
+.col{display:flex;flex-direction:column;justify-content:space-between;gap:26px;min-width:0}
+.col.mid{justify-content:center}
+.col.start{justify-content:flex-start}
+.slip{position:relative;z-index:1;padding:4px 9px 7px;background:var(--slip);border:1px solid #94a298;box-shadow:0 1px #94a298, 0 9px 18px -8px #19281e59;animation:arrive .34s cubic-bezier(.2,.7,.2,1) both}
+@keyframes arrive{from{opacity:0;transform:translateY(12px)}}
+.still .slip{animation:none}
+.tab{position:absolute;bottom:100%;left:-1px;padding:2px 12px 1px;background:var(--slip);border:1px solid #94a298;border-bottom:0;border-radius:5px 5px 0 0;font-size:12px;white-space:nowrap}
+.tab::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--table);box-shadow:inset 0 1px 2px #0006}
+.grid{display:grid;grid-template-columns:1fr 1fr;column-gap:6px}
+.grid > *{min-width:0}
+.wide{grid-column:1 / -1}
+.c{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-width:0;padding:2px 5px;text-align:left}
+.grid .c{min-height:44px;width:100%;border-bottom:1px solid var(--rule)}
+.k{font-size:11px;line-height:1.3;color:var(--soft);white-space:nowrap}
+.v{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:3px;margin-bottom:-2px}
+.wrap .v{white-space:normal;line-height:1.25}
+.v.nil{color:var(--soft)}
+button.go .v{text-decoration:underline dotted var(--thread) 2px;text-underline-offset:3px}
+button.c:hover,.more:hover{background:#f8e9e9}
+.editing button.edit:not(:focus-visible){outline:1.5px dashed var(--soft);outline-offset:-3px}
+.pinned .k{color:var(--thread)}
+.c.hot{background:var(--wash)}
+.big .v{font:34px/1.02 var(--label)}
+.name .v{font-size:27px}
+.head{display:flex;align-items:center;min-height:50px}
+.head .c{min-height:50px;flex:1}
+.aside{padding-right:6px;font:19px/1.1 var(--label);text-align:right}
+.row{display:grid;grid-template-columns:var(--cols);column-gap:4px;min-height:45px;border-top:1px solid var(--rule)}
+.row .c{min-height:44px;min-width:44px}
+.row .end{align-items:flex-end}
+.row.cols{min-height:0;padding:3px 0 2px;border:0;font-size:11px;color:var(--soft)}
+.cols span{padding:0 5px;white-space:nowrap}
+.cols span:last-child{text-align:left}
+.cols .pin{color:var(--thread)}
+.loose{width:100%;fill:none;stroke:var(--thread);stroke-width:2.2;stroke-linecap:round}
+.loose circle{fill:var(--thread);stroke:#fff;stroke-width:1.5}
+.col.across{grid-column:2 / -1;max-width:640px}
+.none{padding:12px 6px;max-width:34ch}
+.absent{background:none;border:1.5px dashed #66756b;box-shadow:none}
+.absent .tab{background:var(--table);border:1.5px dashed #66756b;border-bottom:0}
+.more{display:block;width:100%;min-height:44px;padding:0 6px;border-top:1px solid var(--rule);font:16px/1 var(--label);text-align:left}
+.knot{align-self:center;padding:16px 14px;text-align:center}
+.knot b{display:block;font:28px/1.1 var(--label);overflow-wrap:anywhere}
+.threads{position:absolute;left:0;top:0;z-index:2;overflow:visible;pointer-events:none}
+.threads path{fill:none;stroke-linecap:round}
+.shade{stroke:#141e1829;stroke-width:3}
+.cord{stroke:var(--thread);stroke-width:2.2}
+.twist{stroke:#e58a90;stroke-width:1;stroke-dasharray:2 5}
+.hit{stroke:transparent;stroke-width:14;pointer-events:stroke}
+.hot .cord{stroke-width:4.5}
+.dim{opacity:.28}
+.threads circle{fill:var(--thread);stroke:#fff;stroke-width:1.5}
+.threads rect{fill:var(--slip);stroke:var(--thread)}
+.threads text{font:11px var(--data);fill:var(--ink);text-anchor:middle}
+.drawn .cord, .drawn .shade{stroke-dasharray:var(--len);animation:pull .5s cubic-bezier(.45,.1,.3,1) var(--wait) both}
+.drawn .twist, .drawn circle, .drawn .tag{animation:appear .2s calc(var(--wait) + .42s) both}
+@keyframes pull{from{stroke-dashoffset:var(--len)} to{stroke-dashoffset:0}}
+@keyframes appear{from{opacity:0}}
+.board.ledger{display:flex;flex-direction:column;flex:1 1 0;min-height:360px;padding:26px 24px 16px}
+.sheet{display:flex;flex-direction:column;flex:1;min-height:0;padding:0}
+.filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1.5px solid var(--ink)}
+.filter label{display:flex;align-items:center;gap:8px;font:16px var(--label)}
+.filter select, .filter input, .editor input, .editor select{height:44px;min-width:0;padding:0 9px;background:var(--slip);border:1.5px solid var(--ink);border-radius:3px}
+.pages{margin-left:auto;display:flex;align-items:center;gap:6px}
+.scroll{overflow:auto;flex:1;min-height:0}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;z-index:1;background:var(--pale);border-bottom:1px solid var(--edge);text-align:left}
+th button, th span{display:block;width:100%;min-height:44px;padding:0 9px;text-align:left;white-space:nowrap;line-height:44px}
+th[aria-sort]{background:var(--wash)}
+td{border-bottom:1px solid var(--rule);padding:0 4px;height:45px;white-space:nowrap}
+td .c{min-height:44px;min-width:max(44px,100%)}
+td .v{max-width:34ch}
+.editor{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px;min-width:190px;padding:3px 0}
+.editor label{flex:1;min-width:0;display:flex;flex-direction:column}
+.editor input, .editor select{width:100%}
+.editor .btn{padding:0 10px}
+.bad{background:var(--amber)}
+.editor .bad{flex-basis:100%;font-size:12px;padding:3px 6px;white-space:normal}
+.editor .bad:empty{display:none}
+.docket{grid-area:docket;display:grid;grid-template-columns:minmax(0, 1fr) 350px;background:var(--slip);border-top:1.5px solid var(--edge)}
+.code{display:grid;grid-template-columns:40px minmax(0, 1fr);min-width:0;height:209px;font-size:13px;line-height:19px}
+.gutter{overflow:hidden;padding:9px 0;border-right:1px solid var(--rule);color:var(--soft);text-align:right}
+.gutter div{height:19px;padding-right:9px}
+.gutter .j{position:relative}
+.j::after{content:"";position:absolute;left:5px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--thread)}
+.pad{position:relative;min-width:0}
+.pad pre, .pad textarea{position:absolute;inset:0;padding:9px 12px;font:13px/19px var(--data);white-space:pre;overflow:auto;font-variant-ligatures:none}
+.pad pre{overflow:hidden}
+.pad textarea{background:none;border:0;resize:none;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink)}
+.pad textarea:focus-visible{outline-offset:-3px}
+.pad textarea::selection{background:#3c6ec840}
+pre .kw{color:#0d5a43}
+pre .st{color:#8a4b00}
+pre .nu{color:#174f9c}
+pre .cm{color:var(--soft)}
+pre mark{background:var(--amber);color:var(--ink);text-decoration:underline wavy #9a5b00;text-underline-offset:3px}
+.line-hot{background:var(--wash)}
+.side{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-left:1px solid var(--rule);min-width:0}
+.reading{flex:1;min-height:0;overflow:auto;font:17px/1.25 var(--label)}
+.reading.bad{padding:8px 10px}
+.reading .btn{margin-top:6px}
+.run-row{display:flex;gap:6px}
+.run-row .dark{flex:1}
+dialog{margin:0 0 0 auto;width:min(440px, 100%);max-width:100%;height:100%;max-height:100%;border:0;border-left:2px solid var(--ink);background:var(--pale);color:var(--ink)}
+dialog::backdrop{background:#12151366}
+.hist{display:flex;flex-direction:column;height:100%}
+.hist header{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1.5px solid var(--edge)}
+.hist h2{font:28px var(--label);margin-right:auto}
+.hist ol{flex:1;overflow:auto;list-style:none;padding:12px}
+.hist li > *{display:block;width:100%;margin-bottom:8px;padding:9px 11px;text-align:left;background:var(--slip);border:1px solid #94a298}
+.hist li > button:hover{border-color:var(--thread)}
+.hist b{display:block;font:18px/1.2 var(--label)}
+.hist code{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font:12px/1.45 var(--data);color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.hist footer{padding:12px;border-top:1.5px solid var(--edge)}
+.toast{position:fixed;z-index:30;right:10px;bottom:64px;display:none;justify-content:space-between;align-items:center;gap:12px;width:330px;max-width:calc(100% - 20px);padding:6px 6px 6px 16px;background:var(--ink);color:#fff;border-radius:3px;font:17px/1.25 var(--label);box-shadow:0 10px 24px -8px #0008}
+.toast.on{display:flex}
+.toast span{padding:8px 0}
+.toast .btn{color:var(--ink);border-color:#fff}
+@media (max-width:1100px){
+	body{display:block;height:auto;min-height:100dvh;overflow:visible}
+	.top{position:sticky;top:0;z-index:10;height:60px;padding:0 10px;gap:8px}
+	.mark{width:auto}
+	.mark span, .tools .long, .cab{display:none}
+	.only-small{display:inline-block}
+	.tools .btn{padding:0 10px}
+	.cab.open{display:grid;grid-template-columns:1fr 1fr;position:fixed;inset:auto 0 0;z-index:25;max-height:85dvh;gap:12px;padding:16px 16px 20px;border-top:2px solid var(--ink);box-shadow:0 0 0 100vh #12151366}
+	.cab.open .drawer{transform:none}
+	.cab.open p, .cab.open .close{display:block;grid-column:1 / -1;margin:0}
+	main{overflow:visible;min-height:calc(100dvh - 118px)}
+	.trail{padding:6px 10px 0;gap:4px}
+	.trail li + li::before{width:12px}
+	.trail li{flex:0 1 auto;min-width:0}
+	.trail li button{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+	#back{margin:0;padding:0 8px}
+	#clear{padding:0 8px}
+	.answer{padding:8px 16px 0}
+	.answer h1{font-size:30px}
+	.answer p{font-size:13px}
+	.board{display:flex;justify-content:flex-start;flex:none;gap:26px;align-items:flex-start;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:36px 22px 18px;overscroll-behavior-x:contain}
+	.slip{flex:0 0 min(400px, calc(100% - 14px));scroll-snap-align:center}
+	.board::after{content:"";flex:0 0 1px;margin-left:-5px;align-self:stretch}
+	.grid .c, .row{min-height:52px}
+	.v{font-size:15px}
+	.big .v{font-size:40px}
+	.name .v{font-size:30px}
+	.threads{z-index:0}
+	.threads .tag{display:none}
+	.k[data-to]{white-space:normal}
+	.k[data-to]::after{content:" → " attr(data-to)}
+	.under{display:block;position:relative;z-index:2;pointer-events:none;margin:0 22px 10px;font:17px/1.25 var(--label)}
+	.under code{display:block;margin-bottom:5px;padding-left:10px;border-left:3px solid var(--thread);font:13px/19px var(--data);white-space:pre-wrap}
+	.tabs{display:flex;justify-content:center;gap:4px;margin-top:auto;padding:0 8px 4px;overflow-x:auto;position:sticky;bottom:58px;z-index:5;background:var(--table)}
+	.tabs button{flex:none;min-width:48px;min-height:44px;padding:0 9px;font:16px var(--label);border-bottom:3px solid transparent}
+	.tabs button[aria-current]{border-bottom-color:var(--thread)}
+	.board.ledger{display:block;padding:30px 10px 16px;overflow:visible;min-height:0}
+	.board.ledger::after{display:none}
+	.scroll{max-height:62dvh}
+	th:first-child, td:first-child{position:sticky;left:0;background:var(--slip);box-shadow:1px 0 var(--edge)}
+	th:first-child{z-index:2;background:var(--pale)}
+	.filter{align-items:flex-end}
+	.filter label{flex:1 1 0;flex-wrap:wrap}
+	.filter label select{flex:1;min-width:120px}
+	.filter label input{width:100%}
+	.pages{width:100%;justify-content:space-between}
+	.docket{display:block;position:sticky;bottom:0;z-index:9}
+	.peek{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px 14px;text-align:left}
+	.peek b{flex:1;font:19px/1.1 var(--label)}
+	.peek i{font:normal 16px var(--label);border:1.5px solid var(--ink);border-radius:3px;padding:9px 12px}
+	.docket > :not(.peek){display:none}
+	.docket.open{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column}
+	.docket.open .peek{display:none}
+	.docket.open .shut{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1.5px solid var(--edge);background:var(--pale);font:22px var(--label)}
+	.docket.open .code{display:grid;height:auto;flex:1 1 55%;min-height:0}
+	.docket.open .side{display:flex;border:0;border-top:1.5px solid var(--edge);max-height:45%}
+	.find input, .filter input, .filter select, .editor input, .editor select{font-size:16px;padding:0 9px}
+	.toast{bottom:70px;width:calc(100% - 20px)}
+}
+@media (max-width:560px){
+	.mark, .tools .word{display:none}
+	.top, .tools{gap:6px}
+	.tools .ico{display:block}
+	.tools .btn, .find .btn{padding:0 9px}
+}
+@media (prefers-reduced-motion:reduce){
+	*, *::before, *::after{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+	<div class="mark">
+		<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 7h22M3 21h22" stroke="#121513" stroke-width="3"/><path d="M3 14c6 5 14-5 22 0" fill="none" stroke="#ab1f29" stroke-width="3" stroke-linecap="round"/></svg>
+		<span>STRATA</span>
+	</div>
+	<form class="find" id="find" role="search">
+		<label class="sr" for="q">Find an order number, a name, a phone number or a thing</label>
+		<input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="1042, Nadia">
+		<button class="btn dark">Find</button>
+	</form>
+	<div class="tools">
+		<button class="btn only-small" id="open-cab" aria-controls="cab" aria-expanded="false" aria-label="Drawers"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3h16v16H3zM3 11h16M8 7h6M8 15h6"/></svg><span class="word">Drawers</span></button>
+		<button class="btn" id="pencil" aria-pressed="false" aria-label="Change a value">✎<span class="long"> Change a value</span></button>
+		<button class="btn" id="open-hist" aria-label="History"><svg class="ico" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3a8 8 0 1 1 0 16 8 8 0 1 1 0-16M11 6.5V11l3 2"/></svg><span class="word">History</span></button>
+	</div>
+</header>
+
+<nav class="cab" id="cab" aria-label="Tables"></nav>
+
+<main id="main">
+	<div class="trail">
+		<button class="btn quiet" id="back">‹ Back</button>
+		<ol id="crumbs" aria-label="The thread you have pulled"></ol>
+		<button class="btn quiet clear" id="clear">Clear</button>
+	</div>
+	<div class="answer" aria-live="polite"><h1 id="title"></h1><p id="say"></p></div>
+	<div class="board" id="board"></div>
+	<div class="under" id="under"></div>
+	<div class="tabs" id="tabs"></div>
+</main>
+
+<section class="docket" id="docket" aria-label="The query">
+	<button class="peek" id="peek" aria-expanded="false"><b>The whole query</b><i>Open</i></button>
+	<div class="shut">The query<button class="btn" id="shut">Close</button></div>
+	<div class="code">
+		<div class="gutter" id="gutter" aria-hidden="true"></div>
+		<div class="pad">
+			<pre id="paint" aria-hidden="true"></pre>
+			<textarea id="sql" aria-label="Query, in SQL. Control or Command with Enter runs it." spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+		</div>
+	</div>
+	<div class="side">
+		<div class="reading" id="reading" aria-live="polite"></div>
+		<div class="run-row">
+			<button class="btn dark" id="run">Run it</button>
+			<button class="btn" id="keep" aria-label="Save these rows as a spreadsheet file (CSV)">Save rows</button>
+		</div>
+	</div>
+</section>
+
+<dialog id="hist" aria-labelledby="hist-title">
+	<div class="hist">
+		<header><h2 id="hist-title">History</h2><button class="btn" id="undo">Undo last change</button><button class="btn" id="hist-close">Close</button></header>
+		<ol id="hist-list"></ol>
+		<footer><button class="btn" id="reset">Put the sample data back</button></footer>
+	</div>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span></span><button class="btn" id="toast-undo">Undo</button></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const narrowQuery = matchMedia('(max-width: 1100px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* == the shop's records (made up, the same every time) == */
+// Column kinds: key, >table (points at that table's id), date, money, count, text, or a list of allowed words. "?" may be empty.
+const SCHEMA = {
+	orders: { id: 'key', customer_id: '>customers', placed_on: 'date', status: ['new', 'packed', 'sent', 'delivered', 'canceled'], total: 'money', note: 'text?' },
+	customers: { id: 'key', name: 'text', town: 'text', phone: 'text', email: 'text' },
+	order_items: { id: 'key', order_id: '>orders', product_id: '>products', qty: 'count', price: 'money' },
+	products: { id: 'key', name: 'text', shelf: 'text', bin: 'text', price: 'money', stock: 'count' },
+	payments: { id: 'key', order_id: '>orders', method: ['card', 'cash', 'bank transfer'], paid_on: 'date?', amount: 'money' },
+	parcels: { id: 'key', order_id: '>orders', carrier: ['post', 'courier', 'collected'], tracking: 'text?', address: 'text', sent_on: 'date', last_seen: 'text?', seen_on: 'date?', delivered_on: 'date?' },
+};
+const DRAWER = { orders: 'Orders', customers: 'Customers', order_items: 'Order lines', products: 'Products', payments: 'Payments', parcels: 'Parcels' };
+const ONE = { orders: 'order', customers: 'customer', order_items: 'order line', products: 'product', payments: 'payment', parcels: 'parcel' };
+const FOLLOW = {
+	orders: ['id', 'customer_id', 'status', 'placed_on'], customers: ['id', 'name', 'town'], order_items: ['id', 'order_id', 'product_id'],
+	products: ['id', 'name', 'shelf', 'bin'], payments: ['id', 'order_id', 'method', 'paid_on'],
+	parcels: ['id', 'order_id', 'carrier', 'sent_on', 'last_seen', 'seen_on', 'delivered_on'],
+};
+const TODAY = Date.UTC(2026, 11, 28);
+const dayFrom = n => new Date(TODAY + n * 864e5).toISOString().slice(0, 10);
+
+function stockShop() {
+	let seed = 41;
+	const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+	const upTo = n => Math.floor(random() * n);
+	const pick = list => list[upTo(list.length)];
+	const db = { orders: [], customers: [], order_items: [], products: [], payments: [], parcels: [] };
+	const add = (table, row) => db[table].push({ id: db[table].length + 1, ...row });
+
+	const shelves = {
+		Kitchen: 'Stoneware jug, blue:38;Stoneware jug, white:38;Enamel colander:24;Olive wood spoon:9;Copper kettle:96;Butter dish:22;Salt crock:31',
+		Table: 'Linen napkins, set of 4:28;Glass carafe:26;Ribbed tumbler:8;Dinner plate:18;Oak tray:44',
+		Light: 'Brass desk lamp:128;Paper shade:36;Beeswax candles, 6:10;Storm lantern:47',
+		Textiles: 'Wool throw:92;Linen apron:42;Table runner:30;Tea towels, set of 3:18;Rag rug:74',
+		Desk: 'Cloth notebook:14;Brass ruler:12;Letter writing set:21;Bottle of ink:11',
+		Garden: 'Terracotta pot:16;Zinc watering can:34;Ball of twine:6;Spring bulbs:15;Pruning shears:33',
+		Wash: 'Olive oil soap:7;Hand balm:13;Cedar drawer blocks:9;Bath salts:17',
+	};
+	Object.entries(shelves).forEach(([shelf, list], s) => list.split(';').forEach((entry, i) => {
+		const [name, price] = entry.split(':');
+		add('products', { name, shelf, bin: 'ABCDEFG'[s] + '-' + String(i + 1).padStart(2, '0'), price: +price, stock: upTo(40) });
+	}));
+	db.products[0].stock = 3;
+
+	const firsts = 'Ada Amir Anya Ben Bea Cal Cleo Dana Dev Eli Esme Finn Gia Hal Ines Ivo Jo Jude Kit Lena Leo Lou Mae Marc Mina Nell Noor Omar Orla Pia Quinn Rafe Rosa Sam Sana Tess Theo Uma Vic Wes Yara Zed'.split(' ');
+	const lasts = 'Abbott Adeyemi Alvarez Baines Banerjee Boyd Carver Chen Cole Dacosta Delgado Ellis Farrow Flores Gaines Grant Haddad Hollis Ibarra Jensen Kaya Kerr Lowe Mensah Moreno Nakamura Novak Odell Park Pruitt Reyes Sato Shah Tran Usman Vance Walker Yates'.split(' ');
+	const towns = ['Macon', 'Macon', 'Macon', 'Athens', 'Augusta', 'Columbus', 'Decatur', 'Savannah', 'Valdosta', 'Rome'];
+	for (let i = 0; i < 412; i++) {
+		const first = firsts[(i * 5) % 42], last = lasts[(i * 13 + Math.floor(i / 42)) % 38];
+		add('customers', {
+			id: i + 1, name: `${first} ${last}`, town: pick(towns),
+			phone: `${['478', '912', '706', '404', '770'][Math.floor(i / 100)]}-555-01${String(i % 100).padStart(2, '0')}`,
+			email: `${first}.${last}${i + 1}@example.com`.toLowerCase(),
+		});
+	}
+	Object.assign(db.customers[216], { name: 'Nadia Okafor', town: 'Macon', phone: '478-555-0142', email: 'nadia.okafor@example.com' });
+
+	const streets = 'Alder Row,Kiln Lane,Poplar Street,Mill Court,Juniper Way,Orchard Road,Bell Avenue'.split(',');
+	for (let id = 431; id <= 1050; id++) {
+		const age = id > 1042 ? 1050 - id : 10 + Math.round((1042 - id) * .5);
+		let customer = 1 + upTo(412);
+		if (customer === 217) customer = 218;
+		if ([655, 812, 958, 1042].includes(id)) customer = 217;
+		let status = age < 2 ? pick(['new', 'new', 'packed']) : age < 8 ? pick(['new', 'packed', 'packed', 'sent']) : age < 13 ? pick(['sent', 'sent', 'delivered']) : 'delivered';
+		if (random() < .03) status = 'canceled';
+		if (id === 1042) status = 'sent';
+		if ([655, 812, 958].includes(id)) status = 'delivered';
+
+		const chosen = [];
+		if (id === 1042) chosen.push([1, 1], [8, 1], [15, 2]);
+		else for (let n = 1 + Math.floor(random() ** 2 * 3.4); chosen.length < n;) {
+			const product = 1 + upTo(db.products.length);
+			if (!chosen.some(c => c[0] === product)) chosen.push([product, random() < .15 ? 2 : 1]);
+		}
+		let total = 0;
+		for (const [product, qty] of chosen) {
+			const price = db.products[product - 1].price;
+			total += price * qty;
+			add('order_items', { order_id: id, product_id: product, qty, price });
+		}
+		const note = id === 1042 ? 'Birthday present, needed by the 31st' : random() < .08 ? pick(['Gift, no prices in the box', 'Leave with the neighbor', 'Ring before delivery']) : null;
+		add('orders', { id, customer_id: customer, placed_on: dayFrom(-age), status, total, note });
+		if (status === 'canceled') continue;
+
+		const method = id === 1042 ? 'card' : pick(['card', 'card', 'card', 'card', 'cash', 'bank transfer']);
+		const paid = method !== 'bank transfer' ? -age : age > 3 ? 2 - age : null;
+		add('payments', { order_id: id, method, paid_on: paid === null ? null : dayFrom(paid), amount: total });
+		if (status !== 'sent' && status !== 'delivered') continue;
+
+		const carrier = id === 1042 ? 'post' : pick(['post', 'post', 'post', 'courier', 'courier', 'collected']);
+		const sent = id === 1042 ? -7 : Math.min(0, 1 + upTo(3) - age);
+		const arrived = status === 'delivered' ? Math.min(0, sent + 2 + upTo(3)) : null;
+		const who = db.customers[customer - 1];
+		const parcel = {
+			order_id: id, carrier,
+			tracking: carrier === 'collected' ? null : `PK ${1000 + upTo(9000)} ${1000 + upTo(9000)}`,
+			address: carrier === 'collected' ? 'Collected at the shop' : `${2 + upTo(90)} ${pick(streets)}, ${who.town}`,
+			sent_on: dayFrom(sent), last_seen: null, seen_on: null,
+			delivered_on: arrived === null ? null : dayFrom(arrived),
+		};
+		if (arrived === null && carrier !== 'collected') {
+			parcel.last_seen = pick(['Atlanta sorting office', 'Macon depot', 'Out on the van']);
+			parcel.seen_on = dayFrom(Math.min(0, sent + 1 + upTo(2)));
+		}
+		if (id === 1042) Object.assign(parcel, { tracking: 'PK 4471 0932', address: '27 Alder Row, Macon', last_seen: 'Atlanta sorting office', seen_on: dayFrom(-5) });
+		add('parcels', parcel);
+	}
+	return db;
+}
+
+let db, index;
+function openShop() {
+	db = stockShop();
+	index = {};
+	for (const table in db) index[table] = new Map(db[table].map(row => [row.id, row]));
+}
+const get = (table, id) => index[table].get(id);
+
+/* == a small SQL reader: SELECT and UPDATE == */
+const WORDS = new Set('select from join inner left outer on where group by order asc desc limit and or not is null like as update set delete insert drop create alter'.split(' '));
+const AGGREGATES = ['count', 'sum', 'avg', 'min', 'max'];
+class SqlError extends Error {
+	constructor(message, at, fix) { super(message); this.at = at; this.fix = fix; }
+}
+
+function distance(a, b) {
+	let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+	for (let i = 1; i <= a.length; i++) {
+		let corner = row[0];
+		row[0] = i;
+		for (let j = 1; j <= b.length; j++) {
+			const up = row[j];
+			row[j] = Math.min(up + 1, row[j - 1] + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1));
+			corner = up;
+		}
+	}
+	return row[b.length];
+}
+function closest(word, options) {
+	const ranked = options.map(o => [distance(word.toLowerCase(), o.toLowerCase()), o]).sort((a, b) => a[0] - b[0]);
+	return ranked[0] && ranked[0][0] <= Math.max(1, Math.floor(word.length / 3)) ? ranked[0][1] : null;
+}
+
+function lex(sql) {
+	const pattern = /(\s+)|(--[^\n]*)|('(?:[^']|'')*')|('[^']*$)|(\d+(?:\.\d+)?)|([A-Za-z_]\w*)|(<>|!=|<=|>=|[=<>*(),.;])|(.)/g;
+	const tokens = [];
+	let m;
+	while ((m = pattern.exec(sql))) {
+		const [text, space, comment, str, open, num, word, sign] = m;
+		if (space) continue;
+		const kind = comment ? 'comment' : str ? 'str' : open ? 'open' : num ? 'num' : word ? 'word' : sign ? 'sign' : 'odd';
+		tokens.push({ kind, text, v: word || sign ? text.toLowerCase() : kind, s: m.index, e: m.index + text.length });
+	}
+	return tokens;
+}
+
+function parse(sql) {
+	const tokens = lex(sql).filter(t => t.kind !== 'comment');
+	const end = { kind: 'end', text: '', v: '', s: sql.length, e: sql.length };
+	let i = 0;
+	const peek = (n = 0) => tokens[i + n] || end;
+	const take = v => peek().v === v ? tokens[i++] : null;
+	const fail = (message, at = peek(), fix) => { throw new SqlError(message, at, fix); };
+	const need = (v, message) => take(v) || fail(message || `${v.toUpperCase()} should come here${peek() === end ? ', but the query stops' : ''}.`);
+	const isName = t => t.kind === 'word' && !WORDS.has(t.v);
+	const name = what => isName(peek()) ? tokens[i++] : fail(`${what || 'A name'} should come here.`);
+	const list = item => { const all = [item()]; while (take(',')) all.push(item()); return all; };
+	const expr = () => { let a = and(); while (take('or')) a = { type: 'or', a, b: and() }; return a; };
+	const and = () => { let a = not(); while (take('and')) a = { type: 'and', a, b: not() }; return a; };
+	const not = () => take('not') ? { type: 'not', a: not() } : compare();
+	const compare = () => {
+		const a = primary();
+		if (['=', '!=', '<>', '<', '<=', '>', '>='].includes(peek().v)) {
+			const op = tokens[i++];
+			return { type: 'compare', op: op.v, a, b: primary(), at: op };
+		}
+		if (take('is')) { const no = !!take('not'); need('null'); return { type: 'isnull', a, no }; }
+		const no = !!take('not');
+		let node = null;
+		if (take('like')) node = { type: 'like', a, b: primary() };
+		else if (no) fail('LIKE should follow NOT.');
+		return node ? (no ? { type: 'not', a: node } : node) : a;
+	};
+	const primary = () => {
+		const t = peek();
+		if (t.kind === 'num') { i++; return { type: 'value', value: +t.text }; }
+		if (t.kind === 'str') { i++; return { type: 'value', value: t.text.slice(1, -1).replace(/''/g, "'"), at: t }; }
+		if (t.kind === 'open') fail('This quote is never closed.');
+		if (t.text === '"') fail('Words go in single quotes, like \'Macon\'.');
+		if (take('null')) return { type: 'value', value: null };
+		if (take('(')) { const inside = expr(); need(')', 'A closing bracket ) is missing.'); return inside; }
+		if (!isName(t)) fail(t === end ? 'Something is missing at the end.' : `Didn’t expect “${t.text}” here.`);
+		i++;
+		if (take('(')) {
+			const call = { type: 'call', fn: t.v, at: t, args: [] };
+			if (take('*')) call.star = true;
+			else if (peek().v !== ')') call.args = list(expr);
+			need(')', 'A closing bracket ) is missing.');
+			return call;
+		}
+		if (take('.')) {
+			const col = name('A column name');
+			return { type: 'column', table: t, name: col.text, at: col };
+		}
+		return { type: 'column', name: t.text, at: t };
+	};
+	const clauses = ['where', 'join', 'left', 'inner', 'order', 'group', 'limit', 'set', 'from'];
+	const checkSlip = t => {
+		const meant = t.kind === 'word' && t.v.length > 2 && !WORDS.has(t.v) && clauses.find(c => distance(t.v, c) <= 1);
+		if (meant) fail(`Did you mean ${meant.toUpperCase()}?`, t, meant.toUpperCase());
+	};
+	const table = () => {
+		const t = name('A table name');
+		checkSlip(peek());
+		let alias = null;
+		if (take('as')) alias = name('A short name');
+		else if (isName(peek())) alias = tokens[i++];
+		return { name: t.text.toLowerCase(), alias: alias ? alias.text : null, at: t };
+	};
+	const item = () => {
+		if (take('*')) return { star: true };
+		const from = peek().s;
+		const value = expr();
+		const to = tokens[i - 1].e;
+		let alias = null;
+		if (take('as')) alias = name('A column heading').text;
+		else if (isName(peek())) { checkSlip(peek()); alias = tokens[i++].text; }
+		return { value, alias, text: sql.slice(from, to) };
+	};
+	const done = () => {
+		take(';');
+		checkSlip(peek());
+		if (peek() !== end) fail(`Didn’t expect “${peek().text}” here.`);
+	};
+
+	if (take('select')) {
+		const q = { type: 'select', items: [item()], joins: [], order: [] };
+		while (peek().v === ',') {
+			const comma = tokens[i++];
+			if (peek().v === 'from') fail('There’s a comma left over just before FROM.', comma, '');
+			q.items.push(item());
+		}
+		checkSlip(peek());
+		need('from');
+		q.from = table();
+		for (;;) {
+			const left = !!take('left');
+			if (left) take('outer'); else take('inner');
+			if (!take('join')) { if (left) fail('JOIN should follow LEFT.'); break; }
+			const ref = table();
+			need('on', `JOIN ${ref.name} needs ON, then the two columns that match.`);
+			q.joins.push({ ref, on: expr(), left });
+		}
+		if (take('where')) q.where = expr();
+		if (take('group')) { need('by'); q.group = list(expr); }
+		if (take('order')) {
+			need('by');
+			q.order = list(() => { const value = expr(); const desc = !!take('desc'); if (!desc) take('asc'); return { value, desc }; });
+		}
+		if (take('limit')) q.limit = peek().kind === 'num' ? +tokens[i++].text : fail('A number should come here.');
+		done();
+		return q;
+	}
+	if (take('update')) {
+		const q = { type: 'update', from: table() };
+		need('set');
+		q.sets = list(() => { const col = name('A column name'); need('='); const at = peek(); return { col: col.text.toLowerCase(), colAt: col, value: expr(), at }; });
+		if (take('where')) q.where = expr();
+		done();
+		return q;
+	}
+	if (['delete', 'drop', 'insert', 'create', 'alter'].includes(peek().v)) fail('This box never deletes or adds rows. Nothing happened.');
+	const first = peek();
+	const meant = first.kind === 'word' && closest(first.text, ['SELECT', 'UPDATE']);
+	fail('A query starts with SELECT (to look) or UPDATE (to change).', first, meant || undefined);
+}
+
+function sourceFor(ref) {
+	if (!SCHEMA[ref.name]) {
+		const meant = closest(ref.name, Object.keys(SCHEMA));
+		throw new SqlError(`There’s no table called ${ref.name}.${meant ? ` Did you mean ${meant}?` : ''}`, ref.at, meant || undefined);
+	}
+	return { table: ref.name, call: (ref.alias || ref.name).toLowerCase() };
+}
+
+// Turns a parsed expression into a function of one joined row (and, for totals, its group).
+function compile(node, sources, inGroup) {
+	const go = n => compile(n, sources, inGroup);
+	const truth = v => v !== null && v !== false && v !== 0;
+	if (node.type === 'value') return () => node.value;
+	if (node.type === 'column') {
+		const col = node.name.toLowerCase();
+		let found = sources.map((s, i) => i).filter(i => col in SCHEMA[sources[i].table]);
+		if (node.table) {
+			const at = sources.findIndex(s => s.call === node.table.text.toLowerCase());
+			if (at < 0) {
+				const meant = closest(node.table.text, sources.map(s => s.call));
+				throw new SqlError(`${node.table.text} isn’t part of this query.${meant ? ` Did you mean ${meant}?` : ' Bring it in with JOIN.'}`, node.table, meant || undefined);
+			}
+			if (!(col in SCHEMA[sources[at].table])) {
+				const meant = closest(col, Object.keys(SCHEMA[sources[at].table]));
+				throw new SqlError(`There’s no column ${node.name} in ${sources[at].table}.${meant ? ` Did you mean ${meant}?` : ''}`, node.at, meant || undefined);
+			}
+			found = [at];
+		}
+		if (!found.length) {
+			const meant = closest(col, sources.flatMap(s => Object.keys(SCHEMA[s.table])));
+			throw new SqlError(`There’s no column called ${node.name} here.${meant ? ` Did you mean ${meant}?` : ' Words need single quotes around them.'}`, node.at, meant || `'${node.name}'`);
+		}
+		if (found.length > 1) {
+			const [a, b] = found.map(i => sources[i].call);
+			throw new SqlError(`Which ${node.name}? ${a} and ${b} both have one. Write ${a}.${node.name}.`, node.at, `${a}.${node.name}`);
+		}
+		const at = found[0];
+		const read = env => env[at] ? env[at][col] : null;
+		read.source = { at, table: sources[at].table, col };
+		return read;
+	}
+	if (node.type === 'call') {
+		if (AGGREGATES.includes(node.fn)) {
+			if (!inGroup) throw new SqlError(`${node.fn.toUpperCase()} adds up many rows, so it can’t go here. Use it straight after SELECT.`, node.at);
+			if (!node.star && node.args.length !== 1) throw new SqlError(`${node.fn.toUpperCase()} takes one column in its brackets.`, node.at);
+			const arg = node.star ? () => 1 : compile(node.args[0], sources, false);
+			return (env, group) => {
+				const all = group.map(row => arg(row)).filter(v => v !== null);
+				if (node.fn === 'count') return all.length;
+				if (!all.length) return null;
+				if (node.fn === 'min') return all.reduce((a, b) => b < a ? b : a);
+				if (node.fn === 'max') return all.reduce((a, b) => b > a ? b : a);
+				const total = all.reduce((a, b) => a + Number(b), 0);
+				return Math.round((node.fn === 'avg' ? total / all.length : total) * 100) / 100;
+			};
+		}
+		throw new SqlError(`There’s no function called ${node.at.text}. Try COUNT, SUM, MIN or MAX.`, node.at);
+	}
+	const a = node.a && go(node.a), b = node.b && go(node.b);
+	if (node.type === 'and') return (e, g) => truth(a(e, g)) && truth(b(e, g));
+	if (node.type === 'or') return (e, g) => truth(a(e, g)) || truth(b(e, g));
+	if (node.type === 'not') return (e, g) => !truth(a(e, g));
+	if (node.type === 'isnull') return (e, g) => (a(e, g) === null) !== node.no;
+	const order = (x, y) => typeof x === 'number' || typeof y === 'number' ? Number(x) - Number(y) : x < y ? -1 : x > y ? 1 : 0;
+	if (node.type === 'compare') {
+		const test = { '=': d => d === 0, '!=': d => d !== 0, '<>': d => d !== 0, '<': d => d < 0, '<=': d => d <= 0, '>': d => d > 0, '>=': d => d >= 0 }[node.op];
+		return (e, g) => { const x = a(e, g), y = b(e, g); return x === null || y === null ? false : test(order(x, y)); };
+	}
+	if (node.type === 'like') return (e, g) => {
+		const x = a(e, g), y = b(e, g);
+		if (x === null || y === null) return false;
+		const pattern = String(y).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.');
+		return new RegExp(`^${pattern}$`, 'i').test(String(x));
+	};
+}
+
+function select(q) {
+	const sources = [sourceFor(q.from)];
+	let rows = db[sources[0].table].map(row => [row]);
+	q.joins.forEach(join => {
+		const source = sourceFor(join.ref), at = sources.length;
+		if (sources.some(s => s.call === source.call)) throw new SqlError(`${source.call} is already in the query. Give the second one a short name.`, join.ref.at);
+		sources.push(source);
+		const on = compile(join.on, sources);
+		// When ON says "new.column = earlier.column", look the match up instead of trying every pair.
+		let lookup = null, key = null;
+		if (join.on.type === 'compare' && join.on.op[0] === '=') {
+			const sides = [compile(join.on.a, sources), compile(join.on.b, sources)];
+			const fresh = sides.find(f => f.source && f.source.at === at), old = sides.find(f => f.source && f.source.at < at);
+			if (fresh && old) {
+				key = old;
+				lookup = new Map();
+				for (const row of db[source.table]) {
+					const v = row[fresh.source.col];
+					if (!lookup.has(v)) lookup.set(v, []);
+					lookup.get(v).push(row);
+				}
+			}
+		}
+		const next = [];
+		for (const env of rows) {
+			let matches;
+			if (lookup) { const v = key(env); matches = v === null ? [] : lookup.get(v) || []; }
+			else matches = db[source.table].filter(row => on([...env, row]));
+			if (matches.length) for (const row of matches) next.push([...env, row]);
+			else if (join.left) next.push([...env, null]);
+			if (next.length > 20000) throw new SqlError('That makes more than 20,000 rows. Check the two columns after ON.', join.ref.at);
+		}
+		rows = next;
+	});
+	if (q.where) { const keep = compile(q.where, sources); rows = rows.filter(env => keep(env)); }
+
+	const hasTotal = n => !!n && typeof n === 'object' && (n.type === 'call' && AGGREGATES.includes(n.fn) || Object.values(n).some(v => Array.isArray(v) ? v.some(hasTotal) : v && v.type && hasTotal(v)));
+	const grouped = !!(q.group || q.items.some(it => hasTotal(it.value)));
+	const columns = [];
+	for (const it of q.items) {
+		if (it.star) {
+			sources.forEach((source, at) => { for (const col in SCHEMA[source.table]) {
+				const read = env => env[at] ? env[at][col] : null;
+				read.source = { at, table: sources[at].table, col };
+				columns.push({ name: sources.length > 1 ? `${source.call}.${col}` : col, read });
+			} });
+		} else {
+			const read = compile(it.value, sources, grouped);
+			const plain = it.value.type === 'column' ? it.value.name : it.text;
+			columns.push({ name: it.alias || plain, alias: it.alias, read });
+		}
+	}
+	columns.forEach(c => { if (!c.alias && c.read.source && columns.filter(d => d.name === c.name).length > 1) c.name = `${c.read.source.table}.${c.name}`; });
+
+	let groups;
+	if (grouped) {
+		const keys = (q.group || []).map(g => compile(g, sources));
+		const byKey = new Map();
+		for (const env of rows) {
+			const k = JSON.stringify(keys.map(f => f(env)));
+			if (!byKey.has(k)) byKey.set(k, []);
+			byKey.get(k).push(env);
+		}
+		groups = q.group ? [...byKey.values()] : [rows];
+	} else groups = rows.map(env => [env]);
+
+	const sorters = q.order.map(o => {
+		const byHeading = o.value.type === 'column' && !o.value.table && columns.findIndex(c => c.alias && c.alias.toLowerCase() === o.value.name.toLowerCase());
+		return { desc: o.desc, column: byHeading === false ? -1 : byHeading, read: byHeading === false || byHeading < 0 ? compile(o.value, sources, grouped) : null };
+	});
+	let out = groups.map(group => {
+		const env = group[0] || [];
+		const values = columns.map(c => c.read(env, group));
+		return {
+			values,
+			from: columns.map(c => !grouped && c.read.source ? env[c.read.source.at] : null),
+			keys: sorters.map(s => s.column >= 0 ? values[s.column] : s.read(env, group)),
+		};
+	});
+	out.sort((x, y) => {
+		for (let i = 0; i < sorters.length; i++) {
+			const a = x.keys[i], b = y.keys[i];
+			if (a === b) continue;
+			const d = a === null ? -1 : b === null ? 1 : typeof a === 'number' ? a - b : String(a).localeCompare(String(b));
+			if (d) return sorters[i].desc ? -d : d;
+		}
+		return 0;
+	});
+	if (q.limit !== undefined) out = out.slice(0, q.limit);
+	return { columns: columns.map(c => ({ name: c.name, source: c.read.source })), rows: out };
+}
+
+// The one place that decides whether a typed value may go into a column.
+function checkValue(table, col, raw) {
+	let kind = SCHEMA[table][col];
+	const no = message => { throw new SqlError(message); };
+	if (kind === 'key') no(`The id stays. Other tables find this ${ONE[table]} by it.`);
+	const optional = typeof kind === 'string' && kind.endsWith('?');
+	if (optional) kind = kind.slice(0, -1);
+	const text = raw === null ? '' : String(raw).trim();
+	if (!text) return optional ? null : no(`${col} can’t be left empty.`);
+	if (Array.isArray(kind)) return kind.includes(text.toLowerCase()) ? text.toLowerCase() : no(`${col} is one of: ${kind.join(', ')}.`);
+	if (kind === 'date') return /^\d{4}-\d\d-\d\d$/.test(text) && !isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text) ? text : no(`${col} is a date, written like 2026-12-28.`);
+	if (kind === 'money') return /^\$?\d+(\.\d{1,2})?$/.test(text) ? +text.replace('$', '') : no(`${col} is an amount, like 38 or 38.50.`);
+	if (kind === 'count') return /^\d{1,4}$/.test(text) ? +text : no(`${col} is a whole number.`);
+	if (kind[0] === '>') {
+		const target = kind.slice(1);
+		if (get(target, +text)) return +text;
+		const ids = db[target];
+		return no(`There’s no ${ONE[target]} ${text}. ${DRAWER[target]} run from ${ids[0].id} to ${ids[ids.length - 1].id}.`);
+	}
+	return text.length <= 80 ? text : no('Keep it under 80 letters.');
+}
+
+function planUpdate(q) {
+	const source = sourceFor(q.from);
+	if (!q.where) throw new SqlError(`Without WHERE this would change every row in ${source.table}. Add WHERE id = …`, q.from.at);
+	const keep = compile(q.where, [source]);
+	const sets = q.sets.map(set => {
+		if (!(set.col in SCHEMA[source.table])) {
+			const meant = closest(set.col, Object.keys(SCHEMA[source.table]));
+			throw new SqlError(`There’s no column ${set.col} in ${source.table}.${meant ? ` Did you mean ${meant}?` : ''}`, set.colAt, meant || undefined);
+		}
+		return { ...set, read: compile(set.value, [source]) };
+	});
+	const changes = [];
+	for (const row of db[source.table]) {
+		if (!keep([row])) continue;
+		for (const set of sets) {
+			let to;
+			try { to = checkValue(source.table, set.col, set.read([row])); }
+			catch (e) { e.at = set.col === 'id' ? set.colAt : set.at; throw e; }
+			if (to !== row[set.col]) changes.push({ table: source.table, id: row.id, col: set.col, from: row[set.col], to });
+		}
+	}
+	return { changes, matched: db[source.table].filter(row => keep([row])).length };
+}
+
+/* == what's on the table == */
+const longDay = iso => iso ? new Date(iso + 'T12:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'an unknown day';
+const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const literal = v => v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
+const lastOf = list => list[list.length - 1];
+
+// On a narrow screen ON goes on its own line, so nothing has to be scrolled sideways.
+const joinLine = (table, on, left) => `\n${left ? 'LEFT ' : ''}JOIN ${table}${narrowQuery.matches ? '\n  ' : ' '}ON ${on}`;
+function queryFor(p) {
+	const sql = written(p);
+	return narrowQuery.matches && p.kind !== 'result' ? sql.replace(/^SELECT [^]*?\nFROM/, list => list.replace(/, /g, ',\n  ')) : sql;
+}
+function written(p) {
+	if (p.kind === 'order') return `SELECT orders.id, customers.name,
+  products.name AS item, order_items.qty,
+  payments.paid_on, parcels.sent_on, parcels.last_seen
+FROM orders${joinLine('customers', 'customers.id = orders.customer_id')}${joinLine('order_items', 'order_items.order_id = orders.id')}${joinLine('products', 'products.id = order_items.product_id')}${joinLine('payments', 'payments.order_id = orders.id', true)}${joinLine('parcels', 'parcels.order_id = orders.id', true)}
+WHERE orders.id = ${p.id};`;
+	if (p.kind === 'customer') return `SELECT orders.id, orders.placed_on, orders.status,
+  products.name AS item, order_items.qty
+FROM customers${joinLine('orders', 'orders.customer_id = customers.id')}${joinLine('order_items', 'order_items.order_id = orders.id')}${joinLine('products', 'products.id = order_items.product_id')}
+WHERE customers.id = ${p.id}
+ORDER BY orders.id DESC;`;
+	if (p.kind === 'product') return `SELECT orders.id, orders.placed_on, orders.status,
+  customers.name, order_items.qty
+FROM products${joinLine('order_items', 'order_items.product_id = products.id')}${joinLine('orders', 'orders.id = order_items.order_id')}${joinLine('customers', 'customers.id = orders.customer_id')}
+WHERE products.id = ${p.id}
+ORDER BY orders.id DESC;`;
+	if (p.kind === 'value') return `SELECT *\nFROM ${p.table}\nWHERE ${p.col} = ${literal(p.value)}\nORDER BY id DESC;`;
+	if (p.kind === 'table') {
+		// "jug" looks inside words, "> 100" compares, a bare number must be equal.
+		const typed = (p.text || '').trim();
+		const [, sign, rest] = typed.match(/^(>=|<=|>|<|=)?\s*(.*)$/);
+		const value = /^\$?\d+(\.\d+)?$/.test(rest) ? +rest.replace('$', '') : rest;
+		const test = sign || typeof value === 'number' ? `${sign || '='} ${literal(value)}` : `LIKE ${literal(`%${value}%`)}`;
+		return `SELECT *\nFROM ${p.table}${typed ? `\nWHERE ${p.by} ${test}` : ''}\nORDER BY ${p.sort}${p.desc ? ' DESC' : ''};`;
+	}
+	return p.kind === 'result' ? p.sql : '';
+}
+
+// One value on a slip: a button when it can be followed or changed, plain text otherwise.
+function cell(table, row, col, o = {}) {
+	const v = row[col];
+	const shown = o.show ?? (v === null ? 'none' : SCHEMA[table][col] === 'money' ? v.toFixed(2) : v);
+	const act = pencil ? 'edit' : v !== null && FOLLOW[table].includes(col) && !o.still ? 'go' : '';
+	const label = o.label ?? col;
+	const inner = (label ? `<span class="k">${label}</span>` : '') + `<span class="v${v === null ? ' nil' : ''}">${esc(shown)}</span>`;
+	const attrs = `class="c ${act} ${o.cls || ''}" data-c="${table}.${row.id}.${col}"${o.anchor ? ` data-a="${o.anchor}"` : ''}`;
+	if (!act) return `<span ${attrs}>${inner}</span>`;
+	const say = `${act === 'edit' ? 'Change' : 'Follow'} ${col} ${shown}, ${ONE[table]} ${row.id}`;
+	return `<button type="button" ${attrs} aria-label="${esc(say)}">${inner}</button>`;
+}
+// A block of fields. "town id>who.id phone*": > ties a thread there, * spans both columns, ! is not followed.
+const fields = (table, row, spec) => `<div class="grid">${spec.split(' ').map(part => {
+	const [, col, wide, still, anchor] = part.match(/^(\w+)(\*)?(!)?(?:>(.+))?$/);
+	return cell(table, row, col, { cls: wide ? 'wide wrap' : 'wrap', still, anchor });
+}).join('')}</div>`;
+const slip = (key, table, order, title, body, cls = '') =>
+	`<section class="slip ${cls}" data-slip="${key}" style="--o:${order};animation-delay:${order * 45}ms" aria-label="${title}"><span class="tab">${table}</span>${body}</section>`;
+const column = (cls, ...slips) => `<div class="col ${cls}">${slips.join('')}</div>`;
+const link = (from, to, tag, join) => ({ from, to, tag, join });
+const row = (anchor, ...cells) => `<div class="row"${anchor ? ` data-a="${anchor}"` : ''}>${cells.join('')}</div>`;
+// Column names once at the top of a list; "~" marks the column a thread is tied to.
+const listed = (widths, names, rows) => `<div class="set" style="--cols:${widths}"><div class="row cols" aria-hidden="true">${names.split(' ').map(n => `<span${n[0] === '~' ? ' class="pin"' : ''}>${n.replace('~', '')}</span>`).join('')}</div>${rows || '<p class="none">No rows here.</p>'}</div>`;
+const value = (table, r, col, o) => cell(table, r, col, { label: '', ...o });
+const more = (n, shown, key, label) => n > shown ? `<button class="more" data-all="${esc(key)}">${label}</button>` : '';
+const title = (table, r, cls = '') => `<div class="head">${cell(table, r, 'name', { label: '', cls: 'big name ' + cls, still: true })}</div>`;
+
+function orderPhrase(o, parcel) {
+	if (o.status === 'sent') return !parcel ? 'marked sent' : { post: 'still in the post', courier: 'still with the courier', collected: 'waiting to be collected' }[parcel.carrier];
+	return { new: 'not packed yet', packed: 'packed and still in the shop' }[o.status] || o.status;
+}
+
+const VIEWS = {
+	order(p) {
+		const o = get('orders', p.id), who = get('customers', o.customer_id);
+		const items = db.order_items.filter(i => i.order_id === o.id);
+		const pay = db.payments.find(x => x.order_id === o.id);
+		const parcel = db.parcels.find(x => x.order_id === o.id);
+		const first = who.name.split(' ')[0];
+		let heading = `Order ${o.id} is ${orderPhrase(o, parcel)}.`;
+		let say = `Tell ${first}: it was ordered on ${longDay(o.placed_on)} and hasn’t left the shop.`;
+		if (o.status === 'delivered') {
+			if (parcel?.delivered_on) heading = `Order ${o.id} was ${parcel.carrier === 'collected' ? 'collected' : 'delivered'} on ${longDay(parcel.delivered_on)}.`;
+			say = `${who.name} ordered it on ${longDay(o.placed_on)}.`;
+		} else if (o.status === 'sent' && parcel) say = `Tell ${first}: it left on ${longDay(parcel.sent_on)}.` + (parcel.last_seen ? ` Last scan: ${parcel.last_seen}, ${longDay(parcel.seen_on)}.` : '');
+		else if (o.status === 'canceled') say = `${who.name} placed it on ${longDay(o.placed_on)}. Nothing was sent.`;
+		if (o.note && !['delivered', 'canceled'].includes(o.status)) say += ` Note on the order: ${o.note.toLowerCase()}.`;
+
+		const missing = (key, table, order, name, why) => slip(key, table, order, name, `<p class="none">No row in ${table} has order_id ${o.id}, so there is no thread. ${why}</p>`, 'absent');
+		const paySlip = pay
+			? slip('paid', 'payments', 5, 'Payment', fields('payments', pay, 'method order_id!>paid.order_id amount paid_on'))
+			: missing('paid', 'payments', 5, 'Payment', 'Nothing has been paid.');
+		const sentSlip = parcel
+			? slip('sent', 'parcels', 2, 'Parcel', fields('parcels', parcel, `order_id!>sent.order_id carrier sent_on tracking address* last_seen ${parcel.delivered_on ? 'delivered_on' : 'seen_on'}`))
+			: missing('sent', 'parcels', 2, 'Parcel', 'It hasn’t been sent.');
+		const whoSlip = slip('who', 'customers', 3, 'Customer', title('customers', who) + fields('customers', who, 'town id>who.id phone* email*'));
+		const orderSlip = slip('order', 'orders', 1, 'Order', `<div class="head" data-a="order.id">${cell('orders', o, 'id', { still: true, cls: 'big' })}<span class="aside">$${o.total.toFixed(2)}<br>${o.status}</span></div>`
+			+ fields('orders', o, 'customer_id>order.customer_id status placed_on total note*'));
+		const lines = items.map(i => row('', value('order_items', i, 'qty', { show: pencil ? i.qty : `${i.qty} ×` }),
+			value('order_items', i, 'product_id', { show: pencil ? i.product_id : get('products', i.product_id).name }),
+			`<span class="c end">${(i.qty * i.price).toFixed(2)}</span>`)).join('');
+		const count = items.reduce((n, i) => n + i.qty, 0);
+		const whatSlip = slip('what', 'order_items', 4, 'Items', `<div class="head" data-a="what.order_id"><span class="c"><span class="k">order_id</span><span class="v">${o.id}</span></span><span class="aside">${plural(count, 'thing')}</span></div>${listed('52px 1fr 66px', `qty ${pencil ? 'product_id' : 'name'} price`, lines)}`);
+		return {
+			title: heading, say, main: 'orders',
+			tables: Object.keys(SCHEMA),
+			html: column('', paySlip, whoSlip) + column('mid', orderSlip) + column('', whatSlip, sentSlip),
+			links: [
+				link('order.customer_id', 'who.id', 'customer_id = id', 'customers'),
+				link('order.id', 'paid.order_id', 'id = order_id', 'payments'),
+				link('order.id', 'what.order_id', 'id = order_id', 'order_items'),
+				link('order.id', 'sent.order_id', 'id = order_id', 'parcels'),
+			],
+		};
+	},
+
+	customer(p) {
+		const who = get('customers', p.id);
+		const orders = db.orders.filter(o => o.customer_id === who.id).reverse();
+		const shown = orders.slice(0, 4);
+		const latest = orders[0];
+		const items = shown.flatMap(o => db.order_items.filter(i => i.order_id === o.id));
+		const room = items.slice(0, 7);
+		const links = [
+			...shown.map(o => link('cust.id', `ord.${o.id}`, '', 'orders')),
+			...room.map(i => link(`ord.${i.order_id}`, `line.${i.id}`, '', 'order_items')),
+		];
+		const orderRows = shown.map(o => row(`ord.${o.id}`, value('orders', o, 'id'), value('orders', o, 'placed_on'), value('orders', o, 'status'))).join('');
+		const lines = room.map(i => row(`line.${i.id}`, value('order_items', i, 'order_id', { still: true }),
+			value('order_items', i, 'product_id', { show: (i.qty > 1 ? `${i.qty} × ` : '') + get('products', i.product_id).name }))).join('');
+		const spent = orders.filter(o => o.status !== 'canceled').reduce((n, o) => n + o.total, 0);
+		const parcel = latest && db.parcels.find(x => x.order_id === latest.id);
+		const lives = `Phone ${who.phone}, lives in ${who.town}.`;
+		return {
+			title: `${who.name} has ${!orders.length ? 'never ordered' : orders.length === 1 ? 'ordered once' : `ordered ${orders.length} times`}.`,
+			say: latest ? `The latest, ${latest.id}, is ${orderPhrase(latest, parcel)}. $${spent.toFixed(2)} in all. ${lives}` : lives,
+			main: 'customers', tables: ['customers', 'orders', 'order_items', 'products'],
+			html: column('mid', slip('cust', 'customers', 1, 'Customer', title('customers', who) + fields('customers', who, 'town id!>cust.id phone* email*')))
+				+ column('start', slip('orders', 'orders', 2, 'Orders', listed('64px 1fr 94px', '~id placed_on status', orderRows) + more(orders.length, 4, `orders.customer_id.${who.id}`, `All ${orders.length} orders`)))
+				+ column('start', slip('lines', 'order_items', 3, 'What they bought', listed('78px 1fr', '~order_id name', lines) + (items.length > 7 ? `<p class="none">${plural(items.length - 7, 'more line')} in the query below.</p>` : ''))),
+			links,
+		};
+	},
+
+	product(p) {
+		const product = get('products', p.id);
+		const lines = db.order_items.filter(i => i.product_id === product.id).reverse();
+		const shown = lines.slice(0, 6);
+		const lineRows = shown.map(i => row(`line.${i.id}`, value('order_items', i, 'product_id', { still: true }), value('order_items', i, 'qty'), value('order_items', i, 'order_id'))).join('');
+		const orderRows = shown.map(i => {
+			const o = get('orders', i.order_id);
+			return row(`ord.${o.id}`, value('orders', o, 'id'), value('customers', get('customers', o.customer_id), 'name'), value('orders', o, 'status'));
+		}).join('');
+		const latest = shown[0] && get('orders', shown[0].order_id);
+		return {
+			title: `${product.name}: ${product.stock ? product.stock + ' left' : 'none left'}.`,
+			say: `In bin ${product.bin} on the ${product.shelf} shelf. ` + (latest ? `${plural(lines.length, 'order has', 'orders have')} had one. The latest was ${latest.id}, on ${longDay(latest.placed_on)}.` : 'No order has had one yet.'),
+			main: 'products', tables: ['products', 'order_items', 'orders', 'customers'],
+			html: column('mid', slip('prod', 'products', 1, 'Product', title('products', product, 'wrap') + fields('products', product, 'shelf id!>prod.id stock bin price*')))
+				+ column('start', slip('lines', 'order_items', 2, 'Order lines', listed('1fr 46px 76px', '~product_id qty ~order_id', lineRows) + more(lines.length, 6, `order_items.product_id.${product.id}`, `All ${lines.length} lines`)))
+				+ column('start', slip('orders', 'orders + customers', 3, 'Orders', listed('64px 1fr 94px', '~id name status', orderRows))),
+			links: shown.flatMap(i => [link('prod.id', `line.${i.id}`, '', 'order_items'), link(`line.${i.id}`, `ord.${i.order_id}`, '', 'orders')]),
+		};
+	},
+
+	value(p) {
+		const { table, col } = p;
+		const rows = db[table].filter(r => r[col] === p.value).reverse();
+		const show = { orders: 'id customer_id total', customers: 'id name phone', order_items: 'id order_id product_id', products: 'id name stock', payments: 'order_id method amount', parcels: 'order_id carrier address' }[table].split(' ');
+		const n = rows.length;
+		const v = p.value;
+		const heading = col === 'status' ? `${plural(n, 'order is', 'orders are')} ${v}.`
+			: col === 'town' ? `${plural(n, 'customer lives', 'customers live')} in ${v}.`
+			: col === 'placed_on' ? `${plural(n, 'order')} came in on ${longDay(v)}.`
+			: `${plural(n, ONE[table])} with ${col.replace('_', ' ')} ${v}.`;
+		const shown = rows.slice(0, 7);
+		const named = (r, c) => c === 'customer_id' ? value('customers', get('customers', r[c]), 'name') : c === 'product_id' ? value(table, r, c, { show: get('products', r[c]).name }) : value(table, r, c);
+		const list = shown.map(r => row(`val.${r.id}`, ...show.map(c => named(r, c)))).join('');
+		const names = show.map((c, i) => (i ? '' : '~') + (c === 'customer_id' ? 'customers.name' : c)).join(' ');
+		return {
+			title: heading,
+			say: 'One value, and every row that shares it, newest first.',
+			main: table, tables: [table],
+			html: column('mid', slip('knot', table, narrowQuery.matches ? 2 : 1, 'Value', `<div class="knot" data-a="knot"><span class="k">${col}</span><b>${esc(v)}</b></div>`))
+				+ `<div class="col mid across">${slip('rows', table, narrowQuery.matches ? 1 : 2, 'Rows', listed(narrowQuery.matches ? '46px 1fr 122px' : '96px 1fr 130px', names, list) + more(n, 7, `${table}.${col}.${v}`, `All ${n} rows in the drawer`))}</div>`,
+			links: shown.map(r => link('knot', `val.${r.id}`, '', table)),
+		};
+	},
+
+	table(p) {
+		const result = select(parse(queryFor(p)));
+		const total = db[p.table].length, n = result.rows.length;
+		const options = Object.keys(SCHEMA[p.table]).map(c => `<option${c === p.by ? ' selected' : ''}>${c}</option>`).join('');
+		const head = result.columns.map(({ source: { col } }) => `<th${col === p.sort ? ` aria-sort="${p.desc ? 'descending' : 'ascending'}"` : ''}><button data-sort="${col}">${col}${col === p.sort ? (p.desc ? ' ↓' : ' ↑') : ''}</button></th>`).join('');
+		const top = `<form class="filter" data-filter role="search" aria-label="Filter ${DRAWER[p.table]}">
+			<label>Only rows where <select name="by">${options}</select><input name="text" value="${esc(p.text || '')}" placeholder="jug, or &gt; 100" aria-label="has this value" autocomplete="off"></label>
+			<button class="btn">Filter</button>${p.text ? '<button type="button" class="btn quiet" data-unfilter>Show all</button>' : ''}`;
+		return {
+			title: p.text ? `${n.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${DRAWER[p.table].toLowerCase()} ${n === 1 ? 'matches' : 'match'}.` : `${DRAWER[p.table]}: ${plural(total, 'row')}.`,
+			say: 'Press a column heading to sort. An underlined value pulls its thread.',
+			main: p.table, tables: [p.table], ledger: true, links: [],
+			html: sheet(p, p.table, top, '</form>', head, result),
+		};
+	},
+
+	result(p) {
+		const result = select(parse(p.sql));
+		const n = result.rows.length;
+		const head = result.columns.map(c => `<th><span>${esc(c.name)}</span></th>`).join('');
+		const quoted = (p.sql.match(/=\s*'([^']+)'/) || [])[1];
+		return {
+			title: n ? `${plural(n, 'row')} came back.` : 'Nothing came back.',
+			say: n ? 'This is the answer to the query below, as you wrote it.' : quoted ? `No row fits. Words are matched exactly, so check the spelling and capitals of '${quoted}'.` : 'No row fits every line after WHERE. Loosen one and run it again.',
+			tables: [], ledger: true, links: [],
+			html: sheet(p, 'answer', '<div class="filter"><button type="button" class="btn" data-back>‹ Back to the slips</button>', '</div>', head, result),
+		};
+	},
+
+	empty(p) {
+		const orders = db.orders;
+		return {
+			title: p.q ? `Nothing matches “${p.q}”.` : 'Nothing on the table.',
+			say: p.q ? `Order numbers run from ${orders[0].id} to ${lastOf(orders).id}. You can also type part of a name, a phone number or a thing.` : 'Type an order number, a name or a thing above, or pull a drawer.',
+			tables: [], links: [],
+			html: column('mid', '<svg class="loose" viewBox="0 0 270 200" aria-hidden="true"><path d="M262 92C214 98 206 44 160 52S128 150 78 146 46 84 86 80s50 60 8 88-72 10-84 22"/><circle cx="262" cy="92" r="4"/></svg>') + column('mid', slip('try', 'try one', 1, 'Try', [['1042', 'Where is order 1042?'], ['Nadia', 'What has Nadia ordered?'], ['jug', 'How many jugs are left?']].map(([q, ask]) => `<button class="more" data-find="${q}">${ask}</button>`).join(''))),
+		};
+	},
+};
+
+function sheet(p, tab, top, close, head, result) {
+	const n = result.rows.length, pages = Math.max(1, Math.ceil(n / 40));
+	const page = p.page = Math.min(p.page || 0, pages - 1);
+	const step = (to, label, sign, off) => `<button type="button" class="btn" data-page="${to}"${off ? ' disabled' : ''} aria-label="${label} rows">${sign}</button>`;
+	const pager = n > 40 ? `<span class="pages">${step(page - 1, 'Previous', '‹', !page)}<span>${page * 40 + 1}–${Math.min(n, page * 40 + 40)} of ${n.toLocaleString('en-US')}</span>${step(page + 1, 'Next', '›', page === pages - 1)}</span>` : '';
+	const body = result.rows.slice(page * 40, page * 40 + 40).map(line => '<tr>' + line.values.map((v, i) => {
+		const source = result.columns[i].source, from = line.from[i];
+		if (source && from) return `<td>${cell(source.table, from, source.col, { label: '' })}</td>`;
+		return `<td><span class="c"><span class="v${v === null ? ' nil' : ''}">${esc(v ?? 'none')}</span></span></td>`;
+	}).join('') + '</tr>').join('');
+	return `<section class="slip sheet" aria-label="Rows"><span class="tab">${tab}</span>${top}${pager}${close}
+		<div class="scroll" tabindex="0" role="region" aria-label="Rows, scrollable"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${body ? '' : '<p class="none">No rows.</p>'}</div></section>`;
+}
+
+/* == drawing the table and the threads == */
+const board = $('board');
+let trail = [{ kind: 'order', id: 1042 }], pencil = false, links = [];
+let undoStack = [], log = [];
+const here = () => lastOf(trail);
+
+function crumb(p) {
+	if (p.kind === 'order') return `Order ${p.id}`;
+	if (p.kind === 'customer') return get('customers', p.id).name;
+	if (p.kind === 'product') return get('products', p.id).name;
+	if (p.kind === 'value') return `${p.col}: ${p.value}`;
+	if (p.kind === 'table') return `${DRAWER[p.table]} drawer`;
+	if (p.kind === 'result') return 'Your query';
+	return p.q ? `“${p.q}”` : 'Clear table';
+}
+
+function render({ animate = false, keepQuery = false } = {}) {
+	const p = here();
+	let view;
+	try { view = VIEWS[p.kind](p); }
+	catch (e) { trail = [{ kind: 'empty' }]; return render({ animate }); }
+	$('title').textContent = view.title;
+	$('say').textContent = view.say;
+	const kept = board.scrollLeft;
+	board.className = 'board' + (view.ledger ? ' ledger' : '') + (animate ? '' : ' still');
+	board.innerHTML = view.html;
+	links = view.links;
+	const inOrder = [...board.querySelectorAll('[data-slip]')].sort((a, b) => a.style.getPropertyValue('--o') - b.style.getPropertyValue('--o'));
+	if (narrowQuery.matches && !view.ledger) board.replaceChildren(...inOrder);
+	board.scrollLeft = animate ? 0 : kept;
+	$('crumbs').innerHTML = trail.slice(narrowQuery.matches ? -2 : -5).map((step, i, all) => `<li><button data-step="${trail.length - all.length + i}"${i === all.length - 1 ? ' aria-current="step"' : ''}>${esc(crumb(step))}</button></li>`).join('');
+	$('crumbs').scrollLeft = 1e4;
+	$('back').hidden = trail.length < 2;
+	$('clear').hidden = p.kind === 'empty';
+	document.querySelectorAll('.drawer').forEach(d => {
+		d.classList.toggle('open', d.dataset.table === view.main);
+		d.classList.toggle('tied', view.tables.includes(d.dataset.table));
+	});
+
+	$('tabs').innerHTML = inOrder.length > 1 ? inOrder.map((s, i) => `<button data-tab="${s.dataset.slip}"${i ? '' : ' aria-current="true"'}>${s.ariaLabel}</button>`).join('') : '';
+	if (!keepQuery) showQuery(queryFor(p));
+	drawThreads(animate);
+	markTab();
+}
+
+function box(el) {
+	let x = 0, y = 0;
+	for (let n = el; n && n !== board; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+	return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+function drawThreads(animate) {
+	board.querySelector('.threads')?.remove();
+	board.querySelectorAll('.pinned').forEach(el => el.classList.remove('pinned'));
+	if (!links.length) return;
+	const NS = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(NS, 'svg');
+	svg.classList.add('threads');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.setAttribute('width', board.scrollWidth);
+	svg.setAttribute('height', board.clientHeight);
+	const tags = [];
+	links.forEach((l, n) => {
+		const a = board.querySelector(`[data-a="${l.from}"]`), b = board.querySelector(`[data-a="${l.to}"]`);
+		if (!a || !b) return;
+		a.classList.add('pinned');
+		b.classList.add('pinned');
+		const slipA = box(a.closest('.slip')), slipB = box(b.closest('.slip')), boxA = box(a), boxB = box(b);
+		const right = slipB.x > slipA.x;
+		const x1 = right ? slipA.x + slipA.w : slipA.x, x2 = right ? slipB.x : slipB.x + slipB.w;
+		const twins = links.filter(o => o.from === l.from);
+		const spread = narrowQuery.matches ? (twins.indexOf(l) - (twins.length - 1) / 2) * 9 : 0;
+		const y1 = boxA.y + boxA.h / 2 + spread, y2 = boxB.y + boxB.h / 2;
+		const label = a.querySelector('.k');
+		if (label && l.tag) label.dataset.to = [...new Set(twins.map(o => board.querySelector(`[data-a="${o.to}"]`).closest('.slip').ariaLabel.toLowerCase()))].join(', ');
+		const dx = x2 - x1, sag = Math.min(26, 6 + Math.abs(dx) * .1);
+		const d = `M${x1} ${y1}C${x1 + dx * .45} ${y1 + sag} ${x2 - dx * .4} ${y2 + sag} ${x2} ${y2}`;
+		const g = document.createElementNS(NS, 'g');
+		g.dataset.join = l.join;
+		g.dataset.ends = `${l.from} ${l.to}`;
+		g.innerHTML = `<path class="shade" d="${d}" transform="translate(1 5)"/><path class="cord" d="${d}"/><path class="twist" d="${d}"/><path class="hit" d="${d}"/><circle cx="${x1}" cy="${y1}" r="4"/><circle cx="${x2}" cy="${y2}" r="4"/>`;
+		svg.append(g);
+		if (l.tag) tags.push({ g, text: l.tag });
+	});
+	board.append(svg);
+	svg.querySelectorAll('g').forEach((g, n) => {
+		if (!animate) return;
+		g.classList.add('drawn');
+		g.style.setProperty('--len', Math.ceil(g.querySelector('.cord').getTotalLength()) + 2);
+		g.style.setProperty('--wait', `${.16 + Math.min(n, 8) * .06}s`);
+	});
+	for (const { g, text } of tags) {
+		const cord = g.querySelector('.cord');
+		const mid = cord.getPointAtLength(cord.getTotalLength() * .5);
+		const w = text.length * 6.7 + 10;
+		g.insertAdjacentHTML('beforeend', `<g class="tag"><rect x="${mid.x - w / 2}" y="${mid.y - 9}" width="${w}" height="18" rx="2"/><text x="${mid.x}" y="${mid.y + 4}">${text}</text></g>`);
+	}
+}
+
+// Light one JOIN’s threads and the columns at both ends.
+function glow(test) {
+	const groups = [...board.querySelectorAll('.threads > g')];
+	board.querySelectorAll('.c.hot').forEach(el => el.classList.remove('hot'));
+	const any = test && groups.some(test);
+	for (const g of groups) {
+		const on = any && test(g);
+		g.classList.toggle('hot', on);
+		g.classList.toggle('dim', any && !on);
+		if (on) for (const end of g.dataset.ends.split(' ')) {
+			const el = board.querySelector(`[data-a="${end}"]`);
+			(el.matches('.c') ? el : el.querySelector('.c'))?.classList.add('hot');
+		}
+	}
+}
+
+/* == the query under the table == */
+const area = $('sql'), paint = $('paint'), gutter = $('gutter'), reading = $('reading');
+let error = null, hotLine = -1;
+const HINT = 'Each click writes its question here. Point at a line to read it.';
+
+function showQuery(sql) {
+	area.value = sql;
+	area.scrollTop = area.scrollLeft = 0;
+	clearError();
+}
+function paintQuery() {
+	const sql = area.value;
+	let html = '', at = 0;
+	const bad = error && error.at;
+	const tokens = lex(sql);
+	const plain = to => { html += esc(sql.slice(at, to)); at = to; };
+	let from = bad ? bad.s : -1, to = bad ? Math.max(bad.e, bad.s + 1) : -1;
+	for (const t of tokens) {
+		plain(t.s);
+		const cls = t.kind === 'word' && WORDS.has(t.v) ? 'kw' : t.kind === 'str' || t.kind === 'open' ? 'st' : t.kind === 'num' ? 'nu' : t.kind === 'comment' ? 'cm' : '';
+		let piece = cls ? `<span class="${cls}">${esc(t.text)}</span>` : esc(t.text);
+		if (t.s >= from && t.s < to) piece = `<mark>${esc(t.text)}</mark>`;
+		html += piece;
+		at = t.e;
+	}
+	plain(sql.length);
+	if (bad && bad.s >= sql.length) html += '<mark> ? </mark>';
+	const lines = html.split('\n');
+	paint.innerHTML = lines.map((line, i) => i === hotLine ? `<span class="line-hot">${line || ' '}</span>` : line).join('\n') + '\n';
+	const raw = sql.split('\n');
+	gutter.innerHTML = raw.map((line, i) => `<div class="${/\bjoin\b/i.test(line) ? 'j' : ''}">${i + 1}</div>`).join('');
+	syncScroll();
+}
+function syncScroll() {
+	paint.scrollTop = gutter.scrollTop = area.scrollTop;
+	paint.scrollLeft = area.scrollLeft;
+}
+
+const MEANING = {
+	customers: 'the customer whose id is the order’s customer_id', order_items: 'every order line that matches', products: 'the product each line points to',
+	payments: 'the payment with this order_id', parcels: 'the parcel with this order_id', orders: 'the orders that match',
+};
+function explain(n) {
+	const lines = area.value.split('\n');
+	let text = (lines[n] || '').trim();
+	if (/^on\b/i.test(text) && n) text = lines[n - 1].trim() + ' ' + text;
+	else if (/join\s+\w+$/i.test(text) && /^\s*on\b/i.test(lines[n + 1] || '')) text += ' ' + lines[n + 1].trim();
+	const join = text.match(/^(left\s+(?:outer\s+)?)?(?:inner\s+)?join\s+(\w+)/i);
+	if (join) {
+		const table = join[2].toLowerCase();
+		return { join: table, text: `Bring in ${MEANING[table] || 'the rows that match'}. ${join[1] ? 'LEFT keeps the order even if there is none. ' : ''}On the table, that match is a red thread.` };
+	}
+	const starts = [
+		[/^from\s+(\w+)/i, m => `Start with the ${m[1]} table.`],
+		[/^where\b/i, () => 'Keep only the rows where this is true.'],
+		[/^order by\b/i, () => 'Sort the answer. DESC puts the biggest or newest first.'],
+		[/^group by\b/i, () => 'One row for each different value.'],
+		[/^limit\b/i, () => 'Stop after this many rows.'],
+		[/^update\s+(\w+)/i, m => `Change rows in the ${m[1]} table.`],
+		[/^set\b/i, () => 'The new value. Words go in single quotes.'],
+		[/^select\b|^[a-z_]+\.[a-z_]+/i, () => 'What to show. products.name means the name column in products.'],
+	];
+	for (const [pattern, say] of starts) { const m = text.match(pattern); if (m) return { text: say(m) }; }
+	return { text: HINT };
+}
+function point(n) {
+	if (n === hotLine) return;
+	hotLine = n;
+	paintQuery();
+	if (error) return;
+	const found = n < 0 ? { text: HINT } : explain(n);
+	reading.textContent = found.text;
+	glow(found.join ? g => g.dataset.join === found.join : null);
+}
+function clearError() {
+	error = null;
+	hotLine = -1;
+	reading.className = 'reading';
+	reading.textContent = area.value ? HINT : 'Ask for something above and its query is written here.';
+	paintQuery();
+}
+function showError(e) {
+	error = e;
+	hotLine = -1;
+	paintQuery();
+	const line = e.at ? area.value.slice(0, e.at.s).split('\n').length : 1;
+	reading.className = 'reading bad';
+	reading.textContent = `Line ${line}: ${e.message}`;
+	if (e.at && e.fix !== undefined) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'btn';
+		button.textContent = e.fix ? `Use ${e.fix}` : 'Take it out';
+		button.onclick = () => {
+			area.setRangeText(e.fix, e.at.s, e.at.e);
+			clearError();
+			reading.textContent = 'Fixed. Run it again.';
+			$('run').focus();
+		};
+		reading.append(document.createElement('br'), button);
+	}
+	if (e.at) {
+		area.scrollTop = Math.max(0, (line - 5) * 19);
+		syncScroll();
+	}
+}
+
+/* == moving about == */
+function note(entry) {
+	log.unshift(entry);
+	log.length = Math.min(log.length, 40);
+}
+function save() {
+	try { localStorage.setItem('strata-shop', JSON.stringify({ trail, undoStack, log })); } catch (e) { /* private window: nothing is kept */ }
+}
+function go(place) {
+	const same = JSON.stringify(place) === JSON.stringify(here());
+	if (!same) {
+		trail = [...trail, place].slice(-30);
+		history.pushState({ trail }, '');
+	}
+	closeSheets();
+	render({ animate: !same });
+	if (place.kind !== 'empty' && !same) note({ label: crumb(place), sql: queryFor(place), place: { ...place } });
+	save();
+	if (narrowQuery.matches) scrollTo({ top: 0 }); else $('main').scrollTop = 0;
+}
+function back() {
+	if (trail.length < 2) return;
+	if (history.state && history.state.trail) history.back();
+	else { trail = trail.slice(0, -1); render({ animate: true }); save(); }
+}
+addEventListener('popstate', e => {
+	trail = e.state?.trail || trail.slice(0, 1);
+	render({ animate: true });
+	save();
+});
+
+function follow(table, id, col) {
+	const row = get(table, id);
+	const kind = SCHEMA[table][col];
+	const thing = (t, r) => t === 'orders' ? { kind: 'order', id: r.id } : t === 'customers' ? { kind: 'customer', id: r.id }
+		: t === 'products' ? { kind: 'product', id: r.id } : { kind: 'order', id: r.order_id };
+	if (col === 'id' || (col === 'name' && (table === 'customers' || table === 'products'))) go(thing(table, row));
+	else if (String(kind)[0] === '>') { const target = kind.slice(1); go(thing(target, get(target, row[col]))); }
+	else go({ kind: 'value', table, col, value: row[col] });
+}
+function find(q) {
+	q = q.trim();
+	if (!q) return $('q').focus();
+	if (/^(select|update)\b/i.test(q)) { showQuery(q); return run(); }
+	const number = q.replace(/^(order)?\s*#?\s*/i, '');
+	if (/^\d{1,6}$/.test(number)) return go(get('orders', +number) ? { kind: 'order', id: +number } : { kind: 'empty', q });
+	const { people, things, by } = search(q);
+	if (!people.length && !things.length) go({ kind: 'empty', q });
+	else if (people.length === 1 && !things.length) go({ kind: 'customer', id: people[0].id });
+	else if (things.length === 1 && !people.length) go({ kind: 'product', id: things[0].id });
+	else {
+		go({ kind: 'table', table: people.length ? 'customers' : 'products', by, text: q, sort: 'name' });
+		if (people.length && things.length) toast(`${plural(things.length, 'thing')} also match. Open Products to see them.`);
+	}
+}
+function search(q) {
+	const low = q.toLowerCase();
+	const phone = /^[\d\s()+-]{4,}$/.test(q);
+	const by = phone ? 'phone' : 'name';
+	return {
+		by,
+		people: db.customers.filter(c => c[by].toLowerCase().includes(low)),
+		things: phone ? [] : db.products.filter(t => t.name.toLowerCase().includes(low)),
+	};
+}
+
+const tidy = sql => sql.replace(/\s+/g, ' ').replace(/[\s;]+$/, '').trim().toLowerCase();
+function run() {
+	const sql = area.value;
+	clearError();
+	if (!sql.trim()) return showError(new SqlError('Try SELECT * FROM orders'));
+	try {
+		const q = parse(sql);
+		if (q.type === 'update') {
+			const { changes, matched } = planUpdate(q);
+			if (!changes.length) { reading.textContent = matched ? 'Those rows already say that. Nothing changed.' : 'No row fits the WHERE line, so nothing changed.'; return; }
+			apply(changes, sql);
+			showQuery(sql);
+			reading.textContent = `Done. ${plural(changes.length, 'value')} changed. Undo puts it back.`;
+			return;
+		}
+		select(q);
+		// A slip query with a new number brings that order, person or thing.
+		for (const [kind, table] of [['order', 'orders'], ['customer', 'customers'], ['product', 'products']]) {
+			const match = sql.match(new RegExp(`\\b${table}\\.id\\s*=\\s*(\\d+)`, 'i'));
+			if (match && get(table, +match[1]) && tidy(sql) === tidy(queryFor({ kind, id: +match[1] }))) return go({ kind, id: +match[1] });
+		}
+		go({ kind: 'result', sql });
+		showQuery(sql);
+		reading.textContent = 'Run. The rows are on the table.';
+	} catch (e) {
+		if (!(e instanceof SqlError)) throw e;
+		showError(e);
+	}
+}
+
+/* == changing values, undo == */
+const describe = c => `${ONE[c.table]} ${c.id}: ${c.col} is now ${c.to ?? 'empty'}`;
+function apply(changes, sql) {
+	for (const c of changes) get(c.table, c.id)[c.col] = c.to;
+	const label = changes.length === 1 ? describe(changes[0]) : `${changes.length} values changed`;
+	undoStack.push({ changes, label });
+	note({ label: 'Changed ' + label, sql });
+	render({ keepQuery: true });
+	save();
+	toast(`Changed ${label}.`, true);
+}
+function undo() {
+	const last = undoStack.pop();
+	if (!last) return toast('There’s nothing to undo.');
+	for (const c of [...last.changes].reverse()) get(c.table, c.id)[c.col] = c.from;
+	const c = last.changes[0];
+	const text = last.changes.length === 1 ? `Put back: ${c.col} of ${ONE[c.table]} ${c.id} is ${c.from ?? 'empty'} again.` : `Put back ${last.changes.length} values.`;
+	note({ label: text, sql: '' });
+	render();
+	save();
+	toast(text);
+	if ($('hist').open) listHistory();
+}
+
+function startEdit(el) {
+	const [table, id, col] = el.dataset.c.split('.');
+	const row = get(table, +id);
+	let kind = SCHEMA[table][col];
+	if (kind === 'key') return toast(`The id stays. Other tables find this ${ONE[table]} by it.`);
+	render({ keepQuery: true });
+	el = board.querySelector(`[data-c="${el.dataset.c}"]`);
+	const value = row[col] ?? '';
+	const name = `${col} of ${ONE[table]} ${id}`;
+	const control = Array.isArray(kind)
+		? `<select aria-label="${name}">${kind.map(k => `<option${k === value ? ' selected' : ''}>${k}</option>`).join('')}</select>`
+		: `<input aria-label="${name}" value="${esc(value)}" ${String(kind).startsWith('date') ? 'type="date"' : /money|count|>/.test(kind) ? 'inputmode="decimal"' : ''} autocomplete="off" enterkeyhint="done">`;
+	const form = document.createElement('form');
+	form.className = 'editor' + (el.closest('.grid') ? ' wide' : '');
+	form.noValidate = true;
+	form.innerHTML = `<label><span class="k">${col}</span>${control}</label><button class="btn dark">Save</button><p class="bad" role="alert"></p>`;
+	el.replaceWith(form);
+	const input = form.querySelector('input, select');
+	const done = () => {
+		render({ keepQuery: true });
+		board.querySelector(`[data-c="${table}.${id}.${col}"]`)?.focus();
+	};
+	form.onsubmit = e => {
+		e.preventDefault();
+		let to;
+		try { to = checkValue(table, col, input.value); }
+		catch (problem) {
+			form.querySelector('.bad').textContent = problem.message;
+			input.setAttribute('aria-invalid', 'true');
+			return input.focus();
+		}
+		if (to === row[col]) return done();
+		const sql = `UPDATE ${table}\nSET ${col} = ${literal(to)}\nWHERE id = ${id};`;
+		apply([{ table, id: +id, col, from: row[col], to }], sql);
+		showQuery(sql);
+		reading.textContent = 'Already run. Here is your change as a query.';
+		done();
+	};
+	form.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
+	input.focus();
+	input.select?.();
+	drawThreads(false);
+}
+
+function setPencil(on) {
+	pencil = on;
+	$('pencil').setAttribute('aria-pressed', on);
+	document.body.classList.toggle('editing', on);
+	render({ keepQuery: true });
+	if (on) toast('The pencil is out. Pick a value to change it.');
+}
+
+let toastTimer;
+function toast(text, canUndo) {
+	const box = $('toast');
+	box.querySelector('span').textContent = text;
+	$('toast-undo').hidden = !canUndo;
+	box.classList.add('on');
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => box.classList.remove('on'), canUndo ? 9000 : 4500);
+}
+
+function exportRows() {
+	const sql = queryFor(here());
+	if (!sql) return toast('No rows on the table to save.');
+	const result = select(parse(sql));
+	// Quote anything with a comma, and stop a spreadsheet reading a typed value as a formula.
+	const safe = v => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+	const text = [result.columns.map(c => c.name), ...result.rows.map(r => r.values)].map(line => line.map(safe).join(',')).join('\n');
+	const a = document.createElement('a'), p = here();
+	a.download = `strata-${p.kind}-${p.id || p.table || 'rows'}.csv`;
+	a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	toast(`Saved ${plural(result.rows.length, 'row')} as ${a.download}.`);
+}
+
+function listHistory() {
+	$('hist-list').innerHTML = log.length
+		? log.map((e, i) => `<li><${e.sql ? 'button type="button"' : 'div'} data-log="${i}"><b>${esc(e.label)}</b>${e.sql ? `<code>${esc(e.sql)}</code>` : ''}</${e.sql ? 'button' : 'div'}></li>`).join('')
+		: '<li>Nothing yet.</li>';
+	$('undo').disabled = !undoStack.length;
+	$('undo').style.opacity = undoStack.length ? '' : .45;
+}
+
+function closeSheets() {
+	$('cab').classList.remove('open');
+	$('open-cab').setAttribute('aria-expanded', 'false');
+	$('docket').classList.remove('open');
+	$('peek').setAttribute('aria-expanded', 'false');
+	if ($('hist').open) $('hist').close();
+}
+
+/* == wiring == */
+board.addEventListener('click', e => {
+	const t = e.target.closest('button');
+	if (!t) return;
+	const d = t.dataset, p = here();
+	if (d.c && t.classList.contains('edit')) startEdit(t);
+	else if (d.c) { const [table, id, col] = d.c.split('.'); follow(table, +id, col); }
+	else if (d.sort) { p.desc = p.sort === d.sort ? !p.desc : false; p.sort = d.sort; p.page = 0; render(); save(); board.querySelector(`[data-sort="${d.sort}"]`).focus(); }
+	else if (d.page !== undefined) { p.page = +d.page; render({ keepQuery: true }); (board.querySelector('[data-page]:not(:disabled)') || board).focus(); }
+	else if (d.all) {
+		const [table, col, ...rest] = d.all.split('.');
+		const value = rest.join('.');
+		go({ kind: 'table', table, by: col, text: '= ' + value, sort: 'id', desc: true });
+	}
+	else if (d.find) find(d.find);
+	else if ('back' in d) back();
+	else if ('unfilter' in d) { p.text = ''; p.page = 0; render(); save(); }
+});
+board.addEventListener('submit', e => {
+	if (!e.target.matches('[data-filter]')) return;
+	e.preventDefault();
+	const p = here();
+	p.by = e.target.by.value;
+	p.text = e.target.text.value;
+	p.page = 0;
+	render();
+	if (p.text) note({ label: `${DRAWER[p.table]} where ${p.by} ${p.text}`, sql: queryFor(p), place: { ...p } });
+	save();
+	board.querySelector('[name="text"]').focus();
+});
+// Pointing at or tabbing to a thread, or a column it is tied to, lights it.
+const light = e => {
+	const g = e.target.closest('.threads > g'), pin = e.target.closest('[data-a]');
+	glow(g ? x => x === g : pin ? x => x.dataset.ends.split(' ').includes(pin.dataset.a) : null);
+};
+board.addEventListener('mouseover', light);
+board.addEventListener('focusin', light);
+board.addEventListener('mouseleave', () => glow(null));
+
+// Phone: swipe right on the first slip to go back along the thread.
+let touch = null;
+board.addEventListener('touchstart', e => { touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: board.scrollLeft }; }, { passive: true });
+board.addEventListener('touchend', e => {
+	if (!touch || !narrowQuery.matches || board.classList.contains('ledger')) return;
+	const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+	if (touch.at < 8 && dx > 80 && Math.abs(dy) < 60 && touch.x > 30) back();
+	touch = null;
+}, { passive: true });
+
+function markTab() {
+	const tabs = [...$('tabs').children];
+	$('under').textContent = '';
+	if (!tabs.length) return;
+	const middle = board.scrollLeft + board.clientWidth / 2;
+	let best = null, gap = Infinity;
+	for (const tab of tabs) {
+		const s = board.querySelector(`[data-slip="${tab.dataset.tab}"]`);
+		const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - middle);
+		if (d < gap) { gap = d; best = tab; }
+	}
+	tabs.forEach(t => t === best ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current'));
+	const card = board.querySelector(`[data-slip="${best.dataset.tab}"]`);
+	$('under').style.marginTop = `${card.offsetTop + card.offsetHeight + 14 - board.offsetHeight}px`;
+	const table = card.firstChild.textContent.split(' ')[0];
+	const lines = area.value.split('\n'), n = lines.findIndex(l => new RegExp(`(FROM|JOIN) ${table}\\b`).test(l));
+	const on = /^\s*ON /.test(lines[n + 1]) ? '\n' + lines[n + 1] : '';
+	$('under').innerHTML = n < 0 ? '' : `<code>${esc(lines[n] + on)}</code>${explain(n).text}`;
+}
+board.addEventListener('scroll', markTab, { passive: true });
+$('tabs').addEventListener('click', e => {
+	const tab = e.target.closest('[data-tab]');
+	if (!tab) return;
+	const s = board.querySelector(`[data-slip="${tab.dataset.tab}"]`);
+	board.scrollTo({ left: s.offsetLeft - (board.clientWidth - s.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+});
+
+$('find').addEventListener('submit', e => { e.preventDefault(); find($('q').value); });
+$('crumbs').addEventListener('click', e => {
+	const step = e.target.closest('[data-step]');
+	if (!step || +step.dataset.step === trail.length - 1) return;
+	trail = trail.slice(0, +step.dataset.step + 1);
+	history.pushState({ trail }, '');
+	render({ animate: true });
+	save();
+});
+$('back').onclick = back;
+$('clear').onclick = () => { $('q').value = ''; go({ kind: 'empty' }); };
+$('pencil').onclick = () => setPencil(!pencil);
+
+const cab = $('cab');
+cab.innerHTML = '<button type="button" class="btn close">Close</button>';
+function fillCabinet() {
+	cab.querySelectorAll('.drawer, p').forEach(el => el.remove());
+	cab.insertAdjacentHTML('beforeend', Object.keys(DRAWER).map(t => `<button class="drawer" data-table="${t}" aria-label="Open the ${DRAWER[t]} table, ${db[t].length} rows"><span class="card"><b>${DRAWER[t]}</b><small>${db[t].length.toLocaleString('en-US')}</small></span><span class="pull"></span></button>`).join('') + '<p>A sample shop. Every name and order is made up. Today is 28 December 2026.</p>');
+}
+cab.addEventListener('click', e => {
+	const drawer = e.target.closest('.drawer');
+	if (drawer) go({ kind: 'table', table: drawer.dataset.table, sort: 'id', desc: true, by: { orders: 'status', customers: 'name', order_items: 'order_id', products: 'name', payments: 'method', parcels: 'last_seen' }[drawer.dataset.table], text: '' });
+	else if (e.target.closest('.close')) { closeSheets(); $('open-cab').focus(); }
+});
+$('open-cab').onclick = () => {
+	const open = !cab.classList.contains('open');
+	closeSheets();
+	cab.classList.toggle('open', open);
+	$('open-cab').setAttribute('aria-expanded', open);
+	if (open) cab.querySelector('.drawer').focus();
+};
+
+area.addEventListener('input', () => { clearError(); });
+area.addEventListener('scroll', syncScroll, { passive: true });
+const lineAt = y => Math.floor((y - area.getBoundingClientRect().top - 9 + area.scrollTop) / 19);
+area.addEventListener('mousemove', e => { const n = lineAt(e.clientY); point(n < area.value.split('\n').length ? n : -1); });
+area.addEventListener('mouseleave', () => point(-1));
+area.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) point(area.value.slice(0, area.selectionStart).split('\n').length - 1); });
+area.addEventListener('click', () => point(area.value.slice(0, area.selectionStart).split('\n').length - 1));
+$('run').onclick = () => {
+	run();
+	if (!error && $('docket').classList.contains('open')) closeSheets();
+};
+$('peek').onclick = () => { $('docket').classList.add('open'); $('peek').setAttribute('aria-expanded', 'true'); paintQuery(); $('shut').focus(); };
+$('shut').onclick = () => { closeSheets(); $('peek').focus(); };
+$('keep').onclick = exportRows;
+
+$('open-hist').onclick = () => { closeSheets(); listHistory(); $('hist').showModal(); };
+$('hist-close').onclick = () => $('hist').close();
+$('undo').onclick = undo;
+$('toast-undo').onclick = () => { $('toast').classList.remove('on'); undo(); };
+$('hist-list').addEventListener('click', e => {
+	const item = e.target.closest('button[data-log]');
+	if (!item) return;
+	const entry = log[+item.dataset.log];
+	if (entry.place) return go({ ...entry.place });
+	closeSheets();
+	showQuery(entry.sql);
+	if (narrowQuery.matches) $('peek').onclick();
+});
+$('reset').onclick = e => {
+	const button = e.currentTarget;
+	if (!button.dataset.sure) { button.dataset.sure = 1; button.textContent = 'Yes, undo every change and clear history'; return; }
+	delete button.dataset.sure;
+	button.textContent = 'Put the sample data back';
+	undoStack = [];
+	log = [];
+	openShop();
+	trail = [{ kind: 'order', id: 1042 }];
+	fillCabinet();
+	closeSheets();
+	render({ animate: true });
+	save();
+	toast('The sample data is back as it was.');
+};
+
+addEventListener('keydown', e => {
+	const typing = e.target.matches('input, textarea, select');
+	if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('run').onclick(); }
+	else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); }
+	else if (e.key === '/' && !typing) { e.preventDefault(); $('q').focus(); }
+	else if (e.key === 'Escape' && !$('hist').open) {
+		if (cab.classList.contains('open') || $('docket').classList.contains('open')) closeSheets();
+		else if (pencil) setPencil(false);
+	}
+});
+
+let resizeTimer, width = innerWidth;
+addEventListener('resize', () => {
+	clearTimeout(resizeTimer);
+	resizeTimer = setTimeout(() => {
+		if (innerWidth === width) return;
+		width = innerWidth;
+		render({ keepQuery: here().kind === 'result' });
+	}, 120);
+});
+
+openShop();
+try {
+	const saved = JSON.parse(localStorage.getItem('strata-shop'));
+	if (saved) {
+		for (const step of saved.undoStack) for (const c of step.changes) get(c.table, c.id)[c.col] = c.to;
+		({ trail, undoStack, log } = saved);
+		if (!trail.length) trail = [{ kind: 'order', id: 1042 }];
+	}
+} catch (e) { openShop(); }
+history.replaceState({ trail }, '');
+fillCabinet();
+render({ animate: true });
+document.fonts.ready.then(() => drawThreads(false));
+</script>
+</body>
+</html>

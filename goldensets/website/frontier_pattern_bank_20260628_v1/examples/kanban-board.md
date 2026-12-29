@@ -1,6 +1,7 @@
-# Sprint Board — Kanban
+# Workstand: a bike shop's board
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Sprint Board — Kanban is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Three repair stands. Every ticket draws its own bike, and drag, keyboard and thumb all move it. Everything can be undone.
+
+- **Take:** Columns are real places with real limits. A card shows the job, not a label for it.
+- **Pick it for:** boards, repair queues, order tracking.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

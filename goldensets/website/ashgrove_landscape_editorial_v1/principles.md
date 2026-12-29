@@ -1,3 +1,6 @@
-- Keep the first frame rooted in outdoor design-build logic: grade, stone, planting, circulation, and site planning.
-- Prefer plan-board or exterior landscape proof surfaces over interior rooms, living rooms, or residential product shots.
-- Let below-fold sections separate roles cleanly: service lane, outdoor proof, planning logic, consultation, final CTA.
+- Build the page around the visitor's own ground: they set how far the yard falls, and the drawing, the verdict and the request all follow from it.
+- Let one physical material carry the color. The red clay under the drawing becomes the page's largest field.
+- Sort the work by what the owner sees going wrong, never by the firm's list of services.
+- Show the hidden half of the job (gravel, fabric, drain) with a cutaway a homeowner can use to compare bids.
+- Photographs show finished ground outdoors: grade, stone, water, planting. Never interiors.
+- Speak like a builder standing in the yard: feet, inches, water, boots.

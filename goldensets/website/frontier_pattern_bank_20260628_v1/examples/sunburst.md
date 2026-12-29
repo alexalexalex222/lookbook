@@ -1,6 +1,7 @@
-# Radial Partition · Zoomable Sunburst
+# Where did the day go?
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- Radial Partition · Zoomable Sunburst is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+The day as a slice of a log. Pull a brass peg and the neighbors give way, always 24 hours, and it says what that makes of a year.
+
+- **Take:** A fixed total makes trade-offs visible. Translate small parts into a year.
+- **Pick it for:** time use, budgets, share-of-total charts.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

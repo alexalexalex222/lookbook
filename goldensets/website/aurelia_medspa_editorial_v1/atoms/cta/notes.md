@@ -1,3 +1,1 @@
-Use this when the hero needs a single consultation-forward action that feels serious and premium.
-
-The button should stay content-sized and should not turn into a wide generic banner.
+A consultation request that already carries what the person chose above. Ask only for what a call back needs.

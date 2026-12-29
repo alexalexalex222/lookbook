@@ -1,3 +1,3 @@
-Use this when the hero needs physician-led beauty framing, a serious treatment-led split, and proof that feels med-spa specific instead of decorative.
+The opening is the tool. A close-up of skin, a day to drag, four treatments and a date to count back from.
 
-Borrow the left-side hierarchy, the contrast between serif headline and restrained body copy, and the right-side pairing of one image field plus one treatment proof module.
+Use it when the visitor arrives with a question about time ("what will I look like on Tuesday?"). The headline is that question. Every control changes the same picture and the same sentence.

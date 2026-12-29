@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rillstep Playhouse: find seats together</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"Barlow Condensed";src:url(assets/barlow-condensed-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(assets/barlow-condensed-800.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Mulish";src:url(assets/mulish.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{--ink:#1c2333;--paper:#e6e9f0;--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#161c28;color:var(--ink);font:15px/1.4 Mulish,system-ui,sans-serif}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+button{font:inherit;color:inherit;min-height:44px;padding:0 12px;border:1.5px solid #6f7890;border-radius:3px;background:#fff;font-weight:600;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,input:focus+span,input:focus+i{outline:3px solid var(--ink);outline-offset:2px}
+.house{display:grid;grid-template:"head room" auto "prog room" minmax(0,1fr)/clamp(340px,28vw,420px) minmax(0,1fr);height:100vh;height:100dvh}
+header,.prog{background:var(--paper);padding:0 24px}
+header{grid-area:head;padding-top:16px;text-align:center}
+h1,h2,h3,legend{margin:0;padding:0;font:700 20px/1.1 var(--cond)}
+h1{font-size:40px}h3{margin:18px 0 6px}
+header p{margin:2px 0 0;padding-bottom:6px;border-bottom:3px double var(--ink)}
+.prog{grid-area:prog;position:relative;overflow:auto;padding-bottom:24px}
+.room{grid-area:room;min-width:0;min-height:0;overflow:hidden}
+#map{display:block;width:100%;height:100%}
+fieldset{min-width:0;margin:9px 0 0;padding:0;border:0}
+legend{margin-bottom:4px}
+.opts{display:flex;gap:6px}
+.opts label,.check{position:relative;flex:1;cursor:pointer}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opts span{display:flex;align-items:center;justify-content:center;height:100%;min-height:44px;padding:2px 4px;border:1.5px solid #6f7890;border-radius:3px;background:#fff;font-weight:600;line-height:1.15;text-align:center}
+#nOpts span{font:700 24px var(--cond)}
+input:checked+span{background:var(--ink);color:#fff}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:4px}
+.check i{width:24px;height:24px;border:2px solid var(--ink);border-radius:3px;background:#fff}
+input:checked+i{background:var(--ink);box-shadow:inset 0 0 0 4px #fff}
+#answer{margin-top:4px;padding-top:10px;border-top:1.5px solid var(--ink)}
+#where{font-size:29px}
+#price{margin:4px 0 0;font-size:17px;font-weight:700}
+#why{margin:3px 0 0}
+#cant{margin:8px 0;padding:7px 10px;border-left:5px solid var(--ink);background:#fff}
+figure{margin:12px 1px 0;padding:4px 4px 2px;border:3px solid #fff;outline:1.5px solid var(--ink);background:#1d2433;color:#e6e9f0}
+#view{display:block;width:100%;height:clamp(130px,23vh,230px)}
+figcaption{font:italic 14px Georgia,serif;text-align:center}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.acts button{flex:auto}
+#next{background:var(--ink);color:#fff}
+.note{margin:7px 0 0;font-size:13px}
+.rows{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rows button{padding:0;white-space:nowrap}
+ul{margin:0;padding:0;list-style:none}
+#others button{width:100%;margin-bottom:6px;text-align:left;font-weight:400}
+summary{margin-top:14px;line-height:44px;text-decoration:underline;cursor:pointer}
+.seat{cursor:pointer}
+.seat:focus-visible,.row:focus-visible{outline:none}
+.taken{cursor:default}
+.cu{fill:var(--c)}.bk{fill:var(--b)}.cu,.bk{stroke:var(--e);stroke-width:1.5}.ring{fill:none}
+.seat:focus-visible .ring{stroke:#fff;stroke-width:3}
+.seat text{display:none;fill:var(--ink);font:800 19px var(--cond);text-anchor:middle}
+[aria-pressed=true]>.cu{fill:#f7c31e;stroke:#fff;stroke-width:2}
+[aria-pressed=true]>.bk{fill:#dba100;stroke:#fff}
+[aria-pressed=true]>text{display:inline}
+.has [data-id]:not([aria-pressed=true]){opacity:.6}
+.row{fill:none;stroke:transparent;cursor:pointer}
+.row:focus-visible{stroke:#fff5}
+.letter{fill:#f2f4f8;font:700 24px var(--cond);text-anchor:middle;dominant-baseline:central}
+dialog{width:100%;max-width:520px;max-height:92vh;margin:auto auto 0;padding:12px 12px 16px;border:0;border-radius:14px 14px 0 0;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#0b0f18cc}
+.top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.top h2{font-size:24px}
+.stageway,#picked{margin:8px 0 2px;text-align:center;font-weight:700}
+.stageway{background:#c6b8a2}
+.bank{display:grid;grid-template-columns:repeat(var(--k),1fr);gap:6px;padding:8px 6px;background:#374156}
+.bank+.bank{border-top:12px solid #5b3a4c}
+.bank button{min-width:0;padding:2px;border:0;background:none;color:#fff}
+.bank svg{display:block;width:100%;height:58px}
+@media (max-height:940px) and (min-width:761px){header{padding-top:8px}h1{font-size:30px}header p{margin:0;font-size:13px;padding-bottom:3px}fieldset{margin-top:4px}legend{font-size:16px;margin-bottom:2px}#where{font-size:24px}#price{font-size:15px}#view{height:150px}}
+@media (max-width:1150px) and (min-width:761px){header,.prog{padding-left:16px;padding-right:16px}.acts button{padding:0 7px;font-size:14px}}
+@media (max-width:760px){.house{display:flex;flex-direction:column;height:auto}header{padding:8px 14px 0}h1{font-size:25px}header p{display:none}.room{order:1}#map{height:auto}.prog{order:2;overflow:visible;padding:0 14px 24px}#answer{margin:0;border:0}.opts{gap:5px}#view{height:190px}}
+</style>
+</head>
+<body>
+<main class="house">
+<header><h1>Rillstep Playhouse</h1><p>Tonight at half past seven: <i>A Lamp Left On</i>.</p></header>
+<section class="prog" aria-label="Find seats">
+<form id="want">
+<fieldset><legend>How many of you?</legend><div class="opts" id="nOpts"></div></fieldset>
+<fieldset><legend>Spend per seat</legend><div class="opts" id="maxOpts"></div></fieldset>
+<fieldset><legend>Where?</legend><div class="opts" id="prefOpts"></div></fieldset>
+<label class="check"><input type="checkbox" name="edges"><i></i>Keep off the ends of rows</label>
+</form>
+<div id="answer">
+<h2 id="where"></h2><p id="price"></p><p id="why"></p><p id="cant" hidden></p>
+<button id="offer" hidden></button>
+</div>
+<figure><svg id="view" viewBox="0 0 340 200" role="img"></svg><figcaption id="cap"></figcaption></figure>
+<div class="acts">
+<button id="next">Next suggestion</button>
+<button id="copy">Copy seats</button>
+<button id="clear">Clear</button>
+</div>
+<p class="note">Nothing is held or booked. Copy your seats and take them to the box office.</p>
+<h3>Pick row by row</h3>
+<div class="rows" id="rowBtns"></div>
+<h3 id="otherTitle" hidden>Other good choices</h3>
+<ul id="others"></ul>
+<p id="say" aria-live="polite"></p>
+</section>
+<section class="room" id="room" aria-label="Auditorium">
+<svg id="map" preserveAspectRatio="xMidYMin meet" role="group" aria-label="Seating plan, stage at the top. Arrow keys move between seats; Enter or Space picks."></svg>
+</section>
+</main>
+<dialog id="sheet" aria-labelledby="rowName">
+<div class="top"><button id="prevRow"></button><h2 id="rowName"></h2><button id="nextRow"></button><button id="done">Done</button></div>
+<p class="stageway">Stage this way</p>
+<div id="banks"></div>
+<p id="picked"></p>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+/* ===== THE HOUSE: replace with your venue.
+   rows, front first: [letter, price, blocks]. blocks = seats between aisles, left to right
+   (leave it out to use the default). taken = row letter + seat number. */
+const HOUSE = {
+ name: 'Rillstep Playhouse',
+ blocks: [4, 4, 4],
+ rows: [['A', 32], ['B', 32], ['C', 26], ['D', 26], ['E', 26], ['F', 26], ['G', 18], ['H', 18]],
+ taken: 'A2 A3 A6 A7 B1 B5 B6 B10 B11 C3 C6 C7 D1 D2 D11 E4 E9 E10 F11 G2 G5 G6 G10 G11 H3 H5 H6 H11'
+};
+
+/* ===== SIGHT LINES. 70 units = 1 meter. */
+const STEP=52,CY=-700,FRONT=290,EDGE={l:190,r:810,y:160};
+const LX=588,LY=170,LZ=1.9;// the lamp
+const EYE=r=>1.15+.25*r,HEAD=r=>1.3+.25*r;
+let pitch=62,byRow=false;
+const spot=(r,x,p=pitch)=>{
+ const radius=FRONT-CY+r*p,a=x*STEP/radius;
+ return[500+radius*Math.sin(a),CY+radius*Math.cos(a),a];
+};
+const eyeOf=(seats,p=62)=>{
+ const at=seats.map(s=>spot(s.r,s.x,p)),r=Math.min(...seats.map(s=>s.r));
+ return{x:at.reduce((a,q)=>a+q[0],0)/at.length,y:at.reduce((a,q)=>a+q[1],0)/at.length,z:EYE(r),r};
+};
+/* Heads between your eye and the stage floor: [row, x]. */
+const blockers=(eye,rows)=>rows.slice(0,eye.r).flatMap((row,j)=>row.seats.filter(s=>{
+ if(!s.taken)return false;
+ const[x,y]=spot(j,s.x,62),t=(eye.y-y)/(eye.y-EDGE.y),far=eye.x+(x-eye.x)/t;
+ return t>0&&far>EDGE.l&&far<EDGE.r&&eye.z+t*(1-eye.z)<HEAD(j);
+}).map(s=>[j,s.x]));
+
+/* ===== FINDER (no drawing, no page). Works for any rows and blocks. */
+const AISLE = 1.1;                    // aisle width, in seats
+function rowsOf(house){
+ const taken=new Set(house.taken.split(' '));
+ return house.rows.map(([id,price,blocks=house.blocks],r)=>{
+  const width=blocks.reduce((a,b)=>a+b)+AISLE*(blocks.length-1),seats=[];
+  blocks.forEach((size,block)=>{
+   for(let i=0;i<size;i++){
+    const no=seats.length+1;
+    seats.push({id:id+no,row:id,no,block,price,r,x:no-1+block*AISLE-(width-1)/2,taken:taken.has(id+no)});
+   }
+  });
+  return{id,price,seats,blocks};
+ });
+}
+function runs(rows,r,k,want){// every k-together in row r that fits the request
+ const{seats,price}=rows[r],out=[];
+ if(price>want.max)return out;
+ for(let i=0;i+k<=seats.length;i++){
+  const run=seats.slice(i,i+k);
+  if(run.every(s=>!s.taken&&s.block===run[0].block&&!(want.edges&&(s.no===1||s.no===seats.length))))out.push({r,seats:run});
+ }
+ return out;
+}
+const middle=run=>(run.seats[0].x+run.seats.at(-1).x)/2;
+const idsOf=choice=>choice.parts.flatMap(p=>p.seats.map(s=>s.id));
+/* Lower rank is better: rows from the wanted row, 0.4 per seat off center, and heads squared
+   over five (lean round one; four are a wall). kind: 'together' | 'split' | 'none'. */
+function findSeats(rows,want){
+ const aim=want.pref==='near'?0:want.pref==='back'?rows.length-1:Math.round((rows.length-1)*.4);
+ const rate=run=>Math.abs(run.r-aim)+.4*Math.abs(middle(run)),tidy=v=>Math.round(v*1e6)/1e6;
+ const view=(...p)=>blockers(eyeOf(p.flatMap(a=>a.seats)),rows).length**2/5;
+ let kind='together',all=rows.flatMap((_,r)=>runs(rows,r,want.n,want)).map(a=>({parts:[a],rank:tidy(rate(a)+view(a))}));
+ if(!all.length&&want.n>1){// two rows, one behind the other, in the same block
+  kind='split';
+  const big=Math.ceil(want.n/2);
+  for(let r=0;r+1<rows.length;r++)
+   for(const[p,q]of[[r,r+1],[r+1,r]])
+    for(const a of runs(rows,p,big,want))
+     for(const b of runs(rows,q,want.n-big,want))
+      if(a.seats[0].block===b.seats[0].block&&a.seats[0].x<=b.seats.at(-1).x&&b.seats[0].x<=a.seats.at(-1).x)
+       all.push({parts:[a,b],rank:tidy((rate(a)+rate(b))/2+.2*Math.abs(middle(a)-middle(b))+view(a,b))});
+ }
+ all.sort((a,b)=>a.rank-b.rank||a.parts[0].r-b.parts[0].r||a.parts[0].seats[0].x-b.parts[0].seats[0].x);
+ const used=new Set();
+ const list=all.filter(c=>{// drop overlaps, so "next" really moves
+  const ids=idsOf(c);
+  if(ids.some(i=>used.has(i)))return false;
+  ids.forEach(i=>used.add(i));
+  return true;
+ });
+ return{kind:list.length?kind:'none',list};
+}
+/* When there is no single run: the closest thing that is one (pay more, or use a row end). */
+function nearest(rows,want){
+ for(const[key,value]of[['max',Infinity],['edges',false]]){
+  if(want[key]===value)continue;
+  const found=findSeats(rows,{...want,[key]:value});
+  const price=c=>c.parts[0].seats[0].price;
+  if(found.kind==='together')
+   return{key,...found.list.sort((a,b)=>price(a)-price(b)||b.parts[0].r-a.parts[0].r||a.rank-b.rank)[0]};
+ }
+}
+
+/* ===== WORDS */
+const ROWS=rowsOf(HOUSE);
+const BY=Object.fromEntries(ROWS.flatMap(row=>row.seats.map(s=>[s.id,s])));
+const PRICES=[...new Set(ROWS.map(r=>r.price))].sort((a,b)=>b-a);
+const MID=(ROWS[3]||ROWS.at(-1)).seats,HOME=MID.slice(Math.max(0,(MID.length>>1)-2),(MID.length>>1)+2);
+const WIDEST=Math.max(...ROWS.flatMap(r=>r.blocks));
+const NUM='no one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const word=n=>NUM[n]||String(n);
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function numbers(nos){
+ if(nos.length===1)return'seat '+nos[0];
+ if(nos.length>2&&nos.at(-1)-nos[0]===nos.length-1)return`seats ${nos[0]} to ${nos.at(-1)}`;
+ return`seats ${nos.slice(0,-1).join(', ')} and ${nos.at(-1)}`;
+}
+function placeOf(seats){
+ const rows=[...new Set(seats.map(s=>s.row))],nos=rows.map(row=>numbers(seats.filter(s=>s.row===row).map(s=>s.no)));
+ if(rows.length===2&&nos[0]===nos[1])return`Rows ${rows.join(' and ')}, ${nos[0]}`;
+ return rows.map((row,i)=>`${i?'and row':'Row'} ${row}, ${nos[i]}`).join(', ');
+}
+function priceOf(seats){
+ const total=seats.reduce((sum,s)=>sum+s.price,0);
+ if(seats.length===1)return`$${total}.`;
+ return new Set(seats.map(s=>s.price)).size===1?`$${seats[0].price} each, $${total} together.`:`$${total} together.`;
+}
+function reasons(seats){
+ const x=seats.reduce((sum,s)=>sum+s.x,0)/seats.length,side=x<0?'left':'right';
+ const eye=eyeOf(seats),rise=eye.z-LZ,heads=blockers(eye,ROWS).length,out=[];
+ out.push(Math.abs(x)<1.2?'Right in the middle.':Math.abs(x)<3.5?`A little ${side} of center.`:`Out to the ${side}, so you see the stage at an angle.`);
+ out.push(Math.abs(rise)<.13?"You're level with the lamp.":rise<0?(eye.r?'You look up at the lamp a little.':'Close enough to see faces.'):eye.r===ROWS.length-1?'You look down over the whole house.':'You look down on the lamp.');
+ if(heads)out.push(`${cap(word(heads))} ${heads>1?'heads hide':'head hides'} some of the stage floor.`);
+ else if(eye.r)out.push('Nobody is in your way.');
+ return out.join(' ');
+}
+function refusal(want,kind,choice,offer){
+ const who=word(want.n);
+ if(want.n>WIDEST)
+  return kind==='none'?`There aren't ${who} seats that work tonight, even in two rows.`
+   :`No more than ${word(WIDEST)} seats run between aisles, so ${who} of you take two rows, one behind the other.`;
+ let text=`No ${who} together${want.max<Infinity?` at $${want.max} or less`:''}${want.edges?' away from the row ends':''}.`;
+ if(kind==='split')text+=` ${cap(word(choice.parts[0].seats.length))} and ${word(choice.parts[1].seats.length)} in rows ${choice.parts.map(p=>ROWS[p.r].id).sort().join(' and ')}`;
+ if(offer){
+  const row=ROWS[offer.parts[0].r];
+  text+=(kind==='split'?`, or ${who}`:` ${cap(who)}`)+` in row ${row.id} `+
+   (offer.key==='max'?`for $${row.price} each`:"if you don't mind the end of a row");
+ }
+ return kind==='none'&&!offer?text+' Not in two rows either.':text+'.';
+}
+
+/* ===== DRAWING: the plan */
+const $=id=>document.getElementById(id);
+const REACH=Math.max(...ROWS.map((row,r)=>500-spot(r,row.seats[0].x,62)[0]));// widest half row
+
+const n=v=>Math.round(v*10)/10;
+const path=(d,fill,extra='')=>`<path d="${d}" fill="${fill}" ${extra}/>`;
+const line=(d,color,width,extra='')=>path(d,'none',`stroke="${color}" stroke-width="${width}" ${extra}`);
+const disc=(x,y,r,fill,extra='')=>`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${fill}" ${extra}/>`;
+const box=(x,y,w,h,fill,r=0,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;
+const SHADES=[['#a9314c','#86213b','#f2adbc'],['#932942','#731c34','#dd95a6'],['#7d2139','#61172c','#c77f91'],['#691c31','#501326','#b06c7e']];
+const shade=r=>SHADES[Math.floor(r/ROWS.length*SHADES.length)];
+const tint=s=>s.taken?'--c:#5c4a5a;--b:#453645':`--c:${shade(s.r)[0]};--b:${shade(s.r)[1]};--e:${shade(s.r)[2]}`;
+function seatArt(s){
+ let art=`<ellipse cy="6" rx="24" ry="19" fill="#0b0f18" opacity=".3"/>`+box(-22,-13,7,30,'#2a1c28',3)+box(15,-13,7,30,'#2a1c28',3)+
+  box(-15,-17,30,28,'',9,'class="cu"')+box(-19,8,38,14,'',7,'class="bk"');
+ if(s.taken)art+=[
+  ()=>`<ellipse cy="5" rx="18" ry="10" fill="${['#c3cad8','#8fa0c4','#9fb8ad'][s.no%3]}"/>`+disc(0,0,10,['#241d1a','#8a6a4c','#d5d0c8','#17151a'][(s.no+s.r)%4],'stroke="#e9ecf2" stroke-width="1.5"'),
+  ()=>path('M-21 9C-12 0 12 0 21 9L18 29Q11 23 6 28Q-1 22-6 29Q-12 22-18 27Z','#b7c0d1')+line('M-6 6L0 15L6 6','#46516a',2.5),
+  ()=>`<g transform="rotate(-22)">`+box(-10,-15,18,23,'#f1f3f7')+line('M-6-9h10M-6-4h10M-6 1h7','#46516a',1.8)+'</g>'
+ ][(s.no*7+s.r*3)%3]();
+ return art;
+}
+const seatNode=(s,x,y,a)=>
+ `<g class="seat${s.taken?' taken':''}" data-id="${s.id}" ${byRow?'aria-hidden="true"':'role="button" tabindex="-1"'} aria-pressed="false" aria-label="Row ${s.row} seat ${s.no}, $${s.price}, ${s.taken?'taken':'free'}" style="${tint(s)}" transform="translate(${n(x)} ${n(y)}) rotate(${n(-a*57.296)})">`+
+ box(-26,-24,52,52,'transparent')+seatArt(s)+`<text y="2">${s.no}</text><rect class="ring" x="-26" y="-22" width="52" height="49" rx="8"/></g>`;
+
+function drawStage(){
+ const R=FRONT-CY-68,edge=x=>n(CY+Math.sqrt(R*R-(x-500)**2));
+ const boards=`M190-90H810V${edge(810)}A${R} ${R} 0 0 1 190 ${edge(190)}Z`;
+ let art=`<clipPath id="boards"><path d="${boards}"/></clipPath>`+path(boards,'#c6b8a2')+'<g clip-path="url(#boards)">';
+ for(let y=6,i=0;y<240;y+=19,i++){
+  let d=`M190 ${y}H810`;
+  for(let x=230+i*47%120;x<800;x+=150)d+=`M${x} ${y}v19`;
+  art+=line(d,'#ab9c82',1);
+ }
+ art+=box(378,144,260,62,'#8f5560',5,'stroke="#c9959f" stroke-width="4"')+
+  disc(LX,LY,58,'#fff3d6','opacity=".4"')+disc(LX,LY,34,'#fff3d6','opacity=".55"')+'</g>';
+ art+=line('M262 82V40H738V82','#0b0f18',10,'opacity=".2"')+line('M262 74V32H738V74','#7d89a6',13)+line('M262 74V32H738V74','#b9c2d8',4)+
+  box(300,25,120,14,'#27314a')+line('M300 32H420M360 25v14','#e3e7ef',2)+box(636,25,60,14,'#c6b8a2')+line('M636 22v22M696 22v22M638 32L666 80','#8a6448',8)+
+  line('M693 32A55 55 0 0 1 666 80','#5f5240',2,'stroke-dasharray="4"')+disc(662,66,4,'#fff6df');
+ art+=line(`M190 ${edge(190)}A${R} ${R} 0 0 0 810 ${edge(810)}`,'#8a7a60',5);
+ for(let x=252;x<760;x+=62)art+=path(`M${x-9} ${edge(x)-3}a9 9 0 0 1 18 0z`,'#fff8e8','stroke="#6e5f48"');
+ art+=disc(LX+5,LY+7,20,'#0b0f18','opacity=".25"')+disc(LX,LY,19,'#6e4f3a')+disc(LX,LY,13,'#fff6df','stroke="#a8936a" stroke-width="2"')+line('M575 170h26M588 157v26M579 161l18 18m0-18l-18 18','#cdb98a',1.5)+disc(LX,LY,4,'#a8936a')+
+  `<g transform="translate(426 172) rotate(-24)">`+box(-15,-14,30,28,'#8a6448',4)+box(-17,-20,34,8,'#4f3526',3)+'</g>';
+ for(const x of[192,714]){// curtains
+  const fold=(c,dash,off)=>line(`M${x} 111h90`,c,38,`stroke-dasharray="${dash}" stroke-dashoffset="${off}"`);
+  art+=path(`M${x} 92h90v34${'q-9 14-18 0'.repeat(5)}z`,'#5c1527')+fold('#a9314c','9 9',-4.5)+fold('#d2607a','2 16',-6)+line(`M${x-3} 92h96`,'#e3e7ef',5);
+ }
+ for(const x of[-700,810])art+=box(x+4,142,890,44,'#0b0f18',0,'opacity=".55"')+box(x,132,890,44,'#c3cad8')+box(x,132,890,9,'#e3e7ef');
+ for(const x of[167,811])art+=box(x,124,22,58,'#e3e7ef',2,'stroke="#8b95ab" stroke-width="2"');
+ return art;
+}
+
+function drawMap(){
+ const last=ROWS.length-1,deep=FRONT-CY+last*pitch+62;
+ const W=Math.max(444,REACH+56),wallY=CY+deep*Math.cos(Math.asin(W/deep)),height=CY+deep+50,narrow=innerWidth<=760;
+ const house=`M${500-W} 150V${n(wallY)}A${deep} ${deep} 0 0 0 ${500+W} ${n(wallY)}V150Z`;
+ const arc=(r,x1,x2)=>{
+  const[a,b]=spot(r,x1),[c,d]=spot(r,x2),radius=n(FRONT-CY+r*pitch);
+  return`M${n(a)} ${n(b)}A${radius} ${radius} 0 0 0 ${n(c)} ${n(d)}`;
+ };
+ const carpet=d=>line(d,'#8d6478',48)+line(d,'#563648',42);
+ let art=box(-700,-100,2400,height+300,'#161c28')+`<clipPath id="floor"><path d="${house}"/></clipPath><g clip-path="url(#floor)">`+path(house,'#252d3c');
+ [[610,'#2d3648'],[470,'#374156'],[340,'#444f66'],[225,'#55627c']].forEach(([r,c])=>art+=disc(500,150,r*pitch/62,c));
+ const gaps=ROWS[0].seats.flatMap((s,i,a)=>i&&s.block!==a[i-1].block?[(s.x+a[i-1].x)/2]:[]);
+ if(gaps.length)art+=carpet(arc(-.75,gaps[0],gaps.at(-1)));
+ for(const x of gaps)art+=carpet('M'+Array.from({length:24},(_,i)=>spot(-.75+i*(last+1.75)/23,x).slice(0,2).map(n).join(' ')).join('L'));
+ ROWS.forEach((row,r)=>{
+  if(r&&row.price!==ROWS[r-1].price)art+=line(arc(r-.5,row.seats[0].x-.6,row.seats.at(-1).x+.6),'#c3cad8',2,'stroke-dasharray="2 9" opacity=".7"');
+ });
+ art+='</g>'+line(house,'#0b0f18',16,'transform="translate(0 9)"')+line(house,'#aab3c4',12);
+ for(const x of gaps){
+  const a=x*STEP/(deep-40);
+  art+=`<g transform="translate(${n(500+deep*Math.sin(a))} ${n(CY+deep*Math.cos(a))}) rotate(${n(-a*57.3)})">`+box(-27,-9,54,20,'#161c28')+'</g>';
+ }
+ if(!narrow)for(const d of[1,-1]){
+  const shell='M0-46C34-46 48-24 48 0C48 24 34 46 0 46Z';
+  art+=`<g transform="translate(${500-d*W} 244) scale(${d} 1)">`+path(shell,'#0b0f18','transform="translate(7 14)" opacity=".7"')+path(shell,'#501326')+
+   [-28,6].map(y=>box(9,y,23,22,'#a9314c',8)+box(9,y+15,23,9,'#771f36',3)).join('')+line(shell,'#c3cad8',9)+'</g>';
+ }
+ art+=drawStage()+'<g id="fan"></g>';
+ ROWS.forEach(row=>{
+  for(const s of row.seats)art+=seatNode(s,...spot(s.r,s.x));
+  for(const x of gaps.length?gaps:[row.seats[0].x-.8,row.seats.at(-1).x+.8]){
+   const[px,py]=spot(row.seats[0].r,x);
+   art+=`<text class="letter" x="${n(px)}" y="${n(py)}">${row.id}</text>`;
+  }
+ });
+ art+=`<text class="letter" x="500" y="${n(height-22)}">`+PRICES.map((price,i)=>{
+  const b=ROWS.filter(r=>r.price===price);
+  return`<tspan${i?' dx="44"':''}>${b.length>1?`Rows ${b[0].id} ${b.length>2?'to':'and'} ${b.at(-1).id}`:'Row '+b[0].id} $${price}</tspan>`;
+ }).join('')+'</text>';
+ if(byRow)ROWS.forEach((row,r)=>art+=path(arc(r,row.seats[0].x-.6,row.seats.at(-1).x+.6),'none',`class="row" data-row="${r}" role="button" tabindex="0" aria-label="Open row ${row.id}, $${row.price}, ${row.seats.filter(s=>!s.taken).length} free" stroke-width="${n(pitch)}"`));
+ const map=$('map');
+ map.setAttribute('viewBox',narrow?`${n(468-REACH)} 100 ${n(2*REACH+64)} ${n(height-94)}`:`${n(444-W)} 0 ${n(2*W+112)} ${n(height)}`);
+ map.innerHTML=art;
+}
+/* Fan and head shadows. k: 0 to 1. */
+function drawFan(eye,heads,k=1){
+  const fan=$('fan');
+  if(!eye)return fan.innerHTML='';
+  const to=x=>`${n(eye.x+(x-eye.x)*k)} ${n(eye.y+(EDGE.y-eye.y)*k)}`;
+  const tri=`M${n(eye.x)} ${n(eye.y)}L${to(EDGE.l)}`;
+  let art=path(`M-700-99H1700V2400H-700Z${tri}${k>.99?`V-99H${EDGE.r}V${EDGE.y}`:`L${to(EDGE.r)}`}Z`,'#070a12',`fill-rule="evenodd" fill-opacity="${(.36*k).toFixed(2)}"`)+
+    path(`${tri}L${to(EDGE.r)}Z`,'#dfe7fa','fill-opacity=".17" stroke="#fff" stroke-width="2.5"');
+  if(k===1)for(const[j,sx]of heads){
+    const[x,y]=spot(j,sx),t=(eye.y-EDGE.y)/(eye.y-y),far=eye.x+(x-eye.x)*t;
+    art+=path(`M${n(x-10)} ${n(y)}L${n(far-10*t)} ${EDGE.y}H${n(far+10*t)}L${n(x+10)} ${n(y)}Z`,'#0d1220','fill-opacity=".28"');
+  }
+  fan.innerHTML=art+line(`M${to(LX)}L${n(eye.x)} ${n(eye.y)}`,'#fff',1.5,'stroke-dasharray="5 6"');
+}
+
+/* ===== DRAWING: from your seats. A pinhole camera at your eye. */
+function drawView(eye){
+ const len=Math.hypot(500-eye.x,100-eye.y),fx=(500-eye.x)/len,fy=(100-eye.y)/len;
+ const depth=(x,y)=>(x-eye.x)*fx+(y-eye.y)*fy;
+ const up=92+Math.max(0,3-eye.r)*14;
+ const pt=(x,y,z)=>{
+  const d=Math.max(depth(x,y),16),across=(y-eye.y)*fx-(x-eye.x)*fy;
+  return`${n(170+150*across/d)} ${n(up-150*(z-eye.z)*70/d)}`;
+ };
+ const shape=(points,fill,extra)=>path('M'+points.map(p=>pt(...p)).join('L')+'Z',fill,extra);
+ const wall=(x1,x2,y,z1,z2,fill,extra)=>shape([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2]],fill,extra);
+ const oval=(cx,cy,rx,ry,z,fill)=>shape(Array.from({length:16},(_,i)=>[cx+rx*Math.cos(i/2.546),cy+ry*Math.sin(i/2.546),z]),fill);
+ const apron=[[810,170],[660,210],[500,222],[340,210],[190,170]],lip=apron.map(p=>[...p,1]);
+ let art=box(-60,-60,460,320,'#1d2433')+wall(262,738,32,1,3.9,'#8390ab')+wall(300,420,33,2,3.4,'#27314a','stroke="#e3e7ef" stroke-width="2"')+
+  wall(357,363,34,2,3.4,'#e3e7ef')+wall(636,696,33,1,3.3,'#27314a')+
+  shape([[190,32,1],[810,32,1],...lip],'#c6b8a2')+
+  shape([[378,144,1],[638,144,1],[638,206,1],[378,206,1]],'#8f5560')+oval(LX,LY,46,34,1,'#efe2c4')+
+  wall(585,591,LY,1,1.75,'#5f412e')+oval(LX,LY,22,22,1.42,'#6e4f3a')+
+  shape([[LX-22,LY,1.7],[LX+22,LY,1.7],[LX+11,LY,2.12],[LX-11,LY,2.12]],'#fff6df','stroke="#a8936a"')+
+  wall(408,444,168,1.3,1.45,'#8a6448')+wall(408,414,168,1.45,2.05,'#8a6448')+wall(408,413,168,1,1.3,'#5f412e')+wall(439,444,168,1,1.3,'#5f412e');
+ for(const x of[190,754])art+=wall(x,x+56,150,1,4.6,'#7e1f35')+[12,28,44].map(dx=>wall(x+dx-4,x+dx+4,150,1,4.6,'#5c1527')).join('');
+ art+=wall(150,190,150,0,5.2,'#c3cad8')+wall(810,850,150,0,5.2,'#c3cad8')+wall(150,850,150,4.6,5.2,'#c3cad8')+
+  shape([...lip.slice().reverse(),...apron.map(p=>[...p,.2])],'#6e5f48','stroke="#efe7d5"');
+ ROWS.slice(0,eye.r).flatMap((row,j)=>row.seats.map(s=>[s,j,...spot(j,s.x,62)]))
+  .map(q=>[...q,depth(q[2],q[3])]).filter(q=>q[5]>30).sort((a,b)=>b[5]-a[5])
+  .forEach(([s,j,x,y,,d])=>{
+   const low=.25*j;
+   const curve=(w,z1,z2,y2,at=x)=>[[-w,z1],[-w,z2-.12],[-w*.8,z2-.03],[-w*.45,z2],[w*.45,z2],[w*.8,z2-.03],[w,z2-.12],[w,z1]].map(([dx,z])=>[at+dx,y2,low+z]);
+   if(s.taken){
+    const at=x+(s.no*7%5-2)*1.6,[hx,hy]=pt(at,y+6,low+1.19).split(' '),big=1100/d;
+    art+=disc(+hx,hy-1.3,big,'#99a3c2')+shape(curve(17,.8,1.1,y+6,at),'#99a3c2')+disc(+hx,+hy,big,'#151a29')+shape(curve(16.6,.8,1.09,y+6,at),'#151a29');
+   }
+   art+=shape(curve(20,.4,1,y+14),shade(j)[1],`stroke="${shade(j)[0]}" stroke-width="1.5"`);
+  });
+ $('view').innerHTML=art;
+}
+
+/* ===== THE PAGE: what is chosen, and showing it */
+const form=$('want'),sheet=$('sheet');
+let sel=[],list=[],at=0,mode='none',kind='',asked,offer,quiet=false,shown,frame,openAt=0;
+const chosen=()=>sel.map(id=>BY[id]).sort((a,b)=>a.r-b.r||a.no-b.no);
+const want=()=>({n:+form.n.value,max:+form.max.value||Infinity,pref:form.pref.value,edges:form.edges.checked});
+const still=()=>quiet||matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function search(w=want()){
+ asked=w;at=0;offer=null;sel=[];
+ if(w.n){
+  const found=findSeats(ROWS,w);
+  ({list,kind}=found);
+  if(kind!=='together'&&w.n>1)offer=nearest(ROWS,w);
+  if(list.length)sel=idsOf(list[0]);
+  mode='found';
+ }else{list=[];kind='';mode='none';}
+ render();
+}
+function pick(id){
+ const seat=BY[id];
+ if(seat.taken)return $('say').textContent=$('why').textContent=`Row ${seat.row} seat ${seat.no} is taken.`;
+ if(sel.includes(id))sel=sel.filter(i=>i!==id);
+ else{
+  if(mode!=='own')sel=[];
+  sel.push(id);
+  if(sel.length>(+form.n.value||6))sel.shift();
+ }
+ mode=sel.length||+form.n.value?'own':'none';
+ render();
+}
+function show(eye,heads){
+ cancelAnimationFrame(frame);
+ const from=shown;
+ shown=eye;
+ if(!eye||still())return drawFan(eye,heads);
+ const start=performance.now();
+ const step=now=>{
+  const t=Math.max(0,Math.min(1,(now-start)/450)),e=1-(1-t)**3;
+  if(t===1)return drawFan(eye,heads);
+  if(from)drawFan({x:from.x+(eye.x-from.x)*e,y:from.y+(eye.y-from.y)*e},[],.999);
+  else drawFan(eye,[],e);
+  frame=requestAnimationFrame(step);
+ };
+ step(start);
+}
+function render(){
+ const seats=chosen(),w=want(),many=seats.length;
+ for(const el of $('map').querySelectorAll('.seat[data-id]'))el.setAttribute('aria-pressed',sel.includes(el.dataset.id));
+ $('map').classList.toggle('has',many>0);
+ const short=mode==='found'&&kind!=='together';
+ const cant=short||mode==='offer'?refusal(asked,kind,list[0],offer):'';
+ $('where').textContent=many?placeOf(seats):mode==='found'?"That won't fit tonight.":'Where would you like to sit?';
+ $('price').textContent=many?priceOf(seats):'';
+ let why=many?reasons(seats):mode==='found'?'':'Say how many you are, or tap any free seat.';
+ if(mode==='own'&&many){
+  const together=seats.every((s,i)=>!i||(s.row===seats[0].row&&s.block===seats[0].block&&s.no===seats[i-1].no+1));
+  if(w.n&&many<w.n)why=`${many} of ${w.n} picked. `+why;
+  if(!together)why+=" These aren't all side by side.";
+ }
+ $('why').textContent=why;
+ $('cant').textContent=cant;
+ $('cant').hidden=!cant;
+ $('offer').hidden=!(short&&offer);
+ if(offer)$('offer').textContent=`Show row ${ROWS[offer.parts[0].r].id} instead`;
+ $('next').disabled=mode!=='found'||list.length<2;
+ const eye=eyeOf(many?seats:HOME);
+ drawView(eye);
+ $('cap').textContent=many?`From ${placeOf(seats).replace('Row','row')}`:`From the middle of row ${ROWS[eye.r].id}`;
+ $('view').setAttribute('aria-label',`Drawing of the stage as seen ${$('cap').textContent.toLowerCase()}.`);
+ show(many?eyeOf(seats,pitch):null,many?blockers(eye,ROWS):[]);
+ const others=mode==='found'?list.map((c,i)=>[c,i]).filter(([,i])=>i!==at).slice(0,4):[];
+ $('otherTitle').hidden=!others.length;
+ $('others').innerHTML=others.map(([c,i])=>{
+  const s=idsOf(c).map(id=>BY[id]).sort((a,b)=>a.r-b.r||a.no-b.no);
+  return`<li><button data-at="${i}">${placeOf(s)}: ${priceOf(s)}</button></li>`;
+ }).join('');
+ $('picked').textContent=many?`${placeOf(seats)}. ${priceOf(seats)}`:'Tap a free seat.';
+ if(sheet.open)drawSheet();
+ if(!quiet)$('say').textContent=`${$('where').textContent}. ${$('price').textContent} ${why} ${cant}`;
+}
+const go=i=>{at=i;sel=idsOf(list[at]);mode='found';render();};
+
+/* One row, large, for fingers. */
+function drawSheet(){
+ const row=ROWS[openAt],focused=document.activeElement?.dataset?.pick;
+ $('rowName').textContent=`Row ${row.id}, $${row.price}`;
+ for(const[id,r]of[['prevRow',openAt-1],['nextRow',openAt+1]]){
+  $(id).disabled=!ROWS[r];
+  $(id).textContent=ROWS[r]?'Row '+ROWS[r].id:'-';
+ }
+ $('banks').innerHTML=row.blocks.map((size,block)=>`<div class="bank" style="--k:${size}">`+row.seats.filter(s=>s.block===block).map(s=>
+  `<button data-pick="${s.id}" aria-pressed="${sel.includes(s.id)}" aria-label="Seat ${s.no}, ${s.taken?'taken':'free'}"${s.taken?' aria-disabled="true"':''}><svg viewBox="-27 -23 54 55"><g aria-pressed="${sel.includes(s.id)}" style="${tint(s)}">${seatArt(s)}</g></svg>${s.no}</button>`).join('')+'</div>').join('');
+ if(focused)$('banks').querySelector(`[data-pick="${focused}"]`)?.focus();
+}
+function openRow(r){openAt=r;drawSheet();if(!sheet.open)sheet.showModal();}
+
+/* ===== KEYBOARD: arrows follow the curve; up is towards the stage. */
+function focusSeat(el){
+ $('map').querySelector('.seat[tabindex="0"]')?.setAttribute('tabindex','-1');
+ el?.setAttribute('tabindex','0');
+ el?.focus();
+}
+$('map').onkeydown=e=>{
+ const row=e.target.closest('.row'),el=e.target.closest('.seat[data-id]'),enter=e.key==='Enter'||e.key===' ';
+ if(row&&enter){e.preventDefault();openRow(+row.dataset.row);}
+ if(!el)return;
+ if(enter){e.preventDefault();return pick(el.dataset.id);}
+ const s=BY[el.dataset.id];
+ const up={ArrowUp:-1,ArrowDown:1}[e.key],along={ArrowLeft:-1,ArrowRight:1,Home:-99,End:99}[e.key];
+ if(!up&&!along)return;
+ e.preventDefault();
+ const seats=ROWS[Math.max(0,Math.min(ROWS.length-1,s.r+(up||0)))].seats;
+ const to=up?seats.reduce((a,b)=>Math.abs(b.x-s.x)<Math.abs(a.x-s.x)?b:a):seats[Math.max(0,Math.min(seats.length-1,s.no-1+along))];
+ focusSeat($('map').querySelector(`[data-id="${to.id}"]`));
+};
+$('map').onclick=e=>{
+ const row=e.target.closest('.row'),el=e.target.closest('.seat[data-id]');
+ if(row)openRow(+row.dataset.row);
+ else if(el){if(!byRow)focusSeat(el);pick(el.dataset.id);}
+};
+
+/* ===== WIRING */
+const radio=(name,value,text)=>`<label><input type="radio" name="${name}" value="${value}"><span>${text}</span></label>`;
+$('nOpts').innerHTML=[1,2,3,4,5,6].map(i=>radio('n',i,i)).join('');
+$('maxOpts').innerHTML=radio('max','','Any price')+PRICES.slice(1).map(p=>radio('max',p,`$${p} or less`)).join('');
+$('prefOpts').innerHTML=[['best','Best view'],['near','Near the stage'],['back','Further back']].map(p=>radio('pref',...p)).join('');
+for(const name of ['max','pref'])form.querySelector(`[name=${name}]`).defaultChecked=true;
+$('rowBtns').innerHTML=ROWS.map((row,r)=>`<button data-open="${r}" aria-label="Open row ${row.id}">Row ${row.id}</button>`).join('');
+form.onchange=()=>search();
+form.onsubmit=e=>e.preventDefault();
+const tap=(id,key,act)=>$(id).addEventListener('click',e=>{const b=e.target.closest(`[data-${key}]`);if(b)act(b.dataset[key]);});
+tap('rowBtns','open',r=>openRow(+r));
+tap('others','at',i=>{go(+i);$('next').focus();});
+tap('banks','pick',pick);
+$('next').onclick=()=>go((at+1)%list.length);
+$('offer').onclick=()=>{sel=idsOf(offer);mode='offer';render();};
+$('clear').onclick=()=>{form.reset();search();};
+$('copy').onclick=async()=>{
+ const seats=chosen(),say=$('say');
+ if(!seats.length)return say.textContent=$('why').textContent='Choose some seats first.';
+ const text=`${HOUSE.name}. ${placeOf(seats)}. ${priceOf(seats)} Not held or booked.`;
+ try{await navigator.clipboard.writeText(text);}
+ catch{return say.textContent=$('why').textContent=`Select and copy: ${text}`;}
+ $('copy').textContent='Copied';
+ say.textContent='Seats copied. Nothing is held or booked.';
+ setTimeout(()=>$('copy').textContent='Copy seats',1800);
+};
+$('prevRow').onclick=()=>openRow(openAt-1);
+$('nextRow').onclick=()=>openRow(openAt+1);
+$('done').onclick=()=>sheet.close();
+
+/* Rows spread to fill a tall screen, and stay 44px apart wherever fingers pick them. */
+let drawn='';
+function layout(){
+ const narrow=innerWidth<=760,room=$('room'),wide=$('map').clientWidth||1000;
+ byRow=matchMedia('(max-width:760px), (pointer:coarse)').matches;
+ const fill=(1000*room.clientHeight/room.clientWidth-FRONT-112)/(ROWS.length-1||1);
+ pitch=narrow?62:Math.min(96,Math.max(62,Math.floor(fill)));
+ if(byRow)pitch=Math.max(pitch,Math.ceil(45*(narrow?2*REACH+64:1000)/wide));
+ const key=`${pitch} ${byRow} ${narrow}`;
+ if(key===drawn)return;
+ drawn=key;
+ if(narrow)form.before($('answer'));else form.after($('answer'));
+ drawMap();
+ if(!byRow)$('map').querySelector(`[data-id="${HOME[0].id}"]`)?.setAttribute('tabindex','0');
+ shown=null;
+ quiet=true;render();quiet=false;
+}
+addEventListener('resize',layout);
+layout();
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-# Tessera — Seamless SVG Pattern Generator
+# Tessera: one tile and the floor it makes
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Tessera — Seamless SVG Pattern Generator is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Draw one cement tile and a sunlit hallway is laid with it, four ways, with the count to buy.
+
+- **Take:** Show the repeat at full size in a real room while the unit is still being drawn.
+- **Pick it for:** pattern tools, tile and textile design, tiling math.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

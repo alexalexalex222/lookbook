@@ -1,6 +1,7 @@
-# MERIDIAN Atelier · Watch Configurator
+# Meridian: a door handle you'll touch 40,000 times
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- MERIDIAN Atelier · Watch Configurator is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Drag ten years and the brass darkens except where fingers go. A hand comes in and opens the door, and kept ones grow old side by side.
+
+- **Take:** Sell how a thing ages. Compare choices in the same light at the same age.
+- **Pick it for:** 3D product pages, material choosers, hardware.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

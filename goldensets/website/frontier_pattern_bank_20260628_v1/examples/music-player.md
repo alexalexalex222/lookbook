@@ -1,6 +1,7 @@
-# HALO — Now Playing
+# Side A: a record player
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- HALO — Now Playing is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Six designed sleeves. You seek by lifting the arm, and a side ends until you turn it over.
+
+- **Take:** Keep one honest limit of the old object. It gives the listener a reason to stay.
+- **Pick it for:** players, playlists, collections.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

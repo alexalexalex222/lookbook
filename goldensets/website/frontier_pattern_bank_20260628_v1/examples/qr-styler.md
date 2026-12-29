@@ -1,6 +1,7 @@
-# PRISM · QR Studio — branded, still-scannable QR codes
+# Prism QR: will your table card scan?
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- PRISM · QR Studio — branded, still-scannable QR codes is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A Wi-Fi card on a café table that gets tested: candlelight, a coffee ring, a thumb, two meters away. Each one is truly decoded, and it says what to fix.
+
+- **Take:** Test the output in bad conditions before handing it over. Style is free until it stops working.
+- **Pick it for:** code generators, print tools, pass or fail checks.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

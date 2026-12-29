@@ -1,6 +1,7 @@
-# Voxel Sandbox — build &amp; break a first-person world
+# Sill: small blocks in real light
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- Voxel Sandbox — build &amp; break a first-person world is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A tray of tiny blocks on a window sill. The sun follows your clock, a door in a wall turns a light on, water runs to the edge and a bird moves in under a roof.
+
+- **Take:** Small rules that notice what was built are better than a goal.
+- **Pick it for:** builders, block editors, cozy games.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

@@ -1,6 +1,7 @@
-- Use a severe black/red fight-camp composition with a fixed, disciplined header, huge display typography, and one clear application CTA.
-- The first fold should feel like a serious training facility: angular grid lines, constrained red accents, controlled motion, and no cheerful academy or generic fitness language.
-- Keep the navigation mechanically clean. Announcement bars and fixed headers must reserve vertical space, collapse cleanly on scroll, and never cover hero copy or section anchors.
-- Use alternating timeline/process structure for history, intake, camp phases, or training progression; center the spine precisely and keep side-by-side events aligned.
-- Use application, discipline, facility, schedule, and process sections as proof surfaces. If no user images exist, build them with distinct SVG/CSS structures rather than fake image boxes.
-- Claims must stay grounded. Treat the original Emberforge code as visual grammar only; do not reuse invented fight records, famous coaches, league affiliations, titles, testimonials, or statistics.
+- Find the date the customer's whole job hangs on, count back from it, and make that count the first thing on the page. Show a finished example plan before asking for anything.
+- Draw the plan as an object from the trade, and let its shape carry the numbers: here a red hand wrap whose width is the hard rounds in each week, so the peak and the light fight week read without a legend.
+- Say no in the same drawing. Too little time or too steep a weight cut stops the wrap where the gym would stop, with the reason and a way forward beside it.
+- Give the visitor something to take away and use: the whole camp as text, and a round clock that works on the floor at home.
+- One black, one bone, one worn red. Spend width on the type: very wide for the count, squeezed for labels. Photographs are grainy black and white with only the red left in.
+- On a phone the drawing turns to run down the screen under the thumb, and each week opens in place beside it.
+- Speak like a coach who does not raise their voice. Real lengths, ring sizes and round times do the persuading.

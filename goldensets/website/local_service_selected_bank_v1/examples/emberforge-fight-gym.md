@@ -1,6 +1,7 @@
-# Emberforge Fight Gym
+# Fight gym in Atlanta: the camp comes from the date
 
-- strength_tags: `hero_treatment`, `dark_contrast`, `headline_hierarchy`, `section_sequencing`, `cta_placement`, `proof_density`
-- motif_tags: `hero_shell`, `dark_texture`, `high_contrast_blocking`, `process_timeline`, `proof_cards`, `trust_rail`
-- good when the task needs a serious fight-gym homepage with schedule clarity, program lanes, and gritty premium contrast.
-- borrow section sequencing and training proof rhythm only; do not copy brand identity, fighter names, or palette values.
+Enter the fight date and a red hand wrap re-ties into your camp, week by week. It refuses an unsafe weight cut.
+
+- **Take:** One date builds the whole plan. A coach who says no is more convincing than one who promises.
+- **Pick it for:** gyms, training plans, anything counted back from a date.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

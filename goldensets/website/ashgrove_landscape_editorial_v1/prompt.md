@@ -1,3 +1,3 @@
-Build with outdoor-architectural calm, not interior residential warmth.
+Build with outdoor calm and a builder's plainness. Start from the one measurement the owner can take, draw what it means for their ground, and let that drawing lead to the request.
 
-The page should feel like a landscape design studio shaping grade, hardscape, planting, and irrigation as one authored environment. Favor a clean editorial split hero, plan-board logic, and real exterior proof instead of interior-room hero media or generic contractor grids.
+The first frame is finished ground with a real dimension on it. The working drawing comes second, before any description of the firm.

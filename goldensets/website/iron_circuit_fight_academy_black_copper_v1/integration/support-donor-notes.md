@@ -1,30 +1,9 @@
-# Iron Circuit - Support Donor Notes
+# Iron Circuit: borrowing from it
 
-## Strong Donations
+Good for any place people are nervous to walk into: a gym, a dentist, a studio, a courtroom, a first therapy visit.
 
-- Program tabs for any multi-discipline training business.
-- Schedule-day selection for classes, sessions, or recurring events.
-- First-visit onboarding for intimidating or unfamiliar services.
-- Proof-safe staff roles when verified biographies are unavailable.
-- Floor-plan and gear-study composition for physical venues.
-- Validated trial or consultation intake.
+- **Show the first visit minute by minute, from above.** One dot is the visitor. The clock is the scroll.
+- **Name the small worries.** Shoes, what to bring, whether it hurts, who to talk to.
+- **Mark the good first times.** In the week view, the classes that suit a beginner are plainly the ones to pick.
 
-## Keep With The Atom
-
-- Keyboard navigation and ARIA relationships.
-- Specific form errors, input preservation, and honest static success copy.
-- The beginner/intermediate distinction.
-- The high-detail standard for environmental SVG.
-
-## Strip Before Reuse
-
-- Iron Circuit identity and literal copy.
-- Schedule times, program labels, floor geometry, coach-role wording, and FAQ
-  answers.
-- Combat-specific equipment when the recipient is not a training venue.
-
-## Hard Conflicts
-
-Do not combine this full visual system with another full fight-gym anchor. Pick
-one anchor, then borrow only section jobs from the other. Never introduce fake
-belts, records, championships, testimonials, or stock fighters.
+Leave behind the gym, its schedule and its drawings. Don't mix it with Emberforge: one speaks to someone who has never been, the other to someone with a fight booked. Never add coaches, belts, records or results that aren't real.

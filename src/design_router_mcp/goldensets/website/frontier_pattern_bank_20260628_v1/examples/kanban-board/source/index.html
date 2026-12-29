@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workstand</title>
+<style>
+@font-face { font-family: Archivo; src: url(assets/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root {
+  --wall: #edefea; --floor: #bfcccb; --floor-edge: #a3b3b2; --card: #fbfbf8; --line: #cdd3cc;
+  --ink: #17211f; --soft: #4d5a57; --go: #1b4b7a; --late: #a5311a; --ok: #2c6146;
+  font-family: Archivo, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--wall);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 1rem; line-height: 1.35; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.btn { min-height: 2.75rem; padding: 0 1rem; border: 1.5px solid var(--ink); border-radius: 6px; background: none; font-weight: 600; white-space: nowrap; }
+.btn:hover { background: rgb(23 33 31 / 0.08); }
+.btn.main { background: var(--go); border-color: var(--go); color: #fff; }
+.btn.main:hover { background: #143a60; }
+.btn.plain { border-color: transparent; text-decoration: underline; text-underline-offset: 0.2em; padding: 0 0.5rem; }
+
+/* top: the state of the day in one sentence */
+.top { display: flex; align-items: center; gap: 1rem 1.5rem; padding: 1.1rem 1.5rem 1rem; }
+.top h1 { font-size: 1.75rem; font-weight: 700; font-stretch: 88%; line-height: 1.12; letter-spacing: -0.015em; margin-right: auto; text-wrap: balance; max-width: 44ch; }
+.top h1 em { font-style: normal; color: var(--late); }
+.find { position: relative; }
+.find input { width: 15rem; min-height: 2.75rem; padding: 0 0.9rem; border: 1.5px solid #75827e; border-radius: 6px; background: var(--card); }
+.find input::placeholder { color: #5b6865; }
+
+/* the shop: queue on the left, stands in the middle, parts under them, door on the right */
+.shop { display: grid; grid-template: "in stands ready" auto "in parts ready" 1fr / 19.5rem minmax(0, 1fr) 19.5rem; min-height: calc(100vh - 5rem); }
+.place { padding: 1rem 1.25rem 1.5rem; position: relative; }
+.place > header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.75rem; }
+.place h2 { font-size: 1.125rem; font-weight: 700; }
+.place > header span { color: var(--soft); font-variant-numeric: tabular-nums; }
+#in { grid-area: in; } #ready { grid-area: ready; }
+#stands { grid-area: stands; background: var(--floor); }
+#parts { grid-area: parts; background: #d6dfdd; }
+#stands > header span, #parts > header span { color: #34413f; }
+.stack { display: grid; gap: 0.625rem; align-content: start; min-height: 5rem; }
+#parts .stack { grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); }
+
+/* a ticket */
+.bike { position: relative; display: grid; grid-template-columns: 6.25rem 1fr; gap: 0 0.75rem; align-items: center; padding: 0.5rem 0.75rem 0.5rem 0.6rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; user-select: none; -webkit-user-select: none; }
+.bike svg { width: 100%; display: block; }
+.open { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: 8px; cursor: grab; }
+.who { font-weight: 700; font-size: 1.0625rem; }
+.no { color: var(--soft); font-weight: 500; font-variant-numeric: tabular-nums; }
+.what { color: #33403d; font-size: 0.9375rem; line-height: 1.25; overflow-wrap: anywhere; }
+.due { font-size: 0.9375rem; font-weight: 600; }
+.due.late { color: var(--late); }
+.row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.row > * { position: relative; }
+.act { position: relative; z-index: 2; min-height: 2.75rem; padding: 0 0.7rem; margin-right: -0.4rem; border: 0; border-radius: 6px; background: none; font-weight: 600; color: var(--go); }
+.act:hover { background: rgb(27 75 122 / 0.1); }
+.bike.dim { opacity: 0.2; }
+.bike.hit { outline: 3px solid var(--go); }
+.bike.lifted { opacity: 0.35; }
+.bike.held { outline: 3px dashed var(--go); outline-offset: 2px; }
+.here { color: var(--ok); font-weight: 700; }
+
+/* stands are places, not lists */
+.stands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875rem; }
+.stand { position: relative; display: flex; flex-direction: column; min-height: 29rem; border-radius: 10px; background: #d3dddb; }
+.stand > .num { position: absolute; top: 0.6rem; right: 0.9rem; font-size: 4.5rem; line-height: 1; font-weight: 800; font-stretch: 75%; color: #b3c2c0; }
+.stand .bike { display: flex; flex-direction: column; align-items: stretch; flex: 1; gap: 0; background: none; border: 0; padding: 0; border-radius: 10px; }
+.stand .pic { padding: 0.75rem 1rem 0; }
+.stand .info { flex: 1; display: flex; flex-direction: column; background: var(--card); border-radius: 0 0 10px 10px; padding: 0.75rem 1rem 0.5rem; }
+.stand .who { font-size: 1.25rem; }
+.jobs { margin: 0.35rem 0 auto; }
+.jobs label { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; line-height: 1.2; cursor: pointer; }
+.jobs input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--ok); }
+.jobs input:checked + span { color: var(--soft); text-decoration: line-through; }
+.stand .btn { position: relative; z-index: 2; }
+.free { flex: 1; display: grid; align-content: center; justify-items: center; gap: 0.9rem; padding: 1.5rem; text-align: center; border: 2px dashed #7d908d; border-radius: 10px; }
+.free svg { width: 65%; }
+.over { box-shadow: inset 0 0 0 3px var(--go); border-radius: 10px; }
+.none { padding: 1.25rem 0.25rem; color: var(--soft); max-width: 30ch; }
+#parts .none { color: #34413f; }
+.spin { transform-box: fill-box; transform-origin: center; }
+.whirl .spin { animation: whirl 1.1s cubic-bezier(0.15, 0.6, 0.3, 1); }
+@keyframes whirl { to { transform: rotate(900deg); } }
+.ghost { position: fixed; z-index: 20; pointer-events: none; width: 13rem; margin: -4.5rem 0 0 -6.5rem; filter: drop-shadow(0 14px 12px rgb(23 33 31 / 0.28)); rotate: -3deg; }
+
+/* move list, ticket, toast */
+.menu { position: fixed; z-index: 15; width: 17rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--ink); border-radius: 8px; box-shadow: 0 14px 34px rgb(23 33 31 / 0.25); }
+.menu button { display: block; width: 100%; min-height: 2.75rem; padding: 0.35rem 0.75rem; border: 0; border-radius: 5px; background: none; text-align: left; font-weight: 600; }
+.menu button small { display: block; font-weight: 400; font-size: 0.875rem; color: var(--soft); }
+.menu button:hover, .menu button:focus-visible { background: #e2e8e5; }
+dialog { width: min(30rem, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--card); color: inherit; box-shadow: -20px 0 60px rgb(23 33 31 / 0.3); }
+dialog::backdrop { background: rgb(23 33 31 / 0.35); }
+.ticket { display: flex; flex-direction: column; min-height: 100%; }
+.ticket .paint { padding: 1.25rem 3.5rem 0.5rem; background: var(--floor); position: relative; }
+.ticket .paint svg { display: block; width: 100%; max-height: 14rem; }
+.ticket .x { position: absolute; top: 0.6rem; right: 0.6rem; min-width: 2.75rem; padding: 0; border-color: transparent; font-size: 1.25rem; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1.25rem 1.5rem; }
+.fields > * { grid-column: 1 / -1; min-width: 0; }
+.fields > .half { grid-column: auto; }
+.fields label.f, legend { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.fields input:not([type=radio], [type=checkbox]), .fields select { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1.5px solid #75827e; border-radius: 6px; background: #fff; }
+.fields [aria-invalid=true] { border-color: var(--late) !important; }
+.bad { color: var(--late); font-weight: 600; font-size: 0.9375rem; margin-top: 0.25rem; }
+.bad:empty { display: none; }
+fieldset { border: 0; margin: 0; padding: 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.picks label { position: relative; }
+.picks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.picks span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.8rem; border: 1.5px solid #a9b3af; border-radius: 6px; }
+.picks input:checked + span { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+.picks input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 2px; }
+.picks .paintpot { width: 2.75rem; padding: 0; background: var(--c); }
+.lines li { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
+.lines .btn { min-width: 2.75rem; padding: 0; border-color: #a9b3af; }
+.ticket footer { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 0.5rem; padding: 0.9rem 1.5rem; background: var(--card); border-top: 1px solid var(--line); }
+.ticket footer .plain { margin-right: auto; color: var(--late); padding-left: 0; }
+.toast { position: fixed; z-index: 30; left: 50%; bottom: 1.25rem; translate: -50% 0; display: flex; align-items: center; gap: 0.75rem; max-width: calc(100vw - 2rem); padding: 0.35rem 0.5rem 0.35rem 1.1rem; min-height: 3.25rem; border-radius: 8px; background: var(--ink); color: #fff; }
+.toast button { min-height: 2.75rem; padding: 0 0.9rem; border: 0; border-radius: 6px; background: rgb(255 255 255 / 0.16); font-weight: 700; }
+.toast :focus-visible { outline-color: #fff; }
+.tabs { display: none; }
+
+@media (max-width: 78rem) {
+  .shop { grid-template: "stands stands" auto "in ready" auto "parts parts" auto / 1fr 1fr; }
+}
+@media (max-width: 47.99rem) {
+  body { padding-bottom: 4.5rem; }
+  .top { flex-wrap: wrap; padding: 0.9rem 1rem; gap: 0.75rem; }
+  .top h1 { flex-basis: 100%; font-size: 1.4rem; }
+  .find { flex: 1; } .find input { width: 100%; font-size: 1rem; }
+  .top .plain { display: none; }
+  .shop { display: block; min-height: 0; }
+  .place { display: none; min-height: calc(100dvh - 13rem); padding: 1rem; }
+  .shop[data-tab=in] #in, .shop[data-tab=stands] #stands, .shop[data-tab=parts] #parts, .shop[data-tab=ready] #ready { display: block; }
+  .stands { grid-template-columns: 1fr; }
+  .stand { min-height: 0; }
+  .stand .pic { padding: 0.5rem 20% 0; }
+  .free { padding: 1.25rem; } .free svg { width: 34%; }
+  #parts .stack { grid-template-columns: 1fr; }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { min-height: 4rem; border: 0; background: none; color: #dfe5e2; font-size: 0.9375rem; font-weight: 600; line-height: 1.15; }
+  .tabs b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .tabs [aria-selected=true] { background: var(--floor); color: var(--ink); }
+  .tabs :focus-visible { outline-color: #fff; outline-offset: -4px; }
+  .menu { inset: auto 0 0 !important; width: auto; border-radius: 14px 14px 0 0; padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom)); }
+  .menu button { min-height: 3.25rem; }
+  .toast { bottom: 5rem; width: calc(100vw - 2rem); justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="day"></h1>
+  <div class="find"><label class="sr" for="find">Find a bike</label><input id="find" type="search" placeholder="Name, number or job" autocomplete="off"></div>
+  <button class="btn plain" id="reset">Start over with the sample</button>
+  <button class="btn main" id="new">Check in a bike</button>
+</header>
+
+<main class="shop" data-tab="stands">
+  <section class="place" id="in" data-zone="in" aria-labelledby="h-in"><header><h2 id="h-in">Dropped off</h2><span></span></header><div class="stack"></div></section>
+  <section class="place" id="stands" aria-labelledby="h-st"><header><h2 id="h-st">On the stands</h2><span></span></header><div class="stands"></div></section>
+  <section class="place" id="parts" data-zone="parts" aria-labelledby="h-pa"><header><h2 id="h-pa">Waiting on parts</h2><span></span></header><div class="stack"></div></section>
+  <section class="place" id="ready" data-zone="ready" aria-labelledby="h-re"><header><h2 id="h-re">Ready to go home</h2><span></span></header><div class="stack"></div></section>
+</main>
+
+<nav class="tabs" role="tablist" aria-label="Places in the shop"></nav>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<p class="sr" id="say" aria-live="assertive"></p>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const KEY = 'workstand-1', calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width: 47.99rem)')
+const PAINT = { Pine: '#2f6a52', Sky: '#4f8ab0', Brick: '#b8452c', Butter: '#d2a93c', Plum: '#74415f', Cream: '#e9dfc6', Graphite: '#434b4f', Mint: '#7fb39a' }
+const ZONES = { in: 'Dropped off', stands: 'Stands', parts: 'Parts', ready: 'Ready' }
+
+/* ---------- drawing a bike from its ticket ---------- */
+const FRAMES = {
+  Road: { r: 31, t: 3, R: [46, 86], F: [152, 86], bb: [90, 90], st: [77, 45], tubes: 'M90 90L77 45L132 40L137 54L90 90L46 86L77 45', fork: 'M137 54L141 70L152 86', bar: 'M132 40L130 32L142 30q10 1 8 10t-10 5' },
+  City: { r: 31, t: 4.5, R: [46, 85], F: [152, 85], bb: [90, 90], st: [76, 48], tubes: 'M90 90L76 48M46 85L90 90Q120 84 135 50M84 72Q114 74 131 36L135 50M46 85L78 56', fork: 'M135 50L140 68L152 85', bar: 'M131 36L128 24L116 22', extra: c => `<path d="M14 78A33 33 0 0 1 72 62M122 66A34 34 0 0 1 186 84" fill="none" stroke="${c}" stroke-width="3"/><path d="M30 49H76M40 49L46 84" fill="none" stroke="#17211f" stroke-width="2.5"/><path d="M138 26H168L163 46H142Z" fill="#a9825a"/><path d="M140 33H166M141 39H165M148 26L149 46M158 26L156 46" stroke="#7c5b3a" stroke-width="1.2"/>` },
+  Mountain: { r: 32, t: 7, R: [46, 84], F: [156, 84], bb: [90, 86], st: [80, 54], tubes: 'M90 86L80 54L131 40L136 53L90 86L46 84L80 54', fork: 'M136 53L156 84', bar: 'M131 40L129 33L138 28L130 27', extra: () => '<path d="M143 64L156 84" stroke="#17211f" stroke-width="7" stroke-linecap="round"/>' },
+  Cargo: { r: 30, t: 5, R: [36, 86], F: [180, 97], rf: 19, bb: [76, 90], st: [64, 48], tubes: 'M76 90L64 48L104 42L108 56L76 90L36 86L64 48M108 56L112 95H158L168 72L180 97', fork: '', bar: 'M104 42L102 30L91 29', extra: () => '<path d="M112 54H164L156 88H118Z" fill="#b48a5c"/><path d="M114 65H161M116 76H159" stroke="#8a6540" stroke-width="1.5"/>' },
+  Kids: { r: 21, t: 6, R: [60, 95], F: [138, 95], bb: [94, 97], st: [85, 68], tubes: 'M94 97L85 68L119 60L123 72L94 97L60 95L85 68', fork: 'M123 72L138 95', bar: 'M119 60L116 45L105 44', extra: () => '<circle cx="70" cy="110" r="6" fill="none" stroke="#17211f" stroke-width="4"/>' },
+  Folding: { r: 20, t: 5, R: [52, 96], F: [150, 96], bb: [92, 95], st: [81, 72], post: [73, 34], tubes: 'M92 95L81 72L134 68M52 96L92 95M52 96L70 74L81 72', fork: 'M134 68L150 96', bar: 'M134 68L127 26L117 25', extra: () => '<circle cx="108" cy="70" r="4.5" fill="#fbfbf8" stroke="#17211f" stroke-width="2"/>' },
+}
+function wheel([x, y], r, t) {
+  let spokes = ''
+  for (let i = 0; i < 9; i++) { const a = i * Math.PI / 9; spokes += `M${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)}L${(x - Math.cos(a) * r).toFixed(1)} ${(y - Math.sin(a) * r).toFixed(1)}` }
+  return `<g class="spin"><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#17211f" stroke-width="${t}"/><circle cx="${x}" cy="${y}" r="${r - t / 2 - 1.2}" fill="none" stroke="#8b9895" stroke-width="1.6"/><path d="${spokes}" stroke="#66736f" stroke-width=".6"/><circle cx="${x}" cy="${y}" r="3" fill="#17211f"/></g>`
+}
+function bike(t, onStand) {
+  const f = FRAMES[t.type] || FRAMES.Road, c = PAINT[t.paint] || PAINT.Pine, edge = t.paint === 'Cream' ? '#8f8567' : 'none'
+  const seat = f.post || [f.st[0] - 3, f.st[1] - 10]
+  const stand = onStand ? `<path d="M${seat[0] - 58} 146V${seat[1] + 6}H${seat[0]}" fill="none" stroke="#5e6d6a" stroke-width="5" stroke-linejoin="round"/><path d="M${seat[0] - 78} 147H${seat[0] - 24}" stroke="#5e6d6a" stroke-width="5" stroke-linecap="round"/><rect x="${seat[0] - 8}" y="${seat[1] + 1}" width="15" height="10" rx="2" fill="#17211f"/>` : ''
+  return `<svg viewBox="${onStand ? '-10 6 215 146' : '0 14 200 108'}" aria-hidden="true">${stand}${f.extra ? f.extra(c) : ''}${wheel(f.R, f.r, f.t)}${wheel(f.F, f.rf || f.r, f.t)}
+<path d="M${f.R[0]} ${f.R[1] - 3}L${f.bb[0]} ${f.bb[1] - 7}M${f.R[0]} ${f.R[1] + 3}L${f.bb[0]} ${f.bb[1] + 7}" stroke="#17211f" stroke-width="1.4"/>
+<path d="M${f.st}L${seat}" stroke="#17211f" stroke-width="3"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">${edge !== 'none' ? `<path d="${f.tubes}${f.fork}" stroke="${edge}" stroke-width="6.4"/>` : ''}<path d="${f.tubes}${f.fork}" stroke="${c}" stroke-width="4.8"/><path d="${f.bar}" stroke="#17211f" stroke-width="3.2"/></g>
+<path d="M${seat[0] - 12} ${seat[1] - 2}q9 -5 25 -2q3 2 -3 3l-13 2q-9 1 -9 -3z" fill="#17211f"/>
+<circle cx="${f.bb[0]}" cy="${f.bb[1]}" r="7" fill="none" stroke="#17211f" stroke-width="2.4"/><path d="M${f.bb[0] - 9} ${f.bb[1] + 11}L${f.bb[0] + 9} ${f.bb[1] - 11}M${f.bb[0] - 14} ${f.bb[1] + 11}h9M${f.bb[0] + 5} ${f.bb[1] - 11}h9" stroke="#17211f" stroke-width="2.6" stroke-linecap="round"/></svg>`
+}
+
+/* ---------- days ---------- */
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
+const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
+const daysTo = s => Math.round((new Date(s + 'T12:00') - new Date(iso(new Date()) + 'T12:00')) / 864e5)
+function dayName(s) {
+  const n = daysTo(s)
+  if (n < -1) return `${-n} days late`
+  if (n === -1) return 'a day late'
+  if (n === 0) return 'today'
+  if (n === 1) return 'tomorrow'
+  const d = new Date(s + 'T12:00')
+  return n < 7 ? d.toLocaleDateString('en-US', { weekday: 'long' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+/* ---------- the shop's tickets ---------- */
+function sample() {
+  const t = (no, owner, type, paint, zone, due, jobs, more = {}) => ({ id: 't' + no, no, owner, type, paint, zone, stand: null, due: inDays(due), jobs: jobs.map(j => j.startsWith('*') ? { t: j.slice(1), done: true } : { t: j, done: false }), price: 0, part: '', partDue: '', told: false, ...more })
+  return { next: 430, tickets: [
+    t(418, 'Priya N.', 'Road', 'Pine', 'stand', 0, ['*New chain and cassette', 'True the back wheel', 'Brake pads, both ends'], { stand: 0, price: 142 }),
+    t(421, 'Ida and Tom', 'Cargo', 'Sky', 'stand', 1, ['*Find the brake leak', 'New front hose', 'Bleed both brakes'], { stand: 1, price: 96 }),
+    t(422, 'Marcus', 'Mountain', 'Brick', 'in', 0, ['Service the fork', 'Tubeless setup'], { price: 165 }),
+    t(424, 'Mrs. Adeyemi', 'City', 'Cream', 'in', 1, ['Gears slip going uphill'], { price: 45 }),
+    t(425, 'Wren', 'Kids', 'Butter', 'in', 2, ['Fix the flat', 'Take the stabilisers off'], { price: 22 }),
+    t(427, 'Hal O.', 'Road', 'Plum', 'in', 4, ['Bottom bracket creaks'], { price: 70 }),
+    t(428, 'Joss', 'Folding', 'Mint', 'in', 5, ['Yearly service'], { price: 85 }),
+    t(411, 'Benedikt', 'Mountain', 'Graphite', 'parts', 1, ['Fit new freehub', 'Fresh sealant'], { part: 'Freehub body', partDue: inDays(0), price: 118 }),
+    t(415, 'Lena R.', 'City', 'Brick', 'parts', 3, ['Replace kinked shifter cable', 'New bell'], { part: 'Eight-speed shifter', partDue: inDays(2), price: 64 }),
+    t(409, 'Sol', 'Folding', 'Butter', 'ready', -1, ['*New hinge clamp', '*Tires and tubes'], { price: 88 }),
+    t(416, 'Grace', 'Road', 'Sky', 'ready', 0, ['*Winter tires on', '*Wash and lube'], { price: 54, told: true }),
+  ] }
+}
+let shop, past = []
+try { shop = JSON.parse(localStorage.getItem(KEY)) } catch {}
+if (!shop?.tickets) shop = sample()
+const get = id => shop.tickets.find(t => t.id === id), at = z => shop.tickets.filter(t => t.zone === z), onStand = n => shop.tickets.find(t => t.zone === 'stand' && t.stand === n)
+const left = t => t.jobs.filter(j => !j.done).length
+
+/* Every change goes through here, so every change can be undone. */
+function change(message, fn) {
+  past.push(JSON.stringify(shop)); if (past.length > 40) past.shift()
+  fn(); keep(); render(); if (message) toast(message, true)
+}
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(shop)) } catch { toast('This browser won’t save the board. It will last until you close the page.') } }
+function undo() { if (!past.length) return; shop = JSON.parse(past.pop()); keep(); render(); toast('Put back the way it was.') }
+
+function place(id, zone, stand = null, before = null) {
+  const t = get(id), from = { zone: t.zone, stand: t.stand }
+  if (from.zone === zone && from.stand === stand && before === null) return
+  const sitting = zone === 'stand' ? onStand(stand) : null
+  const text = sitting && sitting !== t ? `${t.owner}: on stand ${stand + 1}. ${sitting.owner}: ${from.zone === 'stand' ? `now on stand ${from.stand + 1}` : 'back to ' + where(from)}.`
+    : `${t.owner}: ${zone === 'stand' ? `on stand ${stand + 1}` : where({ zone })}.`
+  change(text, () => {
+    if (sitting && sitting !== t) Object.assign(sitting, from)
+    Object.assign(t, { zone, stand })
+    if (zone === 'ready') t.told = false
+    const rest = shop.tickets.filter(x => x !== t), i = before ? rest.findIndex(x => x.id === before) : rest.length
+    rest.splice(i, 0, t); shop.tickets = rest
+  })
+}
+const where = p => p.zone === 'stand' ? `stand ${p.stand + 1}` : { in: 'dropped off', parts: 'waiting on parts', ready: 'ready to go home' }[p.zone]
+
+/* ---------- drawing the shop ---------- */
+const due = t => `<span class="due${t.zone !== 'ready' && daysTo(t.due) < 0 ? ' late' : ''}">${t.zone === 'ready' ? (t.price ? '$' + t.price : 'No charge') : 'Promised ' + dayName(t.due)}</span>`
+function card(t) {
+  const label = `Ticket ${t.no}, ${t.owner}, ${t.type} bike, ${where(t)}`
+  if (t.zone === 'stand') {
+    const done = !left(t)
+    return `<article class="bike" data-id="${t.id}"><button class="open" aria-label="${esc(label)}. Open ticket"></button><div class="pic">${bike(t, true)}</div>
+    <div class="info"><p class="who">${esc(t.owner)} <span class="no">${t.no}</span></p>${due(t)}
+    <ul class="jobs">${t.jobs.map((j, i) => `<li><label><input type="checkbox" data-job="${i}" ${j.done ? 'checked' : ''}><span>${esc(j.t)}</span></label></li>`).join('')}</ul>
+    <div class="row">${done ? '<button class="btn main" data-go="ready">It’s ready</button>' : `<button class="act" data-go="parts" style="margin-left:-.7rem">Needs a part</button>`}<button class="act" data-move aria-haspopup="menu">Move</button></div></div></article>`
+  }
+  const todo = t.jobs.filter(j => !j.done).map(j => j.t).join(', ')
+  const come = t.part && daysTo(t.partDue || t.due) <= 0
+  const line = t.zone === 'parts' ? (t.part ? `${esc(t.part)} ${come ? '<b class="here">is here</b>' : `comes ${dayName(t.partDue || t.due)}`}` : 'No part written down') : t.zone === 'ready' ? (t.told ? 'They know' : '<b>Nobody has told them</b>') : esc(todo || 'Nothing left to do')
+  return `<article class="bike" data-id="${t.id}"><button class="open" aria-label="${esc(label)}. Open ticket"></button>${bike(t)}<div><p class="who">${esc(t.owner)} <span class="no">${t.no}</span></p><p class="what">${line}</p></div>
+  <div class="row">${due(t)}${t.zone === 'ready' ? (t.told ? '<button class="act" data-gone>Picked up</button>' : '<button class="act" data-told>I told them</button>') : '<button class="act" data-move aria-haspopup="menu">Move</button>'}</div></article>`
+}
+const NONE = { in: 'No bikes waiting. Good time to sweep.', parts: 'Nothing is held up by a part.', ready: 'Finished bikes wait here until someone comes for them.' }
+
+function render() {
+  const before = new Map($$('.bike').map(e => [e.dataset.id, e.getBoundingClientRect()])), focus = document.activeElement?.closest?.('.bike')?.dataset.id, focusOn = document.activeElement?.className
+  for (const z of ['in', 'parts', 'ready']) {
+    const list = at(z)
+    $(`#${z} .stack`).innerHTML = list.map(card).join('') || `<p class="none">${NONE[z]}</p>`
+    $(`#${z} header span`).textContent = list.length || ''
+  }
+  const next = [...at('parts').filter(t => t.part && daysTo(t.partDue || t.due) <= 0), ...at('in')].sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0)[0]
+  $('.stands').innerHTML = [0, 1, 2].map(n => {
+    const t = onStand(n)
+    return `<div class="stand" data-zone="stand" data-stand="${n}"><span class="num" aria-hidden="true">${n + 1}</span>${t ? card(t) : `<div class="free"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M34 112V26H78M12 113H60" fill="none" stroke="#5e6d6a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="74" y="17" width="22" height="18" rx="3" fill="#17211f"/></svg><p>Stand ${n + 1} is free.${next ? `<br>${esc(next.owner)} is promised ${dayName(next.due)}.` : ''}</p>${next ? `<button class="btn" data-next="${next.id}" data-stand="${n}">Put it up</button>` : ''}</div>`}</div>`
+  }).join('')
+  const busy = at('stand').length
+  $('#stands header span').textContent = busy === 3 ? 'All three are busy' : `${3 - busy} free`
+  $('.tabs').innerHTML = Object.entries(ZONES).map(([z, name]) => `<button role="tab" data-tab="${z}" aria-selected="${$('.shop').dataset.tab === z}"><b>${z === 'stands' ? busy + '/3' : at(z).length}</b>${name}</button>`).join('')
+  day(); search()
+  if (!calm.matches) for (const e of $$('.bike')) {
+    const a = before.get(e.dataset.id), b = e.getBoundingClientRect()
+    if (!a || !a.width || !b.width || (Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2)) continue
+    e.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' })
+  }
+  if (focus && !$('#sheet').open) ($(`.bike[data-id="${focus}"] ${focusOn?.includes('act') ? '.act' : '.open'}`) || $('#new')).focus({ preventScroll: true })
+}
+
+/* One sentence that says what kind of day it is. */
+function day() {
+  const open = shop.tickets.filter(t => t.zone !== 'ready'), today = open.filter(t => daysTo(t.due) <= 0), off = today.filter(t => t.zone !== 'stand'), quiet = at('ready').filter(t => !t.told)
+  const n = (k, one, many) => k === 1 ? `One ${one}` : `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][k] || k} ${many}`
+  let s
+  if (!shop.tickets.length) s = 'The shop is empty. Check in the first bike.'
+  else if (!today.length) s = 'Nothing is promised today.' + (quiet.length ? ` ${n(quiet.length, 'owner is', 'owners are')} waiting to hear from you.` : '')
+  else s = `${n(today.length, 'bike is', 'bikes are')} promised today. ` + (off.length ? `<em>${off.length === 1 ? esc(off[0].owner) + '’s isn’t on a stand yet.' : off.length === today.length ? 'None of them is on a stand yet.' : `${n(off.length, '', '').trim()} of them aren’t on a stand yet.`}</em>` : today.length === 1 ? 'It’s on a stand.' : today.length === 2 ? 'Both are on a stand.' : 'All of them are on a stand.')
+  $('#day').innerHTML = s
+}
+function search() {
+  const q = $('#find').value.trim().toLowerCase(); let hits = 0
+  for (const e of $$('.bike')) {
+    const t = get(e.dataset.id), hit = q && `${t.owner} ${t.no} ${t.type} ${t.paint} ${t.part} ${t.jobs.map(j => j.t).join(' ')}`.toLowerCase().includes(q)
+    e.classList.toggle('dim', !!q && !hit); e.classList.toggle('hit', !!hit); if (hit) hits++
+  }
+  if (q) {
+    $('#say').textContent = hits ? `${hits} found` : 'None found'
+    if (!hits) toast(`No bike matches “${$('#find').value.trim()}”.`)
+    else { if (phone.matches) { const z = shop.tickets.find(t => $(`.bike[data-id="${t.id}"]`)?.classList.contains('hit')).zone; tab(z === 'stand' ? 'stands' : z) } clearToast() }
+  } else clearToast('No bike')
+}
+let toastTimer
+function toast(text, canUndo) {
+  $('#toast').innerHTML = `<div class="toast"><span>${esc(text)}</span>${canUndo ? '<button id="undo">Undo</button>' : ''}</div>`
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { if (!$('#toast').matches(':focus-within, :hover')) $('#toast').textContent = '' }, 7000)
+}
+const clearToast = (only = 'No bike') => { if ($('#toast').textContent.startsWith(only)) $('#toast').textContent = '' }
+function tab(z) { $('.shop').dataset.tab = z; $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === z)) }
+
+/* ---------- clicks ---------- */
+let dragged = false
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'), el = e.target.closest('.bike'), id = el?.dataset.id
+  if (!e.target.closest('.menu')) closeMenu()
+  if (!b) return
+  if (b.id === 'undo') return undo()
+  if (b.id === 'new') return ticket()
+  if (b.id === 'reset') return change('The sample shop is back.', () => { shop = sample() })
+  if (b.dataset.tab) return tab(b.dataset.tab)
+  if (b.dataset.next) return place(b.dataset.next, 'stand', +b.dataset.stand)
+  if (!id) return
+  if (b.matches('.open')) { if (!dragged) ticket(id) }
+  else if (b.dataset.go === 'parts') ticket(id, 'part')
+  else if (b.dataset.go) place(id, b.dataset.go)
+  else if ('move' in b.dataset) menu(id, b)
+  else if ('told' in b.dataset) change(`${get(id).owner}: told it’s ready.`, () => { get(id).told = true })
+  else if ('gone' in b.dataset) change(`${get(id).owner}: picked up.`, () => { shop.tickets = shop.tickets.filter(t => t.id !== id) })
+})
+document.addEventListener('change', e => {
+  if (!e.target.dataset.job) return
+  const el = e.target.closest('.bike'), t = get(el.dataset.id), i = +e.target.dataset.job
+  change('', () => { t.jobs[i].done = e.target.checked })
+  const now = $(`.bike[data-id="${t.id}"]`)
+  now.querySelector(`[data-job="${i}"]`).focus({ preventScroll: true })
+  if (t.jobs[i].done && !calm.matches) now.classList.add('whirl')
+  if (!left(t)) $('#say').textContent = `Every job on ${t.owner}’s bike is done.`
+})
+$('#find').addEventListener('input', search)
+
+/* ---------- the move list: the way to move without dragging ---------- */
+let menuFrom
+function closeMenu() { $('.menu')?.remove() }
+function menu(id, button) {
+  if ($('.menu')) return closeMenu()
+  const t = get(id), m = document.createElement('div'); menuFrom = button
+  m.className = 'menu'; m.setAttribute('role', 'menu')
+  const go = [0, 1, 2].filter(n => onStand(n) !== t).map(n => [`stand:${n}`, `Stand ${n + 1}`, onStand(n) ? `Swap with ${onStand(n).owner}` : 'Free'])
+  for (const z of ['in', 'parts', 'ready']) if (t.zone !== z) go.push([z, { in: 'Dropped off', parts: 'Waiting on parts', ready: 'Ready to go home' }[z], z === 'ready' && left(t) ? `${left(t)} ${left(t) > 1 ? 'jobs' : 'job'} not ticked yet` : ''])
+  m.innerHTML = go.map(([v, a, s]) => `<button role="menuitem" data-to="${v}">${a}${s ? `<small>${esc(s)}</small>` : ''}</button>`).join('')
+  document.body.append(m)
+  const r = button.getBoundingClientRect(), h = m.offsetHeight
+  m.style.left = Math.max(8, Math.min(innerWidth - 280, r.right - 272)) + 'px'; m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px'
+  m.firstChild.focus()
+  m.onclick = e => { const to = e.target.closest('[data-to]')?.dataset.to; if (!to) return; const [z, n] = to.split(':'); closeMenu(); button.focus(); place(id, z, n ? +n : null) }
+  m.onkeydown = e => {
+    const all = $$('button', m), i = all.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus() }
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeMenu(); menuFrom.focus() }
+  }
+}
+
+/* ---------- dragging, by mouse at once or by touch after a short hold ---------- */
+let drag
+function target(x, y) {
+  const el = document.elementFromPoint(x, y)?.closest('[data-zone]'); if (!el) return null
+  let before = null
+  if (el.dataset.zone !== 'stand') before = $$('.bike', el).find(c => { const r = c.getBoundingClientRect(); return c.dataset.id !== drag.id && y < r.top + r.height / 2 && x < r.right + 20 })?.dataset.id ?? null
+  return { el, zone: el.dataset.zone, stand: el.dataset.stand ? +el.dataset.stand : null, before }
+}
+function lift(x, y) {
+  drag.on = dragged = true; drag.card.classList.add('lifted')
+  drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'; drag.ghost.innerHTML = bike(get(drag.id)); document.body.append(drag.ghost)
+  carry(x, y)
+}
+function carry(x, y) {
+  drag.ghost.style.left = x + 'px'; drag.ghost.style.top = y + 'px'
+  $$('.over').forEach(e => e.classList.remove('over')); drag.to = target(x, y); drag.to?.el.classList.add('over')
+}
+function letGo(commit) {
+  if (!drag) return; clearTimeout(drag.hold)
+  if (drag.on) {
+    drag.ghost.remove(); drag.card.classList.remove('lifted'); $$('.over').forEach(e => e.classList.remove('over'))
+    const { id, to } = drag, t = get(id)
+    if (commit && to && !(to.zone === t.zone && to.stand === t.stand && (to.zone === 'stand' || to.before === null && at(to.zone).at(-1) === t))) place(id, to.zone, to.stand, to.before)
+    setTimeout(() => { dragged = false }, 0)
+  }
+  drag = null
+}
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.open')?.parentElement; if (!c || e.button || drag) return
+  drag = { id: c.dataset.id, card: c, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' }
+  if (drag.touch && !phone.matches) drag.hold = setTimeout(() => drag && lift(drag.x, drag.y), 320)
+})
+document.addEventListener('pointermove', e => {
+  if (!drag) return
+  if (drag.on) return carry(e.clientX, e.clientY)
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.touch ? letGo() : lift(e.clientX, e.clientY)
+})
+document.addEventListener('pointerup', () => letGo(true)); document.addEventListener('pointercancel', () => letGo(false))
+document.addEventListener('touchmove', e => { if (drag?.on) e.preventDefault() }, { passive: false })
+
+/* ---------- moving with the keyboard: Space lifts, arrows choose, Space sets down ---------- */
+let held
+const SPOTS = ['in', 'stand:0', 'stand:1', 'stand:2', 'parts', 'ready'], spotName = s => s.startsWith('stand') ? `Stand ${+s[6] + 1}${onStand(+s[6]) ? `, swap with ${onStand(+s[6]).owner}` : ', free'}` : { in: 'Dropped off', parts: 'Waiting on parts', ready: 'Ready to go home' }[s]
+function showHeld() {
+  $$('.over').forEach(e => e.classList.remove('over')); $$('.held').forEach(e => e.classList.remove('held'))
+  if (!held) return
+  const [z, n] = held.spot.split(':'); $(n ? `[data-zone=stand][data-stand="${n}"]` : `[data-zone=${z}]`).classList.add('over'); $(`.bike[data-id="${held.id}"]`).classList.add('held')
+}
+document.addEventListener('keydown', e => {
+  const typing = e.target.matches('input:not([type=checkbox]), select')
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing && !$('#sheet').open) { e.preventDefault(); return undo() }
+  if (e.key === 'Escape' && drag) return letGo(false)
+  if (e.key === '/' && !typing && !$('#sheet').open) { e.preventDefault(); return $('#find').focus() }
+  const c = e.target.closest?.('.open')?.parentElement; if (!c) return
+  const t = get(c.dataset.id)
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return scrap(t.id) }
+  if (e.key === ' ' || (held && e.key === 'Enter')) {
+    e.preventDefault()
+    if (!held) { held = { id: t.id, spot: t.zone === 'stand' ? `stand:${t.stand}` : t.zone }; $('#say').textContent = `Lifted ${t.owner}’s bike. Arrow keys choose a place, Space sets it down, Escape leaves it.` }
+    else { const [z, n] = held.spot.split(':'); held = null; showHeld(); place(t.id, z, n ? +n : null) }
+    return showHeld()
+  }
+  if (!held) return
+  if (e.key === 'Escape') { held = null; $('#say').textContent = 'Left where it was.'; return showHeld() }
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+  if (step) { e.preventDefault(); held.spot = SPOTS[(SPOTS.indexOf(held.spot) + step + SPOTS.length) % SPOTS.length]; $('#say').textContent = spotName(held.spot); showHeld() }
+})
+document.addEventListener('keyup', e => { if (e.key === ' ' && e.target.matches?.('.open')) e.preventDefault() })
+document.addEventListener('focusout', () => { if (held) setTimeout(() => { if (held && !document.activeElement?.closest(`[data-id="${held.id}"]`)) { held = null; showHeld() } }) })
+const scrap = id => { const o = get(id).owner; change(`Threw away ${o}’s ticket.`, () => { shop.tickets = shop.tickets.filter(t => t.id !== id) }) }
+
+/* ---------- the ticket ---------- */
+const sheet = $('#sheet')
+function ticket(id, why) {
+  const t = id ? structuredClone(get(id)) : { owner: '', type: 'Road', paint: 'Pine', due: inDays(3), jobs: [{ t: '', done: false }], price: '', part: '', partDue: '', zone: 'in' }
+  const picks = (name, list, now, paint) => list.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v === now ? 'checked' : ''} ${paint ? `aria-label="${v}"` : ''}><span ${paint ? `class="paintpot" style="--c:${PAINT[v]}"` : ''}>${paint ? '' : v}</span></label>`).join('')
+  const line = j => `<li><input aria-label="Job" value="${esc(j.t)}" data-done="${j.done ? 1 : ''}" placeholder="What needs doing"><button type="button" class="btn" data-cut aria-label="Remove this job">×</button></li>`
+  sheet.innerHTML = `<form class="ticket" method="dialog" novalidate>
+    <div class="paint"><div id="look">${bike(t)}</div><button type="button" class="btn x" data-close aria-label="Close">×</button></div>
+    <div class="fields">
+      <h2 id="sheet-title" class="${id ? '' : 'sr'}">${id ? `Ticket ${t.no}` : 'Check in a bike'}</h2>
+      <div class="half"><label class="f" for="f-owner">Whose is it?</label><input id="f-owner" value="${esc(t.owner)}" autocomplete="off" aria-describedby="e-owner"><p class="bad" id="e-owner"></p></div>
+      <div class="half"><label class="f" for="f-due">Promised for</label><input id="f-due" type="date" value="${t.due}"></div>
+      <fieldset><legend>Kind</legend><div class="picks">${picks('type', Object.keys(FRAMES), t.type)}</div></fieldset>
+      <fieldset><legend>Color</legend><div class="picks">${picks('paint', Object.keys(PAINT), t.paint, true)}</div></fieldset>
+      <fieldset><legend>Jobs</legend><ul class="lines">${t.jobs.map(line).join('')}</ul><p class="bad" id="e-jobs"></p><button type="button" class="btn" data-add>Add a job</button></fieldset>
+      <div class="half"><label class="f" for="f-part">Part to order</label><input id="f-part" value="${esc(t.part)}" autocomplete="off"></div>
+      <div class="half"><label class="f" for="f-comes">Part comes</label><input id="f-comes" type="date" value="${t.partDue}"></div>
+      <div class="half"><label class="f" for="f-price">Price in dollars</label><input id="f-price" inputmode="decimal" value="${t.price || ''}" aria-describedby="e-price"><p class="bad" id="e-price"></p></div>
+    </div>
+    <footer>${id ? '<button type="button" class="btn plain" data-scrap>Throw away</button>' : ''}<button type="button" class="btn" data-close style="margin-left:auto">Cancel</button><button class="btn main">${why === 'part' ? 'Wait for the part' : id ? 'Save' : 'Hang it up'}</button></footer></form>`
+  const form = $('form', sheet), val = s => $(s, sheet).value.trim()
+  form.oninput = e => { if (e.target.type === 'radio') $('#look').innerHTML = bike({ type: form.type.value, paint: form.paint.value }) }
+  form.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return
+    if ('close' in b.dataset) sheet.close()
+    if ('scrap' in b.dataset) { sheet.close(); scrap(id) }
+    if ('cut' in b.dataset) { const li = b.closest('li'); (li.nextElementSibling || li.previousElementSibling)?.querySelector('input').focus(); li.remove() }
+    if ('add' in b.dataset) { $('.lines').insertAdjacentHTML('beforeend', line({ t: '' })); $('.lines li:last-child input').focus() }
+  }
+  form.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('.lines input')) { e.preventDefault(); $('[data-add]', form).click() } }
+  form.onsubmit = e => {
+    e.preventDefault()
+    const jobs = $$('.lines input').map(i => ({ t: i.value.trim(), done: !!i.dataset.done })).filter(j => j.t), price = val('#f-price').replace(/[$,]/g, '')
+    const wrong = [['#f-owner', '#e-owner', !val('#f-owner') && 'Put a name on it.'], ['.lines input', '#e-jobs', !jobs.length && 'Write down at least one job.'], ['#f-price', '#e-price', price && !(+price >= 0) && 'Use numbers only.']]
+    let first; for (const [f, m, text] of wrong) { $(m).textContent = text || ''; const el = $(f, sheet); el?.setAttribute('aria-invalid', !!text); if (text) first ||= el || $('[data-add]') }
+    if (first) return first.focus()
+    const next = { owner: val('#f-owner'), type: form.type.value, paint: form.paint.value, due: val('#f-due') || inDays(3), jobs, part: val('#f-part'), partDue: val('#f-comes'), price: +price || 0 }
+    sheet.close()
+    if (!id) { change(`${next.owner}: checked in as ${shop.next}.`, () => shop.tickets.push({ id: 't' + shop.next, no: shop.next++, zone: 'in', stand: null, told: false, ...next })); if (phone.matches) tab('in') }
+    else change(why === 'part' ? `${next.owner}: waiting on ${next.part || 'a part'}.` : 'Saved.', () => { Object.assign(get(id), next); if (why === 'part') Object.assign(get(id), { zone: 'parts', stand: null }) })
+  }
+  sheet.onclick = e => { if (e.target === sheet) sheet.close() }
+  sheet.showModal(); $(why === 'part' ? '#f-part' : id ? '[data-close]' : '#f-owner', sheet).focus()
+}
+
+render()
+</script>
+</body>
+</html>

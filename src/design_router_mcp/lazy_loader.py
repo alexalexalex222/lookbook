@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .index_store import PackIndexRecord, RepositoryIndex, build_repository_index
-from .sanitizer import sanitize_source_text
+from .sanitizer import leave_out_embedded_data, sanitize_source_text
 from .schemas import AtomSnippet, CodeFile, ExampleSummary, LoadedPack, PackManifest
 
 CODE_SUFFIXES = {".html", ".htm", ".css", ".tsx", ".ts", ".jsx", ".js", ".md"}
@@ -53,7 +53,7 @@ def _language_for_path(path: Path | None) -> str:
 def _load_code_file(path: Path, label: str | None = None, *, max_chars: int | None = None) -> CodeFile | None:
     if path.suffix.lower() not in CODE_SUFFIXES:
         return None
-    text = _read_text(path, max_chars=max_chars).strip()
+    text = leave_out_embedded_data(_read_text(path, max_chars=max_chars)).strip()
     if not text:
         return None
     return CodeFile(label=label or path.name, language=_language_for_path(path), content=text)
@@ -556,7 +556,11 @@ class PackStore:
     ) -> LoadedPack:
         manifest = record.manifest
         prompt = sanitize_source_text(_read_text(record.pack_dir / "prompt.md"))
-        principles = sanitize_source_text(_read_text(record.pack_dir / "principles.md"))
+        # A local business keeps its notes in one file beside its folder.
+        notes = record.pack_dir / "principles.md"
+        if not notes.is_file():
+            notes = record.pack_dir.with_suffix(".md")
+        principles = sanitize_source_text(_read_text(notes))
         anti_copy = sanitize_source_text(_read_text(record.pack_dir / "anti_copy.md"))
         atoms = _load_atoms(record.pack_dir, max_snippets=max_atoms)
         markup, markup_lang, css, css_lang, source_files = _load_anchor_reference(

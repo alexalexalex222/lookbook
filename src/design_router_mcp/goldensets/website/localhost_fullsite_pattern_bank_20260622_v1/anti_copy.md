@@ -1,6 +1,5 @@
-# Localhost Full-Site Pattern Bank — Anti-Copy
+# Leave these behind
 
-- The examples are calibration sources only. Do not copy names, headlines, exact section text, product silhouettes, tables, prices, code examples, or live data rows.
-- Distill reusable section jobs, density, spacing, navigation behavior, responsive collapse strategy, and state treatment.
-- Use neutral placeholders for any unsupplied facts. Never turn donor claims into target-site claims.
-- Screenshot and localhost paths are evidence only and must not appear in generated client output.
+- The names, words, drawings, code samples, prices and measurements. All of them are made up.
+- The one idea each page is built around.
+- File paths and screenshots from this folder. They never go in a finished page.

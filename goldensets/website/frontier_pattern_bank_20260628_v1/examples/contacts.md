@@ -1,6 +1,7 @@
-# Rolodex — Address Book
+# The card file
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Rolodex — Address Book is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A desk card file you spin. Search by what you remember about a person, and changed numbers get crossed out in pen.
+
+- **Take:** People remember a job or a street before a name, so search that. Keep the old value visible after an edit.
+- **Pick it for:** contact lists, small-business records, lookup tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

@@ -1,6 +1,7 @@
-# AETHELON — an interactive solar-system orrery
+# Aethelon: the sky on the night you were born
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- AETHELON — an interactive solar-system orrery is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A brass orrery turned by a handle. Give it a birthday and it winds back and tells you what was in the sky that night, worked out properly.
+
+- **Take:** Ask for one personal fact and let a large machine answer it.
+- **Pick it for:** astronomy, time travel through data, 3D instruments.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

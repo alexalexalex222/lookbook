@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aether: a match and its smoke</title>
+<meta name="theme-color" content="#050608">
+<style>
+@font-face { font-family: Jost; src: url(assets/jost.woff2) format("woff2"); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+html { background: #050608; height: 100%; overflow: hidden; }
+body { font: 300 19px/1.5 Jost, sans-serif; color: #c9ced8; height: 100dvh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid #ffc27d; outline-offset: 3px; border-radius: 3px; }
+#room { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+#says { position: fixed; left: max(40px, 8vw); bottom: max(64px, 13vh); width: 430px; pointer-events: none; }
+#says > * { pointer-events: auto; }
+h1 { font-size: 60px; line-height: 1.05; font-weight: 300; letter-spacing: -.015em; color: #eceef2; transition: opacity .9s; }
+#line { margin-top: 12px; min-height: 57px; max-width: 330px; transition: opacity .9s; }
+.quiet { opacity: 0; }
+#go { display: block; margin-top: 18px; min-height: 52px; padding: 0 26px 2px; border: 1px solid #a9835c; border-radius: 26px; color: #ffd9ae; font-size: 20px; font-weight: 400; background: rgba(8, 7, 7, .5); }
+#go:hover { background: #2a1c11; border-color: #ffc27d; }
+#rest { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 20px; font-size: 17px; }
+#rest button { min-height: 44px; min-width: 44px; text-align: left; color: #aab1bf; border-radius: 3px; }
+#rest button:hover { color: #fff; }
+#rest button[aria-pressed=true] { color: #ffc27d; }
+#tally { display: flex; gap: 6px; height: 30px; margin-bottom: 20px; align-items: end; }
+#tally i { width: 3px; height: 28px; border-radius: 1px; background: linear-gradient(#0f0d0c 0, #2c2622 38%, #6b5a45 52%, #55483a); transform: rotate(var(--a)); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 760px) {
+	body { font-size: 17px; }
+	#says { left: 0; right: 0; bottom: 0; width: auto; padding: 0 22px calc(10px + env(safe-area-inset-bottom)); text-align: center; }
+	h1 { font-size: 40px; } #line { margin: 6px auto 0; min-height: 51px; max-width: 300px; }
+	#go { margin: 12px auto 0; } #rest { justify-content: space-between; gap: 0; margin-top: 10px; font-size: 15px; } #rest button { text-align: center; padding: 0 4px; }
+	#tally { position: absolute; left: 22px; bottom: 100%; margin: 0; height: 24px; gap: 5px; } #tally i { height: 22px; }
+}
+@media (max-width: 380px) { #rest { font-size: 14px; } #rest button { padding: 0 1px !important; } }
+@media (max-width: 760px) and (max-height: 700px) { h1 { font-size: 34px; } #line { min-height: 48px; font-size: 16px; line-height: 1.45; } }
+@media (prefers-reduced-motion: reduce) { h1, #line { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="room" role="img" aria-label="A dark room with a match in it. Drag across the air to move the smoke."></canvas>
+<main id="says">
+	<div id="tally" role="img" hidden></div>
+	<h1 id="big">Can't sleep?</h1>
+	<p id="line">The last match has just gone out. Move your hand through the smoke, or strike another.</p>
+	<button id="go">Strike a match</button>
+	<div id="rest"><button id="hold" aria-pressed="false">Hold still</button><button id="lamp" aria-label="Moonlight. Change the light">Moonlight</button><button id="breath" aria-pressed="false">Use my breath</button><button id="save">Save a picture</button></div>
+	<p id="tell" class="sr" role="status"></p>
+</main>
+<script>
+"use strict";
+
+/* ---------- air ----------
+   A small block of moving air, worked out on a coarse grid: heat rises, whirls carry
+   themselves along, and the pressure step keeps air from piling up anywhere.          */
+const STEP = 1 / 30;
+function makeAir(nx, ny, h) {
+	const sx = nx + 2, n = sx * (ny + 3), F = () => new Float32Array(n), A = { nx, ny, h, u: F(), v: F(), heat: F() }, p = F(), a = F(), b = F(), curl = F();
+	const read = (f, gx, gy) => { const i = gx | 0, j = gy | 0, k = i + j * sx, x = gx - i, y = gy - j; return (f[k] * (1 - x) + f[k + 1] * x) * (1 - y) + (f[k + sx] * (1 - x) + f[k + sx + 1] * x) * y; };
+	const inX = g => g < 1 ? 1 : g > nx + .999 ? nx + .999 : g, inY = g => g < 1 ? 1 : g > ny + .999 ? ny + .999 : g;
+	A.u_at = (x, y) => read(A.u, inX(x / h + 1), inY(y / h + .5));      // sideways speed, stored on the left edge of each cell
+	A.v_at = (x, y) => read(A.v, inX(x / h + .5), inY(y / h + 1));      // upward speed, stored on the bottom edge
+	A.warm = (x, y, r, t) => { const ci = x / h + .5, cj = y / h + .5, q = Math.ceil(r / h * 2); for (let j = Math.max(1, cj - q | 0); j <= Math.min(ny, cj + q); j++) for (let i = Math.max(1, ci - q | 0); i <= Math.min(nx, ci + q); i++) { const d = ((i - ci) ** 2 + (j - cj) ** 2) * h * h / r / r; A.heat[i + j * sx] = Math.max(A.heat[i + j * sx], t * Math.exp(-d * 1.6)); } };
+	A.push = (x, y, r, du, dv, hold) => {   // hold 0 adds to the wind, hold 1 makes the air take this speed
+		const ci = x / h + .5, cj = y / h + .5, q = Math.ceil(r / h * 2);
+		for (let j = Math.max(1, cj - q | 0); j <= Math.min(ny, cj + q); j++) for (let i = Math.max(1, ci - q | 0); i <= Math.min(nx, ci + q); i++) {
+			const k = i + j * sx, g = Math.exp(-((i - ci) ** 2 + (j - cj) ** 2) * h * h / r / r * 1.4);
+			if (hold) { A.u[k] += (du - A.u[k]) * g * hold; A.v[k] += (dv - A.v[k]) * g * hold; } else { A.u[k] += du * g; A.v[k] += dv * g; }
+		}
+	};
+	A.draw = (x, y, r, s) => { const q = Math.ceil(r / h), ci = x / h + .5, cj = y / h + .5; for (let j = Math.max(1, cj - q | 0); j <= Math.min(ny, cj + q); j++) for (let i = Math.max(1, ci - q | 0); i <= Math.min(nx, ci + q); i++) { const dx = (ci - i) * h, dy = (cj - j) * h, d = Math.hypot(dx, dy); if (d < 2 || d > r) continue; const g = s * (1 - d / r) * Math.min(1, d / 24) / d, k = i + j * sx; A.u[k] += dx * g; A.v[k] += dy * g; } };
+	function carry(f, ox, oy, spare) {   // move a field along the wind, forward and back again, so whirls stay sharp
+		const { u, v } = A, d = STEP / h;
+		for (let pass = 0; pass < 2; pass++) for (let j = 1; j <= ny; j++) for (let i = 1; i <= nx; i++) {
+			const k = i + j * sx;
+			const uu = ox ? u[k] : oy ? (u[k] + u[k + 1] + u[k - sx] + u[k - sx + 1]) * .25 : (u[k] + u[k + 1]) * .5, vv = oy ? v[k] : ox ? (v[k] + v[k + sx] + v[k - 1] + v[k + sx - 1]) * .25 : (v[k] + v[k + sx]) * .5;
+			if (!pass) { a[k] = read(f, inX(i - uu * d), inY(j - vv * d)); continue; }
+			const gx = inX(i - uu * d), gy = inY(j - vv * d), q = (gx | 0) + (gy | 0) * sx, back = read(a, inX(i + uu * d), inY(j + vv * d)), s = a[k] + .5 * (f[k] - back);
+			const lo = Math.min(f[q], f[q + 1], f[q + sx], f[q + sx + 1]), hi = Math.max(f[q], f[q + 1], f[q + sx], f[q + sx + 1]); spare[k] = s < lo ? lo : s > hi ? hi : s;
+		}
+	}
+	A.step = (lift, cool, swirl) => {
+		const { u, v, heat } = A;
+		for (let j = 2; j <= ny; j++) for (let i = 1; i <= nx; i++) { const k = i + j * sx; v[k] += lift * STEP * (heat[k] + heat[k - sx]) * .5; }
+		if (swirl) {   // give back the small whirls a coarse grid rubs out
+			for (let j = 2; j < ny; j++) for (let i = 2; i < nx; i++) { const k = i + j * sx; curl[k] = (v[k + 1] + v[k + 1 + sx] - v[k - 1] - v[k - 1 + sx] - u[k + sx] - u[k + sx + 1] + u[k - sx] + u[k - sx + 1]) * .25; }
+			for (let j = 3; j < ny - 1; j++) for (let i = 3; i < nx - 1; i++) { const k = i + j * sx, gx = Math.abs(curl[k + 1]) - Math.abs(curl[k - 1]), gy = Math.abs(curl[k + sx]) - Math.abs(curl[k - sx]), l = Math.hypot(gx, gy) + 1e-3; u[k] += swirl * gy / l * curl[k] * STEP; v[k] -= swirl * gx / l * curl[k] * STEP; }
+		}
+		for (let t = 0; t < 14; t++) for (let odd = 0; odd < 2; odd++) for (let j = 1; j <= ny; j++) for (let i = 1 + (j + odd & 1), k = i + j * sx; i <= nx; i += 2, k += 2) p[k] += 1.72 * ((p[k - 1] + p[k + 1] + p[k - sx] + p[k + sx] - (u[k + 1] - u[k] + v[k + sx] - v[k])) * .25 - p[k]);
+		for (let j = 1; j <= ny + 1; j++) for (let i = 1; i <= nx + 1; i++) { const k = i + j * sx; if (j <= ny) u[k] -= p[k] - p[k - 1]; if (i <= nx) v[k] -= p[k] - p[k - sx]; }
+	};
+	A.flow = (cool, calm) => {   // after the smoke has moved. Air settles fast near the floor and the walls, slowly up where the smoke curls
+		const nu = b; carry(A.u, 1, 0, nu); const nv = curl; carry(A.v, 0, 1, nv);
+		carry(A.heat, 0, 0, p2); for (let j = 0, k = 0; j < ny + 3; j++) { const low = Math.max(0, Math.min(1, (calm - j * h) / 160)); for (let i = 0; i < sx; i++, k++) { const edge = Math.max(0, 1 - Math.min(i, nx + 1 - i, j) / 9), keep = 1 - STEP * (.17 + low * .95 + edge * 6); A.u[k] = nu[k] * keep; A.v[k] = nv[k] * keep; A.heat[k] = p2[k] * cool; } }
+		let all = 0; for (let j = 1; j <= ny; j++) for (let i = 1; i <= nx; i++) all += A.u[i + j * sx]; all *= .06 / nx / ny; for (let k = 0; k < n; k++) A.u[k] -= all;   // a shut room has no wind of its own
+		for (let j = 1; j <= ny; j++) { A.u[nx + 1 + j * sx] = A.u[nx + j * sx]; } for (let i = 1; i <= nx; i++) A.v[i + (ny + 1) * sx] = A.v[i + ny * sx];
+	};
+	const p2 = F();
+	return A;
+}
+
+/* ---------- smoke ----------
+   Smoke leaves the match as a thin tube. The tube is a net of points that the air pulls,
+   folds and tears wide; where the net bunches up you see more smoke, where it stretches, less. */
+const RING = 56, ROWS = 460, LIFE = 11;
+const sx_ = new Float32Array(RING * ROWS), sy_ = new Float32Array(RING * ROWS), sz_ = new Float32Array(RING * ROWS), born = new Float32Array(ROWS), dense = new Float32Array(ROWS), torn = new Uint8Array(ROWS), strand = Float32Array.from({ length: RING }, (_, i) => .8 + .55 * Math.abs(Math.sin(i * 2.399) * Math.sin(i * .71 + 1)));
+let first = 0, rows = 0, gap = 1;
+function puff(x, y, r, amount, now, turn) {
+	if (rows === ROWS) { first = (first + 1) % ROWS; rows--; }
+	const row = (first + rows++) % ROWS; born[row] = now; dense[row] = amount; torn[row] = gap; gap = 0;
+	for (let i = 0, k = row * RING; i < RING; i++, k++) { const a = i / RING * Math.PI * 2 + turn; sx_[k] = x + Math.cos(a) * r; sy_[k] = y + Math.sin(a * 2 + turn) * r * .15; sz_[k] = Math.sin(a) * r; }
+}
+
+/* ---------- light ---------- */
+const canvas = document.getElementById("room"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
+const FLAT = `#version 300 es
+in vec2 at; out vec2 uv; void main() { uv = at * .5 + .5; gl_Position = vec4(at, 0, 1); }`;
+const SHEET_V = `#version 300 es
+layout(location = 0) in vec4 p; uniform vec2 size; out vec2 d;   // p: across, up, how much smoke, how old
+void main() { float old = smoothstep(.9, 4.6, p.w); d = p.z * vec2(1. - old, old); gl_Position = vec4(p.xy / size * 2. - 1., 0, 1); }`;
+const SHEET_F = `#version 300 es
+precision highp float; in vec2 d; out vec4 o; void main() { o = vec4(d, d.x + d.y, 1); }`;
+const BLUR_F = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D a; uniform vec2 way; out vec4 o;
+void main() { vec4 s = texture(a, uv) * .2; for (int i = 1; i < 5; i++) { float k = float(i) * 1.6, w = .2 * exp(-float(i * i) * .13); s += (texture(a, uv + way * k) + texture(a, uv - way * k)) * w; } o = s / 1.18; }`;
+const WALL_F = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform vec2 size; uniform vec3 pane;   // painted once: the window's light on the wall, and the plaster
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+	vec2 at = uv * size;
+	vec2 q = (at - pane.xy) / pane.z; q.x += q.y * .32; q.y -= q.x * .10;
+	vec2 soft = vec2(.035), e = smoothstep(vec2(-.5, -.72) - soft, vec2(-.5, -.72) + soft, q) * smoothstep(-vec2(.5, .72) - soft, soft - vec2(.5, .72), -q);
+	float bars = smoothstep(.012, .05, abs(q.x)) * smoothstep(.012, .05, abs(abs(q.y) - .24));
+	float leaf = noise(q * vec2(5., 4.) + 3.1) * .6 + noise(q * 11. + 7.) * .4, tree = smoothstep(.36, .62, leaf + q.y * .24 - q.x * .16 + .06);
+	float rough = .86 + .16 * noise(at * .06) + .12 * noise(at * .9);
+	o = vec4(e.x * e.y * bars * mix(.22, 1., tree), rough / 1.4, 0, 1);
+}`;
+const ROOM_F = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o;
+uniform sampler2D smoke, haze, stick, wallpaper; uniform vec2 size, wick, lean; uniform vec4 box, flame; uniform vec3 window; uniform float ember, clock, floorY; uniform vec4 coal;
+// flame: how lit, height, wobble, flare. box: where the picture of the match sits.
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+	vec2 at = uv * size, w = at - wick; float r = length(w - vec2(lean.x * .4, .4) * flame.y);
+	vec3 warm = vec3(1., .47, .14) * flame.x * flame.z;
+	vec4 seen = texture(wallpaper, uv); float rough = seen.y * 1.4;
+	vec3 wall = window * (.0036 + .026 * seen.x) * rough;
+	wall += warm * rough * (.052 / (1. + pow(r / (flame.y * 1.7), 2.)) + .006 * exp(-r / (flame.y * 5.)));
+	vec3 c = wall;
+	// the match
+	vec2 m = (at - box.xy) / box.zw; float solid = 0.;
+	if (m.x > 0. && m.x < 1. && m.y > 0. && m.y < 1.) {
+		vec4 s = texture(stick, vec2(m.x, 1. - m.y)); float near = 1. / (1. + pow(length(w - vec2(0, flame.y * .15)) / (flame.y * .42), 2.));
+		vec3 lit = (s.rgb * s.rgb + .16 * s.rgb) * (window * .20 + warm * 1.7 * near + vec3(1., .2, .03) * ember * .35 * exp(-dot(w, w) / 900.));
+		solid = s.a; c = mix(c, lit, s.a * smoothstep(floorY + 8., floorY + 150., at.y));
+	}
+	// embers left in the black
+	float bits = noise(at * .42 + vec2(0, clock * .5)) * .65 + noise(at * 1.1 - clock * .3) * .5; vec2 k = (at - coal.xy) / coal.zw;
+	c += vec3(1., .17, .02) * ember * exp(-dot(k, k)) * smoothstep(.34, .86, bits) * 5. * solid + vec3(1., .16, .03) * ember * .10 * exp(-length(at - coal.xy) / 20.);
+	// smoke
+	vec2 px = 1.1 / size, s = (texture(smoke, uv).xy * 2. + texture(smoke, uv + px).xy + texture(smoke, uv - px).xy + texture(smoke, uv + vec2(px.x, -px.y)).xy + texture(smoke, uv + vec2(-px.x, px.y)).xy) / 6., h = texture(haze, uv).xy; float d = mix(s.x, h.x, .3) + mix(s.y, h.y, .93), a = 1. - exp(-d);
+	vec2 side = texture(haze, uv + vec2(16., 7.) / size).xy; float shade = exp(-(side.x + side.y) * .9);
+	vec3 glow = window * (.16 + .95 * shade) * (.8 + .3 * uv.y) + warm * 2.6 / (1. + pow(r / (flame.y * .8), 2.)) + vec3(1., .2, .05) * ember * .5 * exp(-length(at - coal.xy) / 20.);
+	c = mix(c, glow, a * .86);
+	// the flame itself
+	if (flame.x > .004) {
+		float L = flame.y, y = w.y / L; vec2 f = w / L;
+		float x = f.x - lean.x * y * .55 - lean.y * y * y * .8 - (noise(vec2(3., y * 2.6 - clock * 3.1)) - .5) * .12 * y * y;
+		float t = clamp((y + .07) / 1.07, 0., 1.), wide = .43 * pow(t, .52) * pow(1. - t, 1.12) + 1e-4, g = abs(x) / wide, in_ = step(-.07, y) * step(y, 1.);
+		float body = (1. - smoothstep(.5, 1.08, g)) * in_ * smoothstep(.0, .34, y + .05 * (1. - g));
+		vec3 col = mix(vec3(1., .30, .035), vec3(1., .70, .30), 1. - smoothstep(.1, .95, g + max(0., y - .45) * .9));
+		float hollow = 1. - .72 * exp(-(x * x / .0022 + (y - .1) * (y - .1) / .018));
+		c += col * body * hollow * (3.4 + flame.w * 5.) * flame.x * flame.z;
+		c += vec3(.05, .13, 1.) * exp(-pow((g - .86) / .24, 2.)) * in_ * (1. - smoothstep(.02, .3, y)) * .17 * flame.x;
+		c += vec3(1., .42, .11) * flame.x * flame.z * (.30 * exp(-length((w - vec2(lean.x * .3, .42) * L) * vec2(1.35, .8)) / (L * .3)) + flame.w * 1.4 * exp(-r / (L * .5)));
+	}
+	c = 1. - exp(-c * 1.25);
+	o = vec4(pow(c, vec3(1. / 2.2)) + (hash(at + fract(clock)) - .5) / 200., 1);
+}`;
+let sheetP, blurP, roomP, wallP, wallT, sheetA, flatA, sheetB, big, small, small2, stickT, ratio = 1;
+function program(v, f) { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); } gl.bindAttribLocation(p, 0, "at"); gl.linkProgram(p); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a] = gl.getUniformLocation(p, a); } return { p, u }; }
+const spare = new Float32Array(RING * ROWS * 4);
+function lightUp() {
+	gl.getExtension("EXT_color_buffer_float"); gl.getExtension("EXT_color_buffer_half_float"); gl.getExtension("OES_texture_float_linear");
+	sheetP = program(SHEET_V, SHEET_F); blurP = program(FLAT, BLUR_F); roomP = program(FLAT, ROOM_F); wallP = program(FLAT, WALL_F);
+	flatA = gl.createVertexArray(); gl.bindVertexArray(flatA); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+	const net = new Uint16Array((ROWS - 1) * RING * 6); for (let r = 0, o = 0; r < ROWS - 1; r++) for (let i = 0; i < RING; i++) { const a = r * RING + i, b = r * RING + (i + 1) % RING; net.set([a, b, a + RING, b, b + RING, a + RING], o); o += 6; }
+	sheetA = gl.createVertexArray(); gl.bindVertexArray(sheetA); sheetB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, sheetB); gl.bufferData(gl.ARRAY_BUFFER, spare.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, net, gl.STATIC_DRAW); gl.bindVertexArray(null);
+	stickT = gl.createTexture(); big = small = small2 = wallT = null;
+}
+function plate(w, h) {
+	const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+	for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h };
+}
+function plates() { for (const q of [big, small, small2, wallT]) if (q) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); } const w = canvas.width, h = canvas.height; big = plate(w, h); small = plate(w >> 2, h >> 2); small2 = plate(w >> 2, h >> 2); wallT = plate(w, h);
+	gl.bindVertexArray(flatA); gl.useProgram(wallP.p); gl.viewport(0, 0, w, h); gl.uniform2f(wallP.u.size, wide, high); gl.uniform3f(wallP.u.pane, ...pane); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function sheet() {   // lays the net out in order of age, and works out how thin each part has been pulled
+	const runs = []; let n = 0, start = 0; const K = 150 * size * size;
+	for (let r = 0; r < rows; r++) {
+		const row = (first + r) % ROWS, up = r + 1 < rows && !torn[(row + 1) % ROWS] ? (row + 1) % ROWS : row, down = r && !torn[row] ? (row + ROWS - 1) % ROWS : row, age = clock - born[row];
+		if (torn[row] && r) { runs.push([start, r]); start = r; }
+		const fade = dense[row] * Math.min(1, age * 5 + .15) * Math.exp(-age * .19) * (1 - smooth(LIFE - 3, LIFE, age)) * K * (up === row || down === row ? 0 : 1), a = row * RING, b = up * RING, c = down * RING, soft = (2 + age * 4) * size * size;
+		for (let i = 0; i < RING; i++) {
+			const e = a + (i + 1) % RING, w = a + (i + RING - 1) % RING, k = a + i, dx = sx_[e] - sx_[w] + YAW * (sz_[e] - sz_[w]), dy = sy_[e] - sy_[w], ux = sx_[b + i] - sx_[c + i] + YAW * (sz_[b + i] - sz_[c + i]), uy = sy_[b + i] - sy_[c + i];
+			spare[n++] = sx_[k] + YAW * sz_[k]; spare[n++] = sy_[k]; spare[n++] = fade * strand[i] / RING / (Math.abs(dx * uy - dy * ux) + soft * (1 + (Math.abs(ux) + Math.abs(uy)) * .16 / size)); spare[n++] = age;
+		}
+	}
+	if (rows > start + 1) runs.push([start, rows]); return runs.filter(q => q[1] - q[0] > 1);
+}
+function draw() {
+	if (!gl) return drawFlat(); if (!big) return;
+	const { p, u } = roomP, W = canvas.width, H = canvas.height, runs = sheet();
+	gl.bindFramebuffer(gl.FRAMEBUFFER, big.f); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+	if (runs.length) {
+		gl.useProgram(sheetP.p); gl.uniform2f(sheetP.u.size, wide, high); gl.bindVertexArray(sheetA); gl.bindBuffer(gl.ARRAY_BUFFER, sheetB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, spare, 0, rows * RING * 4);
+		gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (const [a, b] of runs) gl.drawElements(gl.TRIANGLES, (b - a - 1) * RING * 6, gl.UNSIGNED_SHORT, a * RING * 12); gl.disable(gl.BLEND);
+	}
+	gl.bindVertexArray(flatA); gl.useProgram(blurP.p); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, small.w, small.h);
+	for (const [from, to, x, y] of [[big, small2, 1, 0], [small2, small, 0, 1]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.bindTexture(gl.TEXTURE_2D, from.t); gl.uniform2f(blurP.u.way, x / small.w, y / small.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(p);
+	[big.t, small.t, stickT, wallT.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(u.smoke, 0); gl.uniform1i(u.haze, 1); gl.uniform1i(u.stick, 2); gl.uniform1i(u.wallpaper, 3);
+	const f = fire(); gl.uniform2f(u.size, wide, high); gl.uniform2f(u.wick, f.x, f.y); gl.uniform2f(u.lean, lean1, lean2); gl.uniform4f(u.flame, flame, f.tall, f.waver, flare); gl.uniform4f(u.box, stickAt[0], stickAt[1], STICK_W * size, STICK_H * size);
+	gl.uniform3f(u.window, ...LIGHTS[light].glow); gl.uniform1f(u.ember, ember); gl.uniform1f(u.clock, clock % 512); gl.uniform1f(u.floorY, floorY); gl.uniform4f(u.coal, f.cx, f.cy - 2 * size, 13 * size, 15 * size);
+	gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+}
+
+/* ---------- the match ---------- */
+const $ = id => document.getElementById(id), still = matchMedia("(prefers-reduced-motion: reduce)"), smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const LIGHTS = [{ name: "Moonlight", glow: [.42, .56, .92] }, { name: "Street lamp", glow: [1.02, .56, .20] }, { name: "First light", glow: [.98, .72, .66] }];
+const STICK_W = 170, YAW = .3, BREATH = 10, BREATHS = 5;
+let wide = 1, high = 1, size = 1, STICK_H = 400, LEN = 340, BURN = 190, middle = 0, floorY = 0, stickAt = [0, 0], pane = [0, 0, 1], light = 0;
+let clock = 0, mode = "out", since = 0, burn = .36, flame = 0, flare = 0, ember = 1, rise = 1, lean1 = 0, lean2 = 0, wind = 0, bend = 1, grain = 7, black = true, struck = 0, held = false, gust = null, hands = [], press = null, ear = null;
+let XY, ZY, left = 0, deep = 0;
+const wob = (k, s) => Math.sin(clock * s + k) * .6 + Math.sin(clock * s * 2.17 + k * 3.1) * .4;
+const inhale = () => { const t = (clock - since) % BREATH; return t < 4 ? -Math.cos(t / 4 * Math.PI) : Math.cos((t - 4) / 6 * Math.PI); };
+function fire() {
+	const y = stickAt[1] + (LEN - burn * BURN) * size, breathe = mode === "lit" ? inhale() * .13 * Math.min(1, clock - since) : 0;
+	return { x: middle, y: y - 6 * size, tall: size * 132 * (.3 + .7 * flame) * (1 + breathe) * (1 + flare * .5), waver: 1 + .05 * wob(1, 7) + breathe * .5, cx: middle + bend * burn * 5 * size, cy: y + 7 * size };
+}
+const stickC = document.createElement("canvas"), pen = stickC.getContext("2d");
+let drawn = "";
+function drawStick() {
+	const key = [Math.round(burn * 160), black, grain, STICK_H].join(); if (key === drawn) return; drawn = key;
+	stickC.width = STICK_W * 2; stickC.height = STICK_H * 2; const c = pen; c.setTransform(2, 0, 0, 2, STICK_W, STICK_H * 2);
+	let seed = grain * 7919; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, y0 = -(LEN - burn * BURN), W = 7;
+	// what is left of the wood
+	const g = c.createLinearGradient(0, y0, 0, y0 + 60); g.addColorStop(0, "#1b1310"); g.addColorStop(.12, "#3a2416"); g.addColorStop(.3, "#8a6236"); g.addColorStop(.62, "#cfab77"); g.addColorStop(1, "#dcbd8d");
+	const plain = burn < .01 && !black; c.fillStyle = plain ? "#dcbd8d" : g; c.fillRect(-W, y0, W * 2, -y0);
+	c.fillStyle = "rgba(255,240,212,.34)"; c.fillRect(W - 4.5, y0, 4.5, -y0); c.fillStyle = "rgba(60,32,10,.30)"; c.fillRect(-W, y0, 3, -y0); c.fillStyle = "rgba(50,28,10,.32)"; c.fillRect(W - 5, y0, .7, -y0);
+	for (let i = 0; i < 46; i++) { const x = -W + rnd() * W * 2, y = -rnd() * LEN, l = 20 + rnd() * 90; if (y < y0) { rnd(); rnd(); continue; } c.strokeStyle = rnd() < .6 ? `rgba(92,54,20,${.10 + rnd() * .22})` : `rgba(255,236,200,${.06 + rnd() * .16})`; c.lineWidth = .5 + rnd() * .5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - .5) * 1.5, Math.min(0, y + l)); c.stroke(); }
+	// what is burnt: thinner, cracked, curling away
+	const n = Math.round(burn * BURN * .84 / 2), turn = Math.min(1.35, n / 46); let x = 0, y = y0 + 1, w = W, a = 0; const spine = [[x, y, w, 0]];
+	for (let i = 1; i <= n; i++) { const t = i / n; a = bend * turn * t * t; x += Math.sin(a) * 2; y -= Math.cos(a) * 2; w = W * (1 - .34 * Math.min(1, i / 14)) + Math.sin(i * .9 + grain) * .5; spine.push([x, y, w, a]); }
+	const edge = s => spine.map(([x, y, w, a]) => [x + Math.cos(a) * w * s, y + Math.sin(a) * w * s]);
+	if (n > 1) {
+		c.fillStyle = "#1d1815"; c.beginPath(); [...edge(-1), ...edge(1).reverse()].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+		for (let i = 2; i < n; i++) { const [px, py, pw, pa] = spine[i]; c.save(); c.translate(px, py); c.rotate(pa); if (i % 4 < 1) { c.fillStyle = "rgba(0,0,0,.65)"; c.fillRect(-pw, -.5, pw * (1 + rnd()), 1.1); } c.fillStyle = `rgba(${rnd() < .5 ? "150,140,132" : "96,88,84"},${rnd() * .30})`; c.fillRect(-pw + rnd() * pw * 1.6, -1, 1.5 + rnd() * 3, 1.4); c.fillStyle = "rgba(170,160,152,.20)"; c.fillRect(pw - 1.4, -1, 1.4, 2); c.restore(); }
+	}
+	c.save(); c.translate(x, y); c.rotate(a); c.scale(black ? .9 : 1, black ? .92 : 1);
+	const top = c.createRadialGradient(3, -12, 1, 0, -9, 17); if (black) { top.addColorStop(0, "#4a423d"); top.addColorStop(.5, "#26201d"); top.addColorStop(1, "#110e0c"); } else { top.addColorStop(0, "#d8553c"); top.addColorStop(.5, "#a52a1b"); top.addColorStop(1, "#5e130c"); }
+	c.fillStyle = top; c.beginPath(); c.moveTo(-6.5, 5); c.bezierCurveTo(-12, -4, -10, -25, 0, -25); c.bezierCurveTo(10, -25, 12, -4, 6.5, 5); c.closePath(); c.fill(); c.clip();
+	for (let i = 0; i < 90; i++) { c.fillStyle = black ? `rgba(${rnd() < .3 ? "190,180,172" : "0,0,0"},${rnd() * .34})` : `rgba(${rnd() < .4 ? "255,170,140" : "60,6,2"},${rnd() * .30})`; c.beginPath(); c.arc(-11 + rnd() * 22, -25 + rnd() * 30, .5 + rnd() * 1.5, 0, 7); c.fill(); }
+	c.restore();
+	if (gl) { gl.bindTexture(gl.TEXTURE_2D, stickT); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stickC); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+}
+
+/* ---------- one thirtieth of a second ---------- */
+function tick() {
+	clock += STEP; const S = size, age = clock - since;
+	if (mode === "new") { rise = Math.min(1, rise + STEP / .45); if (rise === 1) { mode = "lit"; since = clock; flare = 1; black = true; } }
+	if (mode === "lit") { burn = Math.min(1, age / (BREATH * BREATHS)); flame += (1 - flame) * .13; if (burn === 1) end("spent"); }
+	else flame *= .55;
+	flare *= .90; ember = mode === "out" || mode === "spent" ? Math.exp(-age / 7) * (1 - smooth(17, 22, age)) : 0; if (flame < .004) flame = 0;
+	stickAt = [middle - STICK_W * S / 2, floorY + 8 * S - (1 - ease(rise)) * STICK_H * S]; drawStick();
+	const f = fire(), X = x => x - left;
+	// a hand, a breath, and the small restlessness any room has
+	if (hands.length || gust) stirred = clock;
+	for (const h of hands) { XY.push(X(h.x), h.y, 46 * S, h.vx, h.vy, .55); ZY.push(deep + (Math.random() - .5) * 60 * S, h.y, 50 * S, (Math.random() - .5) * Math.hypot(h.vx, h.vy) * .8, h.vy * .1, .2); } hands = [];
+	if (press && press.still++ > 8) { XY.draw(X(press.x), press.y, 170 * S, 34 * S); }
+	if (gust) { XY.push(X(gust.x), gust.y, 78 * S, gust.side * gust.force * S, gust.force * .10 * S, .7); ZY.push(deep, gust.y, 70 * S, gust.force * .15 * S * gust.side, 0, .25); if (--gust.left < 0) gust = null; }
+	XY.push(X(f.cx), f.cy + 20 * S, 26 * S, wob(2, 1.9) * 1.5 * S, 0); ZY.push(deep, f.cy + 20 * S, 26 * S, wob(5, 2.3) * 1.5 * S, 0);
+	XY.push(X(f.cx), f.cy + 200 * S, 90 * S, wob(4, .5) * 1.6 * S, 0); ZY.push(deep, f.cy + 200 * S, 90 * S, wob(9, .41) * 1.6 * S, 0);
+	const lit = mode === "lit", heat = lit ? .55 * flame : .5 * Math.pow(ember, .35);
+	if (heat > .02) { const y = lit ? f.y + f.tall * .5 : f.cy; XY.warm(X(f.cx), y, 16 * S, heat); ZY.warm(deep, y, 16 * S, heat); }
+	XY.step(LIFT * S, 0, SWIRL); ZY.step(LIFT * S, 0, SWIRL);
+	// new smoke, then everything moves
+	const amount = lit ? .10 + flare * .9 : mode === "new" ? 0 : age < 19 ? Math.exp(-age / 11) * smooth(0, .25, age) * (1 - smooth(14, 19, age)) : 0;
+	for (let half = 0; half < 2; half++) {
+		if (amount > .004) { const tip = lit ? f.tall * .86 : 0; puff(f.cx + (lit ? (lean1 * .55 + lean2 * .8) * f.tall * .8 : 0) + wob(7, 5) * .8 * S, (lit ? f.y : f.cy) + tip, (lit ? 3.2 : 4.4) * S, amount * (1 + .22 * wob(3, 4.1)), clock + half * STEP / 2, clock * .25); } else gap = 1;
+		drift(STEP / 2);
+	}
+	while (rows && clock - born[first] > LIFE) { first = (first + 1) % ROWS; rows--; }
+	const cool = 1 - .75 * STEP; const calm = f.cy + 190 * S; XY.flow(cool, calm); ZY.flow(cool, calm);
+	wind = XY.u_at(X(f.x), f.y + f.tall * .3); const tipWind = XY.u_at(X(f.x), f.y + f.tall * .85), cap = v => Math.max(-1.1, Math.min(1.1, v / 210 / S));
+	lean1 += (cap(wind) - lean1) * .3; lean2 += (cap(tipWind) - lean2) * .22;
+	if (lit && flame > .6) { gale = Math.abs(wind) > 230 * S && clock - stirred < .7 ? gale + 1 : 0; if (gale > 2) end("out"); }
+	words();
+}
+let gale = 0, stirred = -9, notice = -9; const LIFT = 1250, SWIRL = 1.2;
+const ease = t => 1 - (1 - t) ** 3;
+function drift(dt) {
+	const { u_at, v_at } = XY, across = ZY.u_at, up = ZY.v_at;
+	for (let r = 0; r < rows; r++) { const a = (first + r) % ROWS * RING; for (let k = a; k < a + RING; k++) { const x = sx_[k] - left, y = sy_[k], z = sz_[k] + deep; sx_[k] += u_at(x, y) * dt; sz_[k] += across(z, y) * dt; sy_[k] += (v_at(x, y) + up(z, y)) * dt; } }
+}
+
+/* ---------- running, and stopping ---------- */
+let going = 0, last = 0, ready = false;
+const quiet = () => mode !== "lit" && mode !== "new" && !rows && !flame && ember < .02 && !gust;
+function frame(now) {
+	going = 0; if (held || document.hidden) return;
+	if (now - last >= 31) { last = now; if (ear) listen(); tick(); draw(); }
+	if (quiet()) { settle(); draw(); } else going = requestAnimationFrame(frame);
+}
+const wake = () => { if (still.matches) return; if (!going && ready && !held) going = requestAnimationFrame(frame); };
+function ahead(n, then) { let k = 0; ready = false; (function some() { const t = performance.now(); while (k < n && performance.now() - t < 28) { tick(); k++; } if (k < n) return setTimeout(some); ready = true; draw(); then && then(); })(); }
+
+/* ---------- words ---------- */
+let saying = "";
+function say(big, line, aloud) { const key = big + line; if (key === saying) return; saying = key; const put = () => { $("big").textContent = big; $("line").textContent = line; $("big").classList.toggle("quiet", !big); $("line").classList.toggle("quiet", !line); }; if (still.matches || !$("big").textContent) put(); else { $("big").classList.add("quiet"); if ($("line").textContent !== line) $("line").classList.add("quiet"); setTimeout(() => saying === key && put(), 420); } if (aloud) $("tell").textContent = aloud; }
+function words() {
+	if (mode !== "lit" || still.matches || clock < notice) return; const t = clock - since, n = Math.floor(t / BREATH), one = "One match is five slow breaths.";
+	if (n < 2) say(t % BREATH < 4 ? "Breathe in" : "and out", one); else if (n < BREATHS - 1) say("", ""); else say(t % BREATH < 4 ? "Last one" : "and out", "");
+}
+function settle() { if (mode === "dark") return; mode = "dark"; say("Dark again.", "Strike another when you like.", "The smoke has gone."); }
+const button = () => { const lit = mode === "lit" || mode === "new", t = lit ? "Blow it out" : struck ? "Strike another" : "Strike a match"; if ($("go").textContent !== t) $("go").textContent = t; };
+function strike() {
+	if (mode === "lit" || mode === "new") return; if (held) hold(); struck++; burn = 0; black = false; bend = Math.random() < .5 ? -1 : 1; grain = 1 + Math.floor(Math.random() * 9000); mode = "new"; rise = 0; flame = 0; gale = 0; button(); tally();
+	$("tell").textContent = "The match is lit. It lasts five slow breaths.";
+	if (still.matches) { ahead(20 + 5 * 30, () => say("Lit.", "One match is five slow breaths.")); } else wake();
+}
+function end(how) {
+	mode = how; since = clock; gale = 0; button();
+	if (how === "spent") say("Five breaths.", "It burnt itself out. Watch the smoke, or strike another.", "The match has burnt out."); else say("Watch it go.", still.matches ? "One moment of it, held still." : "Drag through the smoke and it folds round your hand.", "The match is out. Smoke is rising.");
+}
+function blow(force = 460, side = Math.random() < .5 ? -1 : 1) { const f = fire(); gust = { x: f.x - side * 40 * size, y: f.y + f.tall * .3, side, force, left: 4 }; if (still.matches) { end("out"); ahead(150); } else wake(); }
+function hold() { held = !held; $("hold").setAttribute("aria-pressed", held); $("hold").textContent = held ? "Let it move" : "Hold still"; if (!held) wake(); }
+function tally() { const t = $("tally"); if (struck > 1 && struck < 16) { const i = document.createElement("i"); i.style.setProperty("--a", (Math.random() * 16 - 8).toFixed(1) + "deg"); t.append(i); t.hidden = false; } t.setAttribute("aria-label", `${struck} matches struck`); }
+
+$("go").onclick = () => mode === "lit" || mode === "new" ? blow() : strike();
+$("hold").onclick = hold;
+$("lamp").onclick = () => { light = (light + 1) % LIGHTS.length; $("lamp").textContent = LIGHTS[light].name; $("lamp").setAttribute("aria-label", LIGHTS[light].name + ". Change the light"); $("tell").textContent = LIGHTS[light].name + " through the window."; if (ready) draw(); };
+$("save").onclick = () => { draw(); canvas.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "smoke.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $("tell").textContent = "Picture saved."; }, "image/png"); };
+
+/* ---------- a real breath, through the microphone ---------- */
+function listen() {
+	ear.node.getFloatTimeDomainData(ear.wave); let s = 0, m = 0; for (const v of ear.wave) m += v; m /= ear.wave.length; for (const v of ear.wave) s += (v - m) ** 2; const loud = Math.sqrt(s / ear.wave.length);
+	ear.floor += (Math.min(loud, ear.floor * 3 + .002) - ear.floor) * .02; ear.on = loud > Math.max(.07, ear.floor * 4) ? ear.on + 1 : 0; if (ear.on > 3 && !gust) blow(300 + Math.min(420, loud * 1600), 1);
+}
+$("breath").onclick = async () => {
+	const b = $("breath");
+	if (ear) { ear.stream.getTracks().forEach(t => t.stop()); ear.room.close(); ear = null; b.setAttribute("aria-pressed", false); b.textContent = "Use my breath"; return; }
+	try {
+		const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }), room = new (window.AudioContext || webkitAudioContext)(), node = room.createAnalyser(); node.fftSize = 1024; room.createMediaStreamSource(stream).connect(node);
+		ear = { stream, room, node, wave: new Float32Array(1024), floor: .01, on: 0 }; b.setAttribute("aria-pressed", true); b.textContent = "Stop listening"; notice = clock + 7; say("Now blow.", "Your breath moves the smoke. Nothing is recorded.", "Listening for your breath. Nothing is recorded."); wake();
+	} catch { notice = clock + 7; say("Can't hear you.", "The microphone is off for this page. The button does the same.", "The microphone is off for this page."); }
+};
+
+/* ---------- a hand in the air ---------- */
+const where = e => [e.clientX, high - e.clientY];
+let hand = null;
+canvas.addEventListener("pointermove", e => {
+	const [x, y] = where(e), t = e.timeStamp; if (hand && t - hand.t < 120 && t > hand.t) { const k = 1000 / (t - hand.t), cap = 1100 * size, d = Math.hypot(x - hand.x, y - hand.y), m = Math.min(1, cap / (d * k + 1)), n = Math.min(12, 1 + Math.floor(d / (24 * size))); for (let i = 1; i <= n; i++) hands.push({ x: hand.x + (x - hand.x) * i / n, y: hand.y + (y - hand.y) * i / n, vx: (x - hand.x) * k * m, vy: (y - hand.y) * k * m }); if (hands.length > 24) hands.splice(0, hands.length - 24); if (press && d > 3) press.still = 0; }
+	hand = { x, y, t }; if (press) { press.x = x; press.y = y; }
+});
+canvas.addEventListener("pointerdown", e => { const [x, y] = where(e); hand = { x, y, t: e.timeStamp }; press = { x, y, still: 0, moved: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { } });
+for (const k of ["pointerup", "pointercancel", "pointerleave"]) canvas.addEventListener(k, () => { press = null; hand = null; });
+addEventListener("keydown", e => {
+	if (e.metaKey || e.ctrlKey || e.altKey) return; const on = e.target.closest("button");
+	if (e.key === " " && !on) { e.preventDefault(); $("go").click(); } else if (e.key.toLowerCase() === "p") hold();
+	else if (/^Arrow(Left|Right)/.test(e.key)) { e.preventDefault(); const f = fire(), side = e.key === "ArrowLeft" ? -1 : 1; gust = { x: f.x - side * 50 * size, y: f.y + 210 * size, side, force: 260, left: 4 }; wake(); }
+});
+document.addEventListener("visibilitychange", () => document.hidden || wake()); still.addEventListener("change", wake);
+
+/* ---------- the room ---------- */
+function measure() {
+	const w = innerWidth, h = innerHeight, phone = w <= 760; if (w === wide && Math.abs(h - high) < 1 && big) return;
+	const first_ = wide === 1, oldM = middle, oldF = floorY; wide = w; high = h; size = Math.max(.8, Math.min(1.35, h / 900)); ratio = Math.min(1.5, devicePixelRatio || 1); canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+	LEN = phone ? 210 : 330; BURN = phone ? 110 : 185; STICK_H = LEN + 40; middle = phone ? w / 2 : w * .62; floorY = phone ? $("says").offsetHeight - 18 : -46 * size; pane = phone ? [w * .5, h * .72, h * .30] : [w * .80, h * .60, h * .46]; drawn = "";
+	const box = Math.max(h * .95, Math.min(w, h * 1.25)), cell = h / 128; left = middle - box / 2; XY = makeAir(Math.floor(box / cell), 128, cell); ZY = makeAir(48, 128, cell); deep = 24 * cell;
+	if (!first_) for (let k = 0; k < sx_.length; k++) { sx_[k] += middle - oldM; sy_[k] += floorY - oldF; }
+	stickAt = [middle - STICK_W * size / 2, floorY + 8 * size]; if (gl) { plates(); drawStick(); } if (ready) draw();
+}
+
+/* ---------- without 3D: the same smoke as fine threads ---------- */
+function drawFlat() {
+	const c = flat, G = LIGHTS[light].glow.map(v => Math.round(Math.min(1, v) * 205)), f = fire(); c.setTransform(canvas.width / wide, 0, 0, canvas.height / high, 0, 0); c.globalCompositeOperation = "source-over"; c.fillStyle = "#050608"; c.fillRect(0, 0, wide, high);
+	const up = y => high - y; if (flame) { const g = c.createRadialGradient(f.x, up(f.y + f.tall * .4), 4, f.x, up(f.y + f.tall * .4), 420 * size); g.addColorStop(0, `rgba(255,150,60,${.5 * flame})`); g.addColorStop(.2, `rgba(190,90,30,${.2 * flame})`); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, wide, high); }
+	c.globalAlpha = flame ? .9 : .42; c.drawImage(stickC, stickAt[0], up(stickAt[1] + STICK_H * size), STICK_W * size, STICK_H * size); c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; c.lineWidth = 1.3;
+	for (let r = 0; r + 6 < rows; r += 6) { const a = (first + r) % ROWS, age = clock - born[a]; c.strokeStyle = `rgba(${G},${.20 * dense[a] * Math.exp(-age * .22)})`; c.beginPath(); for (let i = 0; i < RING; i += 2) for (let s = 0; s <= 6; s += 2) { const q = (first + r + s) % ROWS; if (torn[q] && s) break; const k = q * RING + i, x = sx_[k] + YAW * sz_[k], y = up(sy_[k]); s ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+	if (flame) { const L = f.tall, x = f.x, y = up(f.y), t = (lean1 * .55 + lean2 * .8) * L, g = c.createLinearGradient(0, y, 0, y - L); g.addColorStop(0, "rgba(60,90,255,.4)"); g.addColorStop(.25, "rgba(255,190,90,.9)"); g.addColorStop(.7, "rgba(255,220,150,1)"); g.addColorStop(1, "rgba(255,120,30,.5)"); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - L * .24, y - L * .2, x - L * .08 + t * .6, y - L * .6, x + t, y - L); c.bezierCurveTo(x + L * .08 + t * .6, y - L * .6, x + L * .24, y - L * .2, x, y); c.fill(); }
+}
+const flat = gl ? null : canvas.getContext("2d");
+
+if (gl) { lightUp(); canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); canvas.addEventListener("webglcontextrestored", () => { lightUp(); drawn = ""; plates(); drawStick(); ready = true; draw(); wake(); }); }
+measure(); addEventListener("resize", measure); document.fonts.ready.then(() => { if (innerWidth <= 760) { floorY = $("says").offsetHeight - 18; } });
+if (still.matches) $("line").textContent = "The last match has just gone out. Strike another.";
+since = -.5; ahead(250, () => { since = clock - 2; wake(); });
+</script>
+</body>
+</html>

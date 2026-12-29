@@ -1,9 +1,5 @@
-# Oakline Cabinetry — Route Prompt
+# Route prompt
 
-Use for custom cabinetry, architectural millwork, built-ins, residential joinery, and design-build studio websites that need material intelligence instead of generic luxury styling.
+Use for custom cabinetry, millwork, built-ins and other made-to-fit trades where the client doubts what "custom" buys.
 
-Lead with a detailed cabinet elevation or room-fit drawing and a direct design-consultation action. Explain construction through exploded joinery, grain direction, fitted hardware, and finish logic. Include an interactive wood/metal material selector, project case studies, measured design-to-install process, concise construction specifications, FAQ, and a consultation form with preserved input and specific validation.
-
-The tone is warm, architectural, quiet, and exact. Premium quality comes from drawing detail, material hierarchy, and confident spacing, not dark contractor aggression or vague lifestyle photography.
-
-Do not invent projects, neighborhoods, materials, warranties, timelines, pricing, client quotes, or service claims. Use supplied facts or labeled placeholders.
+Open on a large measured drawing of their own problem, out of true, with controls to make it worse and a switch between the stock answer and the fitted one. Show waste in red pencil with real dimensions. Follow with one part they can take apart, material choices that change the same drawing, plain words about what happens to their house, and a visit request that carries their numbers and picks. Use only facts the business supplied.

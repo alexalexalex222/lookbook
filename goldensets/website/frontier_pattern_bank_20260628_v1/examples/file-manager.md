@@ -1,6 +1,7 @@
-# Aperture Files — a calm, modern file manager
+# Aperture: what is in the drawer
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Aperture Files — a calm, modern file manager is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A steel plan drawer. Big files are big, old ones are dusty, copies lie on each other, and a red thread shows what would miss a file if it went.
+
+- **Take:** Give size, age and dependence a look, so cleaning up is a decision and not a guess.
+- **Pick it for:** storage cleanup, asset libraries, disk tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

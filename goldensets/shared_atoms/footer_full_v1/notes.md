@@ -1,9 +1,9 @@
-Every page must ship with a footer. Do not skip it.
+# A short footer
 
-This footer has 3 columns: brand + tagline, service area links, and a contact block with phone, address, and hours.
+The phone, the door, the hours, and what the business doesn't do. Each line carries one detail only this place has: ring twice, the glue won't set.
 
-Adopt this structure directly. Change the business name, phone, address, hours, and service links to match the brief.
+**Keep:** real text for the address and hours, so they can be copied and read aloud, and a `tel:` link.
 
-The footer sits on a subtle border-top separator. Keep the type muted and smaller than body copy. The phone number should be a tappable `tel:` link on mobile.
+**Change:** every detail. Ask the owner what people get wrong when they visit, and put that here.
 
-Do not build a one-line stub footer. The footer should feel like it belongs to the same page as the hero.
+**Leave out:** a list of every page, a tagline, social icons with nothing behind them, and any address or license number the owner didn't give you.

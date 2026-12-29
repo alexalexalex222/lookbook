@@ -1,6 +1,7 @@
-# Fluxgraph — Signal Flow Editor
+# Fluxgraph: wire a shadow puppet
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- Fluxgraph — Signal Flow Editor is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Wire wooden blocks with hanging cords into a toy theater and a paper bird, fish or dragon comes alive. A wrong plug is refused with a reason.
+
+- **Take:** Every connection shows in something alive. Refusals teach when they say why.
+- **Pick it for:** node editors, automations, visual programming.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

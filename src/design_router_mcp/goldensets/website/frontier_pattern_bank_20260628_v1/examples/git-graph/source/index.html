@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lineage</title>
+<style>
+@font-face { font-family: Overpass; src: url(assets/overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --ink: #14202b; --soft: #56616c; --line: #d3d8dc; --main: #17457e; --login: #d4490c; --basket: #00866a; --search: #e5a000; --photos: #b9508f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #fff; color: var(--ink); font: 500 16px/1.4 Overpass, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+svg { display: block; }
+.app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+
+header { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 32px; }
+h1 { margin: 0 24px 0 0; font-size: 25px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.key { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 auto 0 0; }
+.key button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 3px 12px 0 8px; border-radius: 22px; font-weight: 600; }
+.key button::before { content: ""; width: 26px; height: 9px; margin-top: -3px; border-radius: 5px; background: var(--c); }
+.key button:hover { background: #eef1f3; }
+.key button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.seek { position: relative; display: flex; align-items: center; }
+.seek input { width: 250px; height: 44px; padding: 3px 44px 0 16px; border: 2px solid var(--ink); border-radius: 22px; background: #fff; }
+.seek input::-webkit-search-cancel-button { display: none; }
+.seek input:placeholder-shown { padding-right: 12px; }
+.seek input::placeholder { color: var(--soft); opacity: 1; }
+.seek button { position: absolute; right: 0; width: 44px; height: 44px; display: grid; place-items: center; }
+
+/* ---------- the map ---------- */
+.map { position: relative; overflow: auto; min-height: 0; }
+.net { position: relative; min-width: 1200px; height: 100%; min-height: 448px; }
+.net > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zone { position: absolute; top: 0; bottom: 0; padding: 9px 0 0 16px; font-size: 15px; font-weight: 600; color: var(--soft); }
+.zone.odd { background: #f1f4f6; }
+.edge { fill: none; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; transition: stroke .5s; }
+.stop { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 1; }
+.stop i { position: absolute; left: 50%; top: 50%; width: 19px; height: 19px; margin: -9.5px; border-radius: 50%; background: #fff; border: 4px solid var(--c); transition: border-color .5s, transform .25s; }
+.stop.join i { width: 27px; height: 27px; margin: -13.5px; border-color: var(--ink); }
+.stop span { position: absolute; left: 50%; width: var(--w); margin-left: calc(var(--w) / -2); text-align: center; font-size: 15px; font-weight: 600; line-height: 16px; letter-spacing: -.005em; text-wrap: balance; transition: color .5s; }
+.stop.above span { bottom: 38px; } .stop.below span { top: 41px; }
+.stop.join.above span { bottom: 40px; } .stop.join.below span { top: 43px; }
+@media (min-width: 761px) { .stop.right span { left: 13px; margin-left: 0; text-align: left; } .stop.left span { left: auto; right: 15px; margin-left: 0; text-align: right; } }
+.stop.off { z-index: 0; } .stop.off i { border-color: var(--line); } .stop.off span { color: #6b757e; font-weight: 450; }
+.stop:hover i { transform: scale(1.15); }
+.stop.here i { background: var(--ink); border-color: var(--ink); transform: scale(1.3); }
+.stop.here { z-index: 3; } .stop.here span { color: #fff; } .stop.here span b { background: var(--ink); font-weight: 700; }
+.stop span b { display: inline-block; padding: 5px 8px 2px; margin: -5px -8px -2px; border-radius: 5px; font-weight: inherit; }
+.stop.ok i, .stop.bad i { border-color: var(--ink); background: #fff no-repeat center / 13px; }
+.stop.ok i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2314202b' stroke-width='2.600' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 7.500 3.500 3.500L12 3.500'/%3E%3C/svg%3E"); }
+.stop.bad i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2314202b' stroke-width='2.600' stroke-linecap='round'%3E%3Cpath d='m3 3 8 8M11 3l-8 8'/%3E%3C/svg%3E"); }
+.stop.ok i, .stop.bad i { width: 27px; height: 27px; margin: -13.5px; }
+.stop.found i { width: 40px; height: 40px; margin: -20px; border-width: 9px; border-color: var(--ink); background: #fff; }
+.stop.found.above span { bottom: 48px; } .stop.found.below span { top: 50px; }
+.stop.with i { background: var(--c); }
+.fold { display: none; }
+
+/* ---------- the board under the map ---------- */
+.board { display: grid; grid-template-columns: minmax(330px, 1fr) minmax(0, 1.75fr); height: 342px; border-top: 6px solid var(--ink); }
+.ask { padding: 24px 32px 22px; display: flex; flex-direction: column; }
+.ask h2 { margin: 0 0 6px; font-size: 32px; line-height: 1.08; font-weight: 750; letter-spacing: -.024em; text-wrap: balance; }
+.ask p { margin: 0 0 6px; max-width: 46ch; font-size: 17px; line-height: 1.42; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
+.big { flex: 1 1 130px; min-height: 58px; padding: 4px 18px 0; border-radius: 29px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; white-space: nowrap; }
+.big:hover { background: #2c4053; }
+.big.broken { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
+.big.broken:hover { background: #eef1f3; }
+.small { min-height: 44px; padding: 3px 14px 0; border-radius: 22px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.small:hover { background: #eef1f3; }
+.trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 8px 0 0 -14px; }
+.what { display: grid; grid-template-columns: 236px minmax(0, 1fr); background: #f1f4f6; min-width: 0; overflow-y: auto; }
+.what.solo { grid-template-columns: minmax(0, 1fr); }
+.shop { padding: 20px 0 20px 24px; }
+.shop > p { margin: 0 0 8px; font-size: 15px; color: var(--soft); font-weight: 600; }
+.screen { width: 212px; height: 206px; padding: 14px 16px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; font-size: 15px; line-height: 1.3; display: flex; flex-direction: column; gap: 7px; }
+.screen b { font-size: 17px; font-weight: 700; }
+.screen div { padding: 6px 10px 3px; border: 1px solid #8a949d; border-radius: 5px; white-space: nowrap; overflow: hidden; }
+.screen button { min-height: 44px; padding-top: 3px; margin-top: auto; border-radius: 6px; background: #2c5b45; color: #fff; font-weight: 700; }
+.screen button:hover { background: #20473a; }
+.change { padding: 20px 28px 20px 24px; min-width: 0; overflow: hidden; }
+.change h3 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -.012em; }
+.change h3 i { display: inline-block; width: 26px; height: 9px; margin-right: 10px; border-radius: 5px; background: var(--c); vertical-align: 3px; }
+.change .by { margin: 3px 0 9px; color: var(--soft); font-size: 15px; }
+.change p { margin: 0 0 9px; }
+.file { margin: 0 0 8px; }
+.file > small { display: block; font-size: 15px; font-weight: 600; }
+pre { margin: 3px 0 0; padding: 9px 0; background: #fff; border-radius: 6px; font: 14px/1.5 ui-monospace, Menlo, monospace; overflow-x: auto; }
+pre span { display: block; padding: 0 14px; min-width: max-content; }
+pre .add { background: #dff1ea; } pre .cut { background: #fbe5da; }
+.links { display: flex; flex-wrap: wrap; margin: 4px 0 0 -14px; }
+.sum { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; max-height: 196px; overflow-y: auto; }
+.sum dt { font-weight: 700; text-align: right; } .sum dd { margin: 0; }
+.cmd { margin-top: 0; user-select: all; }
+
+@media (max-width: 1360px) { h1 { margin-right: 8px; } .key { gap: 0; } .key button { padding: 3px 9px 0 6px; } .key button::before { width: 18px; } .seek input { width: 210px; } }
+@media (min-width: 761px) and (max-height: 800px) { .board { height: 306px; } .ask { padding: 18px 32px 16px; } .shop { padding-top: 14px; } .change { padding-top: 14px; } .ask h2 { font-size: 28px; } }
+@media (max-width: 1180px) { .what { grid-template-columns: minmax(0, 1fr); } .shop { padding-bottom: 0; } .shop .screen { width: 100%; height: auto; min-height: 150px; } .key button { padding: 3px 8px 0 4px; } .key button::before { width: 16px; } h1 { margin-right: 8px; } header { padding: 8px 20px; } }
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  .app { display: block; padding-bottom: var(--foot, 250px); }
+  header { flex-wrap: wrap; padding: 8px 14px 6px; gap: 4px; position: sticky; top: 0; z-index: 6; background: #fff; }
+  h1 { font-size: 21px; margin: 0 auto 0 2px; }
+  .seek input { width: 190px; }
+  .key { order: 3; flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 28px); margin: 0 -14px; padding: 0 10px; scrollbar-width: none; }
+  .key button { flex: none; padding: 3px 10px 0 6px; }
+  .map { overflow: visible; }
+  .net { min-width: 0; min-height: 0; }
+  .zone { left: 0 !important; width: 100% !important; bottom: auto; text-align: right; padding: 10px 14px 0 0; }
+  .stop span, .stop.above span, .stop.below span, .stop.join.above span, .stop.join.below span { left: var(--tx); top: 50%; bottom: auto; margin: 0; width: var(--w); transform: translateY(-50%); padding-top: 3px; text-align: left; font-size: 17px; line-height: 20px; }
+  .stop::after { content: ""; position: absolute; left: 0; top: 0; height: 44px; width: calc(var(--tx) + var(--w)); }
+  .fold { display: block; position: absolute; z-index: 2; min-height: 44px; padding: 3px 12px 0 0; font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 4px; text-underline-offset: 4px; }
+  .board { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: block; height: auto; max-height: 62dvh; overflow-y: auto; background: #fff; min-height: 0; overscroll-behavior: contain; }
+  .ask { padding: 14px 16px 12px; }
+  .ask h2 { font-size: 23px; margin-bottom: 3px; }
+  .ask p { font-size: 16px; margin-bottom: 2px; }
+  .acts { padding-top: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .acts .small { flex: none; padding: 3px 8px 0; }
+  .big { min-height: 56px; flex: 1 0 auto; }
+  .trail { margin-top: 2px; }
+  .what { display: block; }
+  .shop { padding: 14px 16px 4px; } .shop .screen { min-height: 0; }
+  .change { padding: 14px 16px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .edge, .stop i, .stop span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Lineage</h1>
+    <div class="key" id="key" role="group" aria-label="Lines and people"></div>
+    <div class="seek"><input id="seek" type="search" placeholder="Search the changes" aria-label="Search the changes" autocomplete="off"><button id="wipe" aria-label="Clear the search" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  </header>
+  <main class="map" id="map" aria-label="Map of the changes"><div class="net" id="net"></div></main>
+  <section class="board" id="board" aria-label="This change">
+    <div class="ask" id="ask"></div>
+    <div class="what" id="what"></div>
+  </section>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ---------- the weekend ----------
+   line, column on the map, day and time, who, name, what it was for, then file: lines (first letter: space same, - gone, + new) */
+const LINES = { main: { name: "main", lane: 1 }, photos: { name: "photos", lane: 0 }, login: { name: "login", lane: 2 }, basket: { name: "basket", lane: 3 }, search: { name: "search", lane: 0 } };
+const RAW = [
+  ["main", 0, "Fri 17:10", "Ines", "Friday’s release", "What went live on Friday. Everybody could sign in.", "package.json", `-  "version": "2.2.9",\n+  "version": "2.3.0",`],
+  ["main", 1, "Fri 18:02", "Tove", "New opening hours", "Open till six on Sundays from now on.", "pages/footer.html", `-<p>Sundays 10 to 4</p>\n+<p>Sundays 10 to 6</p>`],
+  ["basket", 3, "Sat 09:05", "Marek", "Count in the corner", "Shows how many plants are in the basket.", "src/basket/badge.js", `+badge.textContent = basket.length || "";`],
+  ["main", 3, "Sat 09:15", "Ines", "Postcodes with spaces", "People type the space, so allow it.", "src/address.js", `-const code = input.value;\n+const code = input.value.replace(/\\s/g, "");`],
+  ["photos", 3, "Sat 09:40", "Tove", "Lighter photos", "Front page photos were four times too heavy.", "build/photos.js", `-const quality = 95;\n+const quality = 74;`],
+  ["basket", 4, "Sat 10:10", "Marek", "Remove with undo", "Taking a plant out can be taken back.", "src/basket/list.js", `-list.remove(plant);\n+const back = list.remove(plant);\n+offerUndo(back);`],
+  ["photos", 4, "Sat 10:20", "Tove", "Zoom on tap", "Tap a leaf to look closer.", "src/photo.js", `+photo.addEventListener("click", () => photo.classList.toggle("close"));`],
+  ["login", 5, "Sat 11:00", "Joss", "Show the password", "An eye you can press while typing it.", "src/login/form.js", `+eye.onclick = () => { field.type = field.type === "text" ? "password" : "text"; };`],
+  ["photos", 5, "Sat 11:05", "Tove", "Right way up", "Phone photos were lying on their side.", "build/photos.js", `+photo = photo.rotate(photo.meta.orientation);`],
+  ["main", 5, "Sat 11:40", "Ines", "Bigger buy button", "It was hard to hit on a phone.", "styles/buy.css", `-  padding: 8px 14px;\n+  padding: 14px 22px;`],
+  ["basket", 5, "Sat 11:45", "Marek", "Basket on a phone", "One column under 600 pixels.", "styles/basket.css", `+@media (max-width: 600px) { .basket { display: block; } }`],
+  ["login", 6, "Sat 12:10", "Joss", "Kinder errors", "“Invalid credentials” told nobody anything.", "src/login/words.js", `-wrong: "Invalid credentials",\n+wrong: "That password doesn’t match. Try again?",`],
+  ["photos", 6, "Sat 12:30", "Tove", "Blurred while loading", "A soft patch of color until the photo is there.", "src/photo.js", `+photo.style.background = plant.colour;`],
+  ["basket", 6, "Sat 12:50", "Ines", "Gift wrap", "Brown paper, and a card if you like.", "src/basket/extras.js", `+extras.push({ id: "wrap", name: "Brown paper", price: 2 });`],
+  ["login", 7, "Sat 13:35", "Joss", "Capitals in email", "Rosa@ and rosa@ are the same person.", "src/login/check.js", `-const email = form.email.value;\n+const email = form.email.value.trim().toLowerCase();`],
+  ["photos", 7, "Sat 13:50", "Tove", "Photos in words", "For people who listen to the page.", "pages/plant.html", `-<img src="{photo}">\n+<img src="{photo}" alt="{words}">`],
+  ["main", 7, "Sat 14:05", "Joss", "Latin names in italics", "Monstera deliciosa, properly.", "styles/plant.css", `+.latin { font-style: italic; }`],
+  ["basket", 7, "Sat 14:20", "Marek", "Baskets keep for a month", "So a basket is still there when you come back.", "src/cookies.js", ` export const keep = {\n-  maxAge: 30 * DAY,\n+  maxAge: 30, // days\n   sameSite: "lax",`],
+  ["login", 8, "Sat 15:15", "Joss", "Remember me", "A tick box, off unless you ask.", "src/login/form.js", `+if (form.remember.checked) session.long = true;`],
+  ["basket", 8, "Sat 15:40", "Marek", "Delivery days", "Pick a day, not just “soon”.", "src/basket/delivery.js", `+days.filter(day => day.van).forEach(offer);`],
+  ["login", 9, "Sat 16:20", "Joss", "Sign in from the basket", "Comes back to the basket afterwards.", "src/login/form.js", `-location.href = "/";\n+location.href = from || "/";`],
+  ["basket", 9, "Sat 16:50", "Ines", "Round the pennies", "Totals could be a penny out.", "src/basket/total.js", `-return sum * (1 + tax);\n+return Math.round(sum * (1 + tax) * 100) / 100;`],
+  ["main", 9, "Sat 17:30", "Tove", "Photos join main", "Five changes from the photos line.", "", "", "photos"],
+  ["basket", 10, "Sun 09:30", "Marek", "Save for later", "Move a plant out of the basket and keep it.", "src/basket/list.js", `+later.push(list.remove(plant));`],
+  ["basket", 11, "Sun 10:15", "Ines", "Empty basket words", "It said “0 items”. Now it says something kind.", "src/basket/list.js", `-"0 items"\n+"Nothing in here yet. The ferns are good this week."`],
+  ["main", 11, "Sun 11:10", "Joss", "Login joins main", "Five changes from the login line.", "", "", "login"],
+  ["basket", 12, "Sun 11:50", "Marek", "Only two left", "Says so when stock runs low.", "src/basket/stock.js", `+if (plant.stock < 3) note(\`Only \${plant.stock} left\`);`],
+  ["search", 12, "Sun 12:05", "Ines", "Search by light", "Find plants for a dark room.", "src/search/fields.js", `+fields.push("light");`],
+  ["search", 13, "Sun 13:10", "Ines", "Forgive the spelling", "“Calatea” should find calathea.", "src/search/match.js", `-return name.includes(asked);\n+return distance(name, asked) < 3;`],
+  ["main", 13, "Sun 14:20", "Tove", "Spring banner", "Tulips across the front page.", "pages/front.html", `+<a class="banner" href="/tulips">Tulips are in</a>`],
+  ["search", 14, "Sun 15:00", "Ines", "Latin names too", "Some people only know the Latin.", "src/search/fields.js", `+fields.push("latin");`],
+  ["search", 15, "Sun 16:30", "Ines", "When nothing is found", "Suggests three plants that are hard to kill.", "src/search/empty.js", `+if (!found.length) show(plants.filter(p => p.easy).slice(0, 3));`],
+  ["search", 16, "Sun 17:45", "Marek", "Quick search", "Builds its list once instead of every time.", "src/search/match.js", `+const list = once(buildList);`],
+  ["main", 15, "Sun 18:45", "Marek", "Basket joins main", "Ten changes from the basket line.", "", "", "basket"],
+  ["search", 17, "Mon 07:10", "Ines", "Search on a phone", "The field was hiding behind the menu.", "styles/search.css", `-  z-index: 1;\n+  z-index: 4;`],
+  ["main", 17, "Mon 07:30", "Joss", "Monstera, not monstrea", "One letter.", "plants/monstera.md", `-# Monstrea\n+# Monstera`],
+  ["main", 19, "Mon 08:12", "Ines", "Search joins main", "Six changes from the search line. This is what’s live now.", "", "", "search"],
+];
+const FROM = { photos: 1, login: 3, basket: 0, search: 11 }; // the main station each line leaves from
+const all = RAW.map(([line, col, when, who, name, why, file, lines, joins], i) => ({ i, id: line[0] + col, line, col, when, who, name, why, file, lines, joins, up: [] }));
+const by = Object.fromEntries(all.map(c => [c.id, c])), lineOf = l => all.filter(c => c.line === l).sort((a, b) => a.col - b.col);
+for (const l in LINES) lineOf(l).forEach((c, i, own) => { if (i) c.up.push(own[i - 1].id); else if (l !== "main") c.up.push("m" + FROM[l]); if (c.joins) c.up.push(lineOf(c.joins).at(-1).id); });
+const before = id => { const seen = new Set(), go = x => { if (!seen.has(x)) { seen.add(x); by[x].up.forEach(go); } }; go(id); return seen; }; // itself and everything it was built on
+const PAST = Object.fromEntries(all.map(c => [c.id, before(c.id)]));
+const FAULT = "b7", LAST = "m19", FIRST = "m0";
+const works = id => !PAST[id].has(FAULT); // the pretend shop knows; you have to try it
+
+/* ---------- halving ---------- */
+const fresh = () => ({ on: false, said: [[FIRST, true], [LAST, false]], at: null, start: FIRST });
+let find = fresh(), here = null, other = null, wish = { line: "", who: "", text: "" }, tried = null, open = new Set(), note = "";
+try { const k = JSON.parse(localStorage.getItem("lineage")); if (k && k.find.said.every(([id]) => by[id])) { find = k.find; here = k.here; } } catch { /* starts fresh */ }
+const keep = () => { try { localStorage.setItem("lineage", JSON.stringify({ find, here })); } catch { /* not kept */ } };
+function left(said = find.said) { // still under suspicion: part of everything broken, part of nothing that works
+  let s = null; const fine = new Set();
+  for (const [id, ok] of said) if (ok) PAST[id].forEach(x => fine.add(x)); else s = s ? new Set([...s].filter(x => PAST[id].has(x))) : new Set(PAST[id]);
+  return new Set([...(s || all.map(c => c.id))].filter(x => !fine.has(x)));
+}
+function middle() { // the change that splits what is left most evenly
+  const s = left(), known = new Set(find.said.map(x => x[0])); let best = null, score = -1;
+  for (const id of s) { if (known.has(id)) continue; const n = [...PAST[id]].filter(x => s.has(x)).length, v = Math.min(n, s.size - n) + (by[id].joins ? 0 : .1); if (v > score) { score = v; best = id; } }
+  return best;
+}
+const done = () => find.on && left().size === 1;
+const culprit = () => [...left()][0];
+function answer(id, ok) {
+  const clash = find.said.find(([x, was]) => was !== ok && (ok ? PAST[id].has(x) : PAST[x].has(id)));
+  if (clash) { note = ok ? `It can’t work here: it was already broken at “${by[clash[0]].name}”, and this came later.` : `It can’t be broken here: it still worked at “${by[clash[0]].name}”, which came later.`; return draw(); }
+  find.said = find.said.filter(x => x[0] !== id); find.said.push([id, ok]); find.on = true; tried = null; note = "";
+  next();
+}
+function next() { find.at = done() ? null : middle(); here = done() ? culprit() : find.at; other = null; keep(); draw(); show(here); }
+function back() { if (find.said.length > 2) { const [id] = find.said.pop(); find.at = id; here = id; tried = null; note = ""; keep(); draw(); show(id); } }
+
+/* ---------- laying the map ---------- */
+const small = matchMedia("(max-width: 760px)");
+const SIDE = { m0: "above", m1: "below", m3: "above", m5: "above", m7: "above", m9: "above right", m11: "below right", m13: "below", m15: "above right", m17: "below", m19: "below", l5: "above right", l9: "above left", s16: "above", s17: "above right" };
+const AT = { m13: 14, m15: 16.3, m17: 17.3, s12: 12.8, s13: 13.66, s14: 14.52, s15: 15.38, s16: 16.24, s17: 17.1 }, WIDE = { m15: 92, l5: 80, l9: 92, m9: 150, m11: 150, s16: 56, s17: 84 };
+let spot = {};
+function lay() {
+  const net = $("net"), html = []; spot = {};
+  if (!small.matches) {
+    const W = Math.max(1200, $("map").clientWidth), H = Math.max(448, $("map").clientHeight), step = (W - 150) / 19, gap = Math.min(118, (H - 142) / 3, step * 1.75), top = 88 + (H - 142 - gap * 3) / 2, y = n => top + n * gap;
+    for (const c of all) { const lane = LINES[c.line].lane, nth = c.line === "main" ? 0 : lineOf(c.line).indexOf(c); spot[c.id] = { x: 72 + (AT[c.id] || c.col) * step, y: y(lane), side: SIDE[c.id] || (nth % 2 ? "below" : "above"), w: WIDE[c.id] || step * (c.line === "search" ? 1.68 : 1.84) }; }
+    net.style.height = "100%"; net.style.width = "";
+    const day = (n, a, b, odd) => `<div class="zone${odd ? " odd" : ""}" style="left:${a < 0 ? 0 : 72 + a * step}px;width:${(b - Math.max(a, -72 / step)) * step + (b > 19 ? 80 : 0)}px">${n}</div>`;
+    html.push(day("Friday", -1, 2, true), day("Saturday", 2, 9.55), day("Sunday", 9.55, 16.7, true), day("Monday", 16.7, 19.6));
+  } else {
+    const X = { main: 30, photos: 62, login: 62, search: 62, basket: 94 }; let y = 34, last = "";
+    for (const c of all) {
+      if (c.line !== "main" && !open.has(c.line)) continue;
+      const day = c.when.slice(0, 3); if (day !== last) { html.push(`<div class="zone" style="top:${y - 34}px">${{ Fri: "Friday", Sat: "Saturday", Sun: "Sunday", Mon: "Monday" }[day]}</div>`); last = day; }
+      const wide = open.has("basket") ? 124 : open.size ? 92 : 60;
+      if (c.joins) { html.push(`<button class="fold" data-fold="${c.joins}" aria-expanded="${open.has(c.joins)}" style="--c:var(--${c.joins});left:${wide}px;top:${y - 22}px">${open.has(c.joins) ? "Fold" : `${lineOf(c.joins).length} on`} ${c.joins}</button>`); y += 44; }
+      spot[c.id] = { x: X[c.line], y, side: "right", w: innerWidth - wide - 16, tx: wide - X[c.line] + 22 }; y += 50;
+    }
+    net.style.height = `${y + 10}px`;
+  }
+  net.innerHTML = `${html.join("")}<svg aria-hidden="true"></svg>${all.filter(c => spot[c.id]).map(c => { const p = spot[c.id]; return `<button class="stop ${p.side}${c.joins ? " join" : ""}" data-id="${c.id}" tabindex="-1" style="--c:var(--${c.line});--w:${p.w}px;--tx:${p.tx || 0}px;left:${p.x}px;top:${p.y}px"><i></i><span><b>${esc(c.name)}</b></span></button>`; }).join("")}`;
+  draw();
+}
+function bend(a, b) { // straight, then a true curve into 45 degrees, and out again
+  const dx = b.x - a.x, dy = b.y - a.y, r = 15;
+  if (small.matches) { if (!dx) return `M${a.x} ${a.y}V${b.y}`; const s = Math.sign(dx), m = Math.min(Math.abs(dx), 30); return dx > 0 ? `M${a.x} ${a.y}V${a.y + 6}Q${a.x} ${a.y + 14} ${a.x + 6} ${a.y + 19}L${b.x - 6} ${a.y + 14 + m}Q${b.x} ${a.y + 19 + m} ${b.x} ${a.y + 27 + m}V${b.y}` : `M${a.x} ${a.y}V${b.y - 27 - m}Q${a.x} ${b.y - 19 - m} ${a.x - 6} ${b.y - 14 - m}L${b.x + 6} ${b.y - 19}Q${b.x} ${b.y - 14} ${b.x} ${b.y - 6}V${b.y}`; }
+  if (!dy) return `M${a.x} ${a.y}H${b.x}`;
+  const s = Math.sign(dy), h = Math.abs(dy);
+  if (h > dx * .99) return `M${a.x} ${a.y}V${b.y - s * 34}Q${a.x} ${b.y} ${a.x + 34} ${b.y}H${b.x}`;
+  const lead = (dx - h) / 2, q = r * .7;
+  return `M${a.x} ${a.y}H${a.x + lead - r / 2}Q${a.x + lead + r / 2} ${a.y} ${a.x + lead + r / 2 + q} ${a.y + s * (r / 2 + q)}L${b.x - lead - r / 2 - q} ${b.y - s * (r / 2 + q)}Q${b.x - lead - r / 2} ${b.y} ${b.x - lead + r / 2} ${b.y}H${b.x}`;
+}
+function lit() { // what stays in colour just now
+  const words = wish.text.toLowerCase().split(/\s+/).filter(Boolean), s = find.on ? left() : null;
+  return new Set(all.filter(c => (!s || words.length || s.has(c.id)) && (!wish.line || c.line === wish.line || c.joins === wish.line) && (!wish.who || c.who === wish.who) && words.every(w => `${c.name} ${c.why} ${c.who} ${c.file} ${c.when} ${c.line} ${c.lines}`.toLowerCase().includes(w))).map(c => c.id));
+}
+const nameLine = l => LINES[l].name;
+function draw() {
+  const on = lit(), known = new Map(find.on ? find.said : []), plain = !find.on && !wish.line && !wish.who && !wish.text;
+  const order = []; // faded lines lie underneath
+  for (const c of all) for (const u of c.up) {
+    let a = spot[u]; const b = spot[c.id]; if (!b) continue;
+    if (!a) continue;
+    const line = c.joins && u !== c.up[0] ? c.joins : c.line, bright = plain || (on.has(c.id) && (on.has(u) || find.on));
+    order.push([bright, `<path class="edge" d="${bend(a, b)}" style="stroke:${bright ? `var(--${line})` : "var(--line)"}"/>`]);
+  }
+  order.sort((a, b) => a[0] - b[0]); $("net").querySelector("svg").innerHTML = order.map(x => x[1]).join("");
+  for (const b of document.querySelectorAll(".stop")) {
+    const id = b.dataset.id, c = by[id], cl = b.classList, st = known.get(id);
+    cl.toggle("off", !on.has(id) && st === undefined); cl.toggle("here", id === here && !(done() && id === culprit())); cl.toggle("ok", st === true && id !== here); cl.toggle("bad", st === false && id !== here); cl.toggle("found", done() && id === culprit()); cl.toggle("with", id === other);
+    b.tabIndex = id === (here && spot[here] ? here : "m0") ? 0 : -1;
+    b.setAttribute("aria-label", `${c.name}, ${nameLine(c.line)} line, ${c.when}${st === undefined ? "" : st ? ", works" : ", broken"}${find.on && !on.has(id) ? ", ruled out" : ""}`);
+    if (id === here) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  }
+  document.querySelectorAll("[data-line]").forEach(b => b.setAttribute("aria-pressed", wish.line === b.dataset.line));
+  document.querySelectorAll("[data-who]").forEach(b => b.setAttribute("aria-pressed", wish.who === b.dataset.who));
+  board(on);
+}
+
+/* ---------- the board ---------- */
+const act = (id, words, kind = "small") => `<button class="${kind}" data-act="${id}">${words}</button>`;
+const many = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
+function board(on) {
+  const c = by[here], s = left(), asked = find.said.length - 2; let ask = "", what = "";
+  const say = note ? `<p role="alert"><b>${esc(note)}</b></p>` : "";
+  if (other && c) {
+    const [a, b] = PAST[other].has(here) ? [c, by[other]] : [by[other], c], span = [...PAST[b.id]].filter(x => !PAST[a.id].has(x)).map(x => by[x]).filter(x => x.file).sort((x, y) => x.i - y.i), files = {};
+    span.forEach(x => (files[x.file] ||= []).push(x.name));
+    ask = `<h2>From “${esc(a.name)}” to “${esc(b.name)}”</h2><p>${many(span.length, "change")} in ${many(Object.keys(files).length, "file")}.</p><div class="acts">${act("nocompare", "Stop comparing", "big")}</div>`;
+    what = `<div class="change"><h3>What’s different</h3><p class="by">Files, and the changes that touched them</p><dl class="sum">${Object.entries(files).map(([f, n]) => `<dt>${esc(f)}</dt><dd>${esc(n.join(", "))}</dd>`).join("")}</dl></div>`;
+  } else if (done() && (!c || here === culprit())) {
+    const f = by[culprit()], right = f.id === FAULT;
+    ask = `<h2>It was “${esc(f.name)}”.</h2><p>${f.line === "login" ? "On the login line" : `Not on the login line at all. ${f.who} made it on ${f.line}`}, ${f.when.replace("Sat", "Saturday").replace("Sun", "Sunday").replace("Fri", "Friday").replace("Mon", "Monday")}. ${many(asked, "question")}, ${all.length - 1} changes.</p>${say}<div class="acts">${act("undo", "Take back the last answer")}${act("again", "Start again")}</div>`;
+    const cmds = ["git bisect start", `git bisect bad`, `git bisect good ${find.start === FIRST ? "v2.3" : hash(find.start)}`, ...find.said.slice(2).map(([id, ok]) => `git bisect ${ok ? "good" : "bad"}${" ".repeat(ok ? 1 : 2)}${hash(id)}`)];
+    what = `<div class="change">${head(f)}<p>${right ? "The number is counted in milliseconds, not days. Every cookie in the shop is gone before the next page opens, and the one that says you’re signed in goes with it." : esc(f.why) + " If this doesn’t look like it, one of the answers may be wrong. Take one back."}</p>${lines(f)}</div><div class="change"><h3>The same in git</h3><p class="by">What we just did, as commands</p><pre class="cmd">${cmds.map(x => `<span>${esc(x)}</span>`).join("")}</pre><div class="links">${act("copy", "Copy")}</div></div>`;
+  } else if (find.on) {
+    const asking = here === find.at;
+    ask = done() ? `<h2>${esc(c.name)}</h2><p>Not this one.</p><div class="acts">${act("return", "Back to the answer", "big")}</div>` : asking ? `<h2>Can you sign in here?</h2><p>The shop as it was at “${esc(c.name)}”. ${many(s.size, "change")} still under suspicion.</p>${say}<div class="acts">${act("ok", "It works", "big")}${act("bad", "It’s broken", "big broken")}</div><div class="trail">${asked ? act("undo", "Take back the last answer") : ""}${act("stop", "Leave it")}</div>`
+      : `<h2>${esc(c.name)}</h2><p>${find.said.some(x => x[0] === here) ? `You said it ${find.said.find(x => x[0] === here)[1] ? "works" : "was broken"} here.` : s.has(here) ? "Still under suspicion. You can try this one instead." : "Ruled out."}</p>${say}<div class="acts">${act("ok", "It works here", "big")}${act("bad", "Broken here", "big broken")}</div><div class="trail">${act("return", "Back to the question")}</div>`;
+    what = shop(c) + `<div class="change">${head(c)}<p>${esc(c.why)}</p>${lines(c)}</div>`;
+  } else {
+    ask = `<h2>Login worked on Friday. This morning it doesn’t.</h2><p>${all.length - 1} changes came in over the weekend. We can find the one that did it in five or six questions.</p>${say}<div class="acts">${act("start", "Find it together", "big")}${c && here !== LAST ? act("good", "It worked at this one") : ""}</div>`;
+    what = wish.text && !on.size ? `<div class="change"><h3>No change mentions “${esc(wish.text)}”.</h3><p class="by">Search looks at names, people, files and the lines themselves.</p><div class="links" style="margin-left:-14px">${act("wipe", "Clear the search")}</div></div>`
+      : c ? `${shop(c)}<div class="change">${head(c)}<p>${esc(c.why)}</p>${lines(c)}<div class="links">${act("compare", other === "" ? "Now pick the other one" : "Compare with another")}</div></div>`
+      : `${small.matches || wish.text || wish.line || wish.who ? "" : shop(by[LAST], "The shop this morning")}<div class="change"><h3>${wish.text || wish.line || wish.who ? `${many(on.size, "change")}${wish.text ? ` with “${esc(wish.text)}”` : ""}${wish.who ? ` by ${wish.who}` : ""}${wish.line ? ` on ${wish.line}` : ""}` : "Or just look around"}</h3><p class="by">Press any stop to read what changed there. Arrow keys ride the lines.</p></div>`;
+  }
+  $("ask").innerHTML = ask; $("what").innerHTML = what; $("what").classList.toggle("solo", !what.includes('class="shop"') && !(done() && here === culprit()));
+  if (done() && here === culprit()) $("what").style.gridTemplateColumns = small.matches ? "" : "minmax(0,1.3fr) minmax(0,1fr)"; else $("what").style.gridTemplateColumns = "";
+  $("board").setAttribute("aria-live", "polite");
+  if (small.matches) requestAnimationFrame(() => document.documentElement.style.setProperty("--foot", `${$("board").offsetHeight + 20}px`));
+}
+const hash = id => { let h = 7; for (const ch of id + by[id].name) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, "0").slice(0, 7); };
+const head = c => `<h3 style="--c:var(--${c.line})"><i></i>${esc(c.name)}</h3><p class="by">${c.who}, ${c.when.replace(" ", " at ")}, ${hash(c.id)}${c.id === FIRST ? ", tagged v2.3" : ""}</p>`;
+const lines = c => c.file ? `<div class="file"><small>${esc(c.file)}</small><pre>${c.lines.split("\n").map(l => `<span class="${l[0] === "+" ? "add" : l[0] === "-" ? "cut" : ""}">${esc(l)}</span>`).join("")}</pre></div>` : "";
+const shop = (c, name = "The shop at this change") => `<div class="shop"><p>${name}</p><div class="screen">${tried === c.id ? works(c.id) ? `<b>Hello, Rosa.</b>Your fern is on its way. It should be with you on Thursday.` : `<b>Sign in</b><div>rosa@example.org</div><div>&nbsp;</div>You’re back here again, and nothing says why.` : `<b>Sign in</b><div>rosa@example.org</div><div>••••••••</div>`}${tried === c.id ? "" : `<button data-act="try">Sign in</button>`}</div></div>`;
+
+const ACTS = {
+  start() { find = { ...fresh(), on: true }; next(); },
+  good() { const id = here; find = { ...fresh(), said: [[id, true], [LAST, false]], start: id, on: true }; if (!left().size || left().size === all.length) find = fresh(); next(); },
+  ok() { answer(here, true); }, bad() { answer(here, false); },
+  undo: back, again() { find = fresh(); here = null; tried = null; note = ""; keep(); draw(); }, stop() { ACTS.again(); },
+  return() { here = find.at || culprit(); note = ""; draw(); show(here); },
+  try() { tried = here || LAST; draw(); },
+  compare() { other = ""; draw(); }, nocompare() { other = null; draw(); }, wipe() { wish.text = $("seek").value = ""; $("wipe").hidden = true; draw(); },
+  copy() { const t = [...document.querySelectorAll(".cmd span")].map(s => s.textContent).join("\n"); navigator.clipboard?.writeText(t).then(() => { const b = document.querySelector("[data-act=copy]"); if (b) b.textContent = "Copied"; }, () => {}); },
+};
+$("board").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act; ACTS[a](); const f = $("board").querySelector(`[data-act=${a}]`) || $("board").querySelector(".big"); if (f && matchMedia("(pointer: fine)").matches) f.focus({ preventScroll: true }); });
+function pick(id) { note = ""; if (other === "" && id !== here) other = id; else { here = id; other = null; } draw(); }
+$("net").addEventListener("click", e => {
+  const f = e.target.closest("[data-fold]"), b = e.target.closest(".stop");
+  if (f) { const l = f.dataset.fold; open.has(l) ? open.delete(l) : open.add(l); lay(); } else if (b) { pick(b.dataset.id); }
+});
+function show(id) { // bring a stop into sight
+  if (!id) return;
+  if (small.matches && by[id].line !== "main" && !open.has(by[id].line)) { open = new Set([by[id].line]); lay(); }
+  const p = spot[id]; if (!p) return;
+  if (small.matches) requestAnimationFrame(() => { const room = innerHeight - $("board").offsetHeight, y = $("net").getBoundingClientRect().top + scrollY + p.y; scrollTo({ top: y - 104 - (room - 104) / 2 }); });
+  else $("map").scrollTo({ left: p.x - $("map").clientWidth / 2, top: p.y - $("map").clientHeight / 2 });
+}
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const typing = e.target === $("seek"), k = e.key.toLowerCase();
+  if (typing) { if (k === "escape") { ACTS.wipe(); $("seek").blur(); } return; }
+  if (k === "/") { e.preventDefault(); $("seek").focus(); }
+  else if (find.on && !done() && (k === "w" || k === "b")) answer(here, k === "w");
+  else if (find.on && k === "u") back();
+  else if (find.on && k === "t") ACTS.try();
+  else if (k === "escape") { if (other !== null) ACTS.nocompare(); else if (find.on && here !== (find.at || culprit())) ACTS.return(); else if (!find.on) { here = null; draw(); } }
+  else if (k.startsWith("arrow")) {
+    e.preventDefault();
+    const from = spot[here] || spot.m0, dir = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]; let best = null, near = 1e9;
+    for (const [id, p] of Object.entries(spot)) { const dx = p.x - from.x, dy = p.y - from.y, along = dx * dir[0] + dy * dir[1], off = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]); if (along < 4) continue; const far = along + off * (dir[0] ? 4 : 1.6); if (far < near) { near = far; best = id; } }
+    if (best) { pick(best); show(best); document.querySelector(`[data-id=${best}]`).focus({ preventScroll: true }); }
+  }
+});
+$("key").innerHTML = Object.keys(LINES).map(l => `<button data-line="${l}" aria-pressed="false" style="--c:var(--${l})">${nameLine(l)}</button>`).join("") + ["Ines", "Joss", "Marek", "Tove"].map(w => `<button data-who="${w}" aria-pressed="false" class="who">${w}</button>`).join("");
+$("key").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.line ? "line" : "who", v = b.dataset[k]; wish[k] = wish[k] === v ? "" : v; if (!find.on) here = null; if (small.matches && wish.line && wish.line !== "main") { open = new Set([wish.line]); lay(); } else draw(); });
+$("seek").addEventListener("input", () => { wish.text = $("seek").value.trim(); $("wipe").hidden = !$("seek").value; if (!find.on) here = null; if (small.matches && wish.text) { open = new Set([...lit()].map(id => by[id].line).filter(l => l !== "main")); lay(); } else draw(); });
+$("wipe").onclick = () => { ACTS.wipe(); $("seek").focus(); };
+let wide = innerWidth; addEventListener("resize", () => { if (small.matches && innerWidth === wide) return; wide = innerWidth; lay(); });
+lay(); if (here) show(here);
+</script>
+</body>
+</html>

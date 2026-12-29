@@ -260,7 +260,7 @@ def test_standard_packet_renders_pattern_cards_and_catalog():
     selected_count = packet.metadata["optional_pattern_pool"]["selected_count"]
     assert "# Optional Pattern Shelf" in packet.markdown
     assert "Choose zero, one, or several fragments" in packet.markdown
-    assert "The primary anchor still owns the page skeleton" in packet.markdown
+    assert "belong to another business" in packet.markdown
     assert "Rendered card tier: `L`" in packet.markdown
     assert "## Qualified Pattern Catalog (not inlined)" in packet.markdown
     assert packet.markdown.count("## Optional Pattern `") == selected_count

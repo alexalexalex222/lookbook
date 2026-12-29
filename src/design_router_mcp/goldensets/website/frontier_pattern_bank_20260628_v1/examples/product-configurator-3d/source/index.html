@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meridian, a door handle you’ll touch 40,000 times</title>
+<style>
+@font-face { font-family: Hanken; src: url(assets/hanken-grotesk.woff2) format("woff2"); font-weight: 100 900; }
+:root { --ink: #1c211e; --soft: #474d47; --plaster: #cfc9bc; --line: #1c211e55; --door: #24463a; --aside: 410px; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { background: var(--plaster); }
+body { font: 500 15px/1.4 Hanken, system-ui, sans-serif; color: var(--ink); -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #1c211e; outline-offset: 2px; }
+.door :focus-visible { outline-color: #fff; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#stage { position: fixed; inset: 0; background: var(--door); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; display: block; }
+#view:active { cursor: grabbing; }
+#view:focus-visible { outline-offset: -6px; outline-color: #fff; }
+.door { position: absolute; left: 0; top: 0; bottom: 0; right: var(--aside); pointer-events: none; color: #fff; }
+.door > * { pointer-events: auto; }
+.name { position: absolute; left: 34px; top: 26px; font-size: 21px; font-weight: 750; letter-spacing: -.01em; pointer-events: none; }
+.name span { font-weight: 450; }
+.pale .name { color: var(--ink); }
+.pale #view:focus-visible { outline-color: var(--ink); }
+.do { position: absolute; left: 34px; bottom: 152px; display: flex; gap: 8px; }
+.do button { min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #ffffff59; background: #0f1512b8; color: #fff; font-weight: 600; }
+.do button:hover { background: #0f1512; }
+.do #open { background: #f4efe4; color: #1c211e; border-color: #f4efe4; }
+.do #open:hover { background: #fff; }
+.do [aria-pressed=true], .do [aria-pressed=true]:hover { background: #f4efe4; color: #1c211e; }
+
+.years { position: absolute; left: 34px; right: 30px; bottom: 30px; padding: 12px 16px 14px; border-radius: 14px; background: #0f1512c4; }
+.years p { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+.bar { position: relative; height: 48px; }
+#strip { position: absolute; inset: 6px 0; width: 100%; height: 36px; border-radius: 6px; background: #8a7a55; }
+#years { position: absolute; inset: 0 -11px; width: calc(100% + 22px); height: 48px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: ew-resize; border-radius: 8px; }
+#years::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 48px; border-radius: 7px; background: #fff; border: 5px solid #1c211e; box-shadow: 0 0 0 2px #fff; }
+#years::-moz-range-thumb { width: 12px; height: 38px; border-radius: 7px; background: #fff; border: 5px solid #1c211e; box-shadow: 0 0 0 2px #fff; }
+
+.card { position: absolute; left: 34px; top: 84px; }
+#card { border: 2px dashed #fff; border-bottom: 0; background: #0f151259; display: grid; place-items: center; text-align: center; font-size: 13px; padding: 4px; }
+.card div + div { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px; border-radius: 14px; background: #0f1512c4; width: 300px; font-size: 13px; line-height: 1.3; }
+.card button { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid #ffffff80; background: none; font-size: 22px; line-height: 1; }
+
+.real #wall { background: var(--plaster); }
+#wall { position: relative; margin-left: calc(100% - var(--aside)); width: var(--aside); min-height: 100vh; padding: 26px 30px 26px 26px; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 33px; line-height: 1.04; font-weight: 720; letter-spacing: -.03em; text-wrap: balance; }
+#tale { margin-top: 8px; font-size: 16px; min-height: 45px; text-wrap: pretty; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+legend span { font-weight: 450; color: var(--soft); }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.row label { position: relative; display: block; text-align: center; font-size: 13px; line-height: 1.2; cursor: pointer; }
+.row input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.row canvas { display: block; width: 100%; margin-bottom: 8px; border-radius: 9px; }
+.row .chosen { font-weight: 750; }
+.shapes canvas { aspect-ratio: 86 / 74; outline: 1px solid #1c211e33; }
+.shapes .chosen canvas, .metals .chosen canvas, .paints .chosen i { outline: 3px solid var(--ink); outline-offset: 2px; }
+.metals canvas { width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 6px; }
+.row label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; border-radius: 9px; }
+.not canvas { opacity: .42; }
+.not { color: var(--soft); }
+#feel { margin-top: 8px; color: var(--soft); min-height: 42px; }
+#why { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fbf8f0; }
+#why button { display: block; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+.plates label { min-height: 44px; padding: 5px 4px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; }
+.plates .chosen { background: var(--ink); color: #fff; border-color: var(--ink); }
+.plates .row, .paints .row { gap: 6px; }
+.paints label { height: 44px; }
+.paints i { display: block; height: 36px; margin-top: 4px; border-radius: 8px; box-shadow: inset 0 0 0 1px #0003; }
+.pay { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.pay p { flex: 1; line-height: 1.25; }
+.pay b { display: block; font-size: 25px; font-weight: 740; letter-spacing: -.02em; }
+.count { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 23px; }
+.count button { width: 44px; height: 44px; border: 0; background: none; font-size: 21px; border-radius: 50%; }
+.count output { min-width: 58px; text-align: center; font-weight: 650; }
+.kept h2 { font-size: 19px; font-weight: 720; letter-spacing: -.015em; margin-bottom: 8px; }
+#kept { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; list-style: none; }
+#kept li { position: relative; font-size: 13px; line-height: 1.25; }
+#kept .go { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; border-radius: 9px; }
+#kept canvas { display: block; width: 100%; aspect-ratio: 112 / 84; border-radius: 9px; margin-bottom: 5px; }
+#kept .off { position: absolute; right: -4px; top: -4px; width: 44px; height: 44px; border: 0; background: none; padding: 0; }
+#kept .off span { display: grid; place-items: center; width: 26px; height: 26px; margin: 9px; border-radius: 50%; background: #0f1512d9; color: #fff; font-size: 15px; line-height: 1; }
+#kept .empty { grid-column: 1 / -1; font-size: 15px; color: var(--soft); }
+#keep { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 24px; background: var(--ink); color: #fff; font-weight: 700; }
+#keep:hover { background: #000; }
+.small { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 14px; }
+.small button { min-height: 44px; border: 0; padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.small p { flex-basis: 100%; color: var(--soft); font-size: 13px; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 20px; min-height: 56px; border-radius: 28px; background: #0f1512; color: #fff; font-weight: 600; white-space: nowrap; }
+#toast button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: #ffffff26; color: #fff; }
+
+@media (max-width: 1180px) { :root { --aside: 370px; } #wall { padding: 22px 22px 22px 20px; } .do button { padding: 0 14px; } }
+@media (max-width: 899px) {
+  :root { --aside: 0px; --pic: min(44vh, 380px); }
+  body { padding-bottom: 118px; }
+  #stage { position: sticky; top: 0; z-index: 2; height: var(--pic); box-shadow: 0 6px 16px #0003; }
+  .real #stage { height: 72vh; }
+  .name { left: 16px; top: 12px; font-size: 18px; }
+  .do { left: 12px; right: 12px; bottom: 12px; gap: 6px; }
+  .do button { padding: 0 14px; font-size: 14px; }
+  .years { position: fixed; left: 0; right: 0; bottom: 0; border-radius: 0; background: #131a16; padding: 10px 20px max(12px, env(safe-area-inset-bottom)); }
+  .years p { margin-bottom: 6px; font-size: 14px; }
+  .card { left: 12px; top: 44px; }
+  #wall { margin: 0; width: auto; padding: 20px 16px 28px; min-height: 0; }
+  h1 { font-size: 30px; }
+  #toast { bottom: 126px; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" role="application" aria-label="The handle on the door. Arrow keys look around it, Enter opens the door."></canvas>
+  <div class="door">
+    <p class="name">Meridian <span>door handles</span></p>
+    <div class="card" id="cardBox" hidden>
+      <div id="card">A bank card’s<br>short edge</div>
+      <div><button type="button" id="smaller" aria-label="Smaller">−</button><button type="button" id="bigger" aria-label="Bigger">+</button><span>Hold a bank card to the dashes. When they match, the handle is life size.</span></div>
+    </div>
+    <div class="do"><button type="button" id="open">Open the door</button><button type="button" id="side" aria-pressed="false">From the side</button><button type="button" id="real" aria-pressed="false">Real size</button></div>
+    <div class="years">
+      <p><label for="years">Drag ten years</label><span id="when"></span></p>
+      <div class="bar"><canvas id="strip" aria-hidden="true"></canvas><input type="range" id="years" min="0" max="10" step="0.1" value="0"></div>
+    </div>
+  </div>
+</div>
+<main id="wall">
+  <div><h1 id="head"></h1><p id="tale"></p></div>
+  <fieldset><legend>Handle</legend><div class="row shapes" id="shapes"></div><p id="feel"></p></fieldset>
+  <fieldset><legend>Made of</legend><div class="row metals" id="metals"></div><div id="why" role="status" hidden></div></fieldset>
+  <div class="two">
+    <fieldset class="plates"><legend>Plate</legend><div class="row" id="plates"></div></fieldset>
+    <fieldset class="paints"><legend>Your door</legend><div class="row" id="paints"></div></fieldset>
+  </div>
+  <div class="pay"><p><b id="price"></b><span id="each"></span></p><div class="count"><button type="button" id="fewer" aria-label="One door fewer">−</button><output id="doors"></output><button type="button" id="more" aria-label="One door more">+</button></div></div>
+  <section class="kept"><h2>Which one do you want to be old?</h2><ul id="kept"></ul><button type="button" id="keep">Keep this one</button></section>
+  <div class="small"><button type="button" id="link">Copy a link</button><button type="button" id="save">Save the picture</button><button type="button" id="again">Start over</button><p>An example shop. Prices are made up and nothing can be bought here.</p></div>
+</main>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<p class="sr" id="spoken" aria-live="polite"></p>
+<script src="assets/pictures.js"></script>
+<script>
+"use strict";
+/* ---------- shapes ----------
+   Every part is a grid of rings: rows run along the part, columns go round it.
+   Millimetres. The door's face is z = 0 and the handle turns round the point 0, 0. */
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a, b) => add(a, b, -1);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/* corners [x, y, radius] become a line with rounded corners */
+function rounded(corners, steps = 7) {
+  const line = [];
+  corners.forEach(([x, y, r = 0], i) => {
+    const before = corners[i - 1], after = corners[i + 1];
+    if (!r || !before || !after) return line.push([x, y]);
+    const a = unit([before[0] - x, before[1] - y, 0]), b = unit([after[0] - x, after[1] - y, 0]);
+    const from = [x + a[0] * r, y + a[1] * r], to = [x + b[0] * r, y + b[1] * r];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, u = 1 - t;
+      line.push([0, 1].map(n => u * u * from[n] + 2 * u * t * [x, y][n] + t * t * to[n]));
+    }
+  });
+  return line;
+}
+/* a soft curve through points of any length */
+function through(points, steps = 8) {
+  const line = [], p = i => points[clamp(i, 0, points.length - 1)];
+  for (let i = 0; i < points.length - 1; i++) for (let k = 0; k < steps; k++) {
+    const t = k / steps, [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)];
+    line.push(b.map((_, n) => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t)));
+  }
+  line.push(points.at(-1));
+  return line;
+}
+
+/* a grid of points becomes triangles, with normals, and "edge": how sharply it bends there */
+function part(rows, kind) {
+  const R = rows.length, C = rows[0].length, at = (i, j) => rows[clamp(i, 0, R - 1)][(j + C) % C];
+  let normals = rows.map((row, i) => row.map((_, j) => unit(cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1))))));
+  const m = R >> 1, centre = rows[m].reduce((s, p) => add(s, p, 1 / C), [0, 0, 0]);
+  if (dot(normals[m][0], sub(rows[m][0], centre)) < 0) normals = normals.map(row => row.map(n => n.map(v => -v)));
+  const N = (i, j) => normals[clamp(i, 0, R - 1)][(j + C) % C];
+  const bend = (i, j, di, dj) => Math.hypot(...sub(N(i + di, j + dj), N(i - di, j - dj))) / Math.max(.8, Math.hypot(...sub(at(i + di, j + dj), at(i - di, j - dj))));
+  const verts = [], faces = [];
+  rows.forEach((row, i) => { for (let j = 0; j <= C; j++) verts.push(...at(i, j), ...N(i, j), i / (R - 1), j / C, smooth(.13, .34, Math.max(bend(i, j, 1, 0), bend(i, j, 0, 1))), kind); });
+  for (let i = 0; i < R - 1; i++) for (let j = 0; j < C; j++) { const a = i * (C + 1) + j, b = a + C + 1; faces.push(a, b, a + 1, a + 1, b, b + 1); }
+  return { verts, faces, rows, normals, kind };
+}
+const GRIP = 0, NECK = 1, PLATE = 2, SCREW = 3, BALL = 4;
+
+/* turned on a lathe: [radius, height] */
+const lathe = (line, kind, x = 0, y = 0, cols = 56) => part(line.map(([r, z]) => Array.from({ length: cols }, (_, j) => [x + Math.max(r, .02) * Math.cos(j / cols * TAU), y + Math.max(r, .02) * Math.sin(j / cols * TAU), z])), kind);
+
+/* a bar bent along a line. "flat" is the direction it is thin in; half sizes come from size(t) */
+function bar(line, flat, size, square, end, cols = 40) {
+  const run = [0]; line.forEach((p, i) => i && run.push(run[i - 1] + Math.hypot(...sub(p, line[i - 1]))));
+  const L = run.at(-1), spot = d => { const i = clamp(run.findIndex(v => v >= d), 1, line.length - 1), t = (d - run[i - 1]) / (run[i] - run[i - 1] || 1); return line[i].map((v, n) => mix(line[i - 1][n], v, t)); };
+  const ds = [[0, 0]];
+  for (let k = 0; k <= 6; k++) ds.push([end * (1 - Math.cos(k / 6 * Math.PI / 2)), Math.sin(k / 6 * Math.PI / 2)]);
+  const many = Math.round((L - 2 * end) / 2.4); for (let k = 1; k < many; k++) ds.push([mix(end, L - end, k / many), 1]);
+  const all = [...ds, ...ds.slice(0, 8).reverse().map(([d, s]) => [L - d, s])];
+  return part(all.map(([d, s], i) => {
+    const p = spot(d), T = unit(sub(spot(Math.min(L, d + .8)), spot(Math.max(0, d - .8)))), W = unit(cross(T, flat)), [wide, thin] = size(d / L), tip = !i || i === all.length - 1;
+    return Array.from({ length: cols }, (_, j) => {
+      const c = Math.cos(j / cols * TAU), q = Math.sin(j / cols * TAU), f = v => Math.sign(v) * Math.abs(v) ** (2 / square), cut = v => tip ? .02 : v - end + end * s;
+      return add(add(p, W, f(c) * cut(wide)), flat, f(q) * cut(thin));
+    });
+  }), GRIP);
+}
+/* a plate with rounded corners and a soft edge */
+function plate(w, h, corner, y) {
+  const outline = (inset, z, k = 1) => { const row = []; for (let q = 0; q < 4; q++) for (let a = 0; a <= 9; a++) { const t = (q + a / 9) * Math.PI / 2, r = Math.max(.3, corner - inset), sx = q === 0 || q === 3 ? 1 : -1, sy = q < 2 ? 1 : -1; row.push([k * (sx * (w - inset - r) + r * Math.cos(t)), y + k * (sy * (h - inset - r) + r * Math.sin(t)), z]); } return row; };
+  return part([...rounded([[0, 0], [0, 8, 1.8], [2.4, 8]], 6).map(([i, z]) => outline(i, z)), outline(2.4, 8, .7), outline(2.4, 8, .35), outline(2.4, 8, .001)], PLATE);
+}
+const neck = z => lathe([[9.5, 6], [9.5, z]], NECK);
+
+const SHAPES = {
+  bar: { name: "Round bar", price: 64, grip: [-64, 0], feel: "Fills the palm. The end turns back to the door, so sleeves and bag straps don’t catch.",
+    make: () => [bar(rounded([[0, 6], [0, 52, 17], [-122, 52, 17], [-122, 13]], 12).map(([x, z]) => [x, 0, z]), [0, 1, 0], () => [9.5, 9.5], 2, 2.6)] },
+  paddle: { name: "Paddle", price: 78, grip: [-70, 0], feel: "Wide and flat. An elbow will open it when your hands are full.",
+    make: () => [neck(46), bar(through([[13, 0, 48], [-20, 0, 49], [-75, 0, 53], [-130, 0, 50]], 12), [0, 0, 1], t => [mix(11, 15.5, smooth(.05, .8, t)), mix(7.4, 5, t)], 3.1, 3.2)] },
+  swan: { name: "Swan", price: 92, grip: [-62, 4], feel: "Thin at the neck, full where you hold it. Looks right on an old panelled door.",
+    make: () => [lathe(through([[11, 6], [13.5, 12], [9.4, 18], [7.8, 28], [9, 40], [11.5, 47], [8, 55], [.02, 57]], 6), NECK),
+      bar(through([[4, -1, 47], [-14, 3, 48], [-36, 8, 49], [-62, 7, 50], [-88, -3, 50], [-108, -11, 50], [-125, -9, 50], [-135, 3, 50], [-129, 16, 50], [-116, 17, 50]], 10), [0, 0, 1],
+        t => { const w = through([[8.5], [5.6], [8.8], [11.2], [9.4], [6.6], [5], [4.4], [5.6]], 8)[Math.round(t * 64)][0]; return [w, w * .86]; }, 2, 4.4)] },
+  knob: { name: "Knob", price: 58, grip: [0, 0], feel: "You have to grip it and twist. Hard work with wet hands, good at keeping toddlers in.",
+    make: () => [lathe([...through([[10, 6], [9, 14], [8.6, 26], [12, 33], [23, 38], [28.5, 47], [28, 56], [22.5, 63]], 7), ...through([[20.6, 63.4], [19.6, 62.6], [18.4, 63.8], [12, 66], [.02, 67]], 6)], BALL)] },
+};
+const PLATES = {
+  round: { name: "Round", price: 0, half: [26, 26, 26, 0], make: () => [lathe([...rounded([[26, 0], [26, 8, 1.8], [23, 8]], 6), [15, 8], [.02, 8]], PLATE)] },
+  square: { name: "Square", price: 4, half: [26, 26, 3.5, 0], make: () => [plate(26, 26, 3.5, 0)] },
+  long: { name: "Long", price: 26, half: [21, 92, 5, -30], make: () => [plate(21, 92, 5, -30), ...[50, -110].map(y => lathe([...rounded([[4.6, 7.4], [4.6, 9, .9], [2.6, 9.3]], 4), [.02, 9.4]], SCREW, 0, y, 24))] },
+};
+/* ---------- light ----------
+   One draw per change, never a loop: the page asks for a picture and gets one. */
+const VERT = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aW;
+uniform mat4 view, place; out vec3 vO, vP, vN; out vec4 vW;
+void main(){ vO=aP; vP=(place*vec4(aP,1.)).xyz; vN=mat3(place)*aN; vW=aW; gl_Position=view*vec4(vP,1.); }`;
+const FRAG = `#version 300 es
+precision highp float; precision highp sampler2D;
+in vec3 vO, vP, vN; in vec4 vW; out vec4 o;
+uniform vec3 eye, sun, paint; uniform sampler2D room, dark, grain, hall; uniform mat4 lamp;
+uniform vec4 base; uniform float aged, lit; uniform int metal; float age;
+float S(float a,float b,float x){ return smoothstep(a,b,x); }
+vec3 around(vec3 d,float rough){ // the room behind you: a big north window on the left
+  vec2 uv=vec2(.5+(atan(d.x,d.z)-.36)/3.84,.5-asin(clamp(d.y,-1.,1.))*.5);
+  vec3 c=textureLod(room,uv,rough*6.+1.1).rgb; return c*c*8.; }
+vec3 mirror(vec3 d,float rough){ // what faces the door sees the door
+  float toWindow=dot(normalize(d.xy+1e-4),vec2(-.77,.64)); // the door beside the handle is lit on one side and in its shadow on the other
+  vec3 door=paint*(.16+.95*S(-.7,.9,toWindow))*S(-1.25,-.35,d.z)+.006; return mix(door,around(d,max(rough,.2)),S(-.62-rough*.3,.08+rough*.4,d.z)*mix(.55,1.,S(-.1,.1,d.z))); }
+float grit(vec2 p){ return fract(52.98*fract(dot(p,vec2(.0671,.00584)))); }
+float shade(vec3 P,vec3 N){ // soft shadow: the further the thing that blocks the window, the softer
+  if(lit<.5) return 1.;
+  vec3 q=(lamp*vec4(P+N*.9,1.)).xyz*.5+.5; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 1.;
+  float spin=grit(gl_FragCoord.xy)*6.283, near=0., n=0.;
+  for(int i=0;i<16;i++){ float a=float(i)*2.4+spin; float z=textureLod(dark,q.xy+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*.05,0.).r; if(z<q.z-.002){ near+=z; n++; } }
+  if(n<.5) return 1.;
+  float r=clamp((q.z-near/n)*.62,.0025,.06), s=0.;
+  for(int i=0;i<30;i++){ float a=float(i)*2.4+spin; s+=step(q.z-.002,textureLod(dark,q.xy+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/30.)*r,0.).r); }
+  return s/30.; }
+vec3 film(vec3 c){ c=1.-exp(-c*1.3); return pow(c,vec3(1./2.2)); }
+float box(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+
+/* metals and oak. hand: 1 where fingers go, 0 where they never do */
+void stuff(vec3 p,float along,float edge,float hand,int part,out vec3 f0,out vec3 body,out float rough,out float streak){
+  vec4 g=texture(grain,p.xy*.011+p.z*vec2(.007,.013)), h=texture(grain,p.xy*.05+p.z*vec2(.03,.05));
+  hand=clamp(hand+(g.r-.5)*.9*S(.02,.5,hand)*S(1.,.6,hand),0.,1.); float away=1.-hand; body=vec3(0.); streak=0.;
+  int m=metal; if(m==4&&part!=0&&part!=4) m=1;
+  if(m==0){ float t=1.-exp(-age*3.4), q=clamp(t*(away*1.08+.05)+(h.r-.5)*.35*t*away+t*.1*away*edge,0.,1.);
+    f0=mix(vec3(.90,.70,.34),vec3(.50,.29,.10),S(.0,.5,q)); f0=mix(f0,vec3(.13,.075,.04),S(.4,.98,q));
+    rough=mix(.13+.05*g.g,.44,S(.05,.7,q)); body=mix(vec3(0.),vec3(.05,.03,.017),S(.4,1.,q)); f0*=1.-.3*S(.45,.75,h.a)*q; }
+  else if(m==1){ f0=vec3(.60,.585,.56); rough=mix(.33,.22,hand*age)+.05*(h.g-.5); streak=1.; }
+  else if(m==2){ float wear=edge*(.55+.75*hand)+hand*.12, chip=S(0.,.05,wear*S(0.,.9,age)*1.25-(h.r*.62+g.r*.55));
+    float rim=S(-.07,0.,wear*S(0.,.9,age)*1.25-(h.r*.62+g.r*.55))*(1.-chip);
+    f0=mix(vec3(.042),vec3(.52,.51,.49),chip); body=mix(vec3(.016,.017,.018)+rim*.05,vec3(0.),chip); rough=mix(mix(.42,.2,hand*S(0.,.8,age)),.36,chip); }
+  else if(m==3){ float haze=age*away, thin=S(.62,.8,age*(edge*.75+hand*.5)+(h.r-.5)*.35);
+    f0=mix(vec3(.74,.67,.57),vec3(.60,.50,.36),haze*.8); rough=mix(.07,.3,haze)+.04*hand*age*h.g; f0=mix(f0,vec3(.84,.60,.28),thin); rough+=.08*thin; }
+  else { vec4 w=texture(grain,vec2(along*.55+g.r*.05,p.y*.03+p.z*.021+.3)); float ring=S(.35,.75,w.b)*.7+.3*h.b;
+    vec3 fresh=mix(vec3(.53,.34,.17),vec3(.33,.18,.078),ring), old=mix(vec3(.21,.10,.040),vec3(.085,.036,.015),ring), honey=mix(vec3(.42,.235,.095),vec3(.24,.115,.042),ring);
+    f0=vec3(.042); body=mix(mix(fresh,honey,age),old,S(0.,1.,age)*hand); rough=mix(.66,.44,age*hand); }
+}
+void main(){
+  vec3 V=normalize(eye-vP), N=normalize(vN), c; int part=int(vW.w+.5); age=part==20?vW.x:aged;
+  if(part==20) N=normalize(vec3(0.,(vW.y-.5)*1.5,1.)); // the strip under the slider is new on the left and ten years old on the right
+  if(part==14){ vec3 h=textureLod(hall,vW.xy,1.2).rgb; o=vec4(film(h*h*vec3(.74,.76,.8)),1.); return; }
+  if(part>=10&&part<14){ // the door, its frame and the wall are flat boards; their mouldings are worked out here
+    vec4 g=texture(grain,vO.xy*.004), f=texture(grain,vO.xy*.023); vec3 body=paint; vec2 tilt=vec2(0.); float ao=1., rough=.4;
+    if(part==10){ vec2 q=vO.xy-vec2(-335.,vO.y>0.?492.:-512.), b=vec2(285.,vO.y>0.?400.:400.); float d=-box(q,b,1.);
+      vec2 e=vec2(1.,0.); vec2 n=normalize(vec2(box(q+e.xy,b,1.)-box(q-e.xy,b,1.),box(q+e.yx,b,1.)-box(q-e.yx,b,1.))+1e-5);
+      float slope=S(0.,2.,d)*S(9.,5.,d)*1.1-S(9.,12.,d)*S(16.,13.,d)*.5+S(16.,18.,d)*S(27.,20.,d)*.9; tilt=-n*slope; ao=1.-.35*S(26.,30.,d)*S(60.,28.,d)-.4*S(.0,1.,d)*S(4.,1.,d);
+      float side=S(-56.,-50.,-abs(vO.x+335.)+285.)*step(0.,d+4.); vec2 brush=vO.x>-46.?vec2(.05,.0025):vec2(.0025,.05); float w=texture(grain,vO.xy*brush).g-texture(grain,vO.xy*brush+brush*.6).g;
+      tilt+=(vO.x>-46.?vec2(1.,0.):vec2(0.,1.))*w*.10+(f.ra-.5)*.02;
+      float near=box(vO.xy-vec2(0.,base.w),base.xy,base.z); ao*=1.-.5*exp(-max(near,0.)/6.)*lit;
+      float rub=exp(-pow(length((vO.xy-vec2(-62.,-26.))*vec2(.9,1.25))/46.,2.))*S(.25,.7,g.r+f.r*.35); body*=1.-.42*age*rub*lit; body=mix(body,vec3(.06,.05,.04),.18*age*rub*lit); rough-=.12*age*rub; }
+    else if(part==11){ float x=vO.x-64.; tilt.x=S(0.,2.,x)*S(8.,5.,x)*-.9+S(34.,36.,x)*S(44.,38.,x)*.8+S(50.,52.,x)*S(56.,53.,x)*1.; tilt+=(f.rg-.5)*.02; ao=1.-.3*S(44.,50.,x)*S(54.,50.,x); body=vec3(.80,.775,.71); }
+    else if(part==12){ float k=2.2; tilt=(vec2(texture(grain,vO.xy*.004+vec2(.004,0.)).r,texture(grain,vO.xy*.004+vec2(0.,.004)).r)-g.r)*k+(f.ra-.5)*.1; body=vec3(.80,.765,.69)*(.95+.1*g.a); rough=.9; ao=1.-.45*exp(-(vO.x-120.)/9.); }
+    else { body=vec3(.62,.61,.58); ao=mix(.25,1.,S(-130.,0.,vO.z)); }
+    N=normalize(vN+vec3(tilt,0.)); float s=shade(vP,normalize(vN)); vec3 L=sun;
+    c=body*(around(N,1.)*.62+vec3(.98,1.03,1.09)*.95*max(dot(N,L),0.)*s*1.12)*ao;
+    vec3 R=reflect(-V,N); if(part!=12) c+=(.04+.5*pow(1.-max(dot(N,V),0.),5.))*around(R,rough)*ao*mix(.4,1.,s)*.5;
+    float gap=part==10?S(62.,58.5,vO.x):1.; o=vec4(film(c*mix(.08,1.,gap)),1.); return; }
+
+  float along=vW.x, edge=vW.z, hand=0.;
+  vec3 p=vO, f0, body; float rough, streak;
+  if(part==0) hand=S(14.,44.,length(p.xy)+(texture(grain,p.xy*.013+p.z*.01).r-.5)*46.)*.97; else if(part==1) hand=S(38.,48.,p.z)*.25;
+  else if(part==4) hand=S(33.,41.,p.z)*(1.-.75*S(3.2,.4,abs(length(p.xy)-19.6))*S(60.,62.,p.z)); else if(part==2) hand=S(14.,27.,length(p.xy-vec2(6.,-6.)))*.18*S(40.,24.,length(p.xy));
+  if(part==20){ hand=S(.42,.05,abs(vW.y*2.-1.))*.8; edge=S(.55,1.,abs(vW.y*2.-1.))*1.5; } if(part==21) hand=S(.75,.2,vW.x);
+  stuff(p,part==20?.5:along,edge,hand,part==20||part==21?0:part,f0,body,rough,streak);
+  float ao=1.;
+  if(part==2){ float r=length(p.xy); ao*=1.-.55*exp(-max(r-10.,0.)/3.5);
+    if(base.y>60.){ vec2 k=p.xy-vec2(0.,-74.); float d=min(length(k)-4.2,box(k-vec2(0.,-7.),vec2(1.9,7.),.8)); float scr=S(20.,5.,length(k-vec2(0.,-2.)))*S(.52,.62,texture(grain,vec2(k.x*.004+k.y*.03,k.y*.004-k.x*.05)).g)*age; rough+=.12*scr; f0*=1.+.35*scr; ao*=S(-.3,.5,d); f0*=S(-.3,.4,d); body*=S(-.3,.4,d); } }
+  if(part==1||part==0) ao*=mix(.5,1.,S(7.,24.,p.z)); if(part==4) ao*=mix(.35,1.,S(8.,34.,p.z)); if(part==3) ao*=S(.35,1.,abs(p.x*.8+(p.y-(p.y>0.?50.:-110.))*.6));
+  float s=part>=20?1.:shade(vP,N);
+  vec3 T=normalize(cross(N,abs(N.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), R; vec3 spec=vec3(0.);
+  if(streak>.5){ vec4 br=texture(grain,vec2(dot(p.xy,vec2(.004,.16)),p.z*.12)); vec3 B=part==0||part==20?normalize(cross(N,vec3(1.,0.,0.))+1e-4):T;
+    for(int i=-2;i<=2;i++){ vec3 n=normalize(N+B*(float(i)*.13+(br.g-.5)*.16)); spec+=mirror(reflect(-V,n),rough)*(i==0?.28:abs(i)==1?.22:.14); } }
+  else { vec4 br=texture(grain,p.xy*.09+p.z*.05); vec3 n=normalize(N+(br.rga-.5)*(.02+.10*rough)); spec=mirror(reflect(-V,n),rough); }
+  float nv=max(dot(N,V),0.); vec3 F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
+  c=spec*F*mix(.72,1.,s)*ao+body*(around(N,1.)*.62+vec3(.98,1.03,1.09)*.95*max(dot(N,sun),0.)*s*1.12)*ao;
+  o=vec4(film(part==20?c*1.4:c),1.);
+}`;
+const HANDV = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 view, place; uniform vec2 size, hold; out vec2 uv;
+void main(){ uv=aP.xy; gl_Position=view*place*vec4((aP.x-hold.x)*size.x,(hold.y-aP.y)*size.y,0.,1.); }`;
+const HANDF = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D pic; uniform float soft, much; out vec4 o;
+void main(){ vec4 c=textureLod(pic,uv,soft); o=soft>1.?vec4(0.,0.,0.,c.a*much*.5):vec4(c.rgb*1.04,1.)*c.a*much; }`;
+
+const M = { // small matrix kit, column by column
+  id: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  by: (a, b) => { const o = []; for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o.push(a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]); return o; },
+  move: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
+  spin: a => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
+  swing: a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
+  point: (m, p) => [0, 1, 2, 3].map(r => m[r] * p[0] + m[r + 4] * p[1] + m[r + 8] * p[2] + m[r + 12]),
+};
+const HINGE = -720;
+const doorAt = open => M.by(M.move(HINGE, 0, 0), M.by(M.swing(open), M.move(-HINGE, 0, 0)));
+/* looking at a point from an angle. scale is pixels per millimetre there; cx, cy is where it lands */
+function camera({ w, h, scale, cx, cy, yaw = 0, pitch = 0, far = 640, aim = [-34, 0, 34] }) {
+  const back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = cross(back, right), eye = add(aim, back, far);
+  const look = [right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1];
+  const f = scale * far, n = Math.max(20, far - 420), z = far + 4200;
+  return { eye, w, h, view: M.by([2 * f / w, 0, 0, 0, 0, 2 * f / h, 0, 0, 1 - 2 * cx / w, 2 * cy / h - 1, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0], look) };
+}
+
+/* paper-fine noise for paint, plaster, brushing and grain, made once */
+function grainPixels(n = 256) {
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, field = (gx, gy) => { const v = Float32Array.from({ length: gx * gy }, rnd); return (x, y) => { const a = x * gx, b = y * gy, i = a | 0, j = b | 0, u = smooth(0, 1, a - i), w = smooth(0, 1, b - j), at = (p, q) => v[(q % gy) * gx + p % gx]; return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), w); }; };
+  const cloud = [4, 8, 16, 32, 64].map(k => field(k, k)), fine = [32, 64, 128].map(k => field(k, k)), line = [8, 24, 64, 128].map(k => field(2, k)), other = [6, 12, 24, 48].map(k => field(k, k));
+  const sum = (set, x, y, hold) => { let s = 0, t = 0, k = 1; for (const f of set) { s += f(x, y) * k; t += k; k *= hold; } return clamp((s / t - .5) * 1.5 + .5); };
+  const px = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, u = x / n, v = y / n; px[i] = 255 * sum(cloud, u, v, .6); px[i + 1] = 255 * sum(fine, u, v, .9); px[i + 2] = 255 * sum(line, u, (v + .02 * Math.sin(u * TAU)) % 1, .9); px[i + 3] = 255 * sum(other, u, v, .7); }
+  return px;
+}
+
+async function startLight(canvas) {
+  const gl = !location.search.includes("flat") && canvas.getContext("webgl2", { antialias: true, alpha: false });
+  if (!gl) return null;
+  const program = (v, f) => {
+    const p = gl.createProgram();
+    for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+    gl.linkProgram(p);
+    const at = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; at[n] = gl.getUniformLocation(p, n); }
+    return { p, at };
+  };
+  const main = program(VERT, FRAG), hands = program(HANDV, HANDF), shadowOnly = program(VERT, "#version 300 es\nprecision lowp float; out vec4 o; void main(){ o=vec4(1.); }");
+  const picture = async (src, unit, wrap) => {
+    const t = gl.createTexture(); let img = src, make;
+    if (typeof src === "string") { img = new Image(); img.src = src; await img.decode(); }
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, unit > 3 && unit < 6);
+    if (typeof src === "string") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+  };
+  await picture(PICTURES.room, 0); await picture(grainPixels(), 2, true); await picture(PICTURES.hall, 3); await picture(PICTURES.lever, 4); await picture(PICTURES.knob, 5);
+  // the window's view of the handle, for shadows
+  const SIZE = 1024, dark = gl.createTexture(), frame = gl.createFramebuffer();
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dark); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SIZE, SIZE);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dark, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const sun = unit([-.62, .55, .72]), side = unit(cross([0, 1, 0], sun)), rise = cross(sun, side), c = [-38, -22, 20], R = 175;
+  const lamp = [side[0] / R, rise[0] / R, -sun[0] / R, 0, side[1] / R, rise[1] / R, -sun[1] / R, 0, side[2] / R, rise[2] / R, -sun[2] / R, 0, -dot(side, c) / R, -dot(rise, c) / R, dot(sun, c) / R, 1];
+
+  const upload = parts => {
+    const v = [], f = []; for (const p of parts) { const n = v.length / 10; for (const x of p.verts) v.push(x); for (const i of p.faces) f.push(i + n); }
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    [[3, 0], [3, 12], [4, 24]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(f), gl.STATIC_DRAW);
+    return { vao, count: f.length };
+  };
+  const board = (a, b, c, kind) => { const d = add(a, sub(c, b)), n = unit(cross(sub(b, a), sub(d, a))); return { verts: [[a, 0, 1], [b, 1, 1], [c, 1, 0], [d, 0, 0]].flatMap(([p, u, v]) => [...p, ...n, u, v, 0, kind]), faces: [0, 1, 2, 0, 2, 3] }; };
+  const things = {}; for (const k in SHAPES) things[k] = upload(SHAPES[k].make()); for (const k in PLATES) things["p-" + k] = upload(PLATES[k].make());
+  things.door = upload([board([HINGE, -900, 0], [60, -900, 0], [60, 900, 0], 10)]);
+  things.wall = upload([board([62, -900, 14], [120, -900, 14], [120, 900, 14], 11), board([120, -900, 0], [2200, -900, 0], [2200, 900, 0], 12), board([62, -900, -130], [62, -900, 14], [62, 900, 14], 13)]);
+  things.hall = upload([board([-760, -760, -2300], [1000, -760, -2300], [1000, 560, -2300], 14)]);
+  things.strip = upload([board([-100, -9, 0], [100, -9, 0], [100, 9, 0], 20)]);
+  things.disc = upload([lathe([[20, 0], [19.4, 3], [17.4, 4.6], [14, 5.6], [9, 6.4], [4, 6.8], [.02, 7]], 21)]);
+  things.card = upload([{ verts: [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0], faces: [0, 1, 2, 0, 2, 3] }]);
+
+  const set = (prog, values) => { for (const [k, v] of Object.entries(values)) { const at = prog.at[k]; if (!at) continue; if (Array.isArray(v)) v.length === 16 ? gl.uniformMatrix4fv(at, false, v) : v.length === 4 ? gl.uniform4fv(at, v) : v.length === 3 ? gl.uniform3fv(at, v) : gl.uniform2fv(at, v); else ["metal", "room", "dark", "grain", "hall", "pic"].includes(k) ? gl.uniform1i(at, v) : gl.uniform1f(at, v); } };
+  const put = (prog, thing, place) => { gl.uniformMatrix4fv(prog.at.place, false, place); gl.bindVertexArray(things[thing].vao); gl.drawElements(gl.TRIANGLES, things[thing].count, gl.UNSIGNED_INT, 0); };
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+
+  /* one picture. scene: the choice, its age 0 to 1, turn of the lever, opening of the door, the hand */
+  return function paint(cam, { shape, plate, metal, colour, age, turn = 0, open = 0, hand = 0, only, x = 0, y = 0 }) {
+    const door = doorAt(open), lever = M.by(door, M.spin(turn)), half = PLATES[plate || "round"].half;
+    const shared = { room: 0, dark: 1, grain: 2, hall: 3, view: cam.view, eye: cam.eye, sun, lamp, paint: colour, base: half, aged: age, metal, lit: only ? 0 : 1 };
+    if (!only) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.viewport(0, 0, SIZE, SIZE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(shadowOnly.p);
+      // the shadow is worked out with the door shut, then rides along with it
+      set(shadowOnly, { view: M.by(lamp, doorAt(0)) }); put(shadowOnly, shape, M.spin(turn)); put(shadowOnly, "p-" + plate, M.id()); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      shared.lamp = open ? M.by(lamp, M.by(M.move(HINGE, 0, 0), M.by(M.swing(-open), M.move(-HINGE, 0, 0)))) : lamp;
+    }
+    gl.viewport(x, y, cam.w, cam.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, cam.w, cam.h); gl.clearColor(.09, .085, .08, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(main.p); set(main, shared);
+    if (only) put(main, only, M.id());
+    else {
+      if (open) put(main, "hall", M.id());
+      put(main, "door", door); put(main, "wall", M.id());
+      const flat = (place, soft, much) => { gl.useProgram(hands.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); set(hands, { view: cam.view, pic: shape === "knob" ? 5 : 4, size: [486, 486], hold: [420 / 1800, 330 / 1800], soft, much }); put(hands, "card", place); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.useProgram(main.p); };
+      const g = SHAPES[shape].grip, held = M.point(M.spin(turn), [g[0], g[1], 0]), away = (1 - hand) ** 2, at = (dx, dy, z) => M.by(door, M.by(M.move(held[0] + dx + away * 330, held[1] + dy - away * 330, z), M.spin(turn * .4 - .24)));
+      if (hand) flat(at(30, -26, .5), 4.6, Math.min(1, hand * 1.4));
+      put(main, "p-" + plate, door); put(main, shape, lever);
+      if (hand) flat(at(0, 0, 60), 0, 1);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+  };
+}
+/* ---------- without 3D ----------
+   The same grids, drawn as small flat patches from back to front. */
+function startPlain(canvas) {
+  const g = canvas.getContext("2d"), sun = unit([-.62, .55, .72]), tint = (c, k) => `rgb(${c.map(v => clamp(v * k, 0, 1) ** .4545 * 255 | 0)})`;
+  const NEW = [[.9, .68, .32], [.62, .61, .58], [.035, .036, .04], [.76, .69, .58], [.46, .29, .14]], OLD = [[.17, .1, .05], [.6, .59, .56], [.05, .05, .055], [.55, .46, .33], [.36, .2, .08]], HELD = [[.86, .62, .27], [.62, .61, .58], [.09, .09, .095], [.7, .6, .46], [.17, .08, .03]];
+  return function paint(cam, { shape, plate, metal, colour, age, turn = 0, open = 0, only, y = 0 }) {
+    const { w, h } = cam, top = canvas.height - h - y, door = doorAt(open), at = (m, p) => { const q = M.point(cam.view, M.point(m, p)); return [(q[0] / q[3] * .5 + .5) * w, top + (.5 - q[1] / q[3] * .5) * h, q[3]]; };
+    const area = (m, pts, fill) => { g.beginPath(); pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...at(m, p))); g.fillStyle = fill; g.fill(); };
+    g.save(); g.beginPath(); g.rect(0, top, w, h); g.clip(); g.fillStyle = tint([.62, .59, .53], 1); g.fillRect(0, top, w, h);
+    if (only === "strip") { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, tint(NEW[metal], .9)); s.addColorStop(1, tint(OLD[metal], .9)); g.fillStyle = s; g.fillRect(0, top, w, h); g.fillStyle = "#fff3"; g.fillRect(0, top + h * .2, w, h * .2); g.restore(); return; }
+    if (!only) {
+      area(M.id(), [[HINGE, -900, 0], [62, -900, 0], [62, 900, 0], [HINGE, 900, 0]], "#ece4d2");
+      area(door, [[HINGE, -900, 0], [60, -900, 0], [60, 900, 0], [HINGE, 900, 0]], tint(colour, .9));
+      for (const s of [1, -1]) { area(door, [[-650, s * 90, 0], [-50, s * 90, 0], [-50, s * 900, 0], [-650, s * 900, 0]], tint(colour, .62)); area(door, [[-650, s * 104, 0], [-64, s * 104, 0], [-64, s * 900, 0], [-650, s * 900, 0]], tint(colour, .84)); }
+      area(M.id(), [[62, -900, 14], [120, -900, 14], [120, 900, 14], [62, 900, 14]], tint([.66, .65, .61], 1)); area(M.id(), [[116, -900, 14], [120, -900, 14], [120, 900, 14], [116, 900, 14]], tint([.4, .39, .36], 1));
+    }
+    const patches = [], lever = M.by(door, M.spin(turn)), set = only ? [[lathe([[20, 0], [19, 3], [14, 5.6], [.02, 7]], 21), M.id()]] : [...PLATES[plate].make().map(p => [p, door]), ...SHAPES[shape].make().map(p => [p, lever])];
+    for (const [p, m] of set) {
+      const pts = p.rows.map(row => row.map(q => at(m, q))), C = p.rows[0].length, kind = metal === 4 && (p.kind === NECK || p.kind === PLATE) ? 1 : metal;
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < C; j++) {
+        const k = (j + 1) % C, a = pts[i][j], b = pts[i + 1][j], c = pts[i + 1][k], d = pts[i][k], n = M.point(m, p.normals[i][j]).map((v, q) => v - (q < 3 ? m[12 + q] : 0)).slice(0, 3);
+        if (dot(n, sub(cam.eye, p.rows[i][j])) < 0) continue;
+        const hold = p.kind === GRIP ? smooth(12, 46, Math.hypot(p.rows[i][j][0], p.rows[i][j][1])) : p.kind === BALL ? .9 : p.kind === 21 ? smooth(.7, .2, i / pts.length) : 0;
+        const base = NEW[kind].map((v, q) => mix(v, mix(OLD[kind][q], HELD[kind][q], hold), smooth(0, .8, age))), l = Math.max(0, dot(n, sun)), shine = Math.max(0, 2 * dot(n, sun) * n[2] - sun[2]) ** 12;
+        patches.push([a[2] + c[2], [a, b, c, d], tint(base.map(v => v * (.3 + .75 * l) + shine * .4), 1)]);
+      }
+    }
+    if (!only) { g.fillStyle = "#0004"; g.beginPath(); const s = at(door, [-46, -34, 0]); g.ellipse(s[0], s[1], cam.w * .12, cam.w * .022, 0, 0, TAU); g.fill(); }
+    patches.sort((a, b) => b[0] - a[0]); g.lineWidth = 1;
+    for (const [, q, fill] of patches) { g.beginPath(); q.forEach((v, i) => g[i ? "lineTo" : "moveTo"](v[0], v[1])); g.closePath(); g.fillStyle = g.strokeStyle = fill; g.fill(); g.stroke(); }
+    if (!only && plate === "long") { const k = at(door, [0, -74, 9]), s = cam.w * .006 + 2; g.fillStyle = "#0b0a09"; g.beginPath(); g.arc(k[0], k[1], s, 0, TAU); g.fill(); g.fillRect(k[0] - s * .45, k[1], s * .9, s * 3); }
+    g.restore();
+  };
+}
+/* ---------- the choice ---------- */
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 899px)");
+const METALS = {
+  brass: { name: "Brass", as: "brass", price: 18, tale: ["Bright and yellow, for about a month.", "Browner every month. Your hand keeps the grip bright.", "Dark at the plate, gold where you hold it.", "Nearly brown, with your grip polished into it. Ten minutes with brass polish would bring it all back."] },
+  steel: { name: "Steel", as: "steel", price: 0, tale: ["What you see is what you’ll have.", "No change. Wipe it when you think of it.", "Still no change, apart from a little shine on the grip.", "Ten years in, and it could be the day you fitted it."] },
+  black: { name: "Black", as: "black paint", price: 6, tale: ["Smooth, even and very black.", "The first chip, at the end where your keys and rings catch it.", "Shiny where you hold it, with bare metal showing at the edges.", "The edges have gone. You can paint it again, and it will chip again."] },
+  nickel: { name: "Nickel", as: "nickel", price: 30, tale: ["Warmer than chrome, and it shows every fingerprint.", "A soft haze, everywhere your hand doesn’t go.", "Duller and a bit yellow, except on the grip.", "The plating is thin where you hold it now, and the brass under it shows."] },
+  oak: { name: "Oak", as: "oak", price: 22, tale: ["Pale, dry and warm to the hand. The plate and neck are steel.", "The grip has started to darken.", "Darker and smoother. Rub in some oil once a year.", "Brown as a broom handle, and the nicest of them all to hold."] },
+};
+const PAINTS = { green: ["Green", [.055, .135, .098]], chalk: ["Chalk white", [.68, .665, .61]], blue: ["Night blue", [.035, .07, .145]], clay: ["Clay red", [.36, .10, .055]] };
+const NEVER = {
+  "swan-oak": ["Oak would snap at the swan’s thin neck.", "paddle", "oak", "Show me the paddle in oak"],
+  "knob-black": ["Your whole hand turns on a knob, so paint is gone in months.", "paddle", "black", "Show me the paddle in black"],
+};
+const FIRST = { shape: "paddle", metal: "brass", plate: "round", colour: "green", years: 0, doors: 6 }, KEY = "meridian-handles";
+const LISTS = { shape: SHAPES, metal: METALS, plate: PLATES, colour: PAINTS };
+const valid = c => c && Object.keys(LISTS).every(k => Object.hasOwn(LISTS[k], c[k])) && !NEVER[c.shape + "-" + c.metal];
+let pick = { ...FIRST }, kept = [], ppm = 0;
+try {
+  const old = JSON.parse(localStorage.getItem(KEY)); if (valid(old?.pick)) pick = { ...FIRST, ...old.pick }; if (Array.isArray(old?.kept)) kept = old.kept.filter(valid).slice(0, 3); ppm = +old?.ppm || 0;
+} catch { /* nothing kept, or a private window */ }
+const linked = location.hash.slice(1).split("-");
+if (linked.length === 6) { const c = { shape: linked[0], metal: linked[1], plate: linked[2], colour: linked[3], doors: clamp(Math.round(+linked[4]) || 6, 1, 20), years: clamp(+linked[5] || 0, 0, 10) }; if (valid(c)) pick = c; }
+pick.years = clamp(+pick.years || 0, 0, 10); pick.doors = clamp(Math.round(+pick.doors) || 6, 1, 20);
+if (!(ppm > 2 && ppm < 12)) ppm = matchMedia("(pointer: coarse)").matches ? 6 : 4.6;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, kept, ppm })); } catch { /* it just won't be here next time */ } };
+const priceOf = c => SHAPES[c.shape].price + METALS[c.metal].price + PLATES[c.plate].price;
+const called = c => `${SHAPES[c.shape].name} in ${METALS[c.metal].as}`;
+
+/* ---------- pictures ---------- */
+const view = $("view"), look = { yaw: 0, pitch: 0, slide: 0 }, pose = { hand: 0, turn: 0, open: 0 };
+let paint = null, dpr = 1, queued = false, miniAt = 0, miniLater = 0, minis = { all: true, kept: true }, real = false;
+const metalNo = c => Object.keys(METALS).indexOf(c.metal), sceneOf = c => ({ shape: c.shape, plate: c.plate, metal: metalNo(c), colour: PAINTS[c.colour][1], age: pick.years / 10 });
+function mini(target, scene, cam) {
+  const w = Math.round(target.clientWidth * dpr), h = Math.round(target.clientHeight * dpr); if (!w || !h) return;
+  if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
+  if (w > view.width || h > view.height) return;
+  paint(camera({ w, h, ...cam(w, h) }), scene); target.getContext("2d").drawImage(view, 0, view.height - h, w, h, 0, 0, w, h);
+}
+const whole = (w, h) => ({ scale: w / 196, cx: w * .74, cy: h * .47, yaw: -.22, pitch: .16, far: 760 });
+function stageCamera() {
+  const w = view.width, h = view.height, W = w / dpr, H = h / dpr, wall = small.matches ? W : W - $("wall").offsetWidth;
+  if (real) return camera({ w, h, scale: ppm * dpr, cx: (small.matches ? .5 : .56) * wall * dpr, cy: h * (small.matches ? .62 : .42), far: 4000, aim: [SHAPES[pick.shape].grip[0] + look.slide, 0, 50] });
+  const scale = small.matches ? Math.min(W / 204, H / 168) : Math.min((wall - 30) / 264, H / 236);
+  return camera({ w, h, scale: scale * dpr, cx: (small.matches ? W * .7 : wall - 122 * scale) * dpr, cy: h * (small.matches ? .42 : .41), yaw: look.yaw, pitch: look.pitch, aim: [0, 0, 20] });
+}
+function draw(now) {
+  queued = false; if (!paint) return;
+  if ((minis.all || minis.kept) && now - miniAt > 130) {
+    if (minis.all) {
+      document.querySelectorAll("#shapes canvas").forEach(c => mini(c, { ...sceneOf(pick), shape: c.dataset.k, metal: NEVER[c.dataset.k + "-" + pick.metal] ? 1 : metalNo(pick), plate: pick.plate === "long" ? "round" : pick.plate }, c.dataset.k === "knob" ? (w, h) => ({ ...whole(w, h), cx: w * .53, scale: w / 160 }) : whole));
+      document.querySelectorAll("#metals canvas").forEach(c => mini(c, { ...sceneOf(pick), metal: metalNo({ metal: c.dataset.k }), only: "disc" }, (w, h) => ({ scale: w / 40, cx: w / 2, cy: h / 2, yaw: -.25, pitch: .2, aim: [0, 0, 0] })));
+      mini($("strip"), { ...sceneOf(pick), only: "strip" }, (w, h) => ({ scale: w / 200, cx: w / 2, cy: h / 2, aim: [0, 0, 0], far: 2600 }));
+    }
+    document.querySelectorAll("#kept canvas").forEach(c => mini(c, sceneOf(kept[c.dataset.i]), whole));
+    minis = { all: false, kept: false }; miniAt = now;
+  } else if (minis.all || minis.kept) { clearTimeout(miniLater); miniLater = setTimeout(need, 140); }
+  paint(stageCamera(), { ...sceneOf(pick), ...pose });
+}
+function need() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2); const w = Math.round(view.clientWidth * dpr), h = Math.round(view.clientHeight * dpr);
+  if (w !== view.width || h !== view.height) { view.width = w; view.height = h; } minis.all = true; miniAt = 0; need();
+}
+
+/* ---------- words ---------- */
+const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function words() {
+  const y = Math.round(pick.years * 10) / 10, m = METALS[pick.metal], stage = y < .3 ? 0 : y < 3.5 ? 1 : y < 7.5 ? 2 : 3, touches = (Math.round((y < 1 ? y : Math.round(y)) * 4) * 1000 || 500).toLocaleString("en-US");
+  const age = y < 1 ? `${Math.max(1, Math.round(y * 12))} month${Math.round(y * 12) > 1 ? "s" : ""}` : `${Math.round(y)} year${Math.round(y) > 1 ? "s" : ""}`;
+  set($("head"), !stage ? "You’ll touch it 40,000 times." : `After ${age} of hands.`); set($("tale"), m.tale[stage]);
+  set($("when"), !stage ? "new" : `${age}, about ${touches} touches`); $("years").value = y; $("years").setAttribute("aria-valuetext", !stage ? "New" : `After ${age}. ${m.tale[stage]}`);
+  set($("feel"), SHAPES[pick.shape].feel); const each = priceOf(pick); set($("price"), "$" + (each * pick.doors).toLocaleString("en-US")); set($("each"), `$${each} a door, both sides`); set($("doors"), pick.doors + (pick.doors > 1 ? " doors" : " door"));
+  $("fewer").disabled = pick.doors <= 1; $("more").disabled = pick.doors >= 20;
+  document.querySelectorAll(".row label").forEach(l => { const [k, v] = [l.dataset.of, l.dataset.v]; l.classList.toggle("chosen", pick[k] === v); l.firstChild.checked = pick[k] === v; l.classList.toggle("not", k === "metal" ? !!NEVER[pick.shape + "-" + v] : k === "shape" && !!NEVER[v + "-" + pick.metal]); });
+  document.body.classList.toggle("pale", pick.colour === "chalk"); document.documentElement.style.setProperty("--door", `rgb(${PAINTS[pick.colour][1].map(v => v ** .4545 * 235 | 0)})`);
+}
+function options(id, of, list, inner) {
+  for (const k in list) {
+    const l = document.createElement("label"), i = document.createElement("input"); l.dataset.of = of; l.dataset.v = k; i.type = "radio"; i.name = of; i.setAttribute("aria-label", list[k].name || list[k][0]);
+    i.onchange = () => choose(of, k); l.append(i, ...inner(k, list[k])); $(id).append(l);
+  }
+}
+const canvasOf = k => { const c = document.createElement("canvas"); c.dataset.k = k; c.ariaHidden = "true"; return c; };
+options("shapes", "shape", SHAPES, (k, s) => [canvasOf(k), s.name]); options("metals", "metal", METALS, (k, m) => [canvasOf(k), m.name]); options("plates", "plate", PLATES, (k, p) => [p.name]);
+options("paints", "colour", PAINTS, (k, [, c]) => { const i = document.createElement("i"); i.style.background = `rgb(${c.map(v => v ** .4545 * 255 | 0)})`; return [i]; });
+function choose(of, value) {
+  const next = { ...pick, [of]: value }, no = NEVER[next.shape + "-" + next.metal]; $("why").hidden = !no;
+  if (no) { $("why").textContent = no[0] + " "; const b = document.createElement("button"); b.type = "button"; b.textContent = no[3]; b.onclick = () => { pick.shape = no[1]; pick.metal = no[2]; $("why").hidden = true; changed(); document.querySelector("#metals .chosen input").focus({ preventScroll: true }); }; $("why").append(b); words(); return; }
+  pick = next; changed();
+}
+function changed() { words(); minis.all = true; miniAt = 0; store(); need(); }
+
+/* ---------- kept ones ---------- */
+function shelf() {
+  $("kept").replaceChildren(...kept.map((c, i) => {
+    const li = document.createElement("li"), go = document.createElement("button"), pic = document.createElement("canvas"), off = document.createElement("button"); pic.dataset.i = i; pic.ariaHidden = "true"; go.type = off.type = "button"; go.className = "go"; off.className = "off";
+    go.append(pic, called(c), document.createElement("br"), `$${priceOf(c)} a door`); go.onclick = () => { pick = { ...pick, ...c }; $("why").hidden = true; changed(); say(called(c) + " is on the door."); };
+    off.innerHTML = "<span aria-hidden=true>×</span>"; off.setAttribute("aria-label", "Take away " + called(c)); off.onclick = () => { const was = [...kept]; kept.splice(i, 1); shelf(); store(); toast("Taken away.", () => { kept = was; shelf(); store(); }); $("keep").focus({ preventScroll: true }); }; li.append(go, off); return li;
+  }));
+  if (!kept.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "Keep two or three, then drag the years. They get old side by side."; $("kept").append(li); }
+  $("keep").textContent = kept.length ? "Keep this one too" : "Keep this one"; $("keep").hidden = kept.length > 2; minis.kept = true; miniAt = 0; need();
+}
+$("keep").onclick = () => {
+  const { shape, metal, plate, colour } = pick, same = c => c.shape === shape && c.metal === metal && c.plate === plate && c.colour === colour;
+  if (kept.some(same)) return toast("You’ve already kept that one."); kept.push({ shape, metal, plate, colour }); shelf(); store(); say(called(pick) + " kept.");
+};
+const say = text => { $("spoken").textContent = text; };
+let toastLater = 0;
+function toast(text, undo) { const t = $("toast"); t.firstChild.textContent = text; t.lastChild.hidden = !undo; t.lastChild.onclick = () => { undo(); t.hidden = true; }; t.hidden = false; clearTimeout(toastLater); toastLater = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 3500); }
+
+/* ---------- the hand ---------- */
+let acting = 0, began = 0, from = null;
+const step = (t, a, b) => { const v = clamp((t - a) / (b - a)); return v < .5 ? 4 * v ** 3 : 1 - (2 - 2 * v) ** 3 / 2; }, TURN = () => pick.shape === "knob" ? .75 : .56;
+function act(now) {
+  began ||= now; const t = (now - began) / 1000, back = 1 - step(t, 0, .4);
+  if (from) { look.yaw = from[0] * back; look.pitch = from[1] * back; }
+  pose.hand = clamp(step(t, 0, .8) - step(t, 3.7, 4.4)); pose.turn = TURN() * (step(t, .75, 1.15) - step(t, 3.1, 3.55)); pose.open = .46 * (step(t, 1.1, 2) - step(t, 2.5, 3.25));
+  need(); acting = t < 4.4 ? requestAnimationFrame(act) : 0; if (!acting) letGo();
+}
+function letGo() { cancelAnimationFrame(acting); acting = 0; Object.assign(pose, { hand: 0, turn: 0, open: 0 }); set($("open"), "Open the door"); need(); }
+function openDoor() {
+  if (pose.hand || acting) return letGo(); if (real) toggleReal(); setSide(false, true); set($("open"), "Let go"); say(SHAPES[pick.shape].feel);
+  if (small.matches && scrollY > 40 && !calm.matches) scrollTo({ top: 0, behavior: "smooth" });
+  if (calm.matches) { look.yaw = look.pitch = 0; Object.assign(pose, { hand: 1, turn: TURN(), open: .34 }); return need(); }
+  began = 0; from = [look.yaw, look.pitch]; acting = requestAnimationFrame(act);
+}
+$("open").onclick = openDoor; document.addEventListener("visibilitychange", () => { if (document.hidden && acting) letGo(); });
+
+/* ---------- looking around ---------- */
+let gliding = 0;
+function glide(yaw, pitch) {
+  cancelAnimationFrame(gliding); if (calm.matches) { look.yaw = yaw; look.pitch = pitch; return need(); }
+  const a = look.yaw, b = look.pitch; let t0 = 0; const go = now => { t0 ||= now; const t = step((now - t0) / 550, 0, 1); look.yaw = mix(a, yaw, t); look.pitch = mix(b, pitch, t); need(); if (t < 1) gliding = requestAnimationFrame(go); }; gliding = requestAnimationFrame(go);
+}
+function setSide(on, quiet) { $("side").setAttribute("aria-pressed", on); if (!quiet) glide(on ? -.95 : 0, on ? .3 : 0); }
+$("side").onclick = () => { if (real) toggleReal(); if (pose.hand) letGo(); setSide($("side").getAttribute("aria-pressed") !== "true"); };
+function toggleReal() { real = !real; if (pose.hand) letGo(); look.slide = 0; if (!real) { look.yaw = look.pitch = 0; } setSide(false, true); $("real").setAttribute("aria-pressed", real); $("cardBox").hidden = !real; document.body.classList.toggle("real", real); sizeCard(); resize(); if (real) say("Shown at real size. Hold a bank card to the dashed line to check."); }
+function sizeCard() { const c = $("card").style; c.width = 54 * ppm + "px"; c.height = 15 * ppm + "px"; c.borderRadius = `${3.2 * ppm}px ${3.2 * ppm}px 0 0`; }
+$("real").onclick = toggleReal; for (const [id, k] of [["smaller", .98], ["bigger", 1 / .98]]) $(id).onclick = () => { ppm = clamp(ppm * k, 2.5, 11); sizeCard(); store(); need(); };
+let grab = null;
+view.onpointerdown = e => { cancelAnimationFrame(gliding); grab = { x: e.clientX, y: e.clientY, yaw: look.yaw, pitch: look.pitch, slide: look.slide, far: 0 }; view.setPointerCapture(e.pointerId); };
+view.onpointermove = e => {
+  if (!grab || acting) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y; grab.far = Math.max(grab.far, Math.hypot(dx, dy)); if (grab.far < 6) return;
+  if (real) look.slide = clamp(grab.slide - dx / ppm, -80, 90); else { look.yaw = clamp(grab.yaw - dx * .006, -1.15, .8); if (e.pointerType !== "touch") look.pitch = clamp(grab.pitch + dy * .005, -.5, .8); $("side").setAttribute("aria-pressed", false); }
+  need();
+};
+view.onpointerup = () => { if (grab && grab.far < 6) openDoor(); grab = null; }; view.onpointercancel = () => { grab = null; };
+view.onkeydown = e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); return openDoor(); } if (!d || acting) return; e.preventDefault();
+  if (real) look.slide = clamp(look.slide + d[0] * 8, -80, 90); else { look.yaw = clamp(look.yaw + d[0] * .12, -1.15, .8); look.pitch = clamp(look.pitch + d[1] * .1, -.5, .8); $("side").setAttribute("aria-pressed", false); } need();
+};
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (pose.hand) letGo(); else if (real) toggleReal(); $("toast").hidden = true; });
+
+/* ---------- years, doors, the rest ---------- */
+$("years").oninput = e => { pick.years = +e.target.value; words(); minis.all = minis.kept = true; need(); };
+$("years").onchange = () => { store(); say($("years").getAttribute("aria-valuetext")); };
+$("fewer").onclick = () => { pick.doors = Math.max(1, pick.doors - 1); words(); store(); }; $("more").onclick = () => { pick.doors = Math.min(20, pick.doors + 1); words(); store(); };
+$("link").onclick = async () => {
+  const url = location.href.split("#")[0] + `#${[pick.shape, pick.metal, pick.plate, pick.colour, pick.doors, Math.round(pick.years)].join("-")}`;
+  try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { history.replaceState(null, "", url); toast("The link is in the address bar."); }
+};
+$("save").onclick = () => { draw(performance.now()); view.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${pick.shape}-${pick.metal}-${Math.round(pick.years)}-years.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast("Picture saved."); }); };
+$("again").onclick = () => { const was = [{ ...pick }, [...kept]]; pick = { ...FIRST }; kept = []; letGo(); look.yaw = look.pitch = 0; $("why").hidden = true; shelf(); changed(); toast("Back to the start.", () => { [pick, kept] = was; shelf(); changed(); }); };
+
+words(); shelf(); sizeCard();
+startLight(view).catch(e => { console.error(e); return null; }).then(p => { if (!p && view.getContext("2d") === null) view.replaceWith(Object.assign(document.createElement("p"), { textContent: "This browser can’t draw the handle." })); else { paint = p || startPlain(view); resize(); } });
+new ResizeObserver(resize).observe(view); small.addEventListener("change", resize);
+view.addEventListener("webglcontextlost", e => { e.preventDefault(); paint = null; toast("The picture stopped. Reload the page to get it back."); });
+</script>
+</body>
+</html>

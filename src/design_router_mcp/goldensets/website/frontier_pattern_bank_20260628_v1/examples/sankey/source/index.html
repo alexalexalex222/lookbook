@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e7edeb">
+<link rel="icon" href="data:,">
+<title>Flux: where a tank of petrol goes</title>
+<meta name="description" content="Pour 50 litres of petrol down a glass bench and watch where it goes. Also a month's pay, or numbers of your own.">
+<style>
+@font-face { font-family: Overpass; src: url(assets/overpass.woff2) format('woff2'); font-weight: 100 900; font-display: swap }
+:root { --ink: #13222a; --soft: #40525a; --rule: #b7c6c6; --plate: #1b292f; --liquid: #e3940c; --deep: #7c4300; --focus: #0b55d9; --warn: #99290f }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html { background: #e7edeb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='72'%3E%3Cpath d='M0 .5H104M0 36.5H104M52.5 0V36M.5 36V72' stroke='%23d3dddb' fill='none'/%3E%3Cpath d='M0 1.5H104M0 37.5H104M53.5 1V36M1.5 37V72' stroke='%23f5f8f7' fill='none'/%3E%3C/svg%3E") }
+body { font: 400 15px/1.4 Overpass, system-ui, sans-serif; color: var(--ink); -webkit-text-size-adjust: 100% }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; min-height: 44px; min-width: 44px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; padding: 0 14px; font-weight: 600 }
+button:hover { border-color: var(--ink) }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+[hidden] { display: none !important }
+.hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+header, main { max-width: 1440px; margin: 0 auto; padding: 0 32px }
+header { display: flex; align-items: center; gap: 24px; padding-top: 8px }
+.brand { font-weight: 900; font-size: 27px; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px }
+.sets { display: flex; gap: 4px; background: #ced9d8; padding: 4px; border-radius: 10px }
+.sets button { border: 0; background: none; display: flex; align-items: center; justify-content: center; gap: 8px }
+.sets button::before { content: ''; width: 10px; height: 14px; border-radius: 2px 2px 5px 5px; background: var(--dot) }
+.sets button[aria-pressed=true] { background: #fff; box-shadow: 0 1px 3px #0002 }
+.actions { margin-left: auto; display: flex; gap: 8px }
+h1 { font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -.015em; margin: 7px 0 4px; text-align: center; text-wrap: balance }
+h1 .whole { white-space: nowrap }
+h1 mark { color: inherit; background: linear-gradient(transparent 68%, var(--mark, #ffd36b) 68%, var(--mark, #ffd36b) 94%, transparent 94%) }
+
+#stage { position: relative }
+#rig { position: relative; touch-action: pan-y }
+canvas { display: block; position: absolute; left: 0; top: 0; width: 100%; pointer-events: none }
+canvas:first-child { position: static }
+#plates { list-style: none }
+#plates li { position: absolute }
+#plates button { width: 100%; height: 100%; font-variant-numeric: tabular-nums; line-height: 1.1 }
+#plates i:empty { display: none }
+#plates i { font-style: normal; font-size: 13px; font-weight: 700; white-space: nowrap }
+#plates .up i { color: #ffd166 }
+#plates .down i { color: #a6dcf5 }
+#plates button[aria-pressed=true] i, .ladder #plates i { color: var(--ink) }
+#plates .value { display: flex; align-items: baseline; justify-content: center; gap: 7px }
+.ladder #plates .value { flex-direction: row-reverse }
+.fan #plates button { background: var(--plate); color: #f2f6f5; border: 1px solid #000; box-shadow: inset 0 0 0 1px #ffffff26, 0 2px 4px #0006; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; padding: 4px 12px; text-align: center }
+.fan #plates button::before, .fan #plates button::after { content: ''; position: absolute; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, #e9eeee 45%, #53646b 55%, #cfd8d8) ; left: 6px }
+.fan #plates button::after { left: auto; right: 6px }
+.fan #plates span:first-child { font-size: 14px; font-weight: 600; letter-spacing: .02em }
+.fan #plates b { font-size: 24px; font-weight: 800 }
+.fan #plates button:hover, .fan #plates .lit button { background: #34505b }
+.fan #plates button[aria-pressed=true] { background: #fff; color: var(--ink); border-color: var(--ink) }
+.ladder #plates button { background: none; border: 0; padding: 0 2px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; text-align: left; padding-top: 10px }
+.ladder #plates span:first-child { font-size: 15px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ladder #plates b { font-size: 19px; font-weight: 800; white-space: nowrap }
+.ladder #plates .lit button, .ladder #plates button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) }
+#plates .shut b { text-decoration: line-through; opacity: .65 }
+
+#tap { position: absolute; background: transparent; border-color: transparent; border-radius: 30px }
+#inlet { position: absolute; max-width: calc(100% - 108px); font-size: 15px; color: var(--soft); line-height: 1.25 }
+#inlet b { display: block; font-size: 28px; font-weight: 800; color: var(--ink) }
+.fan #inlet { display: none }
+#empty { position: absolute; left: 50%; top: 44%; transform: translateX(-50%); width: min(420px, 100%); text-align: center; display: grid; gap: 12px; justify-items: center; padding: 20px; background: #fff; border: 1px solid var(--rule); border-radius: 8px }
+#empty strong { font-size: 24px; line-height: 1.15 }
+.ladder #empty { top: 112px }
+
+.card { background: #fff; border: 1px solid var(--rule); border-radius: 3px; box-shadow: 0 7px 16px #24414a24; padding: 14px 16px; z-index: 3 }
+#knob::before, #card::before { content: ''; position: absolute; top: -8px; left: 50%; width: 86px; height: 17px; margin-left: -43px; background: #dfcf9ccc; transform: rotate(-2deg) }
+#knob::before { transform: rotate(1.6deg) }
+#knob, #card { position: absolute; top: 4px; width: 332px }
+#card { left: 0; width: 456px }
+#knob { right: 0 }
+.card h2 { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+.card h2 b { font-size: 30px; font-weight: 900; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums }
+#card h2 span { font-size: 21px; font-weight: 800; line-height: 1.1 }
+.route { font-size: 13px; color: var(--soft); margin-bottom: 4px }
+.card p + p, .card h2 + p { margin-top: 6px }
+.small { font-size: 13px; color: var(--soft) }
+.working { font-weight: 700; font-variant-numeric: tabular-nums; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); padding: 5px 0 }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center }
+.acts .small { flex: 1 1 140px; margin: 0 }
+#close { display: none }
+#speed-says b { font-size: 24px; font-weight: 900 }
+.road { position: relative; height: 30px; margin-top: 2px }
+.road span { position: absolute; left: 0; bottom: 4px; height: 9px; border-radius: 5px; background: #cfdada; width: 100% }
+.road .gone { background: var(--liquid); transition: width .42s }
+.road .mark { width: 2px; height: 20px; border-radius: 0; background: var(--ink); font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap }
+.road .mark::after { content: attr(data-at); position: absolute; left: 5px; top: 0 }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: none; cursor: grab }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #dbe4e3; border: 1px solid #7c9097 }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: var(--plate); border: 4px solid #fff; box-shadow: 0 0 0 1px var(--plate), 0 2px 5px #0005 }
+.field { display: grid; gap: 2px; font-size: 13px; color: var(--soft); flex: 1; min-width: 0 }
+.field input { min-height: 44px; width: 100%; border: 1px solid #6d8289; border-radius: 6px; padding: 0 10px; font-size: 16px; color: var(--ink); background: #fff }
+.field input[aria-invalid=true] { border: 2px solid var(--warn) }
+.row { display: flex; gap: 8px; align-items: flex-end; margin-top: 6px }
+.error { color: var(--warn); font-weight: 700; font-size: 13px }
+
+#ledger { font-variant-numeric: tabular-nums; text-align: center; font-size: 17px; margin-top: 4px; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 6px; font-weight: 600 }
+#ledger b { font-weight: 900 }
+#ledger button { min-height: 44px; margin-left: 10px; font-size: 14px }
+#note { text-align: center; font-size: 13px; color: var(--soft); padding-bottom: 8px }
+#sum { display: none }
+#toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--plate); color: #fff; border-radius: 8px; padding: 6px 8px 6px 16px; z-index: 9; width: max-content; max-width: calc(100vw - 24px); min-height: 56px }
+#toast button { color: var(--ink) }
+
+@media (max-width: 1100px) { .actions button span { display: none } h1 { font-size: 34px } header { gap: 14px } }
+@media (max-width: 899px) {
+  header, main { padding-left: 16px; padding-right: 16px }
+  header { flex-wrap: wrap; gap: 8px }
+  .sets { order: 3; width: 100% }
+  .sets button { flex: 1 1 auto; padding: 0 4px; font-size: 14px; gap: 6px; white-space: nowrap }
+  .actions { gap: 6px }
+  .actions button { padding: 0 10px; font-size: 14px }
+  h1 { font-size: 30px; text-align: left; margin: 14px 0 10px }
+  #knob, #card { position: static; width: auto }
+  #knob::before, #card::before { display: none }
+  #knob { margin-bottom: 10px; padding: 8px 14px 10px }
+  .road { display: none }
+  .drive { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+  .drive .acts { margin: 0; flex: none }
+  #speed-says b { display: block; line-height: 1.1 }
+  body.sheet { padding-bottom: 340px }
+  #card { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; max-height: 62vh; overflow: auto; box-shadow: 0 -4px 30px #0b1c2445; border-color: var(--ink); z-index: 8 }
+  #card:not(.open) { display: none }
+  #close { display: block; position: absolute; top: 8px; right: 8px }
+  #card .route { padding-right: 76px; min-height: 42px }
+  #sum { display: block; margin-top: 12px }
+  #ledger { font-size: 15px; justify-content: flex-start; margin-top: 10px; row-gap: 8px }
+  #ledger button { margin: 0 10px 8px 0 }
+  #note { text-align: left; padding-bottom: 28px }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
+</style>
+</head>
+<body>
+<header>
+  <p class="brand"><svg width="22" height="30" viewBox="0 0 22 30" aria-hidden="true"><path d="M7 1h8v9l6 13a4 4 0 0 1-4 6H5a4 4 0 0 1-4-6l6-13z" fill="none" stroke="#13222a" stroke-width="2"/><path d="M5 19h12l2.500 6a2 2 0 0 1-2 2.500H4.500a2 2 0 0 1-2-2.500z" fill="#e3940c"/></svg>Flux</p>
+  <div class="sets" role="group" aria-label="What to pour">
+    <button type="button" data-set="tank" style="--dot:#e3940c">Petrol<span class="hush"> tank</span></button>
+    <button type="button" data-set="pay" style="--dot:#1a77bd">A month's pay</button>
+    <button type="button" data-set="own" style="--dot:#1c8f68">Your own</button>
+  </div>
+  <div class="actions">
+    <button type="button" id="again">Pour again</button>
+    <button type="button" id="save">Save<span> picture</span></button>
+  </div>
+</header>
+<main>
+  <h1 id="headline" aria-live="polite"></h1>
+  <div id="stage">
+    <section id="knob" class="card" aria-label="Change it"></section>
+    <div id="rig">
+      <canvas id="back" aria-hidden="true"></canvas><canvas id="liquid" aria-hidden="true"></canvas><canvas id="front" aria-hidden="true"></canvas>
+      <button type="button" id="tap" aria-label="Open the tap and pour again"></button>
+      <p id="inlet"></p>
+      <ul id="plates" aria-label="Where it goes. Arrow keys move between outlets."></ul>
+      <div id="empty" hidden><strong>The flask is empty.</strong><p>Give it a total, then name where it goes. Hours, pounds, anything that adds up.</p><button type="button" id="example">Try it with a week of hours</button></div>
+    </div>
+    <p id="sum" class="card"></p>
+    <section id="card" class="card" aria-label="The outlet you picked"></section>
+  </div>
+  <p id="ledger"></p>
+  <p id="note"></p>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict'
+const $ = s => document.querySelector(s)
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const sum = list => list.reduce((a, b) => a + b, 0)
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+const STORE = 'flux-bench-v1'
+const LIQUIDS = { tank: ['#8f5000', '#e3940c', '#ffd873'], pay: ['#0b426f', '#1a77bd', '#9bd4f7'], own: ['#0a5039', '#1c8f68', '#9ae6c8'] }
+
+/* ---------- the petrol: energy needed for each metre of road, in joules ---------- */
+const CAR_KG = 1500, YOU_KG = 75, MY_SHARE = YOU_KG / (CAR_KG + YOU_KG)
+
+function burn(mph, shut) {
+  const v = mph * 0.44704
+  let tyres = shut.tyres ? 0 : 185, air = shut.air ? 0 : 0.336 * v * v, brakes = shut.brakes ? 0 : 0.07 * v * v
+  if (shut.you) { tyres *= 1 - MY_SHARE; brakes *= 1 - MY_SHARE }
+  const wheels = tyres + air + brakes
+  const pumps = shut.pumps ? 0 : 220 + 800 / v + 0.08 * wheels
+  const efficiency = 0.275 + 0.0005 * mph
+  const heat = (wheels + pumps) * (1 - efficiency) / efficiency
+  const mine = shut.you ? 0 : MY_SHARE
+  const use = { exhaust: shut.exhaust ? 0 : heat * 0.52, radiator: shut.radiator ? 0 : heat * 0.48, pumps, air: air * (1 - mine), tyres: tyres * (1 - mine), brakes: brakes * (1 - mine), you: wheels * mine }
+  const total = sum(Object.values(use))
+  return { use, total, miles: 50 * 32e6 / total / 1609.34 * 1.08, wheels: wheels / total * 50 }
+}
+
+/* id, name, side of the bench, route, what it is, typical share */
+const TANK = [
+  ['exhaust', 'Exhaust heat', 'L', 'Tank › Engine › Heat', 'Hot gas thrown out of the back, several hundred degrees of it on a fast road.', 'Usually 30 to 37% of the tank.'],
+  ['radiator', 'Radiator heat', 'L', 'Tank › Engine › Heat', 'Coolant carries heat off the engine and the radiator gives it to the wind.', 'Usually 28 to 34%.'],
+  ['pumps', 'Pumps and friction', 'L', 'Tank › Engine › Inside the car', 'Oil and water pumps, belts, alternator, gearbox, pistons rubbing.', 'Usually 8 to 13%.'],
+  ['air', 'Pushing air', 'R', 'Tank › Engine › Wheels', 'Shoving air out of the way. It climbs with the square of your speed.', 'Usually 7 to 16% on fast roads.'],
+  ['tyres', 'Tyres', 'R', 'Tank › Engine › Wheels', 'Rubber squashing where it meets the road. Soft tyres waste more.', 'Usually 4 to 8%.'],
+  ['brakes', 'Brakes', 'R', 'Tank › Engine › Wheels', 'Every time you slow, speed you paid for turns into hot discs.', 'Usually 2 to 6% on a commute.'],
+  ['you', 'Moving you', 'C', 'Tank › Engine › Wheels › You', '', '']
+]
+
+/* ---------- a month's pay ---------- */
+const PAY = [
+  ['tax', 'Income tax', 'L', 'Pay › Before you see it', '20p of each pound over £12,570 a year.'],
+  ['ni', 'National Insurance', 'L', 'Pay › Before you see it', '8p of each pound over £12,570 a year.'],
+  ['pension', 'Pension', 'L', 'Pay › Before you see it', 'Your 5% into the work pension. You get it back much later.'],
+  ['rent', 'Rent', 'R', 'Pay › Your account', 'A one-bed flat. The widest pipe that leaves your account.'],
+  ['bills', 'Bills and council tax', 'R', 'Pay › Your account', 'Council tax about £140, then energy, water, broadband and phone.'],
+  ['food', 'Food', 'R', 'Pay › Your account', 'The weekly shop and the odd meal deal.'],
+  ['car', 'The car', 'R', 'Pay › Your account', 'Insurance, tax, repairs and petrol. About £130 of it is petrol.'],
+  ['other', 'Everything else', 'R', 'Pay › Your account', 'Clothes, birthdays, nights out, the boiler.'],
+  ['left', 'Left over', 'C', 'Pay › Your account › Still there', 'What is still yours on the last day of the month.']
+]
+const GROSS = 3000
+
+function payAmounts(rent) {
+  const a = { tax: 390, ni: 156, pension: 124, rent, bills: 370, food: 280, car: 300, other: 250, left: 80 - (rent - 1050) }
+  if (a.left < 0) { a.other += a.left; a.left = 0 }
+  return a
+}
+
+/* ---------- what the visitor has set ---------- */
+const state = load()
+function load() {
+  const fresh = { set: 'tank', speed: 80, rent: 1050, shut: { tank: [], pay: [], own: [] }, own: { total: 0, unit: '', items: [] } }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE))
+    if (saved && saved.shut) saved.shut.tank = (saved.shut.tank || []).slice(-1)
+    if (saved && LIQUIDS[saved.set]) return { ...fresh, ...saved, shut: { ...fresh.shut, ...saved.shut }, own: { ...fresh.own, ...saved.own } }
+  } catch {}
+  return fresh
+}
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(state)) } catch {} }
+
+/* round so that the printed parts still add up to the printed total */
+function evenOut(values, total, step) {
+  const units = values.map(v => v / step), whole = units.map(u => Math.floor(u + 1e-9))
+  let spare = Math.round(total / step) - sum(whole)
+  units.map((u, i) => [u - whole[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (spare > 0 && values[i] > 0) { whole[i]++; spare-- } })
+  return whole.map(n => +(n * step).toFixed(2))
+}
+
+function money(n) { return '£' + n.toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(+n.toFixed(2)) ? 0 : 2, maximumFractionDigits: 2 }) }
+function format(v) {
+  if (state.set === 'tank') return v.toFixed(1) + '\u00a0L'
+  if (state.set === 'pay' || state.own.unit === '£') return money(v)
+  return v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) + (state.own.unit ? '\u00a0' + state.own.unit : '')
+}
+
+/* litres at 80 mph with nothing pinched: what the arrows on the plates compare with */
+function usualTank() {
+  const { use, total } = burn(80, {})
+  return Object.fromEntries(Object.entries(use).map(([id, joules]) => [id, joules / total * 50]))
+}
+
+function model() {
+  const shut = new Set(state.shut[state.set])
+  let channels, total, miles = 0, wheels = 0
+  if (state.set === 'tank') {
+    const flags = Object.fromEntries([...shut].map(id => [id, true]))
+    const now = burn(state.speed, flags), open = burn(state.speed, {})
+    total = 50; miles = now.miles; wheels = now.wheels
+    channels = TANK.map(([id, name, side, route, text, range]) => {
+      const v = now.use[id] / now.total * 50
+      return { id, name, side, route, text, range, v, g: shut.has(id) ? open.use[id] / open.total * 50 : v }
+    })
+  } else {
+    let amounts, rows
+    if (state.set === 'pay') { amounts = payAmounts(state.rent); rows = PAY; total = GROSS }
+    else {
+      const { items } = state.own
+      total = state.own.total
+      amounts = { rest: Math.max(0, +(total - sum(items.map(i => i.amt))).toFixed(2)) }
+      items.forEach(i => amounts[i.id] = i.amt)
+      rows = items.map((i, n) => [i.id, i.name, n % 2 ? 'R' : 'L', 'Total › ' + i.name, ''])
+      if (total) rows.push(['rest', 'Not spoken for', 'C', 'Total › Still in the flask', 'What none of your outlets has claimed.'])
+    }
+    const spare = state.set === 'pay' ? 'left' : 'rest'
+    const freed = sum([...shut].map(id => amounts[id] || 0))
+    channels = rows.map(([id, name, side, route, text]) => {
+      const v = shut.has(id) ? 0 : amounts[id] + (id === spare ? freed : 0)
+      return { id, name, side, route, text, v, g: shut.has(id) ? amounts[id] : v }
+    })
+  }
+  const whole = unit => channels.every(c => Math.abs(c.v / unit - Math.round(c.v / unit)) < 1e-6)
+  const step = state.set === 'tank' ? 0.1 : [1, 0.1].find(whole) || 0.01
+  if (state.set === 'tank') {
+    /* each side of the bench adds up to its own bracket, and "you" keeps its honest rounding */
+    const reach = +wheels.toFixed(1), mine = +channels.find(c => c.id === 'you').v.toFixed(1)
+    const round = (ids, target) => {
+      const part = channels.filter(c => ids.includes(c.id))
+      evenOut(part.map(c => c.v), target, step).forEach((v, i) => part[i].shown = v)
+    }
+    round(['exhaust', 'radiator', 'pumps'], +(50 - reach).toFixed(1))
+    round(['air', 'tyres', 'brakes'], +(reach - mine).toFixed(1))
+    channels.find(c => c.id === 'you').shown = mine
+  } else evenOut(channels.map(c => c.v), total, step).forEach((v, i) => channels[i].shown = v)
+  const before = state.set === 'tank' ? usualTank() : state.set === 'pay' ? payAmounts(1050) : null
+  channels.forEach(c => {
+    c.shut = shut.has(c.id)
+    const changed = before && Math.abs(c.v - before[c.id]) >= step / 2
+    c.moved = changed ? +(c.shown - Math.round(before[c.id] / step) * step).toFixed(1) : 0
+  })
+  return { total, channels, miles, wheels }
+}
+
+/* ---------- geometry ---------- */
+function bend(points, cx, cy, r, from, to) {
+  for (let k = 1; k <= 12; k++) { const a = from + (to - from) * k / 12; points.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]) }
+}
+function measured(points) {
+  const d = [0]
+  for (let i = 1; i < points.length; i++) d.push(d[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  return { points, d, len: d[d.length - 1] }
+}
+
+/* every outlet is one pipe from the funnel to its vessel; side by side they make the wide trunk */
+function brackets() {
+  const total = ids => sum(now.channels.filter(c => ids.includes(c.id)).map(c => c.shown))
+  const side = (ids, amount, words) => ({ ids, amount, words, text: `${amount} ${words}` })
+  if (state.set === 'tank') return [
+    side(['exhaust', 'radiator', 'pumps'], `${(50 - +now.wheels.toFixed(1)).toFixed(1)} L`, 'never reach the wheels'),
+    side(['you', 'air', 'tyres', 'brakes'], `${now.wheels.toFixed(1)} L`, 'reach the wheels')]
+  if (state.set === 'pay') {
+    const gone = ['tax', 'ni', 'pension'], out = ['rent', 'bills', 'food', 'car', 'other']
+    return [side(gone, money(total(gone)), 'is gone before you see it'), side(out, money(total(out)), 'goes out of your account')]
+  }
+  return []
+}
+
+function geometry(width) {
+  const list = now.channels, fan = width >= 860, total = now.total || 1
+  const left = list.filter(c => c.side === 'L'), mid = list.filter(c => c.side === 'C'), right = list.filter(c => c.side === 'R')
+  const columns = fan ? Math.max(5, 2 * Math.max(left.length, right.length) + 1) : 0
+  const lopsided = fan && right.length - left.length > 1
+  const count = lopsided ? left.length + 1 + right.length : columns
+  const spacing = (width - 8) / (count || 1)
+  const widest = Math.max(...list.map(c => c.g / total), 0.01)
+  const trunk = Math.min(fan ? Math.min(120, spacing * 0.74) : 58, (fan ? 46 : 26) / widest)
+  const centreColumn = lopsided ? left.length : (count - 1) / 2
+  const cx = fan ? 4 + spacing * (centreColumn + 0.5) : 45
+  const top = fan ? 170 : 96
+  const g = { fan, width, height: 0, trunk, cx, top, spacing, pipes: [] }
+  const order = fan ? [...left, ...mid, ...[...right].reverse()] : [...list].reverse()
+  let along = cx - trunk / 2
+  const place = new Map()
+  order.forEach(c => {
+    const liquid = shownNow.get(c.id).v / total * trunk, glass = Math.max(2, shownNow.get(c.id).g / total * trunk)
+    let x = along + liquid / 2
+    if (c.shut) x = fan && c.side === 'L' ? cx - trunk / 2 + glass / 2 : fan && c.side === 'C' ? cx : cx + trunk / 2 - glass / 2
+    place.set(c.id, { x, glass, w: liquid > 0.01 ? Math.max(1.8, liquid) : 0 })
+    along += liquid
+  })
+  const gap = (n, room) => n > 1 ? Math.min(66, room / (n - 1)) : 0
+  const second = fan ? null : brackets()[1]
+  let extra = 0
+  list.forEach((c, index) => {
+    const { x, glass, w } = place.get(c.id), points = [[x, top]]
+    if (second && second.ids.find(id => id !== 'you') === c.id) { extra = 34; g.divide = { y: 148 + index * 66 - 24, text: second.text } }
+    const pipe = { c, glass, w }
+    if (fan) {
+      const nozzle = 446, vw = Math.min(86, spacing * 0.56)
+      let tx = cx
+      if (c.side === 'C') {
+        points.push([x, 380])
+        for (let k = 1; k <= 10; k++) points.push([x + (cx - x) * (1 - Math.cos(Math.PI * k / 10)) / 2, 380 + 44 * k / 10])
+        points.push([cx, nozzle])
+        pipe.split = 380 - top
+        pipe.clamp = [x, 318, true]
+      } else {
+        const L = c.side === 'L', n = L ? left.length : right.length, i = (L ? left : right).indexOf(c), r = 16 + glass / 2
+        tx = 4 + spacing * ((L ? i : count - 1 - i) + 0.5)
+        const y = (L ? 258 : 272) + i * gap(n, L ? 130 : 132), s = L ? -1 : 1
+        points.push([x, y - r])
+        bend(points, x + s * r, y - r, r, L ? 0 : Math.PI, Math.PI / 2)
+        points.push([tx - s * r, y])
+        bend(points, tx - s * r, y + r, r, -Math.PI / 2, L ? -Math.PI : 0)
+        points.push([tx, nozzle])
+        pipe.split = y - r - top
+        pipe.clamp = [x + s * (r + 16), y, false]
+      }
+      pipe.vessel = { x: tx - vw / 2, y: 452, w: vw, h: 138 }
+      const pw = Math.min(spacing - 10, 184)
+      pipe.plate = { x: tx - pw / 2, y: 622, w: pw, h: 68 }
+      g.height = 698
+    } else {
+      const y = 148 + index * 66 + extra, r = 12 + glass / 2, end = 108
+      points.push([x, y - r])
+      bend(points, x + r, y - r, r, Math.PI, Math.PI / 2)
+      points.push([end, y])
+      pipe.split = y - r - top
+      pipe.clamp = [Math.max(x + r + 7, 90), y, false]
+      pipe.vessel = { x: end, y: y - 12, w: width - end - 2, h: 24, flat: true }
+      pipe.plate = { x: end - 6, y: y - 46, w: width - end + 6, h: 62 }
+      g.height = y + 24
+    }
+    pipe.path = measured(points)
+    g.pipes.push(pipe)
+  })
+  if (!g.pipes.length) g.height = fan ? 622 : 420
+  g.scale = niceCeiling(Math.max(...list.map(c => Math.max(c.v, c.g)), 1))
+  return g
+}
+function niceCeiling(x) {
+  const unit = 10 ** Math.floor(Math.log10(x))
+  return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * unit).find(n => n >= x)
+}
+
+/* ---------- drawing ---------- */
+const layers = ['back', 'liquid', 'front'].map(id => { const canvas = $('#' + id); return { canvas, ctx: canvas.getContext('2d') } })
+const [back, liquid, front] = layers
+
+function line(ctx, path, width, color, from = 0, to = path.len, dx = 0, dy = 0) {
+  if (to <= from || width <= 0) return
+  const { points: p, d } = path
+  ctx.beginPath()
+  let started = false
+  for (let i = 1; i < p.length; i++) {
+    if (d[i] < from || d[i - 1] > to) continue
+    const at = s => { const t = d[i] === d[i - 1] ? 0 : (s - d[i - 1]) / (d[i] - d[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t + dx, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t + dy] }
+    if (!started) { ctx.moveTo(...at(Math.max(d[i - 1], from))); started = true }
+    ctx.lineTo(...at(Math.min(d[i], to)))
+  }
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.stroke()
+}
+function box(ctx, x, y, w, h, r, fill, stroke, weight = 1.5) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r)
+  if (fill) { ctx.fillStyle = fill; ctx.fill() }
+  if (stroke) { ctx.lineWidth = weight; ctx.strokeStyle = stroke; ctx.stroke() }
+}
+function across(ctx, x0, x1, stops) {
+  const gradient = ctx.createLinearGradient(x0, 0, x1, 0)
+  stops.forEach(([at, color]) => gradient.addColorStop(at, color))
+  return gradient
+}
+function down(ctx, y0, y1, stops) {
+  const gradient = ctx.createLinearGradient(0, y0, 0, y1)
+  stops.forEach(([at, color]) => gradient.addColorStop(at, color))
+  return gradient
+}
+function oval(ctx, x, y, rx, ry, fill, stroke, weight = 1.5) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+  if (fill) { ctx.fillStyle = fill; ctx.fill() }
+  if (stroke) { ctx.lineWidth = weight; ctx.strokeStyle = stroke; ctx.stroke() }
+}
+
+const funnelHalf = g => g.fan ? Math.max(g.trunk / 2 + 28, 88) : 43
+/* a graduated glass reservoir: neck, round shoulders, straight sides, then down into the pipes */
+function funnelShape(ctx, g) {
+  const c = g.cx, half = funnelHalf(g), t = g.trunk / 2
+  const [shoulder, waist, foot, neck] = g.fan ? [42, 108, 148, 20] : [26, 58, 80, 11]
+  ctx.beginPath()
+  ctx.moveTo(c - neck, 4)
+  ctx.lineTo(c - neck, 14)
+  ctx.bezierCurveTo(c - half * 0.75, 16, c - half, shoulder * 0.55, c - half, shoulder)
+  ctx.lineTo(c - half, waist)
+  ctx.bezierCurveTo(c - half, waist + (foot - waist) * 0.55, c - t, foot - (foot - waist) * 0.45, c - t, foot)
+  ctx.lineTo(c - t, g.top + 1)
+  ctx.lineTo(c + t, g.top + 1)
+  ctx.lineTo(c + t, foot)
+  ctx.bezierCurveTo(c + t, foot - (foot - waist) * 0.45, c + half, waist + (foot - waist) * 0.55, c + half, waist)
+  ctx.lineTo(c + half, shoulder)
+  ctx.bezierCurveTo(c + half, shoulder * 0.55, c + half * 0.75, 16, c + neck, 14)
+  ctx.lineTo(c + neck, 4)
+  return { half, shoulder, waist, neck }
+}
+
+function drawBack(g) {
+  const ctx = back.ctx
+  if (g.fan) {
+    const rod = g.cx + funnelHalf(g) + 16
+    box(ctx, rod - 4, 0, 8, 590, 4, across(ctx, rod - 4, rod + 4, [[0, '#6f8288'], [0.35, '#eef3f3'], [1, '#64777d']]))
+    box(ctx, rod - 24, 582, 48, 10, 3, '#3b474c')
+    box(ctx, g.cx + 16, 9, rod - g.cx - 16, 6, 3, '#7b8d93')
+    box(ctx, rod - 9, 3, 18, 19, 4, '#44545a')
+    box(ctx, 0, 589, g.width, 28, 3, down(ctx, 589, 617, [[0, '#6a7980'], [0.14, '#242c30'], [1, '#141a1d']]))
+    box(ctx, 0, 617, g.width, g.height - 617, [0, 0, 8, 8], down(ctx, 617, g.height, [[0, '#4d2f1b'], [0.12, '#8a5a37'], [1, '#6d4428']]))
+    engrave(ctx, g)
+    ctx.strokeStyle = '#ffffff12'; ctx.lineWidth = 1
+    for (let i = 0; i < 26; i++) {
+      const y = 622 + (i * 37) % (g.height - 628), x = (i * 389) % g.width
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 60, y - 3, x + 130, y + 4, x + 220, y); ctx.stroke()
+    }
+  }
+  if (g.divide) {
+    const { y, text } = g.divide
+    ctx.font = '800 14px Overpass, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#13222a'
+    ctx.fillText(text, g.width - 2, y)
+    ctx.fillStyle = '#13222a80'
+    for (let x = 110; x < g.width - ctx.measureText(text).width - 14; x += 9) ctx.fillRect(x, y - 1, 5, 2)
+  }
+  /* glass of the pipes: all the outer walls first, so joined pipes read as one */
+  g.pipes.forEach(p => line(ctx, p.path, p.glass + 9, '#6e8b93'))
+  g.pipes.forEach(p => line(ctx, p.path, p.glass + 6, '#f6fbfb'))
+  g.pipes.forEach(p => line(ctx, p.path, p.glass, '#d9e6e6'))
+  funnelShape(ctx, g); ctx.fillStyle = '#f2f8f8cc'; ctx.fill()
+  g.pipes.forEach(p => vesselBack(ctx, p.vessel))
+}
+function vesselBack(ctx, v) {
+  if (v.flat) { box(ctx, v.x, v.y, v.w, v.h, [2, 12, 12, 2], '#f4f9f9'); return }
+  oval(ctx, v.x + v.w / 2, v.y + v.h + 1, v.w * 0.64, 6, '#00000030')
+  box(ctx, v.x, v.y, v.w, v.h, [4, 4, 10, 10], across(ctx, v.x, v.x + v.w, [[0, '#cfdfe0'], [0.2, '#f8fcfc'], [0.75, '#e9f2f2'], [1, '#c3d6d8']]))
+}
+
+/* white lettering cut into the black bench top, over each side's plates */
+function engrave(ctx, g) {
+  ctx.font = '700 13px Overpass, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  brackets().forEach(({ ids, text }) => {
+    const plates = g.pipes.filter(p => ids.includes(p.c.id)).map(p => p.plate)
+    if (!plates.length) return
+    const left = Math.min(...plates.map(b => b.x)) + 4, right = Math.max(...plates.map(b => b.x + b.w)) - 4
+    const middle = (left + right) / 2, half = ctx.measureText(text).width / 2 + 12
+    ctx.fillStyle = '#f2f6f5'; ctx.fillText(text, middle, 604)
+    ctx.fillStyle = '#f2f6f566'
+    ctx.fillRect(left, 603, middle - half - left, 1.5); ctx.fillRect(middle + half, 603, right - middle - half, 1.5)
+    ctx.fillRect(left, 603, 1.5, 10); ctx.fillRect(right - 1.5, 603, 1.5, 10)
+  })
+}
+
+/* the pour: liquid travels down the pipes, then fills each vessel */
+function progress(t) {
+  if (t === null) return g.pipes.map(() => ({ front: Infinity, fill: 1 }))
+  const longest = Math.max(...g.pipes.map(p => p.path.len), 1), pace = longest / 1000
+  return g.pipes.map(p => ({ front: t * pace, fill: 1 - (1 - clamp((t - p.path.len / pace) / 1700)) ** 2 }))
+}
+
+function drawLiquid(t, clock) {
+  const ctx = liquid.ctx
+  ctx.clearRect(0, 0, g.width, g.height)
+  if (!now.total) return
+  const [deep, mid, light] = LIQUIDS[state.set]
+  const run = progress(t), traced = lit || pinned
+  const tracing = g.pipes.some(p => p.c.id === traced && p.w)
+  const order = g.pipes.map((p, i) => i).sort((a, b) => (g.pipes[a].c.id === traced) - (g.pipes[b].c.id === traced))
+  order.forEach(i => {
+    const p = g.pipes[i], { front: head, fill } = run[i]
+    const faded = tracing && p.c.id !== traced, to = Math.min(head, p.path.len)
+    ctx.globalAlpha = faded ? 0.2 : 1
+    if (p.w) {
+      if (tracing && !faded) line(ctx, p.path, p.w + 6, '#fff', 0, to)
+      line(ctx, p.path, p.w + 0.5, deep, 0, to)
+      if (p.w > 3.5) line(ctx, p.path, p.w * 0.72, mid, 0, to, -p.w * 0.06, -p.w * 0.06)
+      if (p.w > 7) line(ctx, p.path, p.w * 0.18, light, 0, to, -p.w * 0.16, -p.w * 0.16)
+      bubbles(ctx, p, i, to, clock)
+    }
+    pool(ctx, p, fill, head >= p.path.len)
+  })
+  ctx.globalAlpha = 1
+  const poured = sum(g.pipes.map((p, i) => p.c.v * run[i].fill)) / now.total
+  funnelLiquid(ctx, 1 - poured)
+}
+function bubbles(ctx, p, seed, to, clock) {
+  if (p.w < 7) return
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1
+  for (let k = 0; k * 74 < p.path.len; k++) {
+    const s = (k * 74 + seed * 31 + clock * 0.045) % p.path.len
+    if (s > to) continue
+    let i = 1
+    while (p.path.d[i] < s) i++
+    const t = (s - p.path.d[i - 1]) / (p.path.d[i] - p.path.d[i - 1] || 1), a = p.path.points[i - 1], b = p.path.points[i]
+    const off = Math.sin(k * 7.3 + seed * 2.9) * p.w * 0.24, r = 1 + ((k + seed) % 3) * Math.min(0.8, p.w / 40)
+    ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * t + off, a[1] + (b[1] - a[1]) * t + off * 0.4, r, 0, Math.PI * 2); ctx.stroke()
+  }
+}
+function pool(ctx, p, fill, arrived) {
+  const v = p.vessel, value = shownNow.get(p.c.id).v
+  if (!value || !arrived) return
+  const [deep, mid, light] = LIQUIDS[state.set]
+  if (v.flat) {
+    const length = Math.max(3, value / g.scale * (v.w - 8) * fill)
+    box(ctx, v.x, v.y + 2, length, v.h - 4, [0, 8, 8, 0], down(ctx, v.y, v.y + v.h, [[0, mid], [0.25, light], [0.55, mid], [1, deep]]))
+    return
+  }
+  const high = Math.max(3, value / g.scale * (v.h - 22) * fill), bottom = v.y + v.h - 4, surface = bottom - high, x = v.x + 4, w = v.w - 8, cx = v.x + v.w / 2
+  if (fill > 0 && fill < 1) box(ctx, cx - Math.max(1, p.w * 0.3), v.y - 8, Math.max(2, p.w * 0.6), surface - v.y + 8, 2, mid)
+  box(ctx, x, surface, w, high, [0, 0, 8, 8], across(ctx, x, x + w, [[0, deep], [0.22, light], [0.5, mid], [1, deep]]))
+  oval(ctx, cx, surface, w / 2, 4, light, deep, 1)
+  if (high > 30) for (let k = 0; k < 5; k++) oval(ctx, x + 10 + (k * 29) % (w - 20), surface + 12 + (k * 47) % (high - 20), 1.2 + k % 2, 1.2 + k % 2, null, '#ffffffb0', 1)
+}
+function funnelLiquid(ctx, left) {
+  if (left < 0.005) return
+  const [deep, mid, light] = LIQUIDS[state.set]
+  ctx.save()
+  const shape = funnelShape(ctx, g)
+  ctx.clip()
+  const level = g.top - (g.top - (g.fan ? 26 : 16)) * left
+  ctx.fillStyle = across(ctx, g.cx - shape.half, g.cx + shape.half, [[0, deep], [0.2, light], [0.45, mid], [1, deep]])
+  ctx.fillRect(g.cx - shape.half, level, shape.half * 2, g.top - level + 2)
+  oval(ctx, g.cx, level + 1, shape.half, g.fan ? 5 : 3, light)
+  ctx.restore()
+}
+
+function drawFront(g) {
+  const ctx = front.ctx
+  g.pipes.forEach(p => {
+    if (p.glass > 6) line(ctx, p.path, Math.max(1.2, p.glass * 0.12), '#ffffff8c', p.split + 12, p.path.len - 4, -p.glass * 0.3, -p.glass * 0.3)
+    vesselFront(ctx, p)
+    if (p.c.shut) pinchClamp(ctx, p)
+  })
+  const thread = g.fan && g.pipes.find(p => p.c.id === 'you' || p.c.id === 'left')
+  if (thread && thread.w) tag(ctx, thread.path.points[thread.path.points.length - 1][0], thread.c.id === 'you' ? 'you' : 'yours')
+  const shape = funnelShape(ctx, g)
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#557780'; ctx.stroke()
+  box(ctx, g.cx - shape.half + 10, shape.shoulder - 8, g.fan ? 8 : 5, shape.waist - shape.shoulder + 8, 4, '#ffffff95')
+  if (now.total) box(ctx, g.cx - g.trunk / 2 + 5, g.top - 16, 5, g.fan ? 54 : 34, 3, '#ffffff70')
+  if (now.total && g.fan) {
+    /* tenths etched up the side, the way the cylinders are marked */
+    ctx.fillStyle = '#1d313880'
+    for (let i = 1; i <= 9; i++) ctx.fillRect(g.cx + shape.half - (i % 5 ? 14 : 22), 136 - i * 11, i % 5 ? 10 : 18, 1.2)
+  }
+  box(ctx, g.cx - shape.neck - 4, 0, shape.neck * 2 + 8, 7, 3, '#34464d')
+  if (g.fan) { box(ctx, g.cx - shape.neck - 8, 8, 8, 9, 2, '#44545a'); box(ctx, g.cx + shape.neck, 8, 8, 9, 2, '#44545a') }
+  /* the figure etched on the glass */
+  const size = g.fan ? 34 : 18, y = g.fan ? 68 : 38, text = !now.total ? 'empty' : state.set === 'tank' ? '50 L' : format(now.total)
+  ctx.font = `800 ${size}px Overpass, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  const half = Math.min(ctx.measureText(text).width / 2 + 10, shape.half - 4)
+  box(ctx, g.cx - half, y - size * 0.62, half * 2, size * 1.24, 5, '#fffffff0')
+  ctx.fillStyle = '#13222a'; ctx.fillText(text, g.cx, y + 1, half * 2 - 8)
+  /* stopcock */
+  const tap = g.fan ? 158 : 87, reach = g.trunk / 2 + 18
+  box(ctx, g.cx - reach, tap - 7, reach * 2, 14, 7, down(ctx, tap - 7, tap + 7, [[0, '#5a7f8f'], [0.4, '#2c4d5c'], [1, '#14303c']]))
+  box(ctx, g.cx + reach - 4, tap - 14, 12, 28, 5, '#14303c')
+}
+function tag(ctx, x, label) {
+  const right = x - 30, y = 432
+  ctx.strokeStyle = '#7a5a2c'; ctx.lineWidth = 1.2
+  ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.quadraticCurveTo(x - 16, y + 8, right - 6, y); ctx.stroke()
+  ctx.font = '800 16px Overpass, sans-serif'
+  const w = ctx.measureText(label).width + 30
+  ctx.beginPath()
+  ctx.moveTo(right, y); ctx.lineTo(right - 12, y - 13); ctx.lineTo(right - w, y - 13); ctx.lineTo(right - w, y + 13); ctx.lineTo(right - 12, y + 13); ctx.closePath()
+  ctx.fillStyle = '#f3d9a4'; ctx.fill(); ctx.strokeStyle = '#8b6a35'; ctx.stroke()
+  oval(ctx, right - 9, y, 2.5, 2.5, '#fff', '#8b6a35', 1)
+  ctx.fillStyle = '#2b1d08'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillText(label, right - w / 2 - 5, y + 1)
+}
+function vesselFront(ctx, p) {
+  const v = p.vessel
+  if (v.flat) {
+    box(ctx, v.x, v.y, v.w, v.h, [2, 12, 12, 2], null, '#6e8b93')
+    box(ctx, v.x + 3, v.y + 3, v.w - 14, 3, 2, '#ffffffa0')
+    ctx.fillStyle = '#2f4a5270'
+    for (let i = 1; i < 10; i++) ctx.fillRect(v.x + (v.w - 8) * i / 10, v.y + v.h - (i % 5 ? 6 : 10), 1, i % 5 ? 4 : 8)
+    return
+  }
+  box(ctx, v.x, v.y, v.w, v.h, [4, 4, 10, 10], null, '#557780')
+  oval(ctx, v.x + v.w / 2, v.y, v.w / 2 + 3, 4.5, null, '#557780')
+  box(ctx, v.x + v.w * 0.13, v.y + 10, 5, v.h - 24, 3, '#ffffff99')
+  box(ctx, v.x + v.w - 8, v.y + 10, 2, v.h - 24, 1, '#ffffff80')
+  ctx.font = '600 10px Overpass, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'
+  for (let i = 1; i <= 8; i++) {
+    const y = v.y + v.h - 4 - (v.h - 22) * i / 8, long = i % 2 === 0
+    ctx.fillStyle = '#1d3138a0'; ctx.fillRect(v.x + v.w - (long ? 20 : 13), y, long ? 16 : 9, 1)
+    if (long && v.w > 60 && shownNow.get(p.c.id).v / g.scale < i / 8 - 0.05) ctx.fillText((+(g.scale * i / 8).toFixed(1)).toLocaleString('en-GB'), v.x + v.w - 23, y + 1)
+  }
+}
+function pinchClamp(ctx, p) {
+  const [cx, cy, upright] = p.clamp, h = p.glass / 2 + 12, x = 0, y = 0
+  ctx.save()
+  ctx.translate(cx, cy)
+  if (upright) ctx.rotate(Math.PI / 2)
+  box(ctx, x - 8, y - h, 5, h * 2, 2, '#26353b')
+  box(ctx, x + 3, y - h, 5, h * 2, 2, '#26353b')
+  box(ctx, x - 9, y - h - 4, 18, 6, 2, '#566a71')
+  box(ctx, x - 9, y + h - 2, 18, 6, 2, '#566a71')
+  box(ctx, x - 2, y - h - 14, 4, 12, 1, '#26353b')
+  box(ctx, x - 9, y - h - 18, 18, 6, 3, '#99290f')
+  ctx.restore()
+}
+
+/* ---------- running it ---------- */
+let now = model(), shownNow = new Map(now.channels.map(c => [c.id, { v: c.v, g: c.g }])), g
+let pinned = null, lit = null, picked = null, frame = 0, pour = null, glide = null, settledClock = 3900
+const rig = $('#rig')
+
+function redraw() {
+  g = geometry(rig.clientWidth)
+  const dots = Math.min(devicePixelRatio || 1, 1.5)
+  layers.forEach(({ canvas, ctx }) => {
+    const w = Math.round(g.width * dots), h = Math.round(g.height * dots)
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.height = g.height + 'px' }
+    ctx.setTransform(dots, 0, 0, dots, 0, 0); ctx.clearRect(0, 0, g.width, g.height)
+  })
+  rig.className = g.fan ? 'fan' : 'ladder'
+  drawBack(g)
+  drawFront(g)
+  drawLiquid(pour ? performance.now() - pour : null, settledClock)
+  placePlates()
+  const tap = $('#tap'), half = funnelHalf(g)
+  Object.assign(tap.style, { left: g.cx - half + 'px', top: '0px', width: half * 2 + 'px', height: (g.fan ? 168 : 92) + 'px' })
+  Object.assign($('#inlet').style, { left: '108px', top: '24px' })
+  $('#card').style.maxWidth = g.fan ? g.cx - half - 18 + 'px' : ''
+  $('#knob').style.maxWidth = g.fan ? g.width - g.cx - half - 40 + 'px' : ''
+}
+function tick(time) {
+  frame = 0
+  if (glide) {
+    const k = clamp((time - glide.start) / 420), e = 1 - (1 - k) ** 3
+    now.channels.forEach(c => { const a = glide.from.get(c.id) || { v: 0, g: c.g }; shownNow.set(c.id, { v: a.v + (c.v - a.v) * e, g: a.g + (c.g - a.g) * e }) })
+    if (k === 1) glide = null
+    redraw()
+  }
+  if (pour) {
+    /* under three seconds of pouring, then the bubbles drift to a stop */
+    const t = time - pour, clock = t < 2800 ? t : 2800 + 1100 * (1 - Math.exp(-(t - 2800) / 1100))
+    if (t > 5200) { pour = null; settledClock = clock; drawLiquid(null, clock) } else drawLiquid(t, clock)
+  }
+  if (pour || glide) run()
+}
+const run = () => { if (!frame) frame = requestAnimationFrame(tick) }
+function settle() {
+  cancelAnimationFrame(frame); frame = 0; pour = null; glide = null
+  shownNow = new Map(now.channels.map(c => [c.id, { v: c.v, g: c.g }]))
+  redraw()
+}
+function pourAgain() {
+  if (still.matches || !now.total) return settle()
+  settle()
+  pour = performance.now()
+  drawLiquid(0, 0)
+  run()
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) settle() })
+new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && (pour || glide)) settle() }).observe(rig)
+
+/* something the visitor changed: work it out again and let the glass move to it */
+function change({ pourIt = false } = {}) {
+  const from = new Map(shownNow)
+  now = model()
+  keep()
+  if (pinned && !now.channels.some(c => c.id === pinned)) pinned = null
+  buildPlates()
+  if (pourIt) { shownNow = new Map(now.channels.map(c => [c.id, { v: c.v, g: c.g }])); pourAgain() }
+  else if (still.matches) settle()
+  else {
+    pour = null
+    glide = { from, start: performance.now() }
+    now.channels.forEach(c => { if (!shownNow.has(c.id)) shownNow.set(c.id, { v: 0, g: c.g }) })
+    redraw(); run()
+  }
+  words()
+}
+
+/* ---------- plates, words and cards ---------- */
+const plates = $('#plates')
+const current = () => now.channels.find(c => c.id === picked) || now.channels.find(c => c.side === 'C') || now.channels[0]
+
+function buildPlates() {
+  const ids = now.channels.map(c => c.id).join()
+  if (plates.dataset.ids !== state.set + ids) {
+    plates.dataset.ids = state.set + ids
+    plates.innerHTML = now.channels.map(c => `<li data-id="${c.id}"><button type="button"><span></span> <span class="value"><b></b><i></i></span></button></li>`).join('')
+  }
+  now.channels.forEach((c, i) => {
+    const li = plates.children[i], button = li.firstElementChild
+    const size = Math.abs(c.moved), arrow = size < 0.05 || c.shut ? '' : (c.moved > 0 ? '▲' : '▼') + (state.set === 'tank' ? size.toFixed(1) : size.toLocaleString('en-GB'))
+    li.classList.toggle('shut', c.shut)
+    li.classList.toggle('up', c.moved > 0)
+    li.classList.toggle('down', c.moved < 0)
+    button.firstElementChild.textContent = c.name
+    button.querySelector('b').textContent = format(c.shown)
+    button.querySelector('i').textContent = arrow
+    button.setAttribute('aria-pressed', pinned === c.id)
+    button.setAttribute('aria-label', `${c.name}, ${format(c.shown)}${c.shut ? ', pinched shut' : ''}${arrow ? `, ${c.moved > 0 ? 'up' : 'down'} ${arrow.slice(1)}` : ''}. Trace its path`)
+  })
+}
+function placePlates() {
+  g.pipes.forEach((p, i) => {
+    const li = plates.children[i]
+    if (li) Object.assign(li.style, { left: p.plate.x + 'px', top: p.plate.y + 'px', width: p.plate.w + 'px', height: p.plate.h + 'px' })
+  })
+}
+function light(id) {
+  if (lit === id) return
+  lit = id
+  ;[...plates.children].forEach(li => li.classList.toggle('lit', li.dataset.id === id))
+  if (!pour) drawLiquid(null, settledClock)
+}
+function pick(id, toggle = true) {
+  picked = id
+  if (toggle) pinned = pinned === id ? null : id
+  buildPlates(); words()
+  if (!pour) drawLiquid(null, settledClock)
+  if (toggle && !g.fan) {
+    sheet(true)
+    const li = [...plates.children].find(l => l.dataset.id === id), top = li.getBoundingClientRect().top
+    if (top > innerHeight - $('#card').offsetHeight - 90 || top < 0) scrollBy({ top: top - 90, behavior: still.matches ? 'auto' : 'smooth' })
+  }
+}
+
+function sheet(open) {
+  $('#card').classList.toggle('open', open)
+  document.body.classList.toggle('sheet', open)
+}
+
+function headline() {
+  const by = id => now.channels.find(c => c.id === id)
+  if (state.set === 'tank') {
+    const you = by('you')
+    if (you.shut) return 'You got out. The car has <mark>hardly noticed</mark>.'
+    const amount = you.v >= 0.43 && you.v < 0.58 ? 'about half a litre' : `${you.v.toFixed(1)} litres`
+    return `Of 50 litres, <mark class="whole">${amount}</mark> moves you.`
+  }
+  if (state.set === 'pay') {
+    const left = by('left').shown
+    return left ? `Of £3,000 a month, <mark>${money(left)}</mark> is still yours at the end.` : 'Of £3,000 a month, <mark>nothing</mark> is left at the end.'
+  }
+  if (!now.total) return 'Pour in something of your own.'
+  const rest = by('rest').shown
+  const are = /s$/i.test(state.own.unit) && rest !== 1 ? 'are' : 'is'
+  return rest ? `Of ${esc(format(now.total))}, <mark>${esc(format(rest))}</mark> ${are} not spoken for.` : `Every drop of ${esc(format(now.total))} is <mark>spoken for</mark>.`
+}
+
+const working = () => {
+  const you = now.channels.find(c => c.id === 'you'), wheels = +now.wheels.toFixed(1)
+  return you.shut ? `${wheels.toFixed(1)}\u00a0L reach the wheels, and none of it is for you.` : `${wheels.toFixed(1)}\u00a0L reach the wheels × 75\u00a0kg ÷ 1,575\u00a0kg = ${(wheels * MY_SHARE).toFixed(2)}\u00a0L`
+}
+
+function cardBody(c) {
+  const share = Math.round(c.v / now.total * 100), head = `<p class="route">${esc(c.route)}</p><h2><span>${esc(c.name)}</span> <b>${esc(format(c.shown))}</b></h2>`
+  const button = (act, label) => `<button type="button" id="do-${act}" data-act="${act}">${label}</button>`
+  if (state.set === 'tank') {
+    const gain = Math.round(burn(state.speed, { [c.id]: true }).miles - burn(state.speed, {}).miles)
+    const note = c.shut ? `Clamped. This tank now goes ${Math.round(now.miles)} miles.` : c.id === 'you' ? `Without you the tank goes ${gain} mile${gain === 1 ? '' : 's'} further.` : `Pinch it and the tank goes ${gain} miles further.`
+    const about = c.id === 'you'
+      ? `<p class="working">${working()}</p><p class="small">You’re 75 kg of a 1.5 tonne car plus you. Shared by weight, which flatters you: the air doesn’t care who’s inside.</p>`
+      : `<p>${c.text}</p><p class="small">${c.range} Here, ${share}%.</p>`
+    return `${head}${about}<div class="acts">${button('shut', c.shut ? 'Open the clamp' : c.id === 'you' ? 'Get out of the car' : 'Pinch it shut')}<p class="small">${note}</p></div>`
+  }
+  if (state.set === 'pay') {
+    const inAccount = GROSS - 670, spare = c.id === 'left'
+    const of = c.route.includes('account') ? `${share}% of pay, ${Math.round(c.v / inAccount * 100)}% of the £2,330 that reaches you.` : `${share}% of pay.`
+    return `${head}<p>${c.text}</p><p class="small">${of}</p>${spare ? '' : `<div class="acts">${button('shut', c.shut ? 'Open the clamp' : 'Pinch it shut')}<p class="small">${c.shut ? `Clamped. ${money(c.g)} stays with you.` : `Pinch it to keep ${money(c.shown)}.`}</p></div>`}`
+  }
+  if (c.id === 'rest') return `${head}<p>${c.text}</p><p class="small">${share}% of the total.</p>`
+  return `${head}<p class="small">${share}% of the total.</p>
+    <form class="row" id="resize" novalidate><label class="field">Change the amount<input id="amount" inputmode="decimal" value="${state.own.items.find(i => i.id === c.id).amt}" aria-describedby="amount-error"></label><button id="do-set">Set</button></form>
+    <p class="error" id="amount-error" role="alert"></p>
+    <div class="acts">${button('shut', c.shut ? 'Open the clamp' : 'Pinch it shut')}${button('remove', 'Remove')}</div>`
+}
+
+function words() {
+  const held = document.activeElement && document.activeElement.id, c = current()
+  $('#headline').innerHTML = headline()
+  document.documentElement.style.setProperty('--mark', state.set === 'tank' ? '#ffd873' : state.set === 'pay' ? '#a9dbfa' : '#a6ecd0')
+  const card = $('#card')
+  card.hidden = !c
+  if (c) card.innerHTML = `<button type="button" id="close" data-act="close">Close</button>${cardBody(c)}`
+  knobWords()
+  plates.setAttribute('aria-label', ['Where it goes', ...brackets().map(b => b.text), 'Arrow keys move between outlets'].join('. '))
+
+  const tank = state.set === 'tank', you = now.channels.find(x => x.id === 'you')
+  $('#sum').hidden = !tank
+  if (tank) $('#sum').innerHTML = `<b>Your share, worked out.</b><br>${working()}${you.shut ? '' : '.'}`
+  const shut = now.channels.filter(x => x.shut)
+  $('#ledger').innerHTML = !now.total ? '' : `<span>${now.channels.map(x => x.shown).filter((v, i) => !now.channels[i].shut).map(v => tank ? v.toFixed(1) : format(v).startsWith('£') ? money(v).slice(1) : v.toLocaleString('en-GB')).join(' + ')} = <b>${esc(format(now.total))}</b></span>${shut.length ? `<button type="button" id="open-all">Open ${shut.length > 1 ? 'all ' + shut.length + ' clamps' : 'the clamp'}</button>` : ''}${state.set === 'own' ? '<button type="button" data-act="empty">Empty the flask</button>' : ''}`
+  $('#note').textContent = tank ? 'Typical figures for a 1.5 tonne petrol family car, mostly fast road with some traffic. Yours will differ. Arrows compare with 80 mph.' : state.set === 'pay' ? 'An example on £36,000 a year with UK rates, rounded. Yours will differ. Arrows compare with £1,050 rent.' : 'Your numbers stay in this browser.'
+  const first = brackets()[0]
+  $('#inlet').innerHTML = first ? `<b>${first.amount}</b>${first.words}` : ''
+  $('#empty').hidden = !(state.set === 'own' && !now.total)
+  $('#tap').hidden = $('#again').disabled = !now.total
+  document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === state.set))
+  if (held && document.getElementById(held) && document.activeElement === document.body) document.getElementById(held).focus()
+}
+
+/* the panel on the right: speed, rent, or your own numbers */
+function knobWords() {
+  const knob = $('#knob')
+  if (knob.dataset.set !== state.set) {
+    knob.dataset.set = state.set
+    if (state.set === 'tank') knob.innerHTML = `<h2><label for="speed">Speed on the fast road</label><b id="speed-now"></b></h2>
+      <input type="range" id="speed" min="50" max="80" step="5">
+      <div class="road" aria-hidden="true"><span></span><span class="gone" id="gone"></span><span class="mark" id="mark"></span></div>
+      <div class="drive"><p id="speed-says"></p><div class="acts"><button type="button" id="slow" data-act="slow"></button></div></div>`
+    else if (state.set === 'pay') knob.innerHTML = `<h2><label for="rent">Your rent</label><b id="rent-now"></b></h2>
+      <input type="range" id="rent" min="600" max="1300" step="10"><p id="rent-says"></p>`
+    else knob.innerHTML = `<form id="total-form" class="row" novalidate>
+        <label class="field">Total<input id="total" inputmode="decimal" placeholder="168" aria-describedby="own-error"></label>
+        <label class="field">Of what<input id="unit" placeholder="hours" maxlength="10"></label><button>Fill</button></form>
+      <form id="add-form" class="row" novalidate>
+        <label class="field">Goes to<input id="name" placeholder="Sleep" maxlength="22" aria-describedby="own-error"></label>
+        <label class="field">How much<input id="much" inputmode="decimal" placeholder="56" aria-describedby="own-error"></label><button>Add</button></form>
+      <p class="error" id="own-error" role="alert"></p>`
+  }
+  if (state.set === 'tank') {
+    const flags = Object.fromEntries(state.shut.tank.map(id => [id, true]))
+    const other = state.speed > 60 ? 60 : 80, difference = Math.round(burn(other, flags).miles - now.miles)
+    $('#speed').value = state.speed
+    $('#speed-now').textContent = state.speed + ' mph'
+    $('#speed').setAttribute('aria-valuetext', state.speed + ' miles an hour')
+    $('#speed-says').innerHTML = `<b>${Math.round(now.miles)}\u00a0miles</b> on this tank`
+    const usual = burn(80, {}).miles, far = Math.max(600, now.miles * 1.05)
+    $('#gone').style.width = now.miles / far * 100 + '%'
+    $('#mark').style.left = usual / far * 100 + '%'
+    $('#mark').dataset.at = `${Math.round(usual)} at 80`
+    $('#slow').textContent = difference > 0 ? `Try 60: ${difference} more miles` : `Try 80: ${-difference} fewer miles`
+  } else if (state.set === 'pay') {
+    const left = now.channels.find(c => c.id === 'left').shown, squeeze = 250 - payAmounts(state.rent).other
+    $('#rent').value = state.rent
+    $('#rent-now').textContent = money(state.rent)
+    $('#rent-says').innerHTML = squeeze > 0 ? `<b>Nothing left.</b> Everything else is squeezed by ${money(squeeze)}.` : `Drag it. <b>${money(left)}</b> is left at the end of the month.`
+  } else {
+    if (document.activeElement !== $('#total') && document.activeElement !== $('#unit')) { $('#total').value = state.own.total || ''; $('#unit').value = state.own.unit }
+  }
+}
+
+/* ---------- actions ---------- */
+let toastTimer = 0, undoTo = null
+function toast(message, undo) {
+  const note = $('#toast')
+  clearTimeout(toastTimer)
+  undoTo = undo || null
+  note.innerHTML = `<span>${esc(message)}</span>${undo ? '<button type="button" data-act="undo">Undo</button>' : '<button type="button" data-act="hush">OK</button>'}`
+  note.hidden = false
+  toastTimer = setTimeout(() => note.hidden = true, undo ? 9000 : 4000)
+}
+const snapshot = () => JSON.stringify({ own: state.own, shut: state.shut.own })
+
+function togglePinch(id) {
+  const list = state.shut[state.set], at = list.indexOf(id)
+  if (at >= 0) list.splice(at, 1)
+  /* one what-if at a time on the petrol, so the answer stays believable */
+  else if (state.set === 'tank') state.shut.tank = [id]
+  else list.push(id)
+  change()
+}
+const number = text => { const t = text.trim().replace(/[£,\s]/g, ''); return /^\d*\.?\d+$/.test(t) ? Math.round(+t * 100) / 100 : NaN }
+function complain(where, field, message) {
+  $(where).textContent = message
+  document.querySelectorAll('#knob input, #card input').forEach(i => i.removeAttribute('aria-invalid'))
+  if (field) { field.setAttribute('aria-invalid', 'true'); field.focus() }
+}
+
+function fill(form) {
+  const own = state.own, total = number($('#total').value), used = +sum(own.items.map(i => i.amt)).toFixed(2)
+  let unit = $('#unit').value.trim()
+  if (/^pounds?$/i.test(unit)) unit = '£'
+  if (!(total > 0) || total > 1e9) return complain('#own-error', $('#total'), 'Type a total above zero, like 168.')
+  if (total < used) return complain('#own-error', $('#total'), `Your outlets already take ${used}. Remove one first, or type ${used} or more.`)
+  undoTo = null
+  own.total = total; own.unit = unit
+  complain('#own-error', null, '')
+  change({ pourIt: true })
+  if (!own.items.length) $('#name').focus()
+}
+function add() {
+  const own = state.own, name = $('#name').value.trim(), amt = number($('#much').value)
+  const rest = +(own.total - sum(own.items.map(i => i.amt))).toFixed(2)
+  if (!own.total) return complain('#own-error', $('#total'), 'Fill the flask first: type a total.')
+  if (!name) return complain('#own-error', $('#name'), 'Give this outlet a name.')
+  if (!(amt > 0)) return complain('#own-error', $('#much'), 'How much goes there? Type a number above zero.')
+  if (amt > rest) return complain('#own-error', $('#much'), rest ? `Only ${format(rest)} left in the flask. Try ${rest} or less.` : 'The flask is all spoken for. Raise the total or remove an outlet.')
+  if (own.items.length >= 8) return complain('#own-error', $('#name'), 'The bench holds eight outlets. Remove one to add another.')
+  const id = 'o' + Date.now().toString(36)
+  own.items.push({ id, name, amt })
+  complain('#own-error', null, '')
+  $('#name').value = $('#much').value = ''
+  picked = id
+  change()
+  $('#name').focus({ preventScroll: true })
+}
+function setAmount() {
+  const own = state.own, item = own.items.find(i => i.id === current().id), amt = number($('#amount').value)
+  const room = +(own.total - sum(own.items.map(i => i.amt)) + item.amt).toFixed(2)
+  if (!(amt > 0)) return complain('#amount-error', $('#amount'), 'Type a number above zero.')
+  if (amt > room) return complain('#amount-error', $('#amount'), `There is only room for ${format(room)}.`)
+  item.amt = amt
+  change()
+}
+function example() {
+  state.own = { total: 168, unit: 'hours', items: [['Sleep', 56], ['Work', 40], ['Screens at home', 21], ['Chores', 14], ['Driving to work', 10], ['Friends and family', 9]].map(([name, amt], i) => ({ id: 'e' + i, name, amt })) }
+  state.shut.own = []
+  change({ pourIt: true })
+}
+
+async function savePicture() {
+  if (!now.total) return toast('Nothing to save yet. Fill the flask first.')
+  settle()
+  const pad = 24, head = 116, out = document.createElement('canvas'), ctx = out.getContext('2d'), wide = g.width + pad * 2, tall = g.height + head + 60
+  out.width = wide * 2; out.height = tall * 2
+  ctx.scale(2, 2)
+  ctx.fillStyle = '#e7edeb'; ctx.fillRect(0, 0, wide, tall)
+  ctx.fillStyle = '#13222a'; ctx.textAlign = 'center'
+  ctx.font = `800 ${g.fan ? 34 : 19}px Overpass, sans-serif`
+  ctx.fillText($('#headline').textContent, wide / 2, 52, g.width)
+  const setting = state.set === 'tank' ? `At ${state.speed} mph this tank goes ${Math.round(now.miles)} miles.` : state.set === 'pay' ? `With rent at ${money(state.rent)} a month.` : ''
+  ctx.font = `600 ${g.fan ? 18 : 14}px Overpass, sans-serif`
+  ctx.fillText(setting, wide / 2, 86, g.width)
+  layers.forEach(l => ctx.drawImage(l.canvas, pad, head, g.width, g.height))
+  g.pipes.forEach(p => {
+    const b = p.plate, x = b.x + pad, y = b.y + head, c = p.c, value = format(c.shown) + (c.shut ? ' (shut)' : '')
+    if (g.fan) {
+      box(ctx, x, y, b.w, b.h, 6, '#1b292f')
+      ctx.fillStyle = '#f2f6f5'; ctx.textAlign = 'center'
+      ctx.font = '600 14px Overpass, sans-serif'; ctx.fillText(c.name, x + b.w / 2, y + 28, b.w - 16)
+      ctx.font = '800 24px Overpass, sans-serif'; ctx.fillText(value, x + b.w / 2, y + 58, b.w - 16)
+    } else {
+      ctx.fillStyle = '#13222a'; ctx.textAlign = 'left'
+      ctx.font = '600 14px Overpass, sans-serif'; ctx.fillText(c.name, x + 6, y + 26, b.w - 80)
+      ctx.textAlign = 'right'; ctx.font = '800 16px Overpass, sans-serif'; ctx.fillText(value, x + b.w - 2, y + 26)
+    }
+  })
+  ctx.fillStyle = '#40525a'; ctx.textAlign = 'center'; ctx.font = '400 13px Overpass, sans-serif'
+  ctx.fillText('Flux. ' + $('#note').textContent.split(' Arrows')[0], wide / 2, tall - 22, g.width)
+  const blob = await new Promise(done => out.toBlob(done, 'image/png'))
+  if (!blob) return toast('This browser would not make the picture.')
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `flux-${state.set === 'tank' ? 'tank' : state.set === 'pay' ? 'pay' : 'mine'}.png`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000)
+  toast(`Saved ${link.download}`)
+}
+
+document.addEventListener('click', e => {
+  const set = e.target.closest('[data-set]'), plate = e.target.closest('#plates li'), act = e.target.closest('[data-act]')
+  if (set && set.dataset.set !== state.set) {
+    state.set = set.dataset.set; pinned = picked = lit = null
+    sheet(false)
+    change({ pourIt: true })
+  } else if (plate) pick(plate.dataset.id)
+  else if (e.target.closest('#open-all')) { state.shut[state.set] = []; change() }
+  else if (e.target.closest('#again, #tap')) pourAgain()
+  else if (e.target.closest('#save')) savePicture()
+  else if (e.target.closest('#example')) example()
+  else if (act) {
+    const what = act.dataset.act
+    if (what === 'shut') togglePinch(current().id)
+    else if (what === 'slow') { state.speed = state.speed > 60 ? 60 : 80; change() }
+    else if (what === 'close') closeCard()
+    else if (what === 'hush') $('#toast').hidden = true
+    else if (what === 'remove' || what === 'empty') {
+      const before = snapshot(), name = current() && current().name
+      if (what === 'remove') { state.own.items = state.own.items.filter(i => i.id !== current().id); state.shut.own = state.shut.own.filter(id => id !== current().id) }
+      else { state.own = { total: 0, unit: '', items: [] }; state.shut.own = [] }
+      picked = pinned = null
+      sheet(false)
+      change()
+      toast(what === 'remove' ? `Removed ${name}.` : 'Flask emptied.', before)
+    } else if (what === 'undo' && undoTo) {
+      const back = JSON.parse(undoTo)
+      state.own = back.own; state.shut.own = back.shut; state.set = 'own'
+      $('#toast').hidden = true
+      change()
+    }
+  }
+})
+function closeCard() {
+  const id = current() && current().id
+  sheet(false)
+  pinned = null
+  buildPlates()
+  if (!pour) drawLiquid(null, settledClock)
+  const li = [...plates.children].find(l => l.dataset.id === id)
+  if (li) li.firstElementChild.focus({ preventScroll: true })
+}
+document.addEventListener('submit', e => {
+  e.preventDefault()
+  if (e.target.id === 'total-form') fill()
+  else if (e.target.id === 'add-form') add()
+  else if (e.target.id === 'resize') setAmount()
+})
+document.addEventListener('input', e => {
+  if (e.target.id === 'speed') { state.speed = +e.target.value; change() }
+  if (e.target.id === 'rent') { state.rent = +e.target.value; change() }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (g.fan) { pinned = null; light(null); buildPlates(); drawLiquid(null, settledClock) } else closeCard(); return }
+  const li = e.target.closest && e.target.closest('#plates li'), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+  if (!li || !step) return
+  e.preventDefault()
+  /* across the bench in the order you see it, down the ladder on a phone */
+  const seen = [...plates.children].sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left) || parseFloat(a.style.top) - parseFloat(b.style.top))
+  seen[(seen.indexOf(li) + step + seen.length) % seen.length].firstElementChild.focus()
+})
+plates.addEventListener('focusin', e => {
+  const id = e.target.closest('li').dataset.id
+  if (!e.target.matches(':focus-visible')) return
+  light(id); picked = id; words()
+})
+plates.addEventListener('focusout', () => light(null))
+
+/* pointing at a pipe or a vessel traces it too */
+function under(e) {
+  const r = rig.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
+  if (e.target.closest('#plates li')) return e.target.closest('#plates li').dataset.id
+  if (e.target.closest('button')) return null
+  let best = null, nearest = 1e9
+  g.pipes.forEach(p => {
+    const v = p.vessel
+    if (x >= v.x && x <= v.x + v.w && y >= v.y && y <= v.y + v.h) { best = p.c.id; nearest = -1e9 }
+    const { points } = p.path
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1], dx = points[i][0] - ax, dy = points[i][1] - ay
+      const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))
+      const far = Math.hypot(x - ax - dx * t, y - ay - dy * t)
+      if (far < p.glass / 2 + 7 && far < nearest) { best = p.c.id; nearest = far }
+    }
+  })
+  return best
+}
+rig.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return
+  const id = under(e)
+  light(id)
+  rig.style.cursor = id ? 'pointer' : ''
+})
+rig.addEventListener('pointerleave', () => light(null))
+rig.addEventListener('click', e => {
+  if (e.target.closest('button, #empty')) return
+  const id = under(e)
+  if (id) pick(id)
+})
+
+let lastWidth = 0
+new ResizeObserver(() => { if (rig.clientWidth !== lastWidth) { lastWidth = rig.clientWidth; redraw() } }).observe(rig)
+
+buildPlates()
+words()
+redraw()
+lastWidth = rig.clientWidth
+document.fonts.load('800 34px Overpass').finally(pourAgain)
+</script>
+</body>
+</html>

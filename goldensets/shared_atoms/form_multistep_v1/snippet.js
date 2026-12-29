@@ -1,192 +1,70 @@
-/* form_multistep_v1 — multi-step wizard (progressive enhancement).
-   Without JS, every step <fieldset> is visible and the form is one normal POST.
-   With JS we show one step at a time, validate per step, sync the progress
-   indicator (aria-current="step"), build the review, and submit.
+const form = document.querySelector('.move');
+const steps = [...form.querySelectorAll('[data-ask]')];
+const left = form.querySelector('.move__left');
+const error = form.querySelector('.move__error');
+const back = form.querySelector('[data-back]');
+const next = form.querySelector('[data-next]');
+const look = form.querySelector('.move__look');
+let at = 'size';
+let checking = false;                                         // true after "Change": one answer, then back to the check
 
-   Accessibility contract:
-   - The active indicator <li> carries aria-current="step"; completed steps get
-     data-state="complete", upcoming get "upcoming".
-   - A role=status live region announces "Step X of N — Name".
-   - Per-step validation errors go to a role=alert region AND set aria-invalid
-     + aria-describedby on the offending field.
-   - On step change, focus moves to that step's legend so SR/keyboard users land
-     in the right place.
-*/
-(function () {
-  var form = document.getElementById('wizard-form');
-  if (!form) return;
+const answer = (name) => (new FormData(form).get(name) || '').trim();
+const skipped = () => [...form.querySelectorAll('input:checked')].map((i) => i.dataset.skip).filter(Boolean);
+const path = () => steps.map((s) => s.dataset.ask).filter((name) => !skipped().includes(name));
+const reachable = (v) => /\S+@\S+\.\S+/.test(v) || v.replace(/\D/g, '').length >= 7;
+const complaint = (name) => (name === 'reach' ? !reachable(answer(name)) && 'We need an email or a phone number to send it to.' : !answer(name) && 'Pick the closest one. We can fix it on the phone.');
 
-  var steps      = Array.prototype.slice.call(form.querySelectorAll('.wizard__step'));
-  var indicators = ['ind-1', 'ind-2', 'ind-3'].map(function (id) { return document.getElementById(id); });
-  var backBtn    = document.getElementById('wizard-back');
-  var nextBtn    = document.getElementById('wizard-next');
-  var submitBtn  = document.getElementById('wizard-submit');
-  var errorEl    = document.getElementById('wizard-error');
-  var progressEl = document.getElementById('progress-text');
-  var successEl  = document.getElementById('wizard-success');
-  var stepNames  = ['Contact', 'Project', 'Review'];
-
-  var current = 0; // 0-based
-
-  // Per-step required fields + validators + messages.
-  var validators = {
-    'w-name':   { test: function (v) { return v.trim().length >= 2; }, msg: 'Enter your name (at least 2 characters).', help: 'w-name-help' },
-    'w-email':  { test: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()); }, msg: 'Enter a valid email.', help: 'w-email-help' },
-    'w-type':   { test: function (v) { return v !== ''; }, msg: 'Choose a project type.', help: 'w-type-help' },
-    'w-detail': { test: function (v) { return v.trim().length >= 10; }, msg: 'Add a little more detail (at least 10 characters).', help: 'w-detail-help' }
-  };
-
-  function fieldsIn(stepIndex) {
-    return Array.prototype.slice.call(
-      steps[stepIndex].querySelectorAll('input, select, textarea')
-    ).filter(function (el) { return validators[el.id]; });
+function show(name, focus = true) {
+  at = name;
+  const way = path();
+  const here = way.indexOf(at);
+  const more = way.length - 1 - here;
+  steps.forEach((s) => { s.hidden = s.dataset.ask !== at; });
+  left.textContent = at === 'look' ? 'That’s everything.' : more === 1 ? 'Last question.' : `${['', '', 'Two', 'Three', 'Four', 'Five'][more] || more} short questions.`;
+  back.style.visibility = here ? 'visible' : 'hidden';
+  next.hidden = at === 'look';
+  error.textContent = '';
+  if (at === 'look') {
+    look.replaceChildren(...way.slice(0, -1).map((n) => {
+      const li = document.createElement('li');
+      const change = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Change' });
+      change.setAttribute('aria-label', `Change: ${answer(n)}`);
+      change.addEventListener('click', () => { checking = true; show(n); });
+      li.append(answer(n), change);
+      return li;
+    }));
   }
+  if (focus) form.querySelector(`[data-ask="${at}"] :is(legend, h2)`).focus();
+}
 
-  function setFieldError(input, message) {
-    var v = validators[input.id];
-    input.setAttribute('aria-invalid', 'true');
-    var errId = input.id + '-error';
-    var err = document.getElementById(errId);
-    if (!err) {
-      err = document.createElement('p');
-      err.id = errId;
-      err.className = 'field__error';
-      input.insertAdjacentElement('afterend', err);
-    }
-    err.textContent = message;
-    input.setAttribute('aria-describedby', v.help + ' ' + errId);
+function forward() {
+  const wrong = complaint(at);
+  form.elements.reach.setAttribute('aria-invalid', String(at === 'reach' && !!wrong));
+  if (wrong) { error.textContent = wrong; return form.querySelector(`[data-ask="${at}"] input`).focus(); }
+  const way = path();
+  const gap = way.find((n) => n !== 'look' && complaint(n));  // a changed answer can bring a skipped question back
+  show(checking ? gap || 'look' : way[way.indexOf(at) + 1]);
+  if (at === 'look') checking = false;
+}
+
+next.addEventListener('click', forward);
+back.addEventListener('click', () => { const way = path(); show(way[way.indexOf(at) - 1]); });
+form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); forward(); } });
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const where = form.getAttribute('action');                  // set action="…" on the form to make it real
+  const data = new FormData(form);
+  skipped().forEach((n) => data.delete(n));
+  let words = 'An example page, so nothing was sent.';
+  if (where) {
+    try { const r = await fetch(where, { method: 'POST', body: data }); if (!r.ok) throw 0; words = 'We have it. The price comes to the address you gave.'; }
+    catch { error.textContent = 'It didn’t go through. Your answers are still here. Try again.'; return; }
   }
+  left.textContent = words;
+  form.querySelector('[type="submit"]').hidden = true;
+  back.style.visibility = 'hidden';
+  look.querySelectorAll('button').forEach((b) => b.remove());
+});
 
-  function clearFieldError(input) {
-    var v = validators[input.id];
-    input.removeAttribute('aria-invalid');
-    if (v) input.setAttribute('aria-describedby', v.help);
-    var err = document.getElementById(input.id + '-error');
-    if (err) err.remove();
-  }
-
-  // Validate the currently-shown step. Returns true if valid.
-  function validateStep(stepIndex) {
-    var ok = true;
-    var firstBad = null;
-    fieldsIn(stepIndex).forEach(function (input) {
-      var v = validators[input.id];
-      if (v.test(input.value)) {
-        clearFieldError(input);
-      } else {
-        setFieldError(input, v.msg);
-        ok = false;
-        if (!firstBad) firstBad = input;
-      }
-    });
-    if (!ok) {
-      errorEl.textContent = 'Please complete the highlighted fields to continue.';
-      if (firstBad) firstBad.focus();
-    } else {
-      errorEl.textContent = '';
-    }
-    return ok;
-  }
-
-  function syncIndicators() {
-    indicators.forEach(function (li, i) {
-      if (!li) return;
-      if (i < current) {
-        li.setAttribute('data-state', 'complete');
-        li.removeAttribute('aria-current');
-      } else if (i === current) {
-        li.setAttribute('data-state', 'current');
-        li.setAttribute('aria-current', 'step');
-      } else {
-        li.setAttribute('data-state', 'upcoming');
-        li.removeAttribute('aria-current');
-      }
-    });
-    progressEl.textContent = 'Step ' + (current + 1) + ' of ' + steps.length + ' — ' + stepNames[current];
-  }
-
-  function buildReview() {
-    var map = {
-      name:   document.getElementById('w-name').value.trim() || '—',
-      email:  document.getElementById('w-email').value.trim() || '—',
-      type:   (function () {
-        var sel = document.getElementById('w-type');
-        return sel.value ? sel.options[sel.selectedIndex].text : '—';
-      })(),
-      detail: document.getElementById('w-detail').value.trim() || '—'
-    };
-    Object.keys(map).forEach(function (key) {
-      var cell = form.querySelector('[data-review="' + key + '"]');
-      if (cell) cell.textContent = map[key];
-    });
-  }
-
-  function showStep(index, opts) {
-    opts = opts || {};
-    steps.forEach(function (s, i) { s.hidden = i !== index; });
-    current = index;
-    syncIndicators();
-
-    backBtn.hidden   = index === 0;
-    var isLast       = index === steps.length - 1;
-    nextBtn.hidden   = isLast;
-    submitBtn.hidden = !isLast;
-
-    if (isLast) buildReview();
-
-    // Move focus to the step's legend (unless we're initializing).
-    if (opts.focus !== false) {
-      var legend = steps[index].querySelector('.wizard__legend');
-      if (legend) {
-        legend.setAttribute('tabindex', '-1');
-        legend.focus();
-      }
-    }
-  }
-
-  nextBtn.addEventListener('click', function () {
-    if (validateStep(current)) showStep(current + 1);
-  });
-
-  backBtn.addEventListener('click', function () {
-    errorEl.textContent = '';
-    showStep(Math.max(0, current - 1));
-  });
-
-  // Clear a field's error as soon as it becomes valid while typing.
-  Object.keys(validators).forEach(function (id) {
-    var input = document.getElementById(id);
-    if (!input) return;
-    var handler = function () {
-      if (input.getAttribute('aria-invalid') === 'true' && validators[id].test(input.value)) {
-        clearFieldError(input);
-        errorEl.textContent = '';
-      }
-    };
-    input.addEventListener('input', handler);
-    input.addEventListener('change', handler);
-  });
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    // Re-validate everything as a final guard.
-    for (var i = 0; i < steps.length; i++) {
-      if (!validateStep(i)) { showStep(i); return; }
-    }
-    submitBtn.setAttribute('disabled', '');
-    submitBtn.setAttribute('aria-busy', 'true');
-    submitBtn.textContent = 'Sending…';
-
-    // Simulated request — replace with fetch() to a real endpoint.
-    window.setTimeout(function () {
-      form.hidden = true;
-      successEl.hidden = false;
-      successEl.setAttribute('tabindex', '-1');
-      successEl.focus();
-    }, 1200);
-  });
-
-  // Initialize: collapse to a single step (enhancement turns multi-fieldset
-  // page into a wizard).
-  showStep(0, { focus: false });
-})();
+show('size', false);

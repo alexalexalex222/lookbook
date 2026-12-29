@@ -1,7 +1,5 @@
-# Luxury Maison Editorial Serif — Anti-Copy
+# Luxury Maison Editorial Serif: do not copy
 
-- Use this pack as an abstract full-site pattern source, not as a template to clone.
-- Do not copy donor brand names, product names, route names, exact headlines, section copy, prices, measurements, charts, form labels, code identifiers, or visual diagrams verbatim.
-- Carry forward only reusable structure: page rhythm, content sequencing, component relationships, state design, responsive behavior, and proof discipline.
-- Any metric, price, credential, benchmark, technical capability, certification, quote, or market value must come from the user's brief; otherwise omit it or mark it as a placeholder.
-- Source screenshots are reference evidence only; do not embed their paths or pixels in generated pages.
+- Do not reuse the name Pénombre, the five perfumes, their sentences, prices or bottle shape.
+- Do not lift the light table for a product that has nothing to do with time of day. Find what changes your product, and let that move the page.
+- Leave out house philosophy, "maison" talk and claims about craft. If a sentence could sit on any luxury page, cut it.

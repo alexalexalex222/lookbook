@@ -1,6 +1,7 @@
-# STRATA · Composition Explorer — a zoomable treemap (synthetic sample data)
+# Strata: will it fit in one van?
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- STRATA · Composition Explorer — a zoomable treemap (synthetic sample data) is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A moving van's floor at true size. Drag the piano in and the bike gets left on the pavement. Money and laptop space use the same floor.
+
+- **Take:** Let area mean area. Adding one thing should push another out.
+- **Pick it for:** storage, budgets, packing, portfolio views.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

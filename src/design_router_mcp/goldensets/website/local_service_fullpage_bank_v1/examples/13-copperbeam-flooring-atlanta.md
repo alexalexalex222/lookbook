@@ -1,6 +1,7 @@
-# 13 Copperbeam Flooring Atlanta
+# Flooring in Atlanta: four boards in a box
 
-- strength_tags: `light_clarity`, `premium_spacing`, `headline_hierarchy`, `visual_restraint`
-- motif_tags: `hero_shell`, `headline_hierarchy`, `light_precision`
-- good when the task needs a cleaner, lighter luxury treatment instead of a dark industrial one.
-- use this for restraint and composition, not for copying the exact editorial cadence.
+Pack four real-looking boards, spill coffee on them, drop your keys, look at them by lamplight.
+
+- **Take:** Put the sample through a normal week before asking for the order. The box is the request.
+- **Pick it for:** flooring, tile, fabric, paint, anything chosen from samples.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

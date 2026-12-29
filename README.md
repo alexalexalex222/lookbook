@@ -1,12 +1,74 @@
 # Lookbook
 
-> **Design taste for any LLM** — turn any model (even a small one you run locally) into a senior frontend engineer.
+**127 finished designs, and a tool that hands the right one to whatever model is building your page.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-1f6feb.svg)
 ![MCP Server](https://img.shields.io/badge/MCP-server-111111.svg)
 ![Local-first](https://img.shields.io/badge/local--first-coding_agents-0f766e.svg)
 ![Anti-copy](https://img.shields.io/badge/anti--copy-enforced-7c3aed.svg)
+
+<a href="gallery/index.html"><img src="docs/assets/gallery.jpg" alt="The Lookbook gallery: 127 designs as thin strips in color order, with a print shop's page open among them"></a>
+
+A model asked for a web page tends to give you the page it has seen most: a small label, a big
+headline, two buttons, three cards. Lookbook gives it something better to start from. It reads
+your request, finds the closest design in the library, and returns one document: how to find the
+idea only this business has, the full source of a finished page that did it, and the rules that
+page kept.
+
+It runs on your own computer as an MCP server or a command, and works with any model that can
+read a long document and write code.
+
+## See the library
+
+Clone the repository and open `gallery/index.html`. Slide along the shelf, open any design at
+computer or phone size, and use it. Nothing needs to be installed and nothing is loaded from the
+internet.
+
+<table>
+<tr>
+<td width="33%"><a href="goldensets/website/neon_apex_arcade_racer_v1/source_snapshot/index.html"><img src="gallery/pictures/site-neon_apex_arcade_racer.webp" alt="Neon Apex: Race the light you left behind"></a><br><b>Neon Apex</b><br>Race the light you left behind</td>
+<td width="33%"><a href="goldensets/website/local_service_selected_bank_v1/examples/gullwing-roofing-savannah/source/index.html"><img src="gallery/pictures/local-gullwing-roofing-savannah.webp" alt="Roofer in Savannah: Wind from 20 to 130"></a><br><b>Roofer in Savannah</b><br>Wind from 20 to 130</td>
+<td width="33%"><a href="goldensets/website/frontier_pattern_bank_20260628_v1/examples/tower-defense/source/index.html"><img src="gallery/pictures/app-tower-defense.webp" alt="Not My Cherries: One tree, one summer"></a><br><b>Not My Cherries</b><br>One tree, one summer</td>
+</tr>
+<tr>
+<td width="33%"><a href="goldensets/website/luxury_maison_editorial_serif_v1/source_snapshot/index.html"><img src="gallery/pictures/site-luxury_maison_editorial_serif.webp" alt="Pénombre: Five perfumes for five hours"></a><br><b>Pénombre</b><br>Five perfumes for five hours</td>
+<td width="33%"><a href="goldensets/website/frontier_pattern_bank_20260628_v1/examples/kanban-board/source/index.html"><img src="gallery/pictures/app-kanban-board.webp" alt="Workstand: A bike shop's board"></a><br><b>Workstand</b><br>A bike shop's board</td>
+<td width="33%"><a href="goldensets/website/local_service_selected_bank_v1/examples/22-voltway-electric-savannah/source/index.html"><img src="gallery/pictures/local-22-voltway-electric-savannah.webp" alt="Electrician in Savannah: The breaker keeps tripping"></a><br><b>Electrician in Savannah</b><br>The breaker keeps tripping</td>
+</tr>
+<tr>
+<td width="33%"><a href="goldensets/website/frontier_pattern_bank_20260628_v1/examples/data-globe/source/index.html"><img src="gallery/pictures/app-data-globe.webp" alt="Two Summers: A year with one tern"></a><br><b>Two Summers</b><br>A year with one tern</td>
+<td width="33%"><a href="goldensets/website/local_service_selected_bank_v1/examples/inkwake-press/source/index.html"><img src="gallery/pictures/local-inkwake-press.webp" alt="Print shop: Small runs, big fish"></a><br><b>Print shop</b><br>Small runs, big fish</td>
+<td width="33%"><a href="goldensets/website/frontier_pattern_bank_20260628_v1/examples/music-player/source/index.html"><img src="gallery/pictures/app-music-player.webp" alt="Side A: A record player"></a><br><b>Side A</b><br>A record player</td>
+</tr>
+</table>
+
+What's in it:
+
+- **21 full websites**, each with its own notes, pictures and reusable pieces.
+- **32 local business pages**: roofers, dentists, plumbers, movers, lawyers and more.
+- **74 working tools, charts, studios and games**, from a bike shop's job board to a night race.
+- **28 shared parts** such as menus, forms, tabs, price tables and footers.
+
+Each design is built around one thing that belongs to its subject. The roofer's page lets you
+turn up the wind. The dentist's page shows you the teeth you missed. The print shop's page prints
+your poster while it adds up the price. The businesses are made up, apart from Holland Grading and
+FreezeBreeze.
+
+## What the tool gives a model
+
+Ask for "a site for an electrician in Savannah" and the document says, in this order:
+
+1. **Find the one thing first.** Questions that lead to the object or decision only this trade has.
+2. **Plan it**, with starting points for the trade and what its visitors want to know.
+3. **The closest example**, what to take from it, and what not to copy.
+4. **The rules**: honest words, pictures, color, type, movement, phones, access and speed.
+5. **The full source** of that example, then a few smaller pieces from others.
+6. **How to check the result** before calling it done.
+
+If the request is too vague to pick from, it says so and asks a question.
+
+## Made on a small model
 
 <div align="center">
 
@@ -18,64 +80,9 @@
 
 </div>
 
----
-
-That console — coordinated cross-filtering across a donut, a brushable timeline, a
-latency histogram, a region bar chart, a live event log, and an activity heatmap,
-with honest synthetic data and zero invented metrics — was **not** built by a
-frontier model. It was built by a 27B dense model you can run on a single machine.
-The difference was Lookbook.
-
-Lookbook is an open-source **MCP server and packet compiler** for frontend
-generation. It takes a product brief, routes it through a curated, browser-verified
-**original** design library (synthetic reference verticals and UI patterns built for
-this project — not scraped sites), and returns a compact build packet: layout direction, source-backed
-pattern snippets composed from the closest-matching references, hard implementation
-constraints, and an enforced anti-copy contract. The model doesn't get a theme or a
-template — it gets the structured design judgment it was missing.
-
-> **Note:** The Python package is `lookbook-mcp` (install from source, below — not yet on
-> PyPI). CLI entry points are `lookbook` and `lookbook-mcp`. Older `design-router-*`
-> names remain as aliases.
-
-## Why It Exists
-
-General-purpose models flatten frontend work into the same few moves: soft
-gradients, oversized heroes, equal card grids, invented "10,000+ users" social
-proof, weak forms, and mobile layouts nobody checked. The model can write the code;
-it just starts from weak design context. Lookbook fixes the *starting context* so
-the first pass already looks like a product studio shipped it — and it does that for
-**any** model, not one proprietary endpoint.
-
-## What Ships
-
-- **MCP stdio server** for OpenCode, Codex, Claude, Hermes, Grok, LM Studio, and any
-  MCP-compatible runtime.
-- **CLI packet compiler** for offline or scripted use.
-- **Calibrated multi-stage routing engine** that classifies surface intent,
-  ranks fuzzy/negation-aware task archetypes, applies pack-specific workflow
-  signatures, gates incompatible anchor families, and returns `route`,
-  `route_with_caution`, or `clarify` instead of expressing false confidence.
-- **Packet renderer** with token modes from `micro` to full source excerpts, so the
-  same library serves a 16k-context local model and a 1M-context agent.
-- **Optional Pattern Shelf** that inlines a small set of role-matched Pattern Cards
-  and exposes a larger qualified catalog across compatible golden sets. The primary
-  anchor still owns the page; the builder may use zero, one, or several cards.
-- **A curated, browser-verified design library** (`goldensets/`) — landing-page
-  anchors plus 72 non-landing interactive patterns.
-- **Validation, source-hygiene, anti-copy, route-alternative, and density tools.**
-- **Versioned routing judgments and quality gates** across train, calibration, and
-  hidden splits, with generated JSON/HTML audits and explicit hybrid disagreements.
-- **Hybrid retrieval** that fuses deterministic rules, BM25, character similarity,
-  a generated structural/pixel visual index, and optional frozen local embeddings.
-  Dense query embeddings and pixel routing remain optional, so missing local
-  services never make deterministic routing unavailable.
-- **Router V5** with contained reference-screenshot matching and a bounded local
-  candidate reranker. The model can reorder only the already-qualified top pool;
-  it cannot admit a new pack or override a clarification decision.
-- **Golden Build Arena** for reproducible baseline/candidate builds, deterministic
-  static/browser gates, known-bad negative controls, full-page screenshots, and
-  explicit human promotion.
+That console, with linked charts, a brushable timeline, a live log and a heatmap, was built by a
+27B model that runs on one machine, with one prompt and Lookbook. It was made with the library as it
+stood in July 2026.
 
 ## Build Week Proof
 
@@ -96,77 +103,6 @@ These are controlled browser-tested examples, not a claim that one comparison
 proves universal improvement. The example business is synthetic, and missing
 business facts remain placeholders instead of invented claims.
 
-## Anti-Copy Enforcement
-
-Reference libraries are dangerous: the easy failure mode is a model that photocopies
-a reference pack — reusing its placeholder business names, phone numbers,
-testimonials, and awards on the target page. Lookbook treats every pack as a
-**pattern source, never a page to clone**, and enforces that in code, not in a
-disclaimer:
-
-- **Reference identity is contraband on the target page.** Business names, phone
-  numbers, emails, domains, reviews, awards, and stats in library source are
-  classified as unsafe target-page material. The sanitizer (`sanitizer.py` /
-  `scan_source_hygiene`) neutralizes identity / proof / raster leakage in excerpts
-  before they enter a packet.
-- **Every packet carries an Anti-Copy Contract** instructing the model to write fresh
-  target-specific copy, use neutral labeled placeholders for missing proof, and
-  compose its own layout — using the reference only for tone, hierarchy, and density.
-- **No fabricated trust.** Generated pages get labeled placeholders (`[STAT_VALUE]`,
-  `[TESTIMONIAL_QUOTE]`) instead of invented numbers and customers.
-- **Raster and external-asset URLs are blocked** unless you supply assets for the
-  target build.
-- **Path-traversal containment** (`schemas.py`): a manifest cannot reference an
-  absolute path or escape its pack directory with `..`, so a poisoned pack can't read
-  arbitrary files. This is a validated schema invariant, regression-tested.
-
-The library is a swatchbook, not a clipboard.
-
-## Verification Rigor
-
-Nothing enters the library — or a packet — on vibes.
-
-- **Every pattern was browser-verified during curation.** Each was rendered in a real
-  headless browser (Playwright) across desktop and mobile widths and checked for
-  **zero console errors and zero horizontal overflow** before being banked. The
-  Golden Build Arena now ships in the package; see `docs/eval-quality.md`.
-- **`validate_design_router`** checks the whole library on demand: every manifest
-  loads against a Pydantic schema, every source path and example directory resolves
-  (no silent gaps), no path is absolute, and support banks have UX-role coverage.
-  A separate **`hygiene`** audit reports identity/proof/raster hits in raw library
-  source (expected in reference HTML); packets are sanitized before emit.
-- **Routing is deterministic.** Pack and example selection use explicit secondary
-  sort keys — the same brief always yields the same packet, so behavior is testable
-  and reproducible.
-- **Uncertainty is explicit.** Ambiguous or underspecified briefs preserve ranked
-  archetype evidence, emit a provisional anchor, and include a concrete clarification
-  question. Screenshot/proof constraints are kept out of semantic anchor scoring.
-- **Routing vocabulary validates itself.** `validate_design_router` checks that every
-  declared task alias resolves to its owning archetype, preferred/signature pack IDs
-  exist, broad multi-pack intents have distinguishing signatures, and stale hierarchy
-  references fail loudly.
-- **Packet capacity is unbounded.** Relevance and hygiene decide what enters. Once
-  selected, source files, Pattern Card fragments, contracts, and packet sections are
-  emitted complete. Estimated tokens are telemetry only.
-- **A public test suite** asserts route selection, complete packet/source rendering,
-  arena rejection of application-level output caps, and anti-copy containment.
-- **Reference-starvation auditing** (`donor_starvation_audit`) surfaces exactly
-  which references were selected, rejected, or unavailable for any request, so routing
-  is inspectable instead of a black box.
-- **Zero-shot comparison frames** in `docs/assets/zero-shot-proofs/` (same brief,
-  unrouted baseline vs Lookbook-routed output).
-
-## Model Targets
-
-Lookbook does not depend on one proprietary model. It's a frontend context layer for
-anything that can follow a build packet and write code:
-
-- frontier coding agents (GPT-5.x, Codex-style repo agents);
-- strong open / local models — the demo above is **Qwen 3.6 27B (dense)**;
-- local models through the same complete packet contract; callers must choose a
-  runtime with enough context instead of asking the router to hide source;
-- implementation-heavy agents via `code_profile: "code_first"`.
-
 ## Install
 
 ```bash
@@ -178,7 +114,10 @@ pip install -e ".[dev,mcp]"
 lookbook --repo-root . validate
 ```
 
-## CLI Usage
+The Python package is called `lookbook-mcp` and isn't on PyPI yet, so install it from source as
+above. The commands are `lookbook` and `lookbook-mcp`. The older `design-router-*` names still work.
+
+## Use it from the command line
 
 Export a packet:
 
@@ -213,7 +152,7 @@ lookbook --repo-root . arena --phase prepare --config evals/arena/example.json
 lookbook --repo-root . arena --phase evaluate --config evals/arena/example.json
 ```
 
-## MCP Usage
+## Use it from your coding tool
 
 Point your MCP client at the stdio entry point (works in OpenCode, Codex, Claude,
 Hermes, Grok, LM Studio):
@@ -283,41 +222,47 @@ Recommended request shape:
 }
 ```
 
-## Library Contents
+## Examples, not templates
 
-The current library index contains 92 routed packs: 88 anchors and 4 support
-banks.
+The danger of a library like this is a model that photocopies it. So:
 
-- **anchor packs** for SaaS dashboards, combat sports, water service, live commerce,
-  developer docs, luxury/editorial pages, product/spec pages, interactive
-  instruments, native arcade/tactics games, finance terminals, garden care,
-  legal/business pages, cabinetry, flooring, and other local-service surfaces;
-- the **frontier pattern bank** (`frontier_pattern_bank_20260628_v1`): **72**
-  browser-verified, non-landing-page UI patterns — dashboards, data-viz, editors,
-  app shells, games, and real-time 3D/canvas scenes — so Lookbook routes for *all*
-  design work, not just marketing pages;
-- **support banks** for synthetic local-service page structures and the localhost
-  full-site pattern bank;
-- **shared atoms** for navigation, heroes, cards, forms, tabs, FAQs, pricing, stats,
-  galleries, footers, and interaction states.
+- Names, phone numbers, addresses, reviews and awards in the examples are taken out before the
+  source reaches the model (`sanitizer.py`).
+- Every document tells the model what to take from an example and what to leave alone, and to
+  leave out any fact it wasn't given.
+- A design can't point to a file outside its own folder (`schemas.py`).
 
-## Verification
+## How it stays reliable
+
+- The same request always gets the same answer.
+- `lookbook validate` checks that every design loads, every file it lists exists and every trade
+  leads somewhere.
+- `lookbook routing-eval` checks the picks against a list of requests with known good answers. See
+  [docs/eval-quality.md](docs/eval-quality.md) and [docs/router-v5.md](docs/router-v5.md).
+- `pytest` runs the whole test suite.
+
+## Add or change a design
+
+Edit the page in `goldensets/website/`. Then:
 
 ```bash
-pytest tests -q                    # route + render + anti-copy guards
-lookbook --repo-root . validate    # validate the whole library
+python3 gallery/build.py --pictures FOLDER   # refresh the gallery's list and pictures
+python3 tools/sync_package.py                # copy the library into the installable package
+lookbook --repo-root . validate
+PYTHONPATH=src python3 -m pytest -q
 ```
 
-## Project Layout
+## Where things are
 
 ```text
-src/design_router_mcp/        canonical Python package
-goldensets/                   public routed design library
-tests/                        public smoke + hardening tests
-docs/                         assets, evaluation notes
-server.json                   MCP/server manifest
+gallery/                      the shelf: every design, by color
+goldensets/                   the library itself
+src/design_router_mcp/        the tool
+tests/, evals/                its tests and routing checks
+docs/                         notes on routing and quality
 ```
 
 ## License
 
-MIT. See `LICENSE`.
+MIT for the code and the designs. See `LICENSE`. The fonts keep their own open licenses, listed in
+[docs/fonts.md](docs/fonts.md).

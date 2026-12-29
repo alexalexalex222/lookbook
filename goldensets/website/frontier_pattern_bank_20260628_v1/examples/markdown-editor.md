@@ -1,6 +1,7 @@
-# Folio — a focused Markdown studio
+# Folio: write on the printed page
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Folio — a focused Markdown studio is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+You write on the page itself, and the same words pour into a letter, a newsletter or a card.
+
+- **Take:** Drop the split view. Change the form around the words, and keep the words still.
+- **Pick it for:** writing tools, publishing, note apps.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

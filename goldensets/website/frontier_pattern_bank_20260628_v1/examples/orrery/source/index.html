@@ -1,1104 +1,626 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>AETHELON — an interactive solar-system orrery</title>
-<meta name="description" content="AETHELON is an interactive, educational orrery of the Sun and eight planets. Scrub time forward and back, fly the camera to any body, and read real relative astronomy facts. A scaled model — sizes are not to scale." />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aethelon: the sky on the night you were born</title>
+<meta name="theme-color" content="#1d110a">
 <style>
-  /* ============================================================
-     DESIGN TOKENS — cosmic / planetarium
-     ============================================================ */
-  :root{
-    /* neutral ramp (deep-space inks) */
-    --n-900:#04050b; --n-800:#080b16; --n-700:#0d1124; --n-600:#141a33;
-    --n-500:#1d2647; --n-400:#2b3866; --n-300:#46578f; --n-200:#8a97c0;
-    --n-100:#c7d0ee; --n-050:#eaf0ff;
-    /* semantic surfaces */
-    --void:#05060d;
-    --surface-0:rgba(9,12,26,.66);
-    --surface-1:rgba(14,19,40,.82);
-    --surface-2:rgba(20,28,56,.92);
-    --line:rgba(132,154,236,.16);
-    --line-strong:rgba(132,154,236,.32);
-    /* text roles */
-    --text-hi:#eef2ff; --text-mid:#aab6dc; --text-low:#6f7da8; --text-dim:#54608a;
-    /* accents */
-    --sun:#ffce6b; --sun-2:#ff9e42;
-    --cyan:#7fd6ff; --cyan-2:#49b7ef;
-    --violet:#c2a0ff;
-    --good:#7fe0b0; --bad:#ff8d8d;
-    --focus:#9fd8ff;
-    /* type scale (fluid, ratio-locked) */
-    --fs-700:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);
-    --fs-500:clamp(1.06rem,.98rem + .4vw,1.22rem);
-    --fs-400:1rem;
-    --fs-300:.875rem;
-    --fs-200:.78rem;
-    --fs-100:.69rem;
-    --ff-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
-    --ff-mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
-    /* spacing (4px) */
-    --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px;
-    /* radii */
-    --r-1:6px; --r-2:10px; --r-3:14px; --r-4:20px; --r-pill:999px;
-    /* elevation */
-    --e-1:0 1px 0 rgba(160,180,255,.06) inset, 0 8px 24px rgba(0,0,0,.4);
-    --e-2:0 1px 0 rgba(160,180,255,.08) inset, 0 18px 50px rgba(0,0,0,.55);
-    /* motion */
-    --dur-1:140ms; --dur-2:200ms; --dur-3:260ms;
-    --ease:cubic-bezier(.22,.61,.36,1);
-  }
+@font-face { font-family: Mulish; src: url(assets/mulish.woff2) format("woff2"); font-weight: 200 1000; }
+@font-face { font-family: Fell; src: url(assets/im-fell-english.woff2) format("woff2"); }
+:root { --paper: #e6dabf; --ink: #24170d; --soft: #5c4732; --line: #b9a47e; --dark: #1d110a; --pale: #f0e2c4; --red: #8f2b18; }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--dark); }
+body { font: 500 16px/1.5 Mulish, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+.sheet :focus-visible { outline-color: var(--red); }
 
-  *{box-sizing:border-box;margin:0;}
-  html,body{height:100%;}
-  body{
-    background:var(--void); color:var(--text-hi);
-    font-family:var(--ff-sans); font-size:var(--fs-400);
-    line-height:1.45; overflow:hidden; -webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility;
-  }
-  /* radial deep-space wash behind the canvas as a graceful fallback */
-  body::before{
-    content:""; position:fixed; inset:0; z-index:0;
-    background:
-      radial-gradient(120% 90% at 50% 18%, #0b1230 0%, #070a18 42%, var(--void) 78%);
-  }
-  canvas{display:block;}
-  #stage{position:fixed; inset:0; z-index:1;}
-  #labels{position:fixed; inset:0; z-index:2; pointer-events:none; overflow:hidden;}
+#stage { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#wood { position: absolute; inset: 0; width: 100%; height: 100%; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#view.held { cursor: grabbing; }
+#threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#threads path { stroke: var(--pale); opacity: .55; fill: none; }
+#balls button { position: absolute; left: 0; top: 0; min-width: 44px; min-height: 44px; margin: -22px 0 0 -22px; border: 0; background: none; border-radius: 50%; }
+#balls span { position: absolute; left: 0; top: 0; padding: 1px 8px 2px; border-radius: 3px; background: rgba(27, 16, 9, .86); color: var(--pale); font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; pointer-events: none; }
+#balls span.on { background: var(--pale); color: var(--ink); }
+#balls.quiet span:not(.on) { display: none; }
+#crank { position: absolute; left: 0; top: 0; border: 0; background: none; border-radius: 50%; cursor: grab; touch-action: none; }
+#crank:active { cursor: grabbing; }
 
-  a{color:var(--cyan);}
-  :focus-visible{outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--r-1);}
+.plate { min-height: 44px; padding: 0 14px; border: 1px solid rgba(240, 226, 196, .3); border-radius: 4px; background: rgba(27, 16, 9, .86); color: var(--pale); font-size: 14px; font-weight: 700; }
+.plate:hover { border-color: rgba(240, 226, 196, .7); }
+.plate[aria-pressed="true"] { border-color: var(--pale); box-shadow: inset 0 -3px 0 var(--pale); }
+.plate:disabled { opacity: .5; cursor: default; }
+.tools { position: absolute; right: 24px; top: 20px; display: flex; gap: 8px; }
+.tools .round { width: 44px; padding: 0; font-size: 20px; line-height: 1; }
+.gear { position: absolute; left: 0; top: 0; display: grid; gap: 8px; width: 140px; }
+.gear .plate { text-align: left; white-space: nowrap; }
+#slip { margin-top: 20px; padding: 14px 16px; background: #f3ead4; border-left: 4px solid var(--red); font-size: 15px; line-height: 1.45; }
 
-  .skip{
-    position:fixed; left:var(--s-4); top:-60px; z-index:60;
-    background:var(--surface-2); color:var(--text-hi);
-    padding:var(--s-2) var(--s-4); border-radius:var(--r-2);
-    border:1px solid var(--line-strong); transition:top var(--dur-2) var(--ease);
-  }
-  .skip:focus{top:var(--s-4);}
+.sheet { position: fixed; z-index: 2; left: 40px; top: 50%; transform: translateY(-50%); width: 384px; max-height: calc(100dvh - 40px); overflow: auto; padding: 30px 30px 26px; color: var(--ink); border-radius: 2px;
+	background: linear-gradient(100deg, rgba(255, 250, 235, .22), transparent 40%, rgba(120, 80, 30, .1)), var(--paper); box-shadow: 0 1px 0 #f7edd6 inset, 0 24px 50px rgba(0, 0, 0, .5), 0 3px 8px rgba(0, 0, 0, .4); }
+h1 { font-size: 33px; line-height: 1.08; font-weight: 850; letter-spacing: -.022em; text-wrap: balance; }
+h1 small { display: block; font-size: 16px; letter-spacing: 0; line-height: 1.5; font-weight: 700; color: var(--soft); }
+h2 { font-size: 16px; font-weight: 850; margin: 0 0 6px; }
+#top p { margin-top: 10px; } #top .lead { font-size: 17px; line-height: 1.45; }
+form { margin-top: 18px; }
+.date { display: grid; grid-template-columns: 62px 1fr 84px; gap: 8px; }
+.date label { font-size: 13px; font-weight: 700; color: var(--soft); display: grid; gap: 3px; }
+.date input, .date select { width: 100%; height: 48px; padding: 0 10px; border: 1.5px solid var(--soft); border-radius: 3px; background: #f3ead4; color: var(--ink); font-size: 18px; font-weight: 750; appearance: none; -webkit-appearance: none; }
+.date select { background: #f3ead4 linear-gradient(45deg, transparent 50%, var(--soft) 50%) calc(100% - 16px) 21px / 6px 6px no-repeat, #f3ead4; padding-right: 26px; }
+.date [aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 1.5px var(--red); }
+#wrong { color: var(--red); font-weight: 750; font-size: 15px; margin-top: 8px !important; }
+.go { min-height: 48px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--ink); color: var(--pale); font-weight: 800; }
+.go:hover { background: #43301f; }
+.link { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 750; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-align: left; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 16px; }
+.fine { font-size: 14px; line-height: 1.45; color: var(--soft); }
+#more { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+#more p + p { margin-top: 6px; }
+.moon { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+.moon svg { width: 40px; height: 40px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.35; }
+th, td { text-align: left; padding: 5px 0; vertical-align: top; font-weight: 500; }
+th { font-weight: 800; width: 92px; } .ages td { text-align: right; font-variant-numeric: tabular-nums; } .ages th { width: auto; }
+tr + tr > * { border-top: 1px solid rgba(185, 164, 126, .5); }
 
-  /* ============================================================ LABELS */
-  .plabel{
-    font-family:var(--ff-mono); font-size:var(--fs-100);
-    letter-spacing:.14em; text-transform:uppercase;
-    color:var(--text-mid); white-space:nowrap;
-    padding:2px 7px; border-radius:var(--r-pill);
-    background:rgba(7,10,22,.5); border:1px solid var(--line);
-    backdrop-filter:blur(3px); transform:translateY(-50%);
-    transition:color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-    user-select:none;
-  }
-  .plabel.sun{color:var(--sun);}
-  .plabel.is-active{color:var(--text-hi); border-color:var(--line-strong);}
-
-  /* ============================================================ HEADER */
-  .brand{
-    position:fixed; z-index:20; left:clamp(var(--s-4),3vw,var(--s-8)); top:clamp(var(--s-4),3vw,var(--s-6));
-    pointer-events:none; max-width:min(46ch,70vw);
-  }
-  .brand h1{
-    font-size:var(--fs-700); font-weight:600; letter-spacing:.04em; line-height:1;
-    display:flex; align-items:center; gap:var(--s-3);
-  }
-  .brand h1 .mark{ width:1em; height:1em; flex:0 0 auto; filter:drop-shadow(0 0 10px rgba(255,206,107,.45)); }
-  .brand .sub{
-    margin-top:var(--s-2); color:var(--text-mid); font-size:var(--fs-300);
-    letter-spacing:.01em; max-width:42ch;
-  }
-  .brand .scalenote{
-    margin-top:var(--s-2); font-family:var(--ff-mono); font-size:var(--fs-100);
-    letter-spacing:.06em; color:var(--text-low); text-transform:uppercase;
-  }
-
-  /* ============================================================ CONSOLE (right rail) */
-  .console{
-    position:fixed; z-index:30; top:clamp(var(--s-4),3vw,var(--s-6)); right:clamp(var(--s-4),3vw,var(--s-6));
-    width:min(340px,calc(100vw - 2*clamp(var(--s-4),3vw,var(--s-6))));
-    max-height:calc(100dvh - 2*clamp(var(--s-4),3vw,var(--s-6)) - 96px);
-    display:flex; flex-direction:column; gap:var(--s-3);
-    background:var(--surface-1); border:1px solid var(--line);
-    border-radius:var(--r-4); box-shadow:var(--e-2);
-    backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1);
-    overflow:hidden;
-  }
-  .console__scroll{ overflow-y:auto; padding:var(--s-5); display:flex; flex-direction:column; gap:var(--s-5); overscroll-behavior:contain; }
-  .console__scroll::-webkit-scrollbar{width:8px;}
-  .console__scroll::-webkit-scrollbar-thumb{background:var(--line-strong); border-radius:var(--r-pill);}
-
-  .grp{display:flex; flex-direction:column; gap:var(--s-3);}
-  .grp__head{
-    display:flex; align-items:center; gap:var(--s-2);
-    font-size:var(--fs-100); letter-spacing:.18em; text-transform:uppercase;
-    color:var(--text-low); font-family:var(--ff-mono);
-  }
-  .grp__head::after{content:""; height:1px; flex:1; background:var(--line);}
-
-  /* body picker */
-  .bodies{display:flex; flex-wrap:wrap; gap:var(--s-2);}
-  .chip{
-    --dot:var(--text-mid);
-    display:inline-flex; align-items:center; gap:var(--s-2);
-    padding:7px var(--s-3) 7px 9px; min-height:36px;
-    background:var(--surface-0); color:var(--text-mid);
-    border:1px solid var(--line); border-radius:var(--r-pill);
-    font-size:var(--fs-200); font-weight:500; letter-spacing:.01em; cursor:pointer;
-    transition:background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-               color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  }
-  .chip .dot{width:9px;height:9px;border-radius:50%;background:var(--dot);
-    box-shadow:0 0 8px color-mix(in srgb, var(--dot) 70%, transparent); flex:0 0 auto;}
-  .chip:hover{background:var(--surface-1); border-color:var(--line-strong); color:var(--text-hi);}
-  .chip:active{transform:translateY(1px);}
-  .chip[aria-pressed="true"]{
-    background:color-mix(in srgb, var(--cyan) 16%, var(--surface-1));
-    border-color:var(--cyan-2); color:var(--text-hi);
-  }
-
-  /* toggles */
-  .toggles{display:flex; flex-direction:column; gap:var(--s-1);}
-  .switch{
-    display:flex; align-items:center; justify-content:space-between; gap:var(--s-3);
-    width:100%; min-height:44px; padding:var(--s-2) var(--s-3);
-    background:transparent; border:1px solid transparent; border-radius:var(--r-2);
-    color:var(--text-mid); font-size:var(--fs-300); cursor:pointer; text-align:left;
-    transition:background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  }
-  .switch:hover{background:var(--surface-0); color:var(--text-hi);}
-  .switch .lab{display:flex; flex-direction:column; gap:1px;}
-  .switch .lab small{color:var(--text-low); font-size:var(--fs-100); font-family:var(--ff-mono); letter-spacing:.04em;}
-  .track{
-    width:42px; height:24px; flex:0 0 auto; border-radius:var(--r-pill);
-    background:var(--n-600); border:1px solid var(--line-strong); position:relative;
-    transition:background var(--dur-2) var(--ease);
-  }
-  .track::after{
-    content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
-    background:var(--text-low); transition:transform var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
-  }
-  .switch[aria-pressed="true"] .track{background:color-mix(in srgb,var(--cyan) 40%, var(--n-600));}
-  .switch[aria-pressed="true"] .track::after{transform:translateX(18px); background:var(--cyan);}
-  .switch[aria-pressed="true"]{color:var(--text-hi);}
-
-  /* scale segmented */
-  .seg{display:flex; padding:3px; gap:3px; background:var(--surface-0); border:1px solid var(--line); border-radius:var(--r-2);}
-  .seg button{
-    flex:1; min-height:38px; padding:var(--s-2); border:0; border-radius:var(--r-1);
-    background:transparent; color:var(--text-mid); font-size:var(--fs-200); font-weight:600; cursor:pointer;
-    letter-spacing:.02em; transition:background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  }
-  .seg button:hover{color:var(--text-hi);}
-  .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--violet) 22%, var(--surface-2)); color:var(--text-hi);}
-
-  /* facts card */
-  .facts{
-    display:flex; flex-direction:column; gap:var(--s-3);
-    border:1px solid var(--line); border-radius:var(--r-3);
-    background:linear-gradient(180deg, var(--surface-0), transparent);
-    padding:var(--s-4); min-height:120px;
-  }
-  .facts__empty{color:var(--text-low); font-size:var(--fs-300); display:flex; gap:var(--s-3); align-items:flex-start;}
-  .facts__empty svg{flex:0 0 auto; opacity:.6;}
-  .facts__top{display:flex; align-items:center; gap:var(--s-3);}
-  .facts__sphere{width:38px;height:38px;border-radius:50%;flex:0 0 auto;
-    box-shadow:0 0 0 1px var(--line) inset, 0 4px 16px rgba(0,0,0,.4);}
-  .facts__name{font-size:var(--fs-500); font-weight:600; line-height:1.1;}
-  .facts__type{font-family:var(--ff-mono); font-size:var(--fs-100); letter-spacing:.12em; text-transform:uppercase; color:var(--text-low);}
-  .facts__blurb{font-size:var(--fs-300); color:var(--text-mid);}
-  .stats{display:grid; grid-template-columns:1fr 1fr; gap:var(--s-2) var(--s-3); margin-top:var(--s-1);}
-  .stat{display:flex; flex-direction:column; gap:1px;}
-  .stat dt{font-size:var(--fs-100); color:var(--text-low); font-family:var(--ff-mono); letter-spacing:.06em; text-transform:uppercase;}
-  .stat dd{font-size:var(--fs-300); color:var(--text-hi); font-variant-numeric:tabular-nums;}
-  .facts__foot{font-size:var(--fs-100); color:var(--text-dim); font-family:var(--ff-mono); letter-spacing:.04em;}
-
-  /* ============================================================ TIME DOCK */
-  .dock{
-    position:fixed; z-index:30; left:50%; transform:translateX(-50%);
-    bottom:clamp(var(--s-3),2.4vw,var(--s-6));
-    width:min(620px,calc(100vw - 2*var(--s-4)));
-    display:flex; align-items:center; gap:var(--s-3);
-    padding:var(--s-3) var(--s-4);
-    background:var(--surface-1); border:1px solid var(--line); border-radius:var(--r-4);
-    box-shadow:var(--e-2); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1);
-  }
-  .iconbtn{
-    --bg:var(--surface-0);
-    width:44px; height:44px; flex:0 0 auto; display:grid; place-items:center;
-    background:var(--bg); color:var(--text-mid); border:1px solid var(--line);
-    border-radius:var(--r-2); cursor:pointer;
-    transition:background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
-               border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  }
-  .iconbtn:hover{color:var(--text-hi); border-color:var(--line-strong); background:var(--surface-1);}
-  .iconbtn:active{transform:translateY(1px);}
-  .iconbtn[aria-pressed="true"]{color:var(--cyan); border-color:var(--cyan-2);
-    background:color-mix(in srgb,var(--cyan) 14%, var(--surface-1));}
-  .iconbtn.play{--bg:color-mix(in srgb,var(--sun) 18%, var(--surface-2)); color:var(--sun);
-    border-color:color-mix(in srgb,var(--sun) 40%, transparent);}
-  .iconbtn.play:hover{color:#fff; background:color-mix(in srgb,var(--sun) 30%, var(--surface-2));}
-  .iconbtn:disabled{opacity:.4; cursor:not-allowed; transform:none;}
-
-  .dock__time{display:flex; flex-direction:column; min-width:0; flex:0 0 auto;}
-  .dock__date{font-family:var(--ff-mono); font-size:var(--fs-300); color:var(--text-hi);
-    font-variant-numeric:tabular-nums; letter-spacing:.02em; white-space:nowrap;}
-  .dock__rate{font-family:var(--ff-mono); font-size:var(--fs-100); color:var(--text-low);
-    letter-spacing:.04em; white-space:nowrap;}
-  .dock__rate b{color:var(--cyan); font-weight:600;}
-
-  .dock__slider{flex:1; min-width:60px; display:flex; align-items:center; gap:var(--s-2);}
-  .rev-mark,.fwd-mark{font-family:var(--ff-mono); font-size:var(--fs-100); color:var(--text-dim); flex:0 0 auto;}
-  input[type=range]{
-    -webkit-appearance:none; appearance:none; width:100%; height:34px; background:transparent; cursor:pointer; margin:0;
-  }
-  input[type=range]::-webkit-slider-runnable-track{height:4px; border-radius:var(--r-pill);
-    background:linear-gradient(90deg,var(--violet),var(--n-500) 50%,var(--cyan));}
-  input[type=range]::-moz-range-track{height:4px; border-radius:var(--r-pill);
-    background:linear-gradient(90deg,var(--violet),var(--n-500) 50%,var(--cyan));}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:18px; margin-top:-7px;
-    border-radius:50%; background:var(--text-hi); border:2px solid var(--cyan-2);
-    box-shadow:0 0 10px rgba(127,214,255,.5); transition:transform var(--dur-1) var(--ease);}
-  input[type=range]::-moz-range-thumb{width:18px; height:18px; border-radius:50%;
-    background:var(--text-hi); border:2px solid var(--cyan-2); box-shadow:0 0 10px rgba(127,214,255,.5);}
-  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12);}
-
-  /* ============================================================ MOBILE SHEET TOGGLE */
-  .sheet-toggle{ display:none; }
-
-  /* ============================================================ LOADING */
-  .loader{
-    position:fixed; inset:0; z-index:50; display:grid; place-items:center;
-    background:radial-gradient(120% 90% at 50% 35%, #0b1230 0%, var(--void) 70%);
-    transition:opacity var(--dur-3) var(--ease), visibility var(--dur-3) var(--ease);
-  }
-  .loader[hidden]{opacity:0; visibility:hidden; pointer-events:none; display:grid;}
-  .loader__in{display:flex; flex-direction:column; align-items:center; gap:var(--s-5); text-align:center;}
-  .orbit-spin{width:96px;height:96px; position:relative;}
-  .orbit-spin .ring{position:absolute; inset:0; border-radius:50%; border:1px solid var(--line-strong);}
-  .orbit-spin .ring.r2{inset:18px; border-color:var(--line);}
-  .orbit-spin .sun{position:absolute; inset:38px; border-radius:50%;
-    background:radial-gradient(circle,var(--sun),var(--sun-2)); box-shadow:0 0 24px var(--sun-2);}
-  .orbit-spin .pl{position:absolute; top:-3px; left:50%; width:8px; height:8px; margin-left:-4px;
-    border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan);
-    transform-origin:50% 51px; animation:spin 1.6s linear infinite;}
-  @keyframes spin{to{transform:rotate(360deg);}}
-  .loader__t{font-size:var(--fs-300); color:var(--text-mid); letter-spacing:.16em; text-transform:uppercase; font-family:var(--ff-mono);}
-
-  /* ============================================================ ERROR */
-  .error{
-    position:fixed; z-index:40; left:50%; top:clamp(var(--s-6),12vh,140px); transform:translateX(-50%);
-    width:min(440px,calc(100vw - 2*var(--s-4)));
-    background:var(--surface-2); border:1px solid color-mix(in srgb,var(--bad) 40%, var(--line));
-    border-radius:var(--r-4); box-shadow:var(--e-2); padding:var(--s-6);
-    display:flex; flex-direction:column; gap:var(--s-3); text-align:left;
-  }
-  .error h2{font-size:var(--fs-500); display:flex; align-items:center; gap:var(--s-3);}
-  .error h2 svg{color:var(--bad); flex:0 0 auto;}
-  .error p{font-size:var(--fs-300); color:var(--text-mid);}
-  .error p b{color:var(--text-hi);}
-
-  .sr-only{position:absolute!important; width:1px;height:1px; padding:0; margin:-1px; overflow:hidden;
-    clip:rect(0 0 0 0); white-space:nowrap; border:0;}
-
-  /* ============================================================ RESPONSIVE */
-  @media (max-width:760px){
-    .brand{max-width:62vw;}
-    .brand .sub{display:none;}
-    .console{
-      top:auto; right:0; left:0; bottom:0; width:100%;
-      max-height:72dvh; border-radius:var(--r-4) var(--r-4) 0 0;
-      transform:translateY(calc(100% - 56px));
-      transition:transform var(--dur-3) var(--ease);
-    }
-    .console.open{transform:translateY(0);}
-    .console__scroll{padding:var(--s-4); padding-top:0;}
-    .sheet-toggle{
-      display:flex; align-items:center; justify-content:center; gap:var(--s-2);
-      width:100%; min-height:56px; flex:0 0 auto; cursor:pointer;
-      background:transparent; border:0; border-bottom:1px solid var(--line);
-      color:var(--text-hi); font-size:var(--fs-300); font-weight:600; letter-spacing:.04em;
-    }
-    .sheet-toggle .grab{position:absolute; top:8px; left:50%; transform:translateX(-50%);
-      width:40px; height:4px; border-radius:var(--r-pill); background:var(--line-strong);}
-    .sheet-toggle .chev{transition:transform var(--dur-2) var(--ease);}
-    .console.open .sheet-toggle .chev{transform:rotate(180deg);}
-    .dock{bottom:calc(56px + var(--s-3)); width:calc(100vw - 2*var(--s-3));}
-    .dock__time{flex:1; min-width:0;}
-    .dock__date{font-size:var(--fs-200);}
-  }
-  @media (max-width:420px){
-    .dock{gap:var(--s-2); padding:var(--s-2) var(--s-3); flex-wrap:wrap; row-gap:var(--s-2);}
-    .iconbtn{width:42px;height:42px;}
-    /* slider drops to a full-width second row so speed stays controllable */
-    .dock__slider{flex:1 1 100%; order:5; min-width:0;}
-  }
-
-  @media (prefers-reduced-motion:reduce){
-    *{animation-duration:.001ms!important; animation-iteration-count:1!important;
-      transition-duration:.001ms!important; scroll-behavior:auto!important;}
-    .orbit-spin .pl{animation:none;}
-  }
+@media (max-width: 1100px) { .sheet { left: 24px; width: 340px; padding: 24px; } h1 { font-size: 29px; } }
+@media (max-width: 760px) {
+	body { display: flex; flex-direction: column; }
+	.sheet { display: contents; }
+	#top, #more { padding: 18px 18px 16px; background: var(--paper); margin: 0; border: 0; position: relative; z-index: 1; }
+	#top { box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+	#more { order: 3; padding: 22px 18px calc(28px + env(safe-area-inset-bottom)); }
+	#stage { position: relative; inset: auto; order: 2; height: 540px; flex: none; }
+	h1 { font-size: 25px; } #top .lead { font-size: 16px; } #top p { margin-top: 6px; }
+	form { margin-top: 12px; } .date { grid-template-columns: 54px 1fr 76px; } .acts { margin-top: 10px; }
+	#top .fine { font-size: 13px; }
+	.tools { right: 10px; top: 10px; gap: 6px; } .tools .plate { padding: 0 11px; font-size: 13px; } .tools .round { padding: 0; }
+	.gear { width: 108px; } .gear .plate { padding: 0 8px; font-size: 13px; }
+	#slip { order: 1; margin: 0; position: relative; z-index: 1; padding: 12px 18px; }
+	#balls span { font-size: 12px; padding: 0 6px 1px; line-height: 18px; }
+}
 </style>
 </head>
 <body>
-  <a class="skip" href="#console">Skip to controls</a>
-
-  <!-- WebGL render targets -->
-  <canvas id="stage" role="img"
-     aria-label="A 3D orrery: a glowing Sun at the centre with eight planets orbiting along elliptical paths in a starfield. Use the Bodies list and time controls to explore. Saturn shows rings.">
-  </canvas>
-  <div id="labels" aria-hidden="true"></div>
-
-  <!-- live region for screen readers -->
-  <p id="live" class="sr-only" aria-live="polite"></p>
-
-  <!-- HEADER -->
-  <header class="brand">
-    <h1>
-      <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="3.4" fill="var(--sun)"/>
-        <ellipse cx="12" cy="12" rx="10" ry="4.4" stroke="var(--cyan)" stroke-width="1" opacity=".7"/>
-        <circle cx="22" cy="12" r="1.5" fill="var(--cyan)"/>
-      </svg>
-      AETHELON
-    </h1>
-    <p class="sub">An interactive orrery of the Sun and eight planets. Scrub time, fly to any world, and read its real relative facts.</p>
-    <p class="scalenote">Scaled model · sizes not to scale</p>
-  </header>
-
-  <!-- CONSOLE -->
-  <aside class="console" id="console" aria-label="Orrery controls">
-    <button class="sheet-toggle" id="sheetToggle" aria-expanded="false" aria-controls="consoleScroll">
-      <span class="grab"></span>
-      <span>Explore</span>
-      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <div class="console__scroll" id="consoleScroll">
-
-      <section class="grp" aria-labelledby="grp-bodies">
-        <h2 class="grp__head" id="grp-bodies">Bodies</h2>
-        <div class="bodies" id="bodies" role="group" aria-label="Select a body to focus the camera and view its facts"></div>
-      </section>
-
-      <section class="grp" aria-labelledby="grp-view">
-        <h2 class="grp__head" id="grp-view">View</h2>
-        <div class="toggles">
-          <button class="switch" id="tOrbits" aria-pressed="true">
-            <span class="lab">Orbit lines <small>Elliptical paths</small></span>
-            <span class="track" aria-hidden="true"></span>
-          </button>
-          <button class="switch" id="tLabels" aria-pressed="true">
-            <span class="lab">Labels <small>Body names</small></span>
-            <span class="track" aria-hidden="true"></span>
-          </button>
-          <button class="switch" id="tFollow" aria-pressed="true">
-            <span class="lab">Follow focus <small>Track the selected world</small></span>
-            <span class="track" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div class="seg" role="group" aria-label="Distance scale mode">
-          <button id="scComp" aria-pressed="true">Compressed</button>
-          <button id="scReal" aria-pressed="false">Distance-true</button>
-        </div>
-        <p class="facts__foot" id="scaleHint">Compressed: an artistic reading layout. Distances are not to scale.</p>
-      </section>
-
-      <section class="grp" aria-labelledby="grp-facts">
-        <h2 class="grp__head" id="grp-facts">Details</h2>
-        <div class="facts" id="facts" aria-live="polite">
-          <div class="facts__empty" id="factsEmpty">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
-              <path d="M16 16l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            <span>Select a body — from this list or by clicking it in the scene — to fly there and read its facts.</span>
-          </div>
-        </div>
-      </section>
-
-    </div>
-  </aside>
-
-  <!-- TIME DOCK -->
-  <div class="dock" role="group" aria-label="Time controls">
-    <button class="iconbtn" id="btnReverse" aria-pressed="false" aria-label="Reverse time direction" title="Reverse direction">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M11 7L5 12l6 5V7z" fill="currentColor"/><path d="M18 7l-6 5 6 5V7z" fill="currentColor" opacity=".5"/>
-      </svg>
-    </button>
-    <button class="iconbtn play" id="btnPlay" aria-pressed="true" aria-label="Pause orbital motion" title="Play / pause">
-      <svg id="icoPlay" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:none">
-        <path d="M8 5l12 7-12 7V5z" fill="currentColor"/>
-      </svg>
-      <svg id="icoPause" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>
-      </svg>
-    </button>
-
-    <div class="dock__time">
-      <span class="dock__date" id="dateOut">—</span>
-      <span class="dock__rate" id="rateOut">paused</span>
-    </div>
-
-    <div class="dock__slider">
-      <span class="rev-mark" aria-hidden="true">◀</span>
-      <input type="range" id="speed" min="-6" max="6" step="0.1" value="1"
-             aria-label="Time speed and direction" />
-      <span class="fwd-mark" aria-hidden="true">▶</span>
-    </div>
-
-    <button class="iconbtn" id="btnHome" aria-label="Return to system overview" title="System overview">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="2.4" fill="currentColor"/>
-        <ellipse cx="12" cy="12" rx="9" ry="4" stroke="currentColor" stroke-width="1.5" opacity=".7"/>
-      </svg>
-    </button>
-  </div>
-
-  <!-- LOADING -->
-  <div class="loader" id="loader" role="status" aria-live="polite">
-    <div class="loader__in">
-      <div class="orbit-spin" aria-hidden="true">
-        <div class="ring"></div><div class="ring r2"></div><div class="sun"></div><div class="pl"></div>
-      </div>
-      <p class="loader__t">Charting the system…</p>
-    </div>
-  </div>
-
-  <!-- three.js via pinned CDN -->
-  <script type="importmap">
-  {
-    "imports":{
-      "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-    }
-  }
-  </script>
-
-  <script type="module">
-  /* =====================================================================
-     AETHELON — interactive solar-system orrery
-     Real RELATIVE astronomy figures (NASA planetary fact sheets, public
-     domain). Sizes are a scaled model (not to scale). Distances: Compressed
-     = artistic reading layout; Distance-true = proportional to real AU.
-     ===================================================================== */
-  const $ = (s,r=document)=>r.querySelector(s);
-  const TAU = Math.PI*2;
-  const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const forceNoWebGL = new URLSearchParams(location.search).has('nowebgl');
-
-  /* ---------- DATA: real relative figures ----------
-     diaKm: equatorial diameter (km) · rotH: sidereal rotation period (hours,
-     sign = spin direction, − = retrograde) · yearD: orbital period (days)
-     · au: semi-major axis · moons: confirmed natural satellites · tiltDeg
-     · color/band: procedural-texture palette · size: DISPLAY radius (scaled
-     model, ordering preserved, not to scale). */
-  const SUN = {
-    name:'Sun', type:'G-type star', color:'#ffce6b',
-    diaKm:1_391_000, rotH:609.1, moons:8, tiltDeg:7.25,
-    size:7.0,
-    blurb:'The star at the system’s heart — 99.86% of its mass. Its gravity holds every world in orbit.'
-  };
-  const PLANETS = [
-    {name:'Mercury', type:'Terrestrial', diaKm:4879,  rotH:1407.6, yearD:88.0,    au:0.39, moons:0, tiltDeg:0.03,
-     size:0.55, color:'#9c8e82', band:'rock',
-     blurb:'The smallest planet and the fastest — a scorched, cratered world with almost no atmosphere.'},
-    {name:'Venus',   type:'Terrestrial', diaKm:12104, rotH:-5832.5, yearD:224.7,  au:0.72, moons:0, tiltDeg:177.4,
-     size:0.95, color:'#e6c98f', band:'cloud',
-     blurb:'A runaway greenhouse under thick sulphuric clouds. It spins backwards — the Sun rises in the west.'},
-    {name:'Earth',   type:'Terrestrial', diaKm:12756, rotH:23.93, yearD:365.25,  au:1.00, moons:1, tiltDeg:23.44,
-     size:1.0, color:'#4a82c4', band:'earth',
-     blurb:'The only world known to host life — liquid-water oceans, a protective magnetic field, one large Moon.'},
-    {name:'Mars',    type:'Terrestrial', diaKm:6792,  rotH:24.62, yearD:686.98,  au:1.52, moons:2, tiltDeg:25.19,
-     size:0.62, color:'#c1502e', band:'rock',
-     blurb:'The rusty planet — iron-oxide dust, the tallest volcano in the system, and two tiny moons.'},
-    {name:'Jupiter', type:'Gas giant',   diaKm:142984,rotH:9.93,  yearD:4332.6,  au:5.20, moons:95, tiltDeg:3.13,
-     size:3.2, color:'#d8b48c', band:'gas-j',
-     blurb:'The giant — a stormy hydrogen-helium world whose Great Red Spot has raged for centuries.'},
-    {name:'Saturn',  type:'Gas giant',   diaKm:120536,rotH:10.66, yearD:10759.0, au:9.58, moons:146, tiltDeg:26.73,
-     size:2.8, color:'#e7d3a1', band:'gas-s', ring:true,
-     blurb:'The jewel of the system — a vast, bright ring system of ice and rock, and the most known moons.'},
-    {name:'Uranus',  type:'Ice giant',   diaKm:51118, rotH:-17.24,yearD:30687.0, au:19.20,moons:28, tiltDeg:97.77,
-     size:1.8, color:'#a6e7e7', band:'ice', ring:true,
-     blurb:'An ice giant tipped on its side — it rolls around the Sun, giving decades-long seasons.'},
-    {name:'Neptune', type:'Ice giant',   diaKm:49528, rotH:16.11, yearD:60190.0, au:30.05,moons:16, tiltDeg:28.32,
-     size:1.75, color:'#3b6fe0', band:'ice',
-     blurb:'The windiest world — supersonic storms in a deep-blue methane atmosphere, far in the cold dark.'}
-  ];
-  const EARTH_BASE_DATE = Date.UTC(2000,0,1); // J2000 epoch for the date readout
-
-  /* ===================================================================== */
-  /* ERROR STATE (shown if WebGL is unavailable; console stays usable)     */
-  function showError(){
-    $('#loader').setAttribute('hidden','');
-    if($('#err')) return;
-    const box=document.createElement('div');
-    box.className='error'; box.id='err'; box.setAttribute('role','alert');
-    box.innerHTML=`
-      <h2><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 3l9 16H3L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M12 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg>3D view unavailable</h2>
-      <p>This browser couldn’t start <b>WebGL</b>, so the orrery can’t render. The controls and facts below still work — pick a body to read its data.</p>
-      <p style="color:var(--text-low)">Try enabling hardware acceleration, updating your browser, or reopening on a device with a GPU.</p>`;
-    document.body.appendChild(box);
-    document.querySelector('.dock').style.opacity='.55';
-    $('#stage').style.display='none';
-    setLive('3D view unavailable. WebGL could not start. Controls and facts remain usable.');
-  }
-  function setLive(msg){ $('#live').textContent=msg; }
-
-  /* ===================================================================== */
-  /* PROCEDURAL TEXTURES (canvas — no borrowed imagery)                    */
-  function makeTexture(THREE, kind, color){
-    const w=512,h=256, c=document.createElement('canvas'); c.width=w;c.height=h;
-    const g=c.getContext('2d');
-    const base=color;
-    const shade=(hex,f)=>{ // lighten/darken hex by factor f (−1..1)
-      const n=parseInt(hex.slice(1),16); let r=(n>>16)&255,gg=(n>>8)&255,b=n&255;
-      const m=(v)=> Math.max(0,Math.min(255, v + (f>0?(255-v):v)*f));
-      return `rgb(${m(r)|0},${m(gg)|0},${m(b)|0})`;
-    };
-    g.fillStyle=base; g.fillRect(0,0,w,h);
-
-    const speckle=(amount,alpha)=>{ for(let i=0;i<amount;i++){ const x=Math.random()*w,y=Math.random()*h,s=Math.random()*2+.4;
-      g.fillStyle=`rgba(0,0,0,${Math.random()*alpha})`; g.beginPath(); g.arc(x,y,s,0,TAU); g.fill();
-      g.fillStyle=`rgba(255,255,255,${Math.random()*alpha*.6})`; g.beginPath(); g.arc(Math.random()*w,Math.random()*h,Math.random()*1.4,0,TAU); g.fill(); } };
-    const bands=(count,amp,warp)=>{ for(let y=0;y<h;y++){
-        const t=y/h; const wob=Math.sin(t*Math.PI*count + Math.sin(t*9)*warp)*.5+.5;
-        g.fillStyle=shade(base,(wob-.5)*amp); g.fillRect(0,y,w,1);
-        // turbulent streaks
-        if(Math.random()<.06){ g.fillStyle=shade(base,(Math.random()-.5)*amp*1.4);
-          g.fillRect(Math.random()*w, y, Math.random()*120+30, 1); }
-      } };
-
-    if(kind==='gas-j'){ bands(11,.55,2.2); // Jupiter belts
-      // Great Red Spot
-      g.save(); g.translate(w*0.66,h*0.62); g.scale(1.7,1);
-      const rs=g.createRadialGradient(0,0,2,0,0,26); rs.addColorStop(0,'#d96a44'); rs.addColorStop(1,'rgba(180,70,40,0)');
-      g.fillStyle=rs; g.beginPath(); g.arc(0,0,26,0,TAU); g.fill(); g.restore();
-      speckle(400,.12);
-    } else if(kind==='gas-s'){ bands(9,.4,1.4); speckle(300,.08); }
-    else if(kind==='ice'){ bands(5,.22,.6); speckle(160,.06);
-      const gl=g.createLinearGradient(0,0,0,h); gl.addColorStop(0,'rgba(255,255,255,.08)'); gl.addColorStop(1,'rgba(0,0,40,.10)');
-      g.fillStyle=gl; g.fillRect(0,0,w,h);
-    } else if(kind==='cloud'){ bands(7,.3,3); speckle(220,.05);
-      g.fillStyle='rgba(255,250,235,.10)'; for(let i=0;i<40;i++){g.fillRect(Math.random()*w,Math.random()*h,Math.random()*90,Math.random()*8);} }
-    else if(kind==='earth'){
-      // oceans base already blue; paint continents + ice caps
-      const land=['#2f7d4f','#3c8a52','#6f7a3a','#8a6a3a'];
-      for(let i=0;i<26;i++){ g.fillStyle=land[i%land.length]; g.globalAlpha=.85;
-        const x=Math.random()*w,y=h*0.18+Math.random()*h*0.64;
-        g.beginPath(); for(let k=0;k<8;k++){ const a=k/8*TAU, rr=12+Math.random()*30;
-          g.lineTo(x+Math.cos(a)*rr*(1+Math.random()*.5), y+Math.sin(a)*rr*.7); } g.closePath(); g.fill(); }
-      g.globalAlpha=1;
-      // ice caps
-      g.fillStyle='rgba(235,245,255,.9)'; g.fillRect(0,0,w,18); g.fillRect(0,h-18,w,18);
-      // clouds
-      g.fillStyle='rgba(255,255,255,.18)'; for(let i=0;i<60;i++){g.beginPath();g.arc(Math.random()*w,Math.random()*h,Math.random()*10+2,0,TAU);g.fill();}
-      speckle(60,.04);
-    } else { // rock (Mercury, Mars)
-      bands(2,.12,1); speckle(900,.18);
-      // craters
-      for(let i=0;i<60;i++){ const x=Math.random()*w,y=Math.random()*h,r=Math.random()*7+2;
-        g.fillStyle=shade(base,-.28); g.beginPath(); g.arc(x,y,r,0,TAU); g.fill();
-        g.fillStyle=shade(base,.18); g.beginPath(); g.arc(x-r*.3,y-r*.3,r*.7,0,TAU); g.fill(); }
-    }
-    const tex=new THREE.CanvasTexture(c);
-    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
-    return tex;
-  }
-  function makeRingTexture(THREE, inner){
-    const w=512,h=16,c=document.createElement('canvas'); c.width=w;c.height=h; const g=c.getContext('2d');
-    for(let x=0;x<w;x++){ const t=x/w; const v=(Math.sin(t*60)*.5+.5)*.5 + (Math.sin(t*180)*.5+.5)*.3 + Math.random()*.2;
-      const a= (t<0.04||t>0.98)?0: 0.25+v*0.7;
-      g.fillStyle=`rgba(${230-v*40|0},${210-v*50|0},${170-v*40|0},${a})`; g.fillRect(x,0,1,h); }
-    // Cassini-like gap
-    g.clearRect(w*0.62,0,w*0.04,h);
-    const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; return tex;
-  }
-  function makeSunTexture(THREE){
-    const s=256,c=document.createElement('canvas');c.width=s;c.height=s;const g=c.getContext('2d');
-    const grd=g.createRadialGradient(s/2,s/2,10,s/2,s/2,s/2);
-    grd.addColorStop(0,'#fff6df'); grd.addColorStop(.4,'#ffce6b'); grd.addColorStop(.8,'#ff9e42'); grd.addColorStop(1,'#f97b2c');
-    g.fillStyle=grd; g.fillRect(0,0,s,s);
-    for(let i=0;i<2600;i++){ g.fillStyle=`rgba(${250},${160+Math.random()*60|0},${40},${Math.random()*.25})`;
-      g.beginPath(); g.arc(Math.random()*s,Math.random()*s,Math.random()*2.4,0,TAU); g.fill(); }
-    const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; return tex;
-  }
-
-  /* ===================================================================== */
-  /* BUILD THE WORLD                                                        */
-  async function boot(){
-    if(forceNoWebGL){ showError(); buildConsole(null); return; }
-
-    let THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, CSS2DRenderer, CSS2DObject;
-    try{
-      THREE = await import('three');
-      ({OrbitControls} = await import('three/addons/controls/OrbitControls.js'));
-      ({EffectComposer} = await import('three/addons/postprocessing/EffectComposer.js'));
-      ({RenderPass} = await import('three/addons/postprocessing/RenderPass.js'));
-      ({UnrealBloomPass} = await import('three/addons/postprocessing/UnrealBloomPass.js'));
-      ({OutputPass} = await import('three/addons/postprocessing/OutputPass.js'));
-      ({CSS2DRenderer, CSS2DObject} = await import('three/addons/renderers/CSS2DRenderer.js'));
-    }catch(e){ console.error('Module load failed', e); showError(); buildConsole(null); return; }
-
-    const canvas=$('#stage');
-    let renderer;
-    try{
-      renderer=new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
-      if(!renderer.getContext()) throw new Error('no context');
-    }catch(e){ console.error('WebGL init failed', e); showError(); buildConsole(null); return; }
-
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-    renderer.toneMapping=THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.0;
-    renderer.outputColorSpace=THREE.SRGBColorSpace;
-
-    const scene=new THREE.Scene();
-    const camera=new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 4000);
-    const HOME_POS=new THREE.Vector3(0,36,104);
-    camera.position.copy(HOME_POS);
-
-    const controls=new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping=true; controls.dampingFactor=.06;
-    controls.minDistance=10; controls.maxDistance=620; controls.target.set(0,0,0);
-
-    // label renderer
-    const labelRenderer=new CSS2DRenderer({element:$('#labels').appendChild(document.createElement('div'))});
-    labelRenderer.setSize(innerWidth, innerHeight);
-    const labelRoot=$('#labels');
-
-    // lighting: sun point light + faint ambient/hemisphere for night sides
-    const sunLight=new THREE.PointLight(0xfff2d6, 3.0, 0, 0.0); scene.add(sunLight);
-    scene.add(new THREE.AmbientLight(0x223055, 0.55));
-
-    /* ---- starfield skybox (two layers) ---- */
-    function starfield(count, spread, size, op){
-      const geo=new THREE.BufferGeometry(); const pos=new Float32Array(count*3); const col=new Float32Array(count*3);
-      const pal=[[1,1,1],[.7,.8,1],[1,.9,.75],[.85,.9,1]];
-      for(let i=0;i<count;i++){ // distribute on a shell for a true skybox feel
-        const r=spread*(0.7+Math.random()*0.3);
-        const th=Math.acos(2*Math.random()-1), ph=Math.random()*TAU;
-        pos[i*3]=r*Math.sin(th)*Math.cos(ph); pos[i*3+1]=r*Math.cos(th); pos[i*3+2]=r*Math.sin(th)*Math.sin(ph);
-        const c=pal[(Math.random()*pal.length)|0], b=.5+Math.random()*.5;
-        col[i*3]=c[0]*b; col[i*3+1]=c[1]*b; col[i*3+2]=c[2]*b;
-      }
-      geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-      geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-      const mat=new THREE.PointsMaterial({size, vertexColors:true, transparent:true, opacity:op,
-        sizeAttenuation:true, depthWrite:false});
-      return new THREE.Points(geo,mat);
-    }
-    const stars1=starfield(3800, 1600, 1.7, .9);
-    const stars2=starfield(1400, 1000, 3.2, .55);
-    scene.add(stars1, stars2);
-    // faint nebula glow sprite behind
-    {
-      const cv=document.createElement('canvas');cv.width=cv.height=256;const gg=cv.getContext('2d');
-      const gr=gg.createRadialGradient(128,128,10,128,128,128);
-      gr.addColorStop(0,'rgba(80,70,160,.5)');gr.addColorStop(.5,'rgba(40,60,120,.16)');gr.addColorStop(1,'rgba(0,0,0,0)');
-      gg.fillStyle=gr;gg.fillRect(0,0,256,256);
-      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),
-        transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
-      sp.scale.set(1400,1400,1); sp.position.set(-300,120,-600); scene.add(sp);
-    }
-
-    /* ---- SUN ---- */
-    const sunMat=new THREE.MeshBasicMaterial({map:makeSunTexture(THREE), color:0xffffff});
-    const sunMesh=new THREE.Mesh(new THREE.SphereGeometry(SUN.size,48,48), sunMat);
-    sunMesh.userData.body=SUN; scene.add(sunMesh);
-    // corona glow sprite (additive) for that bloom-lit halo
-    {
-      const cv=document.createElement('canvas');cv.width=cv.height=256;const gg=cv.getContext('2d');
-      const gr=gg.createRadialGradient(128,128,20,128,128,128);
-      gr.addColorStop(0,'rgba(255,225,150,.9)');gr.addColorStop(.3,'rgba(255,170,70,.5)');gr.addColorStop(1,'rgba(255,140,40,0)');
-      gg.fillStyle=gr;gg.fillRect(0,0,256,256);
-      const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),
-        transparent:true, opacity:.7, depthWrite:false, blending:THREE.AdditiveBlending}));
-      halo.scale.set(SUN.size*3.4,SUN.size*3.4,1); sunMesh.add(halo);
-    }
-
-    /* ---- ORBIT-RADIUS MODELS ---- */
-    const COMPRESSED=[16,21,27,33,46,60,74,88];
-    function realRadii(){ // proportional to AU, normalised so Neptune ~115
-      const sf=115/PLANETS[7].au; return PLANETS.map(p=> SUN.size+3 + p.au*sf*0.92); }
-    const REAL=realRadii();
-
-    /* ---- PLANETS ---- */
-    const orbitGroup=new THREE.Group(); scene.add(orbitGroup);   // ellipse helpers
-    const bodies=[]; // {data, pivot, mesh, orbitRadius, labelObj, orbitLine}
-
-    function makeOrbitLine(radius){
-      const seg=160, pts=[];
-      for(let i=0;i<=seg;i++){ const a=i/seg*TAU; pts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius)); }
-      const geo=new THREE.BufferGeometry().setFromPoints(pts);
-      const mat=new THREE.LineBasicMaterial({color:0x6f86d8, transparent:true, opacity:.34});
-      return new THREE.LineLoop(geo,mat);
-    }
-    function labelEl(name, isSun){ const d=document.createElement('div');
-      d.className='plabel'+(isSun?' sun':''); d.textContent=name; return d; }
-
-    PLANETS.forEach((p,i)=>{
-      const pivot=new THREE.Object3D(); scene.add(pivot);
-      const radius=COMPRESSED[i];
-      const mat=new THREE.MeshStandardMaterial({map:makeTexture(THREE,p.band,p.color), roughness:.92, metalness:.02});
-      const mesh=new THREE.Mesh(new THREE.SphereGeometry(p.size,40,40), mat);
-      mesh.position.x=radius;
-      mesh.rotation.z=THREE.MathUtils.degToRad(p.tiltDeg%180); // axial tilt
-      mesh.userData.body=p;
-      pivot.add(mesh);
-
-      // rings (Saturn / Uranus)
-      if(p.ring){
-        const rin=p.size*1.35, rout=p.size*(p.name==='Saturn'?2.3:1.8);
-        const rg=new THREE.RingGeometry(rin,rout,96);
-        // fix UVs so the radial texture maps along radius
-        const pos=rg.attributes.position; const uv=rg.attributes.uv; const v3=new THREE.Vector3();
-        for(let k=0;k<pos.count;k++){ v3.fromBufferAttribute(pos,k); const t=(v3.length()-rin)/(rout-rin); uv.setXY(k,t,1); }
-        const rmat=new THREE.MeshBasicMaterial({map:makeRingTexture(THREE,rin), side:THREE.DoubleSide,
-          transparent:true, opacity:p.name==='Saturn'?.95:.5, depthWrite:false});
-        const ring=new THREE.Mesh(rg,rmat); ring.rotation.x=Math.PI/2;
-        mesh.add(ring);
-      }
-
-      // moons
-      const moonPivots=[];
-      if(p.name==='Earth'){
-        const mp=new THREE.Object3D(); mesh.add(mp);
-        const mm=new THREE.Mesh(new THREE.SphereGeometry(p.size*0.27,20,20),
-          new THREE.MeshStandardMaterial({map:makeTexture(THREE,'rock','#b8b3ad'),roughness:1}));
-        mm.position.x=p.size*2.4; mp.add(mm); mp.userData.rate=2.0; moonPivots.push(mp);
-      }
-      if(p.name==='Jupiter'){
-        for(let m=0;m<2;m++){ const mp=new THREE.Object3D(); mesh.add(mp);
-          const mm=new THREE.Mesh(new THREE.SphereGeometry(p.size*0.1,14,14),
-            new THREE.MeshStandardMaterial({color:m?0xc8b89a:0xe8d8b0,roughness:1}));
-          mm.position.x=p.size*(1.7+m*0.7); mp.add(mm); mp.rotation.y=m*2; mp.userData.rate=1.2-m*0.3; moonPivots.push(mp); }
-      }
-
-      // label
-      const lo=new CSS2DObject(labelEl(p.name,false)); lo.position.set(0,p.size+1.2,0); mesh.add(lo);
-
-      const orbitLine=makeOrbitLine(radius); orbitGroup.add(orbitLine);
-
-      bodies.push({data:p, pivot, mesh, radius, orbitLine, labelObj:lo,
-        phase:Math.random()*TAU, moonPivots});
-    });
-    // sun label
-    const sunLabel=new CSS2DObject(labelEl(SUN.name,true)); sunLabel.position.set(0,SUN.size+1.4,0); sunMesh.add(sunLabel);
-
-    /* ---- POSTPROCESSING: bloom on the Sun ---- */
-    const composer=new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene,camera));
-    const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.78, 0.42, 0.20);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-
-    /* ===================================================================== */
-    /* STATE                                                                  */
-    const state={
-      simDays:0,
-      baseDaysPerSec:6,         // at |timeScale|=1
-      timeScale: prefersReduced?0:1,
-      lastNonZero:1,
-      reversed:false,
-      selected:null,            // body or 'Sun' or null
-      follow:true,
-      scaleMode:'compressed'
-    };
-
-    /* camera fly-to tween */
-    const fly={active:false, t:0, dur:prefersReduced?0.001:0.9,
-      fromPos:new THREE.Vector3(), toPos:new THREE.Vector3(),
-      fromTar:new THREE.Vector3(), toTar:new THREE.Vector3(), targetBody:null};
-    const easeIO=t=> t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-
-    function bodyWorldPos(b){ const v=new THREE.Vector3();
-      if(b==='sun'){ return v.set(0,0,0);} b.mesh.getWorldPosition(v); return v; }
-
-    function focusBody(target){ // target: body obj, 'sun', or null
-      const tarPos=new THREE.Vector3(); let frameR;
-      if(target==='sun'){ tarPos.set(0,0,0); frameR=SUN.size; }
-      else if(target){ target.mesh.getWorldPosition(tarPos); frameR=target.data.size; }
-      else { // overview
-        fly.fromPos.copy(camera.position); fly.fromTar.copy(controls.target);
-        fly.toPos.copy(HOME_POS); fly.toTar.set(0,0,0); fly.targetBody=null;
-        fly.t=0; fly.active=true; return;
-      }
-      const dist=Math.max(frameR*5+4, 9);
-      const dir=new THREE.Vector3().subVectors(camera.position, tarPos).normalize();
-      if(dir.lengthSq()<1e-4) dir.set(0.4,0.5,1).normalize();
-      dir.y=Math.max(dir.y,0.32);
-      fly.fromPos.copy(camera.position); fly.fromTar.copy(controls.target);
-      fly.toPos.copy(tarPos).add(dir.multiplyScalar(dist)); fly.toTar.copy(tarPos);
-      fly.targetBody=target; fly.t=0; fly.active=true;
-    }
-
-    /* ---- selection + facts ---- */
-    function select(target){ // target: body, 'sun', or null
-      state.selected=target;
-      // chips
-      const key = target==='sun'?'Sun':(target?target.data.name:null);
-      document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', String(c.dataset.name===key)));
-      // labels active
-      bodies.forEach(b=>b.labelObj.element.classList.toggle('is-active', target && target!=='sun' && b===target));
-      sunLabel.element.classList.toggle('is-active', target==='sun');
-      renderFacts(target==='sun'?'sun':(target?target.data:null), state.scaleMode);
-      focusBody(target);
-      if(target) setLive(`${key} selected. Camera flying to frame ${key}.`);
-      else setLive('Returned to system overview.');
-    }
-    // expose for chips/keyboard
-    window.__select=select;
-
-    /* ---- raycast click selection ---- */
-    const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
-    let downXY=null;
-    renderer.domElement.addEventListener('pointerdown',e=>{ downXY=[e.clientX,e.clientY]; });
-    renderer.domElement.addEventListener('pointerup',e=>{
-      if(!downXY) return; const moved=Math.hypot(e.clientX-downXY[0], e.clientY-downXY[1]); downXY=null;
-      if(moved>6) return; // was a drag (orbit)
-      ndc.x=(e.clientX/innerWidth)*2-1; ndc.y=-(e.clientY/innerHeight)*2+1;
-      ray.setFromCamera(ndc,camera);
-      const targets=[sunMesh, ...bodies.map(b=>b.mesh)];
-      const hit=ray.intersectObjects(targets,false)[0];
-      if(hit){ const body=hit.object.userData.body; select(body===SUN?'sun':bodies.find(b=>b.data===body)); }
-      else select(null);
-    });
-
-    /* ===================================================================== */
-    /* CONTROL WIRING                                                         */
-    buildConsole(select);
-
-    const speed=$('#speed'), dateOut=$('#dateOut'), rateOut=$('#rateOut');
-    const btnPlay=$('#btnPlay'), btnReverse=$('#btnReverse'), btnHome=$('#btnHome');
-    const icoPlay=$('#icoPlay'), icoPause=$('#icoPause');
-
-    function applyTimeScale(v){
-      state.timeScale=v;
-      if(v!==0) state.lastNonZero=v;
-      // play/pause visual
-      const paused = v===0;
-      btnPlay.setAttribute('aria-pressed', String(!paused));
-      btnPlay.setAttribute('aria-label', paused?'Play orbital motion':'Pause orbital motion');
-      icoPlay.style.display=paused?'block':'none'; icoPause.style.display=paused?'none':'block';
-      btnReverse.setAttribute('aria-pressed', String(v<0));
-      // slider sync
-      if(parseFloat(speed.value)!==v) speed.value=v;
-      updateReadout();
-    }
-    function updateReadout(){
-      const dps = state.timeScale*state.baseDaysPerSec;
-      if(state.timeScale===0){ rateOut.textContent='paused'; }
-      else { rateOut.innerHTML=`<b>${Math.abs(dps).toFixed(1)}</b> days/sec ${dps<0?'◀ reverse':'▶'}`; }
-    }
-    function updateDate(){
-      const d=new Date(EARTH_BASE_DATE + state.simDays*86400000);
-      dateOut.textContent=d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
-    }
-
-    speed.addEventListener('input',()=> applyTimeScale(parseFloat(speed.value)));
-    btnPlay.addEventListener('click',()=> applyTimeScale(state.timeScale===0? (state.lastNonZero||1) : 0));
-    btnReverse.addEventListener('click',()=>{
-      const cur=state.timeScale!==0?state.timeScale:state.lastNonZero||1;
-      applyTimeScale(-cur);
-    });
-    btnHome.addEventListener('click',()=> select(null));
-    addEventListener('keydown',e=>{
-      if(e.target.matches('input,button,a')) { if(!(e.key===' '&&e.target===document.body)) {/*allow*/} }
-      if(e.code==='Space' && !/input|range/.test((e.target.type||''))){ e.preventDefault();
-        applyTimeScale(state.timeScale===0?(state.lastNonZero||1):0); }
-    });
-
-    applyTimeScale(state.timeScale); updateDate();
-
-    /* ---- toggles ---- */
-    const tOrbits=$('#tOrbits'), tLabels=$('#tLabels'), tFollow=$('#tFollow');
-    function setOrbits(on){ tOrbits.setAttribute('aria-pressed',String(on)); orbitGroup.visible=on; }
-    function setLabels(on){ tLabels.setAttribute('aria-pressed',String(on)); labelRoot.style.display=on?'':'none'; }
-    tOrbits.addEventListener('click',()=> setOrbits(tOrbits.getAttribute('aria-pressed')!=='true'));
-    tLabels.addEventListener('click',()=> setLabels(tLabels.getAttribute('aria-pressed')!=='true'));
-    tFollow.addEventListener('click',()=>{ state.follow=tFollow.getAttribute('aria-pressed')!=='true';
-      tFollow.setAttribute('aria-pressed',String(state.follow)); });
-
-    // expose for tests
-    window.__api={
-      setTimeScale:applyTimeScale, select, setOrbits, setLabels,
-      get orbitsVisible(){return orbitGroup.visible;},
-      get labelsVisible(){return labelRoot.style.display!=='none';}
-    };
-
-    /* ---- scale-mode tween ---- */
-    const scComp=$('#scComp'), scReal=$('#scReal'), scaleHint=$('#scaleHint');
-    let radiusTween=null;
-    function setScale(mode){
-      if(mode===state.scaleMode) return;
-      state.scaleMode=mode;
-      scComp.setAttribute('aria-pressed',String(mode==='compressed'));
-      scReal.setAttribute('aria-pressed',String(mode==='realistic'));
-      scaleHint.textContent = mode==='compressed'
-        ? 'Compressed: an artistic reading layout. Distances are not to scale.'
-        : 'Distance-true: orbit radii are proportional to each planet’s real average distance (AU).';
-      const targetR = mode==='compressed'?COMPRESSED:REAL;
-      const start=bodies.map(b=>b.radius);
-      radiusTween={t:0, dur:prefersReduced?0.001:0.8, from:start, to:targetR.slice()};
-      // a selected body keeps being followed during/after the morph via the animate loop
-    }
-    scComp.addEventListener('click',()=>setScale('compressed'));
-    scReal.addEventListener('click',()=>setScale('realistic'));
-
-    /* ===================================================================== */
-    /* RESIZE                                                                 */
-    function onResize(){ const w=innerWidth,h=innerHeight;
-      camera.aspect=w/h; camera.updateProjectionMatrix();
-      renderer.setSize(w,h); composer.setSize(w,h); bloom.setSize(w,h); labelRenderer.setSize(w,h);
-    }
-    addEventListener('resize',onResize);
-
-    /* ===================================================================== */
-    /* ANIMATION LOOP — single source of motion: simDays                      */
-    const clock=new THREE.Clock();
-    let started=false;
-
-    function frame(){
-      requestAnimationFrame(frame);
-      const dt=Math.min(clock.getDelta(),0.05); // clamp to avoid jumps on tab-restore
-
-      // advance simulated time (frame-rate independent: scaled real delta)
-      state.simDays += dt * state.baseDaysPerSec * state.timeScale;
-
-      // radius morph tween (Compressed ⇄ Distance-true); motion is untouched
-      if(radiusTween){ radiusTween.t=Math.min(1, radiusTween.t + dt/radiusTween.dur);
-        const e=easeIO(radiusTween.t);
-        bodies.forEach((b,i)=>{ b.radius=radiusTween.from[i]+(radiusTween.to[i]-radiusTween.from[i])*e; });
-        if(radiusTween.t>=1) radiusTween=null;
-      }
-
-      // orbit + spin, all derived from simDays
-      bodies.forEach(b=>{
-        const p=b.data;
-        const ang = b.phase + (state.simDays / p.yearD) * TAU;
-        b.pivot.rotation.y = ang;            // orbit around the Sun
-        b.mesh.position.x = b.radius;        // keep on its (possibly morphing) radius
-        // self-rotation: simHours / rotationPeriod, retrograde via sign
-        b.mesh.rotation.y = (state.simDays*24 / p.rotH) * TAU;
-        b.userData = b.userData||{}; b.userData.orbitAngle=ang;
-        // moons
-        b.moonPivots && b.moonPivots.forEach(mp=> mp.rotation.y = state.simDays * mp.userData.rate);
-      });
-      // sun slow spin
-      sunMesh.rotation.y = state.simDays*24/SUN.rotH*TAU*0.2;
-
-      // keep orbit lines matching current radii (scale the loop)
-      bodies.forEach(b=>{ const s=b.radius/b._baseR; b.orbitLine.scale.setScalar(s); });
-
-      // camera fly-to tween
-      if(fly.active){ fly.t=Math.min(1, fly.t + dt/Math.max(fly.dur,1e-4)); const e=easeIO(fly.t);
-        camera.position.lerpVectors(fly.fromPos, fly.toPos, e);
-        controls.target.lerpVectors(fly.fromTar, fly.toTar, e);
-        if(fly.t>=1) fly.active=false;
-      } else if(state.follow && state.selected && state.selected!=='sun'){
-        // follow the orbiting body so it stays framed
-        const wp=new THREE.Vector3(); state.selected.mesh.getWorldPosition(wp);
-        const off=new THREE.Vector3().subVectors(camera.position, controls.target);
-        controls.target.lerp(wp, 0.12); camera.position.copy(controls.target).add(off);
-      }
-
-      controls.update();
-      // gentle star parallax
-      stars1.rotation.y += dt*0.003; stars2.rotation.y -= dt*0.002;
-
-      composer.render();
-      labelRenderer.render(scene,camera);
-      updateReadout(); updateDate();
-
-      if(!started){ started=true; hideLoader(); }
-    }
-
-    // store base radius for orbit-line scaling
-    bodies.forEach(b=> b._baseR=b.radius);
-
-    window.__ORRERY={
-      ready:true, state, bodies, get simDays(){return state.simDays;},
-      orbitAngle:(name)=>{ const b=bodies.find(x=>x.data.name===name); return b?b.pivot.rotation.y:null; },
-      api:window.__api
-    };
-
-    onResize(); frame();
-  }
-
-  function hideLoader(){ const l=$('#loader'); if(l) l.setAttribute('hidden',''); }
-
-  /* ===================================================================== */
-  /* FACTS (module scope — usable with or without the 3D scene)             */
-  function shadeHex(hex,f){ const n=parseInt(hex.slice(1),16); let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
-    const m=v=>Math.max(0,Math.min(255,v+(f>0?(255-v):v)*f))|0; return `rgb(${m(r)},${m(g)},${m(b)})`; }
-  const swatch=(p)=>`<span class="facts__sphere" style="background:radial-gradient(circle at 32% 30%, ${shadeHex(p.color,.4)}, ${p.color} 55%, ${shadeHex(p.color,-.45)})"></span>`;
-  function fmtYear(d){ return d<400? `${d.toFixed(d<10?1:0)} days` : `${(d/365.25).toFixed(d/365.25<10?1:0)} years`; }
-  function fmtRot(h){ const a=Math.abs(h), s=h<0?' (retrograde)':'';
-    return a<48? `${a.toFixed(1)} h${s}` : `${(a/24).toFixed(a/24<10?1:0)} days${s}`; }
-  function renderFacts(target, scaleMode){
-    const factsEl=$('#facts'); if(!factsEl) return;
-    if(!target){ factsEl.innerHTML=`<div class="facts__empty" id="factsEmpty">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <span>Select a body — from the list or by clicking it in the scene — to fly there and read its facts.</span></div>`; return; }
-    const p = target==='sun'?SUN:target; const isSun=target==='sun';
-    const moons = p.moons===0?'None':(p.moons+(p.moons===1?' moon':' moons'));
-    const stats = isSun
-      ? [['Diameter',`${p.diaKm.toLocaleString()} km`],['Rotation',fmtRot(p.rotH)],['Planets','8'],['Mass share','99.86%']]
-      : [['Diameter',`${p.diaKm.toLocaleString()} km`],['Day (rotation)',fmtRot(p.rotH)],
-         ['Year (orbit)',fmtYear(p.yearD)],['Moons',moons],
-         ['Distance',`${p.au.toFixed(2)} AU`],['Axial tilt',`${p.tiltDeg}°`]];
-    factsEl.innerHTML=`
-      <div class="facts__top">${swatch(p)}
-        <div><div class="facts__name">${p.name}</div><div class="facts__type">${p.type}</div></div></div>
-      <p class="facts__blurb">${p.blurb}</p>
-      <dl class="stats">${stats.map(([k,v])=>`<div class="stat"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <p class="facts__foot">Real relative figures (NASA fact sheets). Sizes &amp; ${scaleMode==='realistic'?'relative sizes':'distances'} are a scaled model — not to scale.</p>`;
-  }
-
-  /* ===================================================================== */
-  /* CONSOLE (works even without WebGL — bodies list still informs)         */
-  function buildConsole(){
-    const wrap=$('#bodies'); if(wrap.childElementCount) return;
-    const all=[{name:'Sun',color:SUN.color,key:'sun',data:SUN}, ...PLANETS.map(p=>({name:p.name,color:p.color,key:p.name,data:p}))];
-    all.forEach(o=>{
-      const b=document.createElement('button');
-      b.className='chip'; b.type='button'; b.dataset.name=o.name; b.setAttribute('aria-pressed','false');
-      b.style.setProperty('--dot',o.color);
-      b.innerHTML=`<span class="dot" aria-hidden="true"></span>${o.name}`;
-      b.addEventListener('click',()=>{
-        if(window.__select){
-          window.__select(o.key==='sun'?'sun':window.__ORRERY?.bodies.find(x=>x.data.name===o.name));
-        } else {
-          // error / no-WebGL mode: facts panel still works
-          document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));
-          renderFacts(o.key==='sun'?'sun':o.data, 'compressed');
-          setLive(`${o.name} selected.`);
-        }
-        if(matchMedia('(max-width:760px)').matches) openSheet(true);
-      });
-      wrap.appendChild(b);
-    });
-  }
-
-  /* mobile sheet */
-  function openSheet(open){ const c=$('#console'), t=$('#sheetToggle');
-    c.classList.toggle('open',open); t.setAttribute('aria-expanded',String(open)); }
-  $('#sheetToggle').addEventListener('click',()=> openSheet(!$('#console').classList.contains('open')));
-
-  /* kick off after DOM paints the loader (so the loading state is real) */
-  if(document.readyState!=='loading') boot();
-  else addEventListener('DOMContentLoaded',boot);
-  // watchdog: if the CDN modules never resolve (e.g. offline), surface the error state
-  setTimeout(()=>{
-    if(!forceNoWebGL && !window.__ORRERY && !document.getElementById('err')){
-      console.error('Orrery init timed out (modules did not load).');
-      showError();
-    }
-  }, 12000);
-  </script>
+<div class="sheet">
+	<section id="top" aria-live="polite"></section>
+	<p id="slip" role="status" hidden></p>
+	<section id="more"></section>
+</div>
+<main id="stage">
+	<canvas id="wood" aria-hidden="true"></canvas>
+	<canvas id="view" aria-hidden="true"></canvas>
+	<svg id="threads" aria-hidden="true"></svg>
+	<div id="balls" role="group" aria-label="The planets. Use the arrow keys to go from one to the next."></div>
+	<button type="button" id="crank" role="slider" aria-label="The handle. Turn it to change the date" aria-valuemin="0" aria-valuemax="91675"></button>
+	<div class="gear"><button type="button" class="plate" id="ratio">A month a turn</button><button type="button" class="plate" id="run" aria-pressed="false">Let it run</button></div>
+	<div class="tools"><button type="button" class="plate" id="names" aria-pressed="true">Names</button><button type="button" class="plate" id="real" aria-pressed="false">True distances</button><button type="button" class="plate round" id="out" aria-label="Further away">−</button><button type="button" class="plate round" id="in" aria-label="Closer">+</button></div>
+</main>
+<script>
+"use strict";
+/* ---------- the sky, worked out ----------
+   Orbits from the Jet Propulsion Laboratory's published table for 1800 to 2050 (E. M. Standish).
+   Each row: size, stretch, tilt, place, nearest point, crossing point, then how each changes in a century. */
+const ORBITS = {
+	mercury: [.38709927, .20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593, 3.7e-7, 1.906e-5, -.00594749, 149472.67411175, .16047689, -.12534081],
+	venus: [.72333566, .00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255, 3.9e-6, -4.107e-5, -.0007889, 58517.81538729, .00268329, -.27769418],
+	earth: [1.00000261, .01671123, -.00001531, 100.46457166, 102.93768193, 0, 5.62e-6, -4.392e-5, -.01294668, 35999.37244981, .32327364, 0],
+	mars: [1.52371034, .0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891, 1.847e-5, 7.882e-5, -.00813131, 19140.30268499, .44441088, -.29257343],
+	jupiter: [5.202887, .04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909, -1.1607e-4, -1.3253e-4, -.00183714, 3034.74612775, .21252668, .20469106],
+	saturn: [9.53667594, .05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448, -.0012506, -5.0991e-4, .00193609, 1222.49362201, -.41897216, -.28867794],
+	uranus: [19.18916464, .04725744, .77263783, 313.23810451, 170.9542763, 74.01692503, -.00196176, -4.397e-5, -.00242939, 428.48202785, .40805281, .04240589],
+	neptune: [30.06992276, .00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574, 2.6291e-4, 5.105e-5, 3.5372e-4, 218.45945325, -.32241464, -.00508664]
+};
+const PLANETS = Object.keys(ORBITS), RAD = Math.PI / 180;
+const turn = a => (a % 360 + 360) % 360, apart = (a, b) => Math.abs((a - b + 540) % 360 - 180);
+const century = day => (day - 10957.5) / 36525;                       // day: days since 1 January 1970, Greenwich
+
+function place(name, day) {                                            // where it is, seen from above the sun
+	const o = ORBITS[name], T = century(day), [a, e, tilt, L, near, node] = [0, 1, 2, 3, 4, 5].map(i => o[i] + o[i + 6] * T);
+	const M = turn(L - near) * RAD;
+	let E = M + e * Math.sin(M);
+	for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+	const x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), w = (near - node) * RAD, n = node * RAD, i = tilt * RAD;
+	const p = x * Math.cos(w) - y * Math.sin(w), q = x * Math.sin(w) + y * Math.cos(w);
+	return [p * Math.cos(n) - q * Math.cos(i) * Math.sin(n), p * Math.sin(n) + q * Math.cos(i) * Math.cos(n), q * Math.sin(i)];
+}
+const around = p => turn(Math.atan2(p[1], p[0]) / RAD), size = p => Math.hypot(...p);
+
+function moonAt(day) {                                                 // good to about a third of a degree
+	const T = century(day), s = (a, b) => Math.sin((a + b * T) * RAD);
+	return { lon: turn(218.32 + 481267.881 * T + 6.29 * s(135, 477198.87) - 1.27 * s(259.3, -413335.36) + .66 * s(235.7, 890534.22) + .21 * s(269.9, 954397.74) - .19 * s(357.5, 35999.05) - .11 * s(186.5, 966404.03)),
+		lat: 5.13 * s(93.3, 483202.02) + .28 * s(228.2, 960400.89) - .28 * s(318.3, 6003.15) - .17 * s(217.6, -407332.21) };
+}
+
+function sky(day) {
+	const at = Object.fromEntries(PLANETS.map(n => [n, place(n, day)])), e = at.earth, slip = 1.397 * century(day), out = { day, at, planets: {} };
+	const sun = turn(around(e) + 180);
+	for (const n of PLANETS) {
+		if (n === "earth") continue;
+		const v = at[n].map((c, i) => c - e[i]), far = size(v), r = size(at[n]), R = size(e), lon = around(v), lat = Math.asin(v[2] / far) / RAD;
+		const off = Math.acos((R * R + far * far - r * r) / (2 * R * far)) / RAD, i = Math.acos((r * r + far * far - R * R) / (2 * r * far)) / RAD, l = 5 * Math.log10(r * far);
+		const bright = { mercury: -.42 + .038 * i - .000273 * i * i + 2e-6 * i ** 3, venus: -4.4 + .0009 * i + .000239 * i * i - 6.5e-7 * i ** 3, mars: -1.52 + .016 * i, jupiter: -9.4 + .005 * i, saturn: -8.88, uranus: -7.19, neptune: -6.87 }[n] + l;
+		out.planets[n] = { name: n, lon, lat, far, off, bright, evening: turn(lon - sun) < 180 };
+	}
+	const m = moonAt(day), ahead = turn(m.lon - slip - sun);
+	out.moon = { ...m, lon: turn(m.lon - slip), ahead, lit: (1 - Math.cos(ahead * RAD)) / 2, age: ahead / 360 * 29.53 };
+	out.sun = sun;
+	return out;
+}
+
+/* ---------- the machine: sizes, in hand-widths ---------- */
+const LAMP = 2.6, RING = [5.12, 5.76], CRANK = [0, 0, 7.75];
+const ARM = { mercury: .98, venus: 1.45, earth: 2, mars: 2.52, jupiter: 3.16, saturn: 3.92, uranus: 4.52, neptune: 4.92 };
+const BALL = { mercury: .1, venus: .155, earth: .165, mars: .125, jupiter: .34, saturn: .27, uranus: .2, neptune: .195 };
+const LEVEL = Object.fromEntries(PLANETS.map((n, i) => [n, 2.14 - i * .14])), WHEEL = [.27, .35, .43, .53, .64, .76, .88, 1.02];
+const YEARS = { mercury: 87.9691, venus: 224.7008, earth: 365.2564, mars: 686.98, jupiter: 4332.59, saturn: 10759.22, uranus: 30688.5, neptune: 60182 };
+
+/* ---------- small matrix kit ---------- */
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const basis = (x, y, z, p) => new Float32Array([...x, 0, ...y, 0, ...z, 0, ...p, 1]);
+const spin = (p, a, s = [1, 1, 1]) => { const c = Math.cos(a), n = Math.sin(a); return basis([c * s[0], 0, -n * s[0]], [0, s[1], 0], [n * s[2], 0, c * s[2]], p); };
+const rodAt = (a, b, r) => { const d = sub(b, a), y = unit(d), x = unit(cross(Math.abs(y[1]) > .9 ? [1, 0, 0] : [0, 1, 0], y)), z = cross(x, y); return basis(x.map(v => v * r), d, z.map(v => v * r), a); };
+
+/* ---------- shapes ---------- */
+function lathe(line, sides = 72, smooth = false) {                     // a profile [radius, height] turned round, as on a real lathe
+	const v = [], ix = [], n = line.length, slope = i => { const [a, b] = [line[i], line[i + 1]]; return unit([b[1] - a[1], a[0] - b[0], 0]); };
+	for (let i = 0; i < n - 1; i++) {
+		const s = slope(i), n0 = smooth && i ? unit(s.map((c, k) => c + slope(i - 1)[k])) : s, n1 = smooth && i < n - 2 ? unit(s.map((c, k) => c + slope(i + 1)[k])) : s, at = v.length / 8;
+		for (let j = 0; j <= sides; j++) { const a = j / sides * Math.PI * 2, c = Math.cos(a), q = -Math.sin(a);
+			for (const [p, m, t] of [[line[i], n0, i], [line[i + 1], n1, i + 1]]) v.push(p[0] * c, p[1], p[0] * q, m[0] * c, m[1], m[0] * q, j / sides, t / (n - 1)); }
+		for (let j = 0; j < sides; j++) { const k = at + j * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+	}
+	return [v, ix];
+}
+const box = () => { const v = [], ix = [];                              // from x 0 to 1, y and z either side of nothing
+	for (const [n, a, b] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]]) {
+		const k = v.length / 8;
+		for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) v.push(...[0, 1, 2].map(i => (n[i] + a[i] * s + b[i] * t) / 2 + (i ? 0 : .5)), ...n, n[1] ? (t + 1) / 2 : 0, n[1] ? (s + 1) / 2 : 0);
+		ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+	} return [v, ix]; };
+const wheel = teeth => { const v = [0, .5, 0, 0, 1, 0, 0, 0], ix = [], rim = [];
+	for (let i = 0; i < teeth; i++) for (const [a, r] of [[0, .93], [.22, 1], [.5, 1], [.72, .93]]) { const t = (i + a) / teeth * Math.PI * 2; rim.push([Math.cos(t) * r, -Math.sin(t) * r]); }
+	rim.forEach(([x, z]) => v.push(x, .5, z, 0, 1, 0, 0, 0));
+	rim.forEach(([x, z], i) => { const [X, Z] = rim[(i + 1) % rim.length], m = unit([-(Z - z), 0, X - x]), k = v.length / 8; ix.push(0, i + 1, (i + 1) % rim.length + 1);
+		v.push(x, .5, z, ...m, 0, 0, X, .5, Z, ...m, 0, 0, x, -.5, z, ...m, 0, 0, X, -.5, Z, ...m, 0, 0); ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); });
+	return [v, ix]; };
+const arcOf = (r, y, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * RAD; return [Math.cos(t) * r, y + Math.sin(t) * r]; });
+
+/* ---------- light and stuff ---------- */
+const VERT = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t;
+uniform mat4 cam, put; out vec3 P, N; out vec2 T;
+void main(){ vec4 w = put * vec4(p, 1.); P = w.xyz; mat3 m = mat3(put); N = m * (n / vec3(dot(m[0],m[0]), dot(m[1],m[1]), dot(m[2],m[2]))); T = t; gl_Position = cam * w; }`;
+const FRAG = `#version 300 es
+precision highp float;
+in vec3 P, N; in vec2 T; out vec4 o;
+uniform int kind; uniform vec3 eye, ink; uniform vec4 ball[8]; uniform float level[8]; uniform float slim, glow; uniform vec2 cell; uniform sampler2D pic;
+const vec3 LAMP = vec3(0., 2.6, 0.), WIN = normalize(vec3(-.42, .8, -.5)), WARM = vec3(1., .74, .45), COOL = vec3(.86, .87, .88);
+float rod(vec3 ro, vec3 rd, vec3 a, vec3 b, float r, float k, float far){
+  vec3 ba = b - a, oa = ro - a; float oad = dot(oa, rd), dba = dot(rd, ba), bb = dot(ba, ba), ob = dot(oa, ba);
+  vec2 h = vec2(-oad * bb + dba * ob, ob - oad * dba) / max(bb - dba * dba, 1e-5); h.x = clamp(h.x, .001, far); h.y = clamp(h.y, 0., 1.);
+  float d = length(a + ba * h.y - ro - rd * h.x) - r, s = clamp(k * d / h.x + .5, 0., 1.); return s * s * (3. - 2. * s); }
+float ballShade(vec3 ro, vec3 rd, vec4 b, float k){ vec3 q = ro - b.xyz; float m = dot(q, rd); if (m > 0.) return 1.; float d = sqrt(max(0., dot(q, q) - m * m)) - b.w; return smoothstep(0., 1., clamp(k * d / -m + .5, 0., 1.)); }
+float band(float r, float s){ return smoothstep(5.05 - s, 5.05 + s, r) * (1. - smoothstep(5.86 - s, 5.86 + s, r)); }
+float fromLamp(vec3 p){ vec3 l = LAMP - p; float far = length(l), s = 1.; vec3 d = l / far;
+  if (p.y < .95) { s *= 1. - band(length(mix(p, LAMP, (1. - p.y) / (2.6 - p.y)).xz), .05); }
+  if (p.y < 1.9) s *= mix(1., smoothstep(1.35, 2.05, length(p.xz) * 2.6 / (2.6 - p.y)), step(.5, slim));
+  for (int i = 0; i < 8; i++) { vec4 b = ball[i]; vec3 e = vec3(b.x, level[i], b.z); s *= rod(p, d, e * vec3(.12, 1., .12), e, .035, 26., far) * rod(p, d, e, b.xyz, .022, 26., far); }
+  return s; }
+float fromWindow(vec3 p){ float s = 1.;
+  if (p.y < .95) s *= 1. - band(length(p.xz + WIN.xz / WIN.y * (1. - p.y)), .16);
+  s *= mix(1., rod(p, WIN, vec3(0., .2, 0.), vec3(0., 2.4, 0.), .5, 5., 9.), slim);
+  for (int i = 0; i < 8; i++) { vec4 b = ball[i]; vec3 e = vec3(b.x, level[i], b.z); s *= ballShade(p, WIN, b, 7.) * rod(p, WIN, e * vec3(.12, 1., .12), e, .035, 9., 9.); }
+  return s; }
+float pool(vec3 p){ vec3 l = LAMP - p; return 9. / (5. + dot(l, l)); }
+float softBox(vec2 q, vec2 c, vec2 s, float b){ vec2 d = abs(q - c) - s; return smoothstep(b, -b, d.x) * smoothstep(b, -b, d.y); }
+vec3 room(vec3 p, vec3 d, float b){
+  if (d.y < -.02) { vec3 q = p - d * p.y / d.y; float r = length(q.xz); return vec3(.2, .088, .04) * (.16 + pool(q) * .9) * smoothstep(16., 5., r); }
+  vec3 c = mix(vec3(.075, .05, .036), vec3(.03, .03, .036), d.y);
+  if (d.z < -.03) { vec2 q = d.xy / -d.z; float w = softBox(q, vec2(-.75, 1.5), vec2(1.05, 1.15), .05 + b); w *= 1. - .85 * (1. - smoothstep(.02, .06 + b * .7, abs(q.x + .75))) ; w *= 1. - .85 * (1. - smoothstep(.02, .06 + b * .7, abs(q.y - 1.6))); c += COOL * w * 1.25; c += WARM * softBox(q, vec2(2.4, .9), vec2(.22, .5), .1 + b) * .9; }
+  if (d.z > .03) { vec2 q = d.xy / d.z; c += WARM * softBox(q, vec2(1.1, .9), vec2(.8, .45), .2 + b) * .35; }
+  return c; }
+float gloss(vec3 n, vec3 v, vec3 l, float r){ vec3 h = normalize(v + l); float a = r * r, c = max(dot(n, h), 0.), k = c * c * (a * a - 1.) + 1.; return a * a / (3.14159 * k * k) * .25; }
+vec3 film(vec3 c){ c *= 1.06; c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+void main(){
+  vec3 n = normalize(N), v = normalize(eye - P), l = LAMP - P; float far = length(l); l /= far; if (!gl_FrontFacing) n = -n;
+  if (kind == 0) {                                                       // the table: the wood is a picture underneath, this lays light and shadow on it
+    float a = fromLamp(P), w = fromWindow(P), r = length(P.xz), under = mix(1., .72, slim * smoothstep(1.6, 1.1, r));
+    float L = (.075 + .2 * w + pool(P) * .95 * a) * under * smoothstep(19., 9., r);
+    vec3 h = normalize(v + l); float shine = pow(max(h.y, 0.), 60.) * a * .16 + pow(max(normalize(v + WIN).y, 0.), 26.) * w * .035;
+    vec3 warm = WARM * (shine + max(L - 1., 0.) * .1); float k = pow(clamp(L, 0., 1.), .4545); o = vec4(pow(warm, vec3(.75)) * .8 + vec3(.1, .058, .034) * smoothstep(10., 19., r), 1. - k); return; }
+  if (kind == 7) { float d = length(T - .5) * 2.; o = vec4(WARM * pow(max(0., 1. - d), 3.) * glow, 0.); return; }
+  if (kind == 6) { float e = max(dot(n, v), 0.); o = vec4(film(mix(vec3(.95, .36, .09), vec3(1.5, 1.02, .5), pow(e, .8))), 1.); return; }
+  float a = 1., w = 1.; if (kind != 2) { a = fromLamp(P + n * .02); w = fromWindow(P + n * .02); }
+  float D = max(dot(n, l), 0.) * pool(P) * a, W = max(dot(n, WIN), 0.) * w, f = pow(1. - max(dot(n, v), 0.), 5.); vec3 c;
+  if (kind == 1 || kind == 5) {                                          // brass, and 5 is steel
+    vec3 F = kind == 1 ? vec3(.9, .55, .19) : vec3(.62, .63, .64); float rough = .26;
+    if (n.y > .9) { float g = length(P.xz - cell) ; n = normalize(n + vec3(sin(g * 190.) * .035 + sin(g * 71.) * .03, 0., 0.)); rough = .34; }
+    F = mix(F, vec3(1.), f * .6); c = F * room(P, reflect(-v, n), rough * .55) * (.45 + .55 * w) + F * (D * .1 + W * .1 + .02) + F * WARM * gloss(n, v, l, rough) * pool(P) * 1.1 * a * step(0., dot(n, l)); }
+  else {
+    vec3 s = ink; if (kind == 2) s *= pow(texture(pic, (vec2(fract(T.x), 1. - T.y) * .98 + .01 + cell) / vec2(2., 4.)).rgb, vec3(2.2)); if (kind == 3) { if (cell.x > 0. && length(T - .5) > .5) discard; s *= pow(texture(pic, T).rgb, vec3(2.2)); }
+    float sheen = kind == 2 ? 1. : kind == 8 ? .5 : .32;
+    c = s * (WARM * D * (kind == 2 ? 2.3 : 1.05) + COOL * (W * (kind == 3 ? .62 : .42) + .09 + .05 * n.y)) + (.035 + f * .5) * sheen * room(P, reflect(-v, n), kind == 2 ? .02 : .3) + WARM * gloss(n, v, l, kind == 2 ? .2 : .42) * pool(P) * (kind == 2 ? .22 : .07) * a; }
+  o = vec4(film(c), 1.);
+}`;
+
+/* ---------- words for a night ---------- */
+const $ = id => document.getElementById(id), MONTHS = "January February March April May June July August September October November December".split(" "), DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 760px)");
+const FIRST = Date.UTC(1800, 0, 1) / 864e5, LAST = Date.UTC(2050, 11, 31) / 864e5, EVE = 22 / 24;   // read the sky at ten at night, Greenwich
+const today = (() => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; })();
+const parts = day => { const d = new Date(Math.floor(day) * 864e5); return [d.getUTCDate(), d.getUTCMonth(), d.getUTCFullYear(), d.getUTCDay()]; };
+const dateOf = day => { const [d, m, y] = parts(day); return `${d} ${MONTHS[m]} ${y}`; }, limit = (v, a, b) => Math.min(b, Math.max(a, v));
+const cap = s => s[0].toUpperCase() + s.slice(1), title = n => n === "earth" ? "The earth" : cap(n), LOOK = ["mercury", "venus", "mars", "jupiter", "saturn"];
+const verb = day => day < today ? ["was", "were"] : day > today ? ["will be", "will be"] : ["is", "are"];
+const seen = p => p.off > (p.name === "venus" ? 9 : 13);
+const gap = (a, b) => Math.acos(limit(Math.sin(a.lat * RAD) * Math.sin(b.lat * RAD) + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos((a.lon - b.lon) * RAD), -1, 1)) / RAD;
+
+function where(p) {
+	if (!seen(p)) return "Lost in the sun's glare";
+	if (p.off > 155) return "Up all night";
+	if (p.evening) return p.off > 95 ? "Up from dusk till after midnight" : p.off > 45 ? "In the evening, for some hours" : "Low in the west after sunset";
+	return p.off > 95 ? "Up from before midnight till dawn" : p.off > 45 ? "In the hours before dawn" : "Low in the east before sunrise";
+}
+function facts(s) {                                                    // everything true worth saying, best first
+	const [is, are] = verb(s.day | 0), P = s.planets, up = LOOK.map(n => P[n]).filter(seen), out = [], say = (score, who, text) => out.push({ score, who, text });
+	const best = [...up].sort((a, b) => a.bright - b.bright)[0];
+	for (const a of up) for (const b of up) if (LOOK.indexOf(a.name) < LOOK.indexOf(b.name)) { const g = gap(a, b), two = `${cap(a.name)} and ${cap(b.name)} ${are}`;
+		if (g < .3) say(100, [a.name, b.name], `${two} so close together they looked like one star.`.replace("they looked", is === "was" ? "they looked" : "they look"));
+		else if (g < 2) say(84, [a.name, b.name], `${two} side by side. A thumb at arm's length would have covered both.`.replace("would have covered", is === "was" ? "would have covered" : "would cover")); }
+	if (up.length === 5 && up.every(p => p.evening === up[0].evening)) say(95, ["all"], `All five planets you can see without a telescope ${are} up ${up[0].evening ? "after sunset" : "before dawn"}.`);
+	for (const n of ["mars", "jupiter", "saturn"]) { const p = P[n]; if (p.off > 171) say(n === "mars" ? 92 : n === "jupiter" ? 90 : 80, [n], `${cap(n)} ${is} opposite the sun, up from dusk to dawn${p === best && p.bright < -1.5 ? " and the brightest thing in the sky after the moon" : ""}.`);
+		else if (p === best && p.off > 95 && p.bright < -1.5) say(62, [n], `${cap(n)} ${is} the brightest thing in the sky after the moon.`); }
+	if (P.mars.far < .5) say(88, ["mars"], `Mars ${is} close: ${Math.round(P.mars.far * 149.6)} million kilometers off, and very red.`);
+	const v = P.venus; if (seen(v) && v.off > 20) say(v.off > 38 ? 66 : 45, ["venus"], `Venus ${is} the ${v.evening ? "evening star, bright in the west after sunset" : "morning star, bright in the east before dawn"}.`);
+	if (s.moon.lit > .03) for (const p of up) if (gap(s.moon, p) < 4) say(72, [p.name], `The moon ${is} right beside ${cap(p.name)}.`);
+	if (!up.some(p => p.evening || p.off > 95)) say(58, ["none"], `There ${are} no planets to see that evening. They ${are} all up before dawn, or lost in the sun.`.replace("that evening", is === "is" ? "this evening" : "that evening"));
+	if (!seen(v)) say(v.far < .5 ? 64 : 20, ["venus"], v.far < .5 ? `Venus ${is} passing between us and the sun, lost in the glare.` : `Venus ${is} round the far side of the sun, out of sight.`);
+	const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1), late = up.filter(p => p.evening || p.off > 95), early = up.filter(p => !late.includes(p)), names = a => list(a.map(p => cap(p.name)));
+	if (up.length) say(40, ["list"], told => { const E = late.filter(p => !told.includes(p.name)), M = early.filter(p => !told.includes(p.name)); return [E.length && `${names(E)} ${E.length > 1 ? are : is} up in the evening.`, M.length && `${names(M)} ${{ was: "came", is: M.length > 1 ? "come" : "comes" }[is] || "will come"} up before dawn.`].filter(Boolean).join(" "); });
+	for (const n of ["jupiter", "saturn"]) if (!seen(P[n])) say(24, [n], `${cap(n)} ${is} behind the sun, out of sight.`);
+	say(10, ["light"], `Saturn's light ${{ was: "took", is: "takes" }[is] || "will take"} ${Math.round(P.saturn.far * 8.317)} minutes to get here.`);
+	out.sort((a, b) => b.score - a.score);
+	const picked = [];
+	for (const f of out) if (picked.length < 2 && !f.who.some(w => picked.some(p => p.who.includes(w)))) picked.push(f);
+	return picked.map(f => typeof f.text === "string" ? f.text : f.text(picked.flatMap(p => p.who))).filter(Boolean);
+}
+function moonWords(m) {
+	const a = m.ahead, grows = a < 180, days = Math.round(m.age);
+	if (m.lit < .02) return "No moon at all. It was new.";
+	if (m.lit > .98) return "A full moon.";
+	if (m.lit < .42) return grows ? `A crescent moon, ${days} days old.` : "An old crescent moon, rising before dawn.";
+	if (m.lit < .58) return grows ? "A half moon, growing." : "A half moon, shrinking.";
+	return grows ? "A fat moon, not yet full." : "A fat moon, a little past full.";
+}
+function moonPicture(m) {
+	const a = m.ahead, k = Math.cos(a * RAD), r = 18, lit = a < 180 ? 1 : 0, bulge = k < 0 ? lit : 1 - lit;
+	return `<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19" fill="#24170d"/><path d="M0-${r}A${r} ${r} 0 0 ${lit} 0 ${r}A${(Math.abs(k) * r).toFixed(1)} ${r} 0 0 ${bulge} 0-${r}Z" fill="#fbf1d8"/></svg>`;
+}
+const COUNT = ["", "once", "twice", "three times", "four times", "five times", "six times", "seven times", "eight times", "nine times", "ten times"], times = n => COUNT[n] || n + " times";
+function rounds(t) {
+	const n = Math.floor(t), f = t - n;
+	if (!n) return f < .04 ? "has hardly moved" : f < .18 ? "has gone a small part of its way round" : f < .3 ? "has gone a quarter of the way round" : f < .42 ? "has gone a third of the way round" : f < .6 ? "has gone half way round" : f < .8 ? "has gone most of the way round" : "has nearly been round once";
+	return f < .06 ? `has been round ${times(n)}` : f < .4 ? `has been round ${times(n)} and a bit` : f < .62 ? `has been round ${"no one two three four five six seven eight nine ten".split(" ")[n] || n} and a half times` : `has been round nearly ${times(n + 1)}`;
+}
+
+/* ---------- what the machine is doing ---------- */
+const GEARS = [["A day a turn", 1], ["A month a turn", 30.4375], ["A year a turn", 365.25]];
+let now = today, born = null, pick = null, gear = 1, wind = 0, running = false, trip = null, stretch = 0, stretchTo = 0, angles = {};
+let yaw = 0, tilt = 0, zoom = 1, near = [0, 0, 0], eyeNow = null;       // the camera
+const helio = day => Object.fromEntries(PLANETS.map(n => [n, around(place(n, day))]));
+
+/* ---------- drawing it ---------- */
+const canvas = $("view"), gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: "low-power" });
+let prog, U = {}, shape = {}, tex = {}, counter, counterText = "", W = 1, H = 1, cam, focus, asked = 0;
+const page = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+function sheetToGpu(name, c, soft = true) {
+	tex[name] = tex[name] || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex[name]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+	const x = gl.getExtension("EXT_texture_filter_anisotropic"); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+}
+const ringAngle = (d => day => { const [, m, y] = parts(day), f = day - Date.UTC(y, 0, 1) / 864e5; return around(place("earth", d + f)); })(Date.UTC(2001, 0, 1) / 864e5);
+
+function engraveRing() {                                                // the ring of months, unrolled into a strip
+	const w = 4096, h = 144, c = page(w, h), g = c.getContext("2d"), y = v => h - v * h, at = d => ringAngle(Date.UTC(2001, 0, 1 + d) / 864e5) / 360 * w;
+	g.fillStyle = "#e9d9b4"; g.fillRect(0, 0, w, h);
+	for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? "120,80,30" : "255,250,230"},.05)`; g.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 160, 1.5); }
+	g.fillStyle = g.strokeStyle = "#3a2412"; g.lineWidth = 2;
+	for (const v of [.03, .06, .97]) g.fillRect(0, y(v), w, 2);
+	g.textAlign = "center"; g.textBaseline = "middle";
+	const put = (text, x, v, size, wide) => { for (const s of [-w, 0, w]) { g.save(); g.translate(x + s, y(v)); g.scale(1, 2); g.font = `${size}px Fell`; if (wide) { const all = [...text], adv = all.map(q => g.measureText(q).width + wide); let p = -adv.reduce((a, b) => a + b, 0) / 2; all.forEach((q, i) => { g.fillText(q, p + adv[i] / 2, 0); p += adv[i]; }); } else g.fillText(text, 0, 0); g.restore(); } };
+	let day = 0;
+	MONTHS.forEach((name, m) => {
+		const n = new Date(Date.UTC(2001, m + 1, 0)).getUTCDate();
+		g.fillRect(at(day) - 1.5, y(.97), 3, h * .91);
+		for (let d = 0; d < n; d++) { const long = (d + 1) % 5 === 0; g.fillRect(at(day + d) - (long ? 1.2 : .7), y(.97), long ? 2.4 : 1.4, h * (long ? .16 : .1)); if (d === 9 || d === 19) put(String(d + 1), at(day + d), .7, 16); }
+		let mid = (at(day) + (at(day + n) < at(day) ? at(day + n) + w : at(day + n))) / 2; put(name.toUpperCase(), mid, .33, 27, 5); day += n;
+	});
+	sheetToGpu("ring", c);
+}
+const LAND = "-45,-78 -43,-80 -54,-81/-180,-85 -143,-85 -154,-84 -153,-82 -157,-81 -146,-80 -158,-77 -145,-75 -69,-73 -67,-67 -58,-63 -66,-68 -61,-74 -77,-77 -74,-78 -78,-78 -77,-80 -58,-83 -29,-80 -36,-78 -22,-76 -10,-71 39,-70 54,-66 69,-68 68,-72 70,-72 88,-66 120,-67 135,-65 171,-72 164,-76 167,-79 160,-81 178,-84/173,-41 173,-44 168,-47 167,-45/50,-14 47,-25 44,-25 43,-21 44,-16 49,-12/144,-14 154,-28 149,-38 141,-38 137,-35 138,-33 136,-35 131,-32 117,-35 115,-30 114,-22 121,-20 126,-14 136,-12 136,-15 140,-18 142,-11/134,-1 148,-6 151,-11 143,-8 138,-8 138,-5 130,-1/125,1 120,0 123,-1 122,-5 121,-3 119,-5 120,1/106,-6 95,5 98,5 104,0/118,2 115,-4 110,-3 109,1 117,7 119,5/141,37 136,34 131,34 131,31 129,33 136,36 140,41/-56,51 -54,48 -59,48/-3,59 1,51 -6,50 -3,54 -6,57/-14,66 -19,64 -22,65/-180,69 -170,66 -174,64 -179,66 180,65 177,65 179,62 164,60 163,56 157,51 156,57 164,63 155,59 142,59 135,55 141,52 138,46 128,40 129,35 126,34 125,40 118,39 122,38 119,35 122,28 116,23 106,20 109,12 105,9 100,13 99,9 104,1 98,8 97,17 94,16 91,23 80,16 78,8 73,21 66,25 57,26 48,30 52,24 56,26 60,22 55,17 44,13 35,30 34,28 32,30 43,12 51,11 39,-6 40,-16 35,-20 36,-24 26,-34 18,-34 15,-27 9,4 4,6 -8,4 -12,7 -18,15 -16,23 -6,36 10,37 10,34 19,30 22,33 35,32 36,37 30,36 26,40 42,42 37,45 39,47 34,44 31,47 29,41 23,40 23,36 13,46 18,40 16,38 9,44 3,43 -2,37 -9,37 -9,43 -1,44 -5,49 8,54 8,57 11,58 11,54 20,54 24,57 23,59 29,60 21,61 25,65 24,66 18,63 16,56 13,55 10,60 6,59 5,62 19,70 28,71 40,68 33,67 37,64 44,66 44,69 46,67 61,70 68,68 67,71 70,73 73,73 72,66 75,68 73,71 75,73 82,72 80,74 104,78 114,76 109,74 127,74 131,71 140,73 179,69/49,41 49,38 52,37 55,41 53,41 50,45 53,46 51,47 47,45/-90,70 -87,67 -83,70 -81,68 -93,62 -95,59 -92,57 -82,55 -80,51 -80,55 -76,56 -78,62 -74,62 -68,58 -65,60 -56,52 -71,47 -65,49 -64,46 -60,46 -65,44 -64,45 -67,45 -76,37 -76,39 -76,36 -81,31 -80,25 -84,30 -97,28 -96,19 -87,21 -89,16 -83,15 -81,9 -77,9 -72,12 -72,9 -70,12 -62,11 -51,4 -50,0 -40,-3 -35,-7 -41,-22 -48,-25 -54,-34 -58,-34 -58,-38 -65,-41 -64,-43 -67,-46 -66,-47 -68,-52 -71,-54 -75,-52 -70,-21 -81,-6 -77,4 -78,8 -81,7 -88,13 -104,18 -114,32 -109,23 -112,25 -124,40 -125,48 -123,47 -123,49 -134,58 -147,61 -152,59 -151,61 -165,54 -157,59 -166,62 -161,65 -168,66 -162,66 -167,68 -157,71 -109,67 -96,67 -95,72/-114,73 -105,73 -101,70 -102,69 -116,69 -112,70 -119,72/-87,73 -72,72 -62,67 -68,66 -65,63 -69,62 -79,65 -73,67 -77,70 -90,71 -89,73/-120,71 -126,72 -122,74 -116,74/58,71 52,72 61,76 69,76 58,74 55,72/-95,77 -80,75 -92,75 -97,77/18,80 22,79 17,77 13,78 10,80/-87,80 -95,79 -92,81/-68,83 -62,82 -77,79 -80,77 -78,77 -88,77 -85,78 -88,78 -85,79 -87,80 -82,80 -92,82/-27,84 -21,83 -31,82 -12,81 -20,80 -18,80 -18,77 -22,77 -19,74 -25,72 -22,71 -26,70 -22,70 -40,66 -45,60 -52,64 -54,67 -51,70 -55,70 -51,71 -57,75 -73,78 -63,82";
+function paintBalls() {                                                 // enamel: two across, four down, each a flat map of one planet
+	const cw = 512, ch = 256, c = page(cw * 2, ch * 4), g = c.getContext("2d");
+	const stripes = (list, soft) => { const f = g.createLinearGradient(0, 0, 0, ch); list.forEach(([y, col], i) => { f.addColorStop(limit(y, 0, 1), col); if (!soft && i < list.length - 1) f.addColorStop(limit(list[i + 1][0] - .012, 0, 1), col); }); g.fillStyle = f; g.fillRect(0, 0, cw, ch); };
+	const blots = (n, cols, r) => { for (let i = 0; i < n; i++) { const x = Math.random() * cw, y = 20 + Math.random() * (ch - 40), s = r * (.4 + Math.random()); g.fillStyle = cols[i % cols.length]; for (const q of [0, cw, -cw]) { g.beginPath(); g.ellipse(x + q, y, s * 1.5, s * .7, 0, 0, 7); g.fill(); } } };
+	const paint = {
+		mercury: () => { stripes([[0, "#a49a8c"], [1, "#8d8376"]], 1); blots(40, ["rgba(70,60,50,.18)", "rgba(230,220,200,.16)"], 22); },
+		venus: () => { stripes([[0, "#f3e3b8"], [.3, "#ecd296"], [.5, "#f6e8c4"], [.72, "#e6c883"], [1, "#f3e3b8"]], 1); },
+		earth: () => { stripes([[0, "#f4f1e6"], [.09, "#f4f1e6"], [.11, "#2c5f8f"], [.5, "#1f5688"], [.89, "#2c5f8f"], [.93, "#f4f1e6"], [1, "#f4f1e6"]], 1); g.fillStyle = "#7f9150"; g.strokeStyle = "#d9b563"; g.lineWidth = 1.6; for (const s of LAND.split("/")) { g.beginPath(); s.split(" ").forEach(q => { const [x, y] = q.split(",").map(Number); g.lineTo((x + 180) / 360 * cw, (90 - y) / 180 * ch); }); g.closePath(); g.fill(); g.stroke(); } },
+		mars: () => { stripes([[0, "#f3e8d8"], [.06, "#f3e8d8"], [.08, "#b8512c"], [.9, "#a8441f"], [1, "#e8cdb4"]], 1); blots(26, ["rgba(90,34,18,.28)", "rgba(224,140,90,.22)"], 30); },
+		jupiter: () => { stripes([[0, "#b89a78"], [.14, "#e6d3b0"], [.26, "#a86f45"], [.36, "#f0e2c4"], [.47, "#e8d2a6"], [.56, "#9d5f39"], [.66, "#ecdcba"], [.78, "#b98f66"], [.9, "#a08263"], [1, "#a08263"]], 0); g.fillStyle = "#b6472a"; g.strokeStyle = "#f3e6c8"; g.lineWidth = 3; for (const x of [120, 376]) { g.beginPath(); g.ellipse(x, ch * .61, 26, 13, 0, 0, 7); g.fill(); g.stroke(); } },
+		saturn: () => { stripes([[0, "#b9a274"], [.2, "#dcc48c"], [.42, "#efdcae"], [.58, "#e3cb92"], [.8, "#cbb07a"], [1, "#b9a274"]], 0); },
+		uranus: () => { stripes([[0, "#bfe0dc"], [.5, "#8fc6c6"], [1, "#a9d5d2"]], 1); },
+		neptune: () => { stripes([[0, "#3f68b8"], [.5, "#2f56a6"], [1, "#264a94"]], 1); blots(9, ["rgba(210,225,255,.16)"], 26); }
+	};
+	PLANETS.forEach((n, i) => { g.save(); g.translate(i % 2 * cw, (3 - (i >> 1)) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); paint[n](); g.restore(); });
+	sheetToGpu("balls", c);
+}
+function engraveDial() {                                                // the plate under the handle: which way is later
+	const c = page(512, 512), g = c.getContext("2d"); g.fillStyle = "#e9d9b4"; g.fillRect(0, 0, 512, 512); g.translate(256, 256); g.strokeStyle = g.fillStyle = "#3a2412"; g.lineWidth = 3;
+	for (const r of [246, 238, 150]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+	for (let i = 0; i < 60; i++) { g.save(); g.rotate(i / 60 * Math.PI * 2); g.fillRect(-1, -238, 2, i % 5 ? 10 : 20); g.restore(); }
+	g.textAlign = "center"; g.textBaseline = "middle"; g.font = "46px Fell";
+	const curve = (text, mid, step) => [...text].forEach((q, i) => { g.save(); g.rotate(mid + (i - (text.length - 1) / 2) * step); g.fillText(q, 0, -190); g.restore(); });
+	curve("LATER", .95, .2); curve("EARLIER", -.95, .19);
+	for (const s of [1, -1]) { g.beginPath(); g.arc(0, 0, 190, s > 0 ? .05 : Math.PI - .55, s > 0 ? .55 : Math.PI - .05); g.stroke(); g.save(); g.rotate(s > 0 ? .6 : Math.PI - .6); g.beginPath(); g.moveTo(190, s * 22); g.lineTo(177, -s * 6); g.lineTo(203, -s * 6); g.fill(); g.restore(); }
+	sheetToGpu("dial", c);
+}
+function rollCounter(day) {                                             // day, month and year on three drums
+	const d = Math.floor(day), f = day - d, [a, m, y] = parts(d), [a2, m2, y2] = parts(d + 1), text = `${a}|${m}|${y}|${f.toFixed(2)}`;
+	if (text === counterText) return; counterText = text;
+	counter = counter || page(1024, 256); const g = counter.getContext("2d"); g.fillStyle = "#2b1a0e"; g.fillRect(0, 0, 1024, 256); g.textAlign = "center"; g.textBaseline = "middle";
+	for (const [x, w, from, to] of [[40, 200, a, a2], [264, 360, MONTHS[m].slice(0, 3), MONTHS[m2].slice(0, 3)], [648, 336, y, y2]]) {
+		g.save(); g.beginPath(); g.rect(x, 34, w, 188); g.clip(); const s = g.createLinearGradient(0, 34, 0, 222); s.addColorStop(0, "#9c855c"); s.addColorStop(.3, "#ecdcb8"); s.addColorStop(.7, "#ecdcb8"); s.addColorStop(1, "#8d774f"); g.fillStyle = s; g.fillRect(x, 34, w, 188);
+		g.fillStyle = "#24140a"; g.font = "150px Fell"; const up = from === to ? 0 : f * 190; g.fillText(String(from), x + w / 2, 134 - up); g.fillText(String(to), x + w / 2, 324 - up); g.restore(); }
+	sheetToGpu("counter", counter);
+}
+function begin() {
+	const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+	prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog); gl.useProgram(prog);
+	U = {}; for (let i = 0; i < gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(prog, i).name.replace("[0]", ""); U[n] = gl.getUniformLocation(prog, n); }
+	const add = (name, [v, ix]) => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); }); shape[name] = [a, ix.length]; };
+	const [a, b] = RING;
+	add("flat", [[-1, 0, -1, 0, 1, 0, 0, 1, -1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, -1, 0, 1, 0, 1, 1], [0, 1, 2, 0, 2, 3]]);
+	add("box", box()); add("ball", lathe(arcOf(1, 0, -90, 90, 28), 48, true)); add("rod", lathe([[1, 0], [1, 1]], 14, true)); add("disc", lathe([[1, 0], [0, 0]], 72));
+	add("months", lathe([[b, 1.005], [a, 1.005]], 180)); add("saturn", lathe([[2.15, .015], [1.32, .015]], 80));
+	add("rim", lathe([[b, .86], [b + .12, .88], ...arcOf(.05, .94, -60, 90, 6).map(([r, y]) => [b + .1 + r, y]), [b + .04, 1.02], [b, 1.02], [b, 1]], 180)); add("lip", lathe([[a, 1], [a, 1.025], [a - .05, 1.025], [a - .08, .98], [a - .08, .88], [a, .86]], 180)); add("under", lathe([[a, .86], [b, .86]], 120));
+	add("foot", lathe([[.3, 0], [.31, .07], [.22, .11], [.12, .16], [.1, .26], ...arcOf(.16, .4, -70, 70, 8).map(([r, y]) => [r + .02, y]), [.09, .56], [.13, .62], [.14, .72], [.24, .78], [.24, .87]], 28));
+	add("post", lathe([[1.5, 0], [1.52, .06], [1.42, .11], [1.2, .15], [.8, .2], [.5, .3], [.36, .46], [.31, .62], [.4, .7], [.42, .78], [.3, .84], [.3, 1.02], [.13, 1.04], [.13, 2.18], [.2, 2.21], [.26, 2.27], [.25, 2.3]], 64));
+	add("wheel", wheel(64)); add("collar", lathe([[1, -.5], [1.08, -.4], [1.08, .4], [1, .5], [0, .5]], 24));
+	add("plinth", lathe([[1.62, 0], [1.66, .05], [1.66, .16], [1.58, .22], [1.54, .3], [1.6, .34], [1.6, .39], [1.52, .41]], 96));
+	add("axle", lathe([[.34, .4], [.34, .46], [.2, .5], [.13, .58], [.13, .78], [.22, .8], [.22, .92], [.1, .98], [0, .98]], 32)); add("knob", lathe([[.1, 0], [.12, .06], [.08, .1], [.09, .16], [.2, .34], [.24, .48], [.21, .62], [.12, .7], [0, .72]], 32, true));
+	engraveRing(); paintBalls(); engraveDial(); counterText = "";
+	gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
+}
+
+/* ---------- looking at it ---------- */
+const lerp = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
+function spot(n) { const a = (angles[n] || 0) * RAD, r = lerp(ARM[n], ORBITS[n][0] * .164, stretch), b = lerp(BALL[n] * (small.matches ? 1.42 : 1), .02 + BALL[n] * .13, stretch); return [Math.cos(a) * r, LAMP, -Math.sin(a) * r, b]; }
+const frame = () => small.matches ? { x: 0, y: 56, w: W, h: H - 62 } : { x: Math.min(430, W * .36), y: 62, w: W - Math.min(430, W * .36) - 16, h: H - 78 };
+function aim() {
+	const f = frame(), lean = limit((small.matches ? 66 : 45) + tilt, 18, 89) * RAD, turnBy = yaw * RAD, back = [Math.sin(turnBy) * Math.cos(lean), Math.sin(lean), Math.cos(turnBy) * Math.cos(lean)];
+	const side = unit(cross([0, 1, 0], back)), up = cross(back, side), fov = 26 * RAD, k = 1 / Math.tan(fov / 2), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+	const edge = Array.from({ length: 24 }, (_, i) => [Math.cos(i * 15 * RAD) * 5.9, 1, Math.sin(i * 15 * RAD) * 5.9]).concat([[-1.6, .2, 9.4], [1.6, .2, 9.4], [0, 3, -5]]);
+	const view = (target, far) => { const e = target.map((v, i) => v + back[i] * far), m = basis([side[0], up[0], back[0]], [side[1], up[1], back[1]], [side[2], up[2], back[2]], [-dot3(side, e), -dot3(up, e), -dot3(back, e)]), a = k * H / W, n = far * .05, z = far * 4 + 40; return { e, m: mul(new Float32Array([a, 0, 0, 0, 0, k, 0, 0, 1 - 2 * cx / W, 2 * cy / H - 1, (n + z) / (n - z), -1, 0, 0, 2 * n * z / (n - z), 0]), m) }; };
+	const spotOn = (m, p) => { const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * W, (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * H, w]; };
+	const flatUp = unit([-back[0], 0, -back[2]]); let far = 26, target = [0, .8, 1.4];
+	for (let i = 0; i < 9; i++) { const v = view(target, far), q = edge.map(p => spotOn(v.m, p)), xs = q.map(p => p[0]), ys = q.map(p => p[1]), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], px = k * H / 2 / far;
+		target = target.map((c, j) => c + side[j] * ((l + r) / 2 - cx) / px - flatUp[j] * ((t + b) / 2 - cy) / px / Math.sin(lean)); far *= Math.max((r - l) / f.w, (b - t) / f.h); }
+	const goal = focus ? spot(focus) : [0, LAMP, 0], pull = limit((zoom - 1) / 1.6, 0, 1); target = target.map((c, i) => lerp(c, goal[i], pull));
+	const v = view(target, far / zoom); return { eye: v.e, m: v.m, on: p => spotOn(v.m, p), back, side, up, away: flatUp, cx, cy, px: k * H / 2 };
+}
+const grain = new Image(); let planks, woodKey = "";
+grain.onload = () => { if (cam) draw(); }; grain.src = "assets/table.webp";
+function layWood() {                                                    // the photograph, laid flat on the table. The camera is level, so each row of the screen is one straight, evenly scaled cut of wood
+	const { eye, side, away, back, up, cx, cy, px } = cam, wood = $("wood"), q = Math.min(1.5, canvas.width / W), key = [...eye, side[0], side[2], W, H].map(v => v.toFixed(3)).join();
+	if (key === woodKey || !grain.naturalWidth) return; woodKey = key;
+	wood.width = Math.round(W * q); wood.height = Math.round(H * q);
+	const g = wood.getContext("2d"), kx = 44 / 1400, kz = 18.2 / 934, reach = y => { const s = (y - cy) / px, fall = back[1] + up[1] * s; if (fall < .02) return null; const t = eye[1] / fall; return [t, -(dot3(back, away) + dot3(up, away) * s) * t]; };
+	planks = planks || g.createPattern(grain, "repeat"); g.fillStyle = planks;
+	for (let r = 0; r < wood.height; r += 2) {
+		const y = r / q, now = reach(y), next = reach(y + 2 / q); if (!now || now[0] > 90) continue;
+		const wide = px / now[0] * q, tall = 2 / (next[1] - now[1]), ox = -22 - eye[0], oz = -9.1 - eye[2];
+		planks.setTransform(new DOMMatrix([side[0] * kx * wide, away[0] * kx * tall, side[2] * kz * wide, away[2] * kz * tall, cx * q + (ox * side[0] + oz * side[2]) * wide, r + (ox * away[0] + oz * away[2] - now[1]) * tall]));
+		g.fillRect(0, r, wood.width, 2);
+	}
+}
+function draw() {
+	const spots = PLANETS.map(spot); cam = aim(); layWood();
+	if (gl && prog) {
+		const slim = 1 - stretch, on = (kind, name, put, ink = [1, 1, 1], pic, cell = [0, 0]) => { gl.uniform1i(U.kind, kind); gl.uniformMatrix4fv(U.put, false, put); gl.uniform3fv(U.ink, ink); gl.uniform2fv(U.cell, cell); if (pic) gl.bindTexture(gl.TEXTURE_2D, tex[pic]); gl.bindVertexArray(shape[name][0]); gl.drawElements(gl.TRIANGLES, shape[name][1], gl.UNSIGNED_SHORT, 0); };
+		rollCounter(now); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.uniformMatrix4fv(U.cam, false, cam.m); gl.uniform3fv(U.eye, cam.eye); gl.uniform1f(U.slim, slim); gl.uniform4fv(U.ball, spots.flat()); gl.uniform1fv(U.level, PLANETS.map(n => LEVEL[n]));
+		const at = (p, s = 1) => spin(p, 0, [s, s, s]), W1 = [1, .97, .88], thin = lerp(.06, 1, slim);
+		on(0, "flat", spin([0, 0, 0], 0, [120, 1, 120]));
+		on(3, "months", at([0, 0, 0]), W1, "ring"); on(1, "rim", at([0, 0, 0])); on(1, "lip", at([0, 0, 0])); on(1, "under", at([0, 0, 0]));
+		for (const a of [45, 135, 225, 315]) on(1, "foot", at([Math.cos(a * RAD) * 5.44, 0, Math.sin(a * RAD) * 5.44]));
+		on(1, "post", spin([0, 0, 0], 0, [thin, 1, thin]));
+		on(1, "rod", rodAt([0, .3, 1], [0, .3, 6.4], .07)); on(1, "rod", rodAt([0, .3, 5.9], [0, .3, 6.2], .15));
+		const hand = ringAngle(now) * RAD, tip = r => [Math.cos(hand) * r, 1.06, -Math.sin(hand) * r]; on(5, "rod", rodAt([0, 1.06, 0], tip(5.62), .022), W1); on(1, "ball", spin(tip(5.0), hand, [.16, .03, .07])); on(5, "ball", spin(tip(5.58), hand, [.1, .02, .03]));
+		PLANETS.forEach((n, i) => {
+			const [x, y, z, r] = spots[i], a = angles[n] * RAD, h = LEVEL[n], len = Math.hypot(x, z), g = WHEEL[i] * lerp(.1, 1, slim), thick = lerp(.4, 1, slim);
+			on(1, "wheel", spin([0, h - .035, 0], a, [g, .07, g]), W1); on(1, "box", spin([0, h + .02, 0], a, [len + .05, .035 * thick, .085 * thick]));
+			if (slim > .3) { on(1, "box", spin([0, h + .02, 0], a + Math.PI, [g + .22, .03, .05])); on(1, "collar", spin([-Math.cos(a) * (g + .24), h + .02, Math.sin(a) * (g + .24)], 0, [.075 * slim, .13 * slim, .075 * slim])); }
+			on(1, "collar", spin([x, h + .02, z], 0, [.055 * thick, .12, .055 * thick])); on(1, "rod", rodAt([x, h, z], [x, y, z], .02 * thick));
+			const put = spin([x, y, z], n === "earth" ? 1.9 : n === "jupiter" ? .35 : 1.1, [r, r, r]); on(2, "ball", put, W1, "balls", [i % 2, i >> 1]);
+			if (n === "saturn") { const c = .42, s = .9, k = r; const tiltRing = basis([k * s, k * c, 0], [-k * c, k * s, 0], [0, 0, k], [x, y, z]); gl.disable(gl.CULL_FACE); on(4, "saturn", tiltRing, [.78, .62, .36]); }
+		});
+		const bead = (n, a, far, r, ink) => { const [x, y, z] = spots[PLANETS.indexOf(n)], k = lerp(1, .16, stretch) * (small.matches ? 1.2 : 1), p = [x + Math.cos(a) * far * k, y, z - Math.sin(a) * far * k]; on(1, "rod", rodAt([x, y - BALL[n] * k * .6, z], [p[0], y - BALL[n] * k * .6, p[2]], .009 * k)); on(1, "rod", rodAt([p[0], y - BALL[n] * k * .6, p[2]], p, .009 * k)); on(4, "ball", at(p, r * k), ink); };
+		bead("earth", moonAngle * RAD, .31, .055, [.8, .62, .36]);
+		[[106.07719, 203.48895579, .47], [175.73161, 101.374724735, .55], [120.55883, 50.317609207, .64], [84.44459, 21.571071177, .73]].forEach(([l, w, far]) => bead("jupiter", (l + w * (now - 2413)) % 360 * RAD, far, .03, [.8, .62, .36]));
+		if (born !== null && Math.abs(now - born) > 40 && !stretch) { const then = helio(born + EVE); PLANETS.forEach(n => { const p = [Math.cos(then[n] * RAD) * ARM[n], LAMP, -Math.sin(then[n] * RAD) * ARM[n]]; on(5, "rod", rodAt([p[0], 0, p[2]], p, .014)); on(4, "ball", at(p, .092), [1.6, .16, .07]); }); }
+		if (pick && pick !== "earth") on(4, "rod", rodAt(spots[2].slice(0, 3), spots[PLANETS.indexOf(pick)].slice(0, 3), .012 * lerp(1, .3, stretch)), [.8, .08, .04]);
+		on(1, "plinth", at(CRANK)); on(3, "flat", spin([CRANK[0], .412, CRANK[2]], 0, [1.53, 1, 1.53]), W1, "dial", [1, 0]); on(1, "axle", at(CRANK)); on(1, "box", spin([CRANK[0], .86, CRANK[2]], -wind, [1.18, .07, .17]));
+		on(4, "knob", at([CRANK[0] + Math.cos(wind) * 1.1, .88, CRANK[2] + Math.sin(wind) * 1.1]), [.66, .42, .19]);
+		const s = Math.sin(.5), c = Math.cos(.5); on(8, "box", basis([2.7, 0, 0], [0, .5, 0], [0, 0, .95], [-4.9, .25, 7.9]), [.09, .04, .018]); on(8, "box", basis([2.7, 0, 0], [0, .16 * c, .16 * s], [0, -.95 * s, .95 * c].map(v => -v * -1), [-4.9, .58, 7.9]), [.09, .04, .018]);
+		on(3, "flat", basis([1.2, 0, 0], [0, c, s], [0, -.36 * s, .36 * c], [-3.55, .58 + .083 * c, 7.9 + .083 * s]), W1, "counter");
+		on(6, "ball", at([0, LAMP, 0], lerp(.36, .03, stretch)));
+		gl.uniform1f(U.glow, lerp(.62, .3, stretch)); gl.depthMask(false); const g = lerp(2.3, .5, stretch), q = [0, LAMP, 0]; on(7, "flat", basis(cam.side.map(v => v * g), cam.back, cam.up.map(v => -v * g), q.map((v, i) => v + cam.back[i] * .4))); gl.depthMask(true);
+	} else plan(spots);
+	label(spots);
+}
+function plan(spots) {                                                  // no 3D on this computer: draw the same machine flat
+	const g = canvas.getContext("2d"), k = canvas.width / W; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H); g.fillStyle = "rgba(20,11,5,.55)"; g.fillRect(0, 0, W, H);
+	const loop = (r, y, col, w) => { g.beginPath(); for (let i = 0; i <= 90; i++) { const p = cam.on([Math.cos(i * 4 * RAD) * r, y, Math.sin(i * 4 * RAD) * r]); g.lineTo(p[0], p[1]); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
+	loop(5.44, 1, "#d9c493", 16); loop(1.5, .4, "#caa24f", 2); const o = cam.on([0, LAMP, 0]), col = { mercury: "#a49a8c", venus: "#ecd296", earth: "#3f78ab", mars: "#c0582f", jupiter: "#e0c394", saturn: "#dcc48c", uranus: "#8fc6c6", neptune: "#4a72c0" };
+	const h = cam.on([CRANK[0], .8, CRANK[2]]), e = cam.on([CRANK[0] + Math.cos(wind) * 1.1, .8, CRANK[2] + Math.sin(wind) * 1.1]); g.strokeStyle = "#caa24f"; g.lineWidth = 8; g.beginPath(); g.arc(h[0], h[1], 40, 0, 7); g.moveTo(h[0], h[1]); g.lineTo(e[0], e[1]); g.stroke();
+	PLANETS.forEach((n, i) => { const p = cam.on(spots[i]); g.strokeStyle = "#caa24f"; g.lineWidth = 2; g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(p[0], p[1]); g.stroke(); g.fillStyle = col[n]; g.beginPath(); g.arc(p[0], p[1], 4 + spots[i][3] * 30, 0, 7); g.fill(); });
+	g.fillStyle = "#ffe3a8"; g.beginPath(); g.arc(o[0], o[1], 14, 0, 7); g.fill();
+}
+let moonAngle = 0;
+function label(spots) {                                                 // names, the buttons under them, and the handle's round button
+	const f = frame(), tags = PLANETS.map((n, i) => { const p = cam.on(spots[i]), top = cam.on([spots[i][0] + cam.up[0] * spots[i][3], spots[i][1] + cam.up[1] * spots[i][3], spots[i][2] + cam.up[2] * spots[i][3]]), t = nameTag[n], w = t.width; return { n, p, r: Math.abs(p[1] - top[1]), x: p[0], y: top[1] - 14, w: w + 4, h: 23 }; });
+	const shown = tags.filter(t => !$("balls").classList.contains("quiet") || t.n === pick);
+	for (let k = 0; k < 26; k++) for (const a of shown) for (const b of shown) { if (a === b) continue; const dx = a.x - b.x, dy = a.y - b.y, ox = (a.w + b.w) / 2 - Math.abs(dx), oy = a.h - Math.abs(dy); if (ox > 0 && oy > 0) { if (oy < ox * .8) { const s = (dy || a.p[1] - b.p[1] || 1) > 0 ? 1 : -1; a.y += s * oy / 2; b.y -= s * oy / 2; } else { const s = dx > 0 ? 1 : -1; a.x += s * ox / 2; b.x -= s * ox / 2; } } }
+	for (const a of shown) if (a.p[0] > 0 && a.p[0] < W) a.x = limit(a.x, a.w / 2 + 4, W - a.w / 2 - 4);
+	let lines = "";
+	tags.forEach(t => { const { el, tag } = nameTag[t.n], off = t.p[0] < f.x - 30 || t.p[0] > W + 30 || t.p[1] < -30 || t.p[1] > H + 30; el.style.transform = `translate(${t.p[0].toFixed(1)}px,${t.p[1].toFixed(1)}px)`; el.style.opacity = tag.style.opacity = off ? 0 : 1; el.style.pointerEvents = off ? "none" : "";
+		tag.style.transform = `translate(${(t.x - (t.w - 4) / 2).toFixed(1)}px,${(t.y - 11).toFixed(1)}px)`; if (!off && shown.includes(t) && Math.hypot(t.x - t.p[0], t.y + 14 + t.r - t.p[1]) > 16) lines += `<path d="M${t.p[0].toFixed(1)} ${t.p[1].toFixed(1)}L${t.x.toFixed(1)} ${(t.y + (t.y < t.p[1] ? 11 : -11)).toFixed(1)}"/>`; });
+	$("threads").innerHTML = lines;
+	const c = cam.on([CRANK[0], .6, CRANK[2]]), e = cam.on([CRANK[0] + cam.side[0] * 1.62, .6, CRANK[2] + cam.side[2] * 1.62]), r = Math.max(34, Math.hypot(e[0] - c[0], e[1] - c[1])), k = $("crank"); k.style.width = k.style.height = 2 * r + "px"; k.style.transform = `translate(${c[0] - r}px,${c[1] - r}px)`; k.hidden = zoom > 1.7;
+	const g = document.querySelector(".gear"); g.style.transform = zoom > 1.25 || yaw ? `translate(${W - g.offsetWidth - (small.matches ? 10 : 24)}px,${H - 112}px)` : `translate(${Math.min(W - g.offsetWidth - 8, e[0] + (small.matches ? 8 : 26))}px,${Math.min(H - 104, c[1] - 48)}px)`;
+}
+
+/* ---------- moving ---------- */
+function settle() { angles = helio(now + EVE); moonAngle = moonAt(now + EVE).lon; }
+function paintSoon() { if (!asked) asked = requestAnimationFrame(tick); }
+let last = 0, shownAt = 0, camera = null;
+function tick(t) {
+	asked = 0;
+	const dt = Math.min(.05, (t - last) / 1000); if (t - last < 30 && (trip || running || camera || stretch !== stretchTo)) return paintSoon(); last = t;   // thirty pictures a second is plenty
+	if (trip) {
+		const k = limit((t - trip.t0) / trip.ms, 0, 1), e = ease(k); now = lerp(trip.from, trip.to, e); PLANETS.forEach(n => { angles[n] = trip.start[n] + trip.sweep[n] * e; }); moonAngle = trip.moon0 + trip.moon * e; wind = trip.wind0 + trip.wind * e;
+		if (k === 1) { const done = trip.done; trip = null; now = Math.round(now); settle(); tell(); if (done) done(); }
+	} else if (running) { const days = GEARS[gear][1] * dt / (gear === 0 ? 1.4 : gear === 1 ? 1.5 : 2.6); wind -= days / GEARS[gear][1] * Math.PI * 2; move(now + days); if (now >= LAST) halt(); }
+	if (camera) { const k = limit((t - camera.t0) / 620, 0, 1), e = ease(k); zoom = lerp(camera.a, camera.b, e); if (k === 1) { if (zoom === 1) focus = null; camera = null; } }
+	if (stretch !== stretchTo) { stretch = calm.matches ? stretchTo : stretch < stretchTo ? Math.min(stretchTo, stretch + dt / .9) : Math.max(stretchTo, stretch - dt / .9); }
+	draw();
+	if (trip || running || camera || stretch !== stretchTo) paintSoon();
+}
+function move(day) { now = limit(day, FIRST, LAST); settle(); speakHandle(); if (performance.now() - shownAt > 120) { shownAt = performance.now(); tell(true); } paintSoon(); }
+function goTo(day, done) {
+	halt(); day = limit(day, FIRST, LAST);
+	const end = helio(day + EVE), dir = day < now ? -1 : 1, span = Math.abs(day - now), most = { mercury: 6, venus: 5, earth: 4, mars: 3 };
+	if (calm.matches || span < 1) { now = day; settle(); tell(); paintSoon(); if (done) done(); return; }
+	const part = (from, to) => ((to - from) * dir % 360 + 360) % 360, sweep = Object.fromEntries(PLANETS.map(n => [n, dir * (part(angles[n], end[n]) + 360 * Math.min(most[n] || 2, Math.floor(span / YEARS[n])))]));
+	trip = { from: now, to: day, t0: performance.now(), ms: 1100 + Math.min(2700, Math.sqrt(span) * 24), start: { ...angles }, sweep, moon0: moonAngle, moon: dir * (part(moonAngle, moonAt(day + EVE).lon) + 360 * Math.min(8, Math.floor(span / 27.3))), wind0: wind, wind: -dir * Math.PI * 2 * Math.min(7, Math.ceil(span / 30)), done };
+	last = 0; paintSoon();
+}
+function halt() { if (running) { running = false; now = Math.round(now); settle(); tell(); } $("run").setAttribute("aria-pressed", "false"); $("run").textContent = "Let it run"; }
+function lookAt(n, z) { focus = n || focus; if (calm.matches) { zoom = z; if (z === 1) focus = null; return paintSoon(); } camera = { a: zoom, b: z, t0: performance.now() }; last = 0; paintSoon(); }
+function speakHandle() { const k = $("crank"); k.setAttribute("aria-valuenow", Math.round(now - FIRST)); k.setAttribute("aria-valuetext", dateOf(now)); }
+
+/* ---------- the paper ---------- */
+const num = v => Math.round(v).toLocaleString("en-GB"), button = (act, text, look = "link") => `<button type="button" class="${look}" data-act="${act}">${text}</button>`;
+let asking = true, topIs = "", moreIs = "";
+const put = (id, html) => { if ((id === "top" ? topIs : moreIs) === html) return; if (id === "top") topIs = html; else moreIs = html; $(id).innerHTML = html; };
+function backWhere() {                                                 // when Jupiter or Saturn next stands where it stood that night
+	const then = helio(born + EVE);
+	for (const n of ["saturn", "jupiter"]) for (let d = Math.max(now, born) + 200; d < LAST; d += 6) { const a = around(place(n, d + EVE)); if (apart(a, then[n]) < .7) { let best = d; for (let q = d - 6; q < d + 14; q++) if (apart(around(place(n, q + EVE)), then[n]) < apart(around(place(n, best + EVE)), then[n])) best = q; return { n, day: best }; } }
+	return null;
+}
+function form(day) {
+	const [d, m, y] = day === null ? ["", -1, ""] : parts(day);
+	return `<form novalidate><div class="date"><label>Day<input id="fd" inputmode="numeric" maxlength="2" autocomplete="off" value="${d}"></label><label>Month<select id="fm"><option value="">Pick one</option>${MONTHS.map((n, i) => `<option value="${i}"${i === m ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>Year<input id="fy" inputmode="numeric" maxlength="4" autocomplete="off" value="${y}"></label></div><p id="wrong" role="alert" hidden></p><div class="acts"><button class="go">Wind it back</button>${button("landing", "Try the first moon landing")}</div></form>`;
+}
+function tell(quick) {
+	const s = sky(now + EVE), day = Math.floor(now), [, , , w] = parts(day);
+	if (pick) { if (!quick || !topIs.startsWith("<!--p")) put("top", planetPaper(s)); }
+	else if (asking) { if (!topIs.includes("<form")) put("top", `<h1>What was up there the night you were born?</h1><p class="lead">Give the machine a date and it goes back to that night.</p>${form(born)}<p class="fine">Yours, or your mother's. Any night from 1800 to 2050. The date stays on this page.</p>`); }
+	else if (Math.abs(now - born) < 1) put("top", `<h1><small>${DAYS[w]}</small>${dateOf(day)}</h1>${facts(s).map(f => `<p class="lead">${f}</p>`).join("")}<div class="acts">${born < today ? button("tonight", "Now crank it to tonight", "go") : ""}${button("ask", "Another night")}</div>`);
+	else if (!quick || !topIs.includes("days later") || performance.now() - (tell.slow || 0) > 400) {
+		tell.slow = performance.now(); const gone = now - born, who = ["saturn", "jupiter", "mars"].find(n => gone / YEARS[n] > .24) || "earth", next = !quick && gone > 0 ? backWhere() : null;
+		put("top", `<h1><small>${day === today ? "Tonight, " : ""}${dateOf(day)}</small>${num(Math.abs(gone))} days ${gone > 0 ? "later" : "earlier"}</h1>${gone > 0 ? `<p class="lead">${title(who)} ${rounds(gone / YEARS[who])} since ${dateOf(born)}. The red pins show where everything stood.</p>` : `<p class="lead">Before the night you gave. The red pins show where everything will stand.</p>`}${next ? `<p>${cap(next.n)} ${next.day > today ? "is" : "was"} back at its pin on ${button("next:" + next.day, dateOf(next.day))}.</p>` : ""}<div class="acts">${button("birth", "Back to that night", "go")}${button("ask", "Another night")}</div>`);
+	}
+	const after = born !== null && !asking && now - born > 300;
+	put("more", (after && !pick ? `<h2>Anyone born that night would be</h2><table class="ages">${PLANETS.map(n => { const a = (now - born) / YEARS[n]; return `<tr><th scope="row">${n === "earth" ? "Here" : "On " + cap(n)}</th><td>${a < 10 ? a.toFixed(1) : Math.floor(a)}</td></tr>`; }).join("")}</table><p class="fine" style="margin-top:10px">Counted in that planet's own years.</p>` :
+		`<div class="moon">${moonPicture(s.moon)}<div><h2>${day === today ? "Tonight" : asking || pick ? dateOf(day) : "The sky that night"}</h2><p>${moonWords(s.moon)}</p></div></div>${asking && !pick ? facts(s).map(f => `<p>${f}</p>`).join("") : ""}${asking && !pick ? "" : `<table>${LOOK.map(n => `<tr><th scope="row">${cap(n)}</th><td>${where(s.planets[n])}</td></tr>`).join("")}</table><p class="fine" style="margin-top:10px">Uranus and Neptune ${verb(day)[1]} there too, for anyone with a telescope.</p>`}`));
+	speakHandle();
+}
+const ABOUT = { mercury: "The quickest. It never strays far from the sun, so most people have never seen it.", venus: "Hidden under cloud that never lifts. That cloud is why it shines so brightly.", earth: "The moon on its little arm is in the right place too.", mars: "Close to us every other year, and a faint red dot the rest of the time.", jupiter: "The four small beads are the moons Galileo saw. Binoculars will show them.", saturn: "The slowest of the five you can see. A small telescope shows the ring.", uranus: "It rolls round the sun on its side.", neptune: "So far out that nobody saw it until 1846." };
+function planetPaper(s) {
+	const n = pick, p = s.planets[n], [is] = verb(Math.floor(now)), y = YEARS[n] / 365.25, year = y < 1 ? `${Math.round(YEARS[n])} days` : n === "earth" ? "365 days and a quarter" : `${y.toFixed(y < 20 ? 1 : 0)} years`;
+	const far = p && p.far * 149.598, light = p && p.far * 8.317;
+	return `<!--p--><h1><small>${dateOf(now)}</small>${title(n)}</h1>${p ? `<p class="lead">${n === "uranus" || n === "neptune" ? `${p.off < 15 ? "Behind the sun" : p.evening ? "Up in the evening" : "Up before dawn"}, and too faint to see without a telescope.` : where(p) + "."} It ${is} ${far > 1000 ? (far / 1000).toFixed(1) + " billion" : num(far) + " million"} kilometres from us. Its light ${is === "was" ? "took" : is === "is" ? "takes" : "will take"} ${light < 90 ? Math.round(light) + " minutes" : (light / 60).toFixed(1) + " hours"} to get here.</p>` : ""}<p>${ABOUT[n]} It goes round the sun once in ${year}.</p><div class="acts">${focus === n && (camera ? camera.b : zoom) > 1 ? button("leave", "Stand back", "go") : button("follow", "Follow it", "go")}${button("close", "The whole sky")}</div>`;
+}
+function choose(n) { if (pick === n) return drop(); pick = n; if (zoom > 1) lookAt(n, zoom); marks(); topIs = ""; tell(); paintSoon(); }
+function drop() { const was = pick; pick = null; if (zoom > 1) lookAt(null, 1); marks(); topIs = ""; tell(); paintSoon(); if (was) nameTag[was].el.focus({ preventScroll: true }); }
+function marks() { PLANETS.forEach(n => { nameTag[n].tag.classList.toggle("on", n === pick); nameTag[n].el.setAttribute("aria-pressed", n === pick); }); }
+
+const ACT = {
+	landing: () => setNight(Date.UTC(1969, 6, 20) / 864e5), tonight: () => goTo(today), birth: () => goTo(born),
+	ask: () => { asking = true; topIs = ""; tell(); $("fd").focus(); $("fd").select(); },
+	follow: () => { lookAt(pick, small.matches ? 3.4 : 4.2); topIs = ""; tell(); if (small.matches) $("stage").scrollIntoView({ block: "end", behavior: calm.matches ? "auto" : "smooth" }); },
+	leave: () => { lookAt(null, 1); topIs = ""; tell(); }, close: drop
+};
+function setNight(day) { born = day; asking = false; pick = null; marks(); if (zoom > 1) lookAt(null, 1); topIs = ""; $("top").innerHTML = `<h1><small>Winding</small>${dateOf(day)}</h1>`; goTo(day, () => { const h = $("top").querySelector("h1"); h.tabIndex = -1; h.focus({ preventScroll: true }); }); if (small.matches) scrollTo({ top: 0 }); }
+document.querySelector(".sheet").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const [a, v] = b.dataset.act.split(":"); if (a === "next") goTo(+v); else ACT[a](); });
+document.querySelector(".sheet").addEventListener("submit", e => {
+	e.preventDefault();
+	const d = +$("fd").value, m = $("fm").value, y = +$("fy").value, bad = (id, text) => { for (const q of ["fd", "fm", "fy"]) $(q).setAttribute("aria-invalid", q === id); $("wrong").textContent = text; $("wrong").hidden = false; $(id).focus(); };
+	if (!$("fd").value.trim() || !(d >= 1 && d <= 31)) return bad("fd", "Which day? A number from 1 to 31.");
+	if (m === "") return bad("fm", "Which month?");
+	if (!$("fy").value.trim() || !Number.isInteger(y)) return bad("fy", "Which year? All four figures, like 1961.");
+	if (y < 1800 || y > 2050) return bad("fy", y < 100 ? "All four figures of the year, please, like 1961." : "The wheels are cut for 1800 to 2050. Past that it would start to guess.");
+	const most = new Date(Date.UTC(y, +m + 1, 0)).getUTCDate(); if (d > most) return bad("fd", `${MONTHS[m]}${+m === 1 ? " " + y : ""} only had ${most} days.`.replace("had", y > parts(today)[2] ? "has" : "had"));
+	setNight(Date.UTC(y, +m, d) / 864e5);
+});
+
+/* ---------- hands on the machine ---------- */
+const nameTag = {};
+PLANETS.forEach((n, i) => {
+	const el = document.createElement("button"), tag = document.createElement("span"); el.type = "button"; el.setAttribute("aria-label", title(n)); el.tabIndex = i ? -1 : 0; tag.textContent = title(n).replace("The e", "E"); $("balls").append(el, tag); nameTag[n] = { el, tag, width: 60 };
+	el.addEventListener("click", () => choose(n));
+	el.addEventListener("keydown", e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault(); const to = nameTag[PLANETS[(i + s + 8) % 8]].el; el.tabIndex = -1; to.tabIndex = 0; to.focus({ preventScroll: true }); });
+});
+addEventListener("keydown", e => { if (e.key === "Escape") { if (pick) drop(); else if (zoom > 1) lookAt(null, 1); } });
+$("ratio").onclick = () => { gear = (gear + 1) % 3; $("ratio").textContent = GEARS[gear][0]; };
+$("run").onclick = () => { if (running) return halt(); if (now >= LAST) return; trip = null; running = true; last = performance.now(); $("run").setAttribute("aria-pressed", "true"); $("run").textContent = "Stop"; if (asking && born !== null) { asking = false; topIs = ""; } paintSoon(); };
+$("names").onclick = e => { const off = $("balls").classList.toggle("quiet"); e.target.setAttribute("aria-pressed", !off); paintSoon(); };
+$("real").onclick = e => {
+	const on = stretchTo === 0; stretchTo = on ? 1 : 0; e.target.setAttribute("aria-pressed", on); $("slip").hidden = !on; last = performance.now();
+	$("slip").innerHTML = "<b>Almost all of it is empty.</b> If Neptune's arm were 30 centimeters long, the sun would be as thin as a hair, and the earth a speck the size of a germ, one centimeter away from it. The next star would be 2.7 kilometers down the road."; paintSoon();
+};
+$("in").onclick = () => lookAt(focus || pick, limit((camera ? camera.b : zoom) * 1.6, 1, stretchTo ? 20 : 6)); $("out").onclick = () => lookAt(null, Math.max(1, (camera ? camera.b : zoom) / 1.6));
+
+const crankAngle = e => { const b = canvas.getBoundingClientRect(), c = cam.on([CRANK[0], .7, CRANK[2]]), x = cam.on([CRANK[0] + 1, .7, CRANK[2]]), z = cam.on([CRANK[0], .7, CRANK[2] + 1]), a = [x[0] - c[0], x[1] - c[1]], q = [z[0] - c[0], z[1] - c[1]], p = [e.clientX - b.left - c[0], e.clientY - b.top - c[1]], d = a[0] * q[1] - a[1] * q[0]; return Math.atan2((p[0] * -a[1] + p[1] * a[0]) / d, (p[0] * q[1] - p[1] * q[0]) / d); };
+const handle = $("crank"); let grip = null;
+handle.addEventListener("pointerdown", e => { halt(); trip = null; handle.setPointerCapture(e.pointerId); grip = { a: crankAngle(e), day: now, turned: 0 }; const w = grip.a - wind; wind += Math.atan2(Math.sin(w), Math.cos(w)); if (asking && born !== null) { asking = false; topIs = ""; } paintSoon(); });
+handle.addEventListener("pointermove", e => { if (!grip) return; const a = crankAngle(e), d = Math.atan2(Math.sin(a - grip.a), Math.cos(a - grip.a)); grip.a = a; grip.turned += d; wind += d; move(grip.day + grip.turned / Math.PI / 2 * GEARS[gear][1]); });
+const letGo = () => { if (!grip) return; grip = null; now = limit(Math.round(now), FIRST, LAST); settle(); tell(); paintSoon(); };
+handle.addEventListener("pointerup", letGo); handle.addEventListener("pointercancel", letGo);
+handle.addEventListener("keydown", e => {
+	const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key], big = { PageUp: 1, PageDown: -1 }[e.key]; if (!s && !big && e.key !== "Home") return; e.preventDefault(); halt(); trip = null;
+	if (e.key === "Home") return goTo(today); const days = s ? s * (e.shiftKey ? 365 : 1) : big * 30; wind += days / GEARS[gear][1] * Math.PI * 2; now = Math.round(now + days); move(now); clearTimeout(handle.t); handle.t = setTimeout(tell, 140);
+});
+
+const hands = new Map(); let grab = null;
+canvas.addEventListener("pointerdown", e => { hands.set(e.pointerId, [e.clientX, e.clientY]); grab = { yaw, tilt, zoom, x: e.clientX, y: e.clientY, wide: wide() }; canvas.setPointerCapture(e.pointerId); canvas.classList.add("held"); });
+const wide = () => { const p = [...hands.values()]; return p.length > 1 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0; };
+canvas.addEventListener("pointermove", e => { if (!hands.has(e.pointerId)) return; hands.set(e.pointerId, [e.clientX, e.clientY]); if (hands.size > 1) { if (grab.wide) { zoom = limit(grab.zoom * wide() / grab.wide, 1, stretchTo ? 20 : 6); if (pick) focus = pick; } else grab.wide = wide(); } else { yaw = grab.yaw - (e.clientX - grab.x) * .3; if (e.pointerType !== "touch") tilt = limit(grab.tilt + (e.clientY - grab.y) * .2, -15, 40); } paintSoon(); });
+const off = e => { hands.delete(e.pointerId); if (!hands.size) canvas.classList.remove("held"); else grab = { yaw, tilt, zoom, x: [...hands.values()][0][0], y: [...hands.values()][0][1], wide: 0 }; };
+canvas.addEventListener("pointerup", off); canvas.addEventListener("pointercancel", off);
+canvas.addEventListener("dblclick", () => { yaw = tilt = 0; lookAt(null, 1); });
+canvas.addEventListener("wheel", e => { if (small.matches) return; e.preventDefault(); zoom = limit(zoom * Math.exp(-e.deltaY * .0016), 1, stretchTo ? 20 : 6); if (pick) focus = pick; if (zoom === 1 && !pick) focus = null; paintSoon(); }, { passive: false });
+
+function fit() {
+	const b = $("stage").getBoundingClientRect(); if (!b.width) return; W = b.width; H = b.height;
+	const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (W * H))); canvas.width = Math.round(W * d); canvas.height = Math.round(H * d);
+	PLANETS.forEach(n => { nameTag[n].width = nameTag[n].tag.offsetWidth || nameTag[n].width; }); draw();
+}
+canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); prog = null; }); canvas.addEventListener("webglcontextrestored", () => { tex = {}; begin(); fit(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
+settle(); tell();
+Promise.all([document.fonts.load("20px Fell"), document.fonts.load("700 13px Mulish")]).catch(() => {}).then(() => { if (gl) begin(); new ResizeObserver(fit).observe($("stage")); fit(); });
+</script>
 </body>
 </html>

@@ -1,7 +1,5 @@
-# Velvet Fig Beauty Editorial — Anti-Copy
+# Velvet Fig: do not copy
 
-- Do not reuse Velvet Fig, exact headlines, portrait geometry, treatment names, preparation copy, studio names, membership labels, prices, or booking-review language.
-- Do not copy the exact rose/cream/green palette, logo mark, illustration paths, filter arrangement, or location data.
-- Borrow the portrait-led editorial hierarchy, treatment discovery, preparation sequence, location and membership comparison, and review-before-submit flow only.
-- Never invent treatment outcomes, medical or safety claims, locations, availability, credentials, reviews, prices, or membership savings.
-- For medspa or clinical work, retain the UX roles while replacing sugaring-specific content and soft editorial cues with the target's verified service model.
+- Do not reuse the name, the grain of rice, the pull-the-sugar drawing, the headlines and jokes, the fig/plum/amber palette, the menu, prices or addresses.
+- Borrow the thinking: find the one measurement the visitor is secretly unsure about, show it to scale against something they know, and turn it into their own dates and costs.
+- Never invent growth rates, pain or safety claims, prices or studios for a real business. Use what the business tells you.

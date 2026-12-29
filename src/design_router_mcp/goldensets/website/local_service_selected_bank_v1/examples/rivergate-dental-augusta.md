@@ -1,6 +1,7 @@
-# Rivergate Dental Augusta
+# Dentist in Augusta: five years with a gap
 
-- niche: hospitality-forward clinical dental care, now a complete single-page practice site.
-- use when the task needs a calmer clinic presence end to end: quiet split hero, six-service clinical detail, a why-us differentiation band, restrained patient proof, dark process steps, a CSRA service-area card, patient FAQ, and a labeled booking form with inline hints.
-- strongest for family dental, implant consult, and clinic pages that should feel quiet instead of corporate.
-- craft notes: sage/gold serif system held AA-safe via deep text variants; all photography replaced with bespoke in-palette SVG scenes (river-gate dawn, consultation room, river map); focus-visible, reduced-motion, and 360px handled; every section slices cleanly under its own heading.
+A jaw engraved line by line with one back tooth gone. Drag five years, or drop in a partial, a bridge or an implant at any year. A switch shows the many mouths where nothing much happens.
+
+- **Take:** Show the common harmless outcome next to the feared one. Let the year of the choice matter.
+- **Pick it for:** implants, prevention, long-term decisions.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

@@ -1,6 +1,7 @@
-# PO-16 // Pocket Rhythm — Web Audio Drum Machine
+# Pocket Rhythm: a beat out of eggs
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- PO-16 // Pocket Rhythm — Web Audio Drum Machine is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Four egg cartons on a breakfast table. An egg in a cup is a hit, and a wooden spoon walks along them.
+
+- **Take:** Swap the grid of squares for objects that already come in rows of steps.
+- **Pick it for:** sequencers, step editors, playful music tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

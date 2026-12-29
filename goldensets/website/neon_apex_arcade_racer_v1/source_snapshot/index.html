@@ -1,1184 +1,1690 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Neon Apex</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A night race seen from above. Your last lap stays on the road as a line of light, and you race it.">
+<title>Neon Apex. Race the light you left behind.</title>
 <style>
-  :root {
-    --bg-deep: #0a0a14;
-    --bg-surface: #12122a;
-    --neon-cyan: #00f0ff;
-    --neon-magenta: #ff00aa;
-    --neon-yellow: #ffe600;
-    --neon-green: #00ff88;
-    --text-primary: #e8e8f0;
-    --text-muted: #7878a0;
-    --danger: #ff3355;
-    --font-display: 'Courier New', ui-monospace, monospace;
-    --font-body: system-ui, -apple-system, sans-serif;
-  }
+@font-face { font-family: Apex; src: url(assets/saira-italic.woff2) format('woff2'); font-weight: 100 900; font-style: italic; font-display: block }
+:root { --night: #030405; --paper: #f4efe4; --dim: #b3b0a6; --line: #e6ff2e; --tail: #ff5a3c; --edge: max(22px, env(safe-area-inset-left)) }
+* { margin: 0; padding: 0; box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden; background: var(--night) }
+body { color: var(--paper); font: italic 500 16px/1.35 Apex, system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--line); outline-offset: 3px }
+p, h2, ol { text-shadow: 0 0 10px #000, 0 1px 3px #000 }
+body.touch kbd { display: none }
+kbd { font: inherit; border: 1px solid #ffffff55; border-radius: 4px; padding: 0 6px; margin-left: 8px; font-size: 13px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+b { font-weight: 800; font-variant-numeric: tabular-nums }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+.hud > * { position: absolute; pointer-events: none }
+.lap { left: var(--edge); top: 16px; display: grid; transform: perspective(420px) rotateY(16deg); transform-origin: left }
+.lap .count { font-size: 68px; line-height: .86 }
+.lap i { font-size: 26px; color: var(--dim); margin-left: 4px }
+.lap #lapClock { font-size: 30px; font-weight: 600 }
+.lap #bestShown { color: var(--line); font-size: 17px }
+.delta { left: 0; right: 0; top: 18px; text-align: center; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums }
+.delta.ahead { color: var(--line) }
+.delta.behind { color: var(--tail) }
+.speed { right: var(--edge); bottom: 14px; font-size: 18px; color: var(--dim); transform: perspective(420px) rotateY(-18deg); transform-origin: right; text-align: right }
+.speed b { display: block; font-size: 84px; line-height: .9; color: var(--paper) }
+.map { left: var(--edge); bottom: 18px; width: 176px; height: 140px; overflow: visible; transform: perspective(500px) rotateX(24deg) }
+.map path { fill: none; stroke: #8b897f; stroke-width: 9; stroke-linejoin: round }
+.banner { left: 0; right: 0; top: 17%; text-align: center; font-size: clamp(30px, 4.6vw, 54px); font-weight: 800; line-height: 1; color: var(--tail); transform: perspective(300px) rotateX(22deg) }
 
-  body {
-    background: var(--bg-deep);
-    color: var(--text-primary);
-    font-family: var(--font-body);
-    overflow: hidden;
-    height: 100dvh;
-    width: 100vw;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
+.tools { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 14px; display: flex; gap: 6px; z-index: 2 }
+.tools button, .quiet { border: 1px solid #ffffff38; border-radius: 4px; background: #05060899; padding: 0 14px; font-size: 15px }
+.tools button[aria-pressed=true] { border-color: var(--line); color: var(--line) }
+.tools svg { width: 14px; height: 16px; fill: currentColor; vertical-align: -2px }
 
-  canvas {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-  }
+.start > * { position: fixed }
+.record { left: var(--edge); top: 16px; font-size: 17px; display: grid; justify-items: start; gap: 6px }
+.record::before { content: ''; position: absolute; inset: -26px -48px -26px -34px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, #030405e8 55%, #03040500) }
+.record b { display: block; font-size: 38px; color: var(--line); line-height: 1.05 }
+.paint-slot { left: var(--edge); bottom: 18px }
+fieldset { border: 0; display: flex; align-items: center; gap: 4px }
+legend { position: absolute; width: 1px; height: 1px; overflow: hidden }
+fieldset label { width: 44px; height: 44px; display: grid; place-items: center; position: relative; cursor: pointer }
+fieldset input { position: absolute; opacity: 0; width: 44px; height: 44px; cursor: pointer }
+fieldset i { width: 26px; height: 34px; background: var(--paint); transform: skewX(-12deg); border-radius: 3px; border: 1px solid #ffffff40 }
+fieldset input:checked + i { outline: 2px solid var(--paper); outline-offset: 3px }
+fieldset input:focus-visible + i { outline: 3px solid var(--line); outline-offset: 4px }
+.go-block { left: 50%; bottom: 20px; translate: -50% 0; text-align: center; width: max-content; max-width: 92vw }
+.big { background: var(--line); color: #10130a; font-size: 30px; font-weight: 800; padding: 6px 56px 8px; transform: skewX(-12deg); border-radius: 3px; min-height: 56px }
+.big:hover { background: #f2ff85 }
+.go-block p { margin-top: 10px; font-size: 14px; color: var(--dim) }
 
-  /* HUD */
-  .hud {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    padding: 12px 16px;
-    pointer-events: none;
-    z-index: 10;
-    font-family: var(--font-display);
-  }
+dialog { margin: auto; background: #08090bf2; color: var(--paper); border: 1px solid #ffffff2c; border-radius: 6px; padding: 26px 30px 20px; width: min(340px, 92vw); text-align: center }
+dialog[open] { display: grid; gap: 14px; justify-items: center }
+dialog::backdrop { background: #00000070 }
+dialog h2 { font-size: 46px; font-weight: 800; line-height: 1 }
 
-  .hud-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
+.finish { position: fixed; left: 0; top: 0; bottom: 0; width: 390px; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 18px; background: linear-gradient(90deg, #030405f2 70%, #03040500) }
+.finish h2 { font-size: 24px; font-weight: 500; line-height: 1.1 }
+.finish h2 b { display: block; font-size: 82px; line-height: 1; color: var(--line) }
+.finish ol { list-style: none; width: 100%; font-size: 22px; font-variant-numeric: tabular-nums }
+.finish li { display: grid; grid-template-columns: 68px 1fr auto; padding: 5px 0; border-bottom: 1px solid #ffffff1c; color: var(--dim) }
+.finish li b { color: var(--paper) }
+.finish li.fastest b, .finish li.fastest span:last-child { color: var(--line) }
+.finish p { font-size: 15px; color: var(--dim) }
+.finish .big { margin: 6px 0 0 8px }
 
-  .hud-label {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
+.toast { position: fixed; left: 50%; top: 80px; translate: -50% 0; display: flex; align-items: center; gap: 12px; background: #0b0c0ff0; border: 1px solid #ffffff30; border-radius: 6px; padding: 4px 6px 4px 16px; white-space: nowrap; z-index: 3 }
+.toast button { color: var(--line); font-weight: 800; padding: 0 12px }
 
-  .hud-value {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--neon-cyan);
-    text-shadow: 0 0 8px var(--neon-cyan);
-    font-variant-numeric: tabular-nums;
-  }
+.thumbs i { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); width: 92px; height: 92px; border-radius: 50%; border: 2px solid #f4efe45c; background: #0004; display: grid; place-items: center; font: 500 54px/1 Apex, sans-serif; color: #f4efe4c0; pointer-events: none; padding-bottom: 10px }
+.thumbs i:first-child { left: 16px }
+.thumbs i:last-child { right: 16px }
+.thumbs i.held { background: #f4efe438; border-color: var(--paper) }
+.thumbs i.braking { background: #ff3b2460; border-color: var(--tail) }
 
-  .hud-value.speed { color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow); }
-  .hud-value.lap { color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green); }
+body:not([data-state=racing]) .hud, body:not([data-state=racing]) .thumbs, body:not([data-state=ready]) .start, body:not([data-state=finished]) .finish, body:not([data-state=racing]) #pauseButton, body:not(.touch) .thumbs { display: none }
 
-  .hud-center {
-    text-align: center;
-  }
-
-  .hud-center .hud-value {
-    font-size: 28px;
-  }
-
-  /* Overlay screens */
-  .overlay {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(6, 6, 16, 0.88);
-    backdrop-filter: blur(6px);
-    z-index: 100;
-    text-align: center;
-    padding: 24px;
-    transition: opacity 0.2s ease;
-  }
-
-  .overlay.hidden {
-    opacity: 0;
-    pointer-events: none;
-    visibility: hidden;
-  }
-
-  .overlay h1 {
-    font-family: var(--font-display);
-    font-size: clamp(2.5rem, 8vw, 5rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--neon-cyan);
-    text-shadow: 0 0 20px var(--neon-cyan), 0 0 60px rgba(0, 240, 255, 0.3);
-    margin-bottom: 8px;
-  }
-
-  .overlay h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 4vw, 2.2rem);
-    font-weight: 600;
-    color: var(--neon-magenta);
-    text-shadow: 0 0 12px var(--neon-magenta);
-    margin-bottom: 16px;
-  }
-
-  .overlay p {
-    color: var(--text-muted);
-    font-size: 15px;
-    max-width: 40ch;
-    line-height: 1.55;
-    margin-bottom: 24px;
-  }
-
-  .overlay .subtitle {
-    font-size: clamp(0.85rem, 2.5vw, 1.1rem);
-    color: var(--neon-magenta);
-    text-shadow: 0 0 8px rgba(255, 0, 170, 0.5);
-    letter-spacing: 0.08em;
-    margin-bottom: 20px;
-  }
-
-  .btn {
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    padding: 14px 36px;
-    border: 2px solid var(--neon-cyan);
-    background: transparent;
-    color: var(--neon-cyan);
-    cursor: pointer;
-    text-transform: uppercase;
-    transition: all 0.15s ease;
-    pointer-events: auto;
-    min-width: 180px;
-  }
-
-  .btn:hover, .btn:focus-visible {
-    background: var(--neon-cyan);
-    color: var(--bg-deep);
-    box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
-    outline: none;
-  }
-
-  .btn:active { transform: scale(0.97); }
-
-  .btn.danger {
-    border-color: var(--neon-magenta);
-    color: var(--neon-magenta);
-  }
-
-  .btn.danger:hover, .btn.danger:focus-visible {
-    background: var(--neon-magenta);
-    color: var(--bg-deep);
-    box-shadow: 0 0 20px rgba(255, 0, 170, 0.4);
-  }
-
-  .btn-row {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .stats-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-    margin: 16px 0 24px;
-    text-align: left;
-  }
-
-  .stat-item .stat-label {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  .stat-item .stat-val {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--neon-yellow);
-    text-shadow: 0 0 6px rgba(255, 230, 0, 0.4);
-  }
-
-  /* Touch controls */
-  .touch-controls {
-    position: fixed;
-    bottom: 16px;
-    left: 0;
-    right: 0;
-    display: none;
-    justify-content: space-between;
-    align-items: flex-end;
-    padding: 0 16px;
-    z-index: 50;
-    pointer-events: none;
-  }
-
-  @media (pointer: coarse), (max-width: 768px) {
-    .touch-controls { display: flex; }
-  }
-
-  .touch-group {
-    display: flex;
-    gap: 8px;
-    pointer-events: auto;
-  }
-
-  .touch-btn {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: 2px solid rgba(0, 240, 255, 0.4);
-    background: rgba(0, 240, 255, 0.08);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: auto;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.1s;
-  }
-
-  .touch-btn:active, .touch-btn.active {
-    background: rgba(0, 240, 255, 0.25);
-    border-color: var(--neon-cyan);
-  }
-
-  .touch-btn svg {
-    width: 28px;
-    height: 28px;
-    fill: none;
-    stroke: var(--neon-cyan);
-    stroke-width: 2.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .touch-btn.gas {
-    width: 72px;
-    height: 72px;
-    border-color: rgba(0, 255, 136, 0.5);
-    background: rgba(0, 255, 136, 0.08);
-  }
-
-  .touch-btn.gas:active, .touch-btn.gas.active {
-    background: rgba(0, 255, 136, 0.25);
-    border-color: var(--neon-green);
-  }
-
-  .touch-btn.gas svg {
-    stroke: var(--neon-green);
-  }
-
-  .touch-btn.brake {
-    width: 56px;
-    height: 56px;
-    border-color: rgba(255, 51, 85, 0.5);
-    background: rgba(255, 51, 85, 0.08);
-  }
-
-  .touch-btn.brake:active, .touch-btn.brake.active {
-    background: rgba(255, 51, 85, 0.25);
-    border-color: var(--danger);
-  }
-
-  .touch-btn.brake svg {
-    stroke: var(--danger);
-    width: 22px;
-    height: 22px;
-  }
-
-  .pause-btn {
-    position: fixed;
-    top: 8px;
-    right: 8px;
-    z-index: 60;
-    width: 44px;
-    height: 44px;
-    border: 1.5px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-
-  .pause-btn svg {
-    width: 18px;
-    height: 18px;
-    fill: rgba(255, 255, 255, 0.6);
-  }
-
-  .controls-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 12px;
-    line-height: 1.6;
-  }
-
-  .countdown {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 80;
-    pointer-events: none;
-    font-family: var(--font-display);
-    font-size: clamp(4rem, 15vw, 8rem);
-    font-weight: 700;
-    color: var(--neon-cyan);
-    text-shadow: 0 0 40px var(--neon-cyan), 0 0 80px rgba(0, 240, 255, 0.3);
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-
-  .countdown.visible {
-    opacity: 1;
-  }
-
-  .checkpoint-flash {
-    position: fixed;
-    top: 40%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-family: var(--font-display);
-    font-size: clamp(1rem, 3vw, 1.6rem);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--neon-green);
-    text-shadow: 0 0 12px var(--neon-green);
-    z-index: 70;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-
-  .checkpoint-flash.visible {
-    opacity: 1;
-  }
+@media (max-width: 700px) {
+  .lap { top: 12px; --edge: 14px; transform: none }
+  .lap .count { font-size: 44px }
+  .lap #lapClock { font-size: 22px }
+  .delta { top: 66px; font-size: 30px }
+  .map { left: auto; right: 14px; top: 70px; bottom: auto; width: 104px; height: 84px }
+  .speed { left: 0; right: 0; bottom: 30px; text-align: center; transform: none; font-size: 14px }
+  .speed b { font-size: 48px }
+  .record { top: 68px; --edge: 14px }
+  .record b { font-size: 30px }
+  .paint-slot { left: 50%; translate: -50% 0; bottom: 14px }
+  .go-block { bottom: 76px }
+  .finish { top: auto; width: 100%; padding: 56px 24px 18px; gap: 10px; align-items: center; background: linear-gradient(0deg, #030405f7 84%, #03040500) }
+  .finish h2 { text-align: center; font-size: 18px }
+  .finish h2 b { font-size: 58px }
+  .finish ol { font-size: 18px }
+  .finish li { padding: 2px 0 }
+  .finish p { display: none }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .lap .count { font-size: 44px }
+  .lap #lapClock { font-size: 22px }
+  .map { left: 124px; width: 110px; height: 86px }
+  .speed { right: 124px }
+  .speed b { font-size: 50px }
+  .paint-slot { bottom: 10px }
+  .go-block { bottom: 8px }
+  .go-block p { display: none }
+  .finish { width: 320px; padding: 12px 24px; gap: 6px; top: 0 }
+  .finish h2 b { font-size: 44px }
+  .finish ol { font-size: 16px }
+  .finish li { padding: 1px 0 }
+  .finish p { display: none }
+}
 </style>
 </head>
-<body>
-<canvas id="game"></canvas>
+<body data-state="ready">
+<canvas id="view" role="img" aria-label="A night race seen from above: your car, the road your headlights reach, and the line of light your last lap left behind."></canvas>
 
-<!-- HUD -->
-<div class="hud" id="hud">
-  <div class="hud-group">
-    <span class="hud-label">Speed</span>
-    <span class="hud-value speed" id="hud-speed">0</span>
-  </div>
-  <div class="hud-group hud-center">
-    <span class="hud-label">Time</span>
-    <span class="hud-value" id="hud-timer">0:00.0</span>
-  </div>
-  <div class="hud-group" style="align-items:flex-end">
-    <span class="hud-label">Lap</span>
-    <span class="hud-value lap" id="hud-lap">0 / 3</span>
-  </div>
+<div class="hud">
+  <p class="lap"><span><b class="count" id="lapNumber">1</b><i>/3</i></span><b id="lapClock">0:00.00</b><span id="bestShown"></span></p>
+  <p class="delta" id="delta"></p>
+  <svg class="map" id="map" aria-hidden="true"><path id="mapRoad"/><circle id="mapGhost" r="8" fill="#e6ff2e"/><circle id="mapCar" r="10" fill="#fff"/></svg>
+  <p class="speed"><b id="speed">0</b> km/h</p>
+  <p class="banner" id="banner" role="status"></p>
 </div>
 
-<!-- Pause button -->
-<button class="pause-btn" id="pause-btn" type="button" aria-label="Pause game">
-  <svg viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14"/><rect x="11" y="2" width="4" height="14"/></svg>
-</button>
-
-<!-- Countdown -->
-<div class="countdown" id="countdown"></div>
-
-<!-- Checkpoint flash -->
-<div class="checkpoint-flash" id="cp-flash"></div>
-
-<!-- Start overlay -->
-<div class="overlay" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-screen-title">
-  <h1 id="start-screen-title">NEON APEX</h1>
-  <div class="subtitle">Top-Down Arcade Racing</div>
-  <p>Race through the neon circuit. Complete 3 laps to set your time. Stay on the track or lose speed.</p>
-  <button class="btn" id="start-btn" type="button">Start Race</button>
-  <div class="controls-hint">
-    Arrow keys or WASD to drive &middot; P to pause &middot; R to restart<br>
-    Touch controls on mobile
+<main class="start">
+  <h1 class="sr">Neon Apex: race the light you left behind</h1>
+  <div class="record"><p id="startBest"></p><button class="quiet" id="clearBest">Clear best lap</button></div>
+  <div class="paint-slot" id="startPaint">
+    <fieldset id="paint">
+      <legend>Car color</legend>
+      <label style="--paint:#e8e2d4"><input type="radio" name="paint" value="chalk" aria-label="Chalk white" checked><i></i></label>
+      <label style="--paint:#2a55e0"><input type="radio" name="paint" value="cobalt" aria-label="Cobalt blue"><i></i></label>
+      <label style="--paint:#ff6a0d"><input type="radio" name="paint" value="tangerine" aria-label="Tangerine"><i></i></label>
+      <label style="--paint:#14804a"><input type="radio" name="paint" value="pine" aria-label="Pine green"><i></i></label>
+    </fieldset>
   </div>
+  <div class="go-block"><button class="big" id="goButton">GO</button><p id="hint"></p></div>
+</main>
+
+<div class="tools">
+  <button id="soundButton" aria-pressed="false">Sound off</button>
+  <button id="pauseButton" aria-label="Pause"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M1 0h4v16H1zM9 0h4v16H9z"/></svg></button>
 </div>
 
-<!-- Pause overlay -->
-<div class="overlay hidden" id="pause-screen" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-hidden="true">
-  <h2 id="pause-title">Paused</h2>
-  <div class="btn-row">
-    <button class="btn" id="resume-btn" type="button">Resume</button>
-    <button class="btn danger" id="restart-pause-btn" type="button">Restart</button>
-  </div>
-</div>
+<dialog id="pauseDialog" aria-labelledby="pauseTitle">
+  <h2 id="pauseTitle">Paused</h2>
+  <button class="big" id="resumeButton" autofocus>Drive on</button>
+  <button class="quiet" id="restartButton">Restart the race <kbd>R</kbd></button>
+  <div id="pausePaint"></div>
+</dialog>
 
-<!-- Game Over overlay -->
-<div class="overlay hidden" id="gameover-screen" role="dialog" aria-modal="true" aria-labelledby="go-title" aria-hidden="true">
-  <h2 id="go-title">Race Complete</h2>
-  <div class="stats-grid" id="go-stats"></div>
-  <div class="btn-row">
-    <button class="btn" id="replay-btn" type="button">Race Again</button>
-  </div>
-</div>
+<section class="finish" aria-labelledby="finishTitle">
+  <h2 id="finishTitle"></h2>
+  <ol id="lapList"></ol>
+  <p>Three laps of light, one on top of another. The brightest is your fastest. Where it goes thin, you braked.</p>
+  <button class="big" id="againButton">Again</button>
+  <button class="quiet" id="forgetButton">Clear best lap</button>
+</section>
 
-<!-- Touch controls -->
-<div class="touch-controls" id="touch-controls">
-  <div class="touch-group">
-    <button class="touch-btn" id="touch-left" type="button" aria-label="Steer left">
-      <svg viewBox="0 0 28 28"><polyline points="18,6 8,14 18,22"/></svg>
-    </button>
-    <button class="touch-btn" id="touch-right" type="button" aria-label="Steer right">
-      <svg viewBox="0 0 28 28"><polyline points="10,6 20,14 10,22"/></svg>
-    </button>
-  </div>
-  <div class="touch-group">
-    <button class="touch-btn brake" id="touch-brake" type="button" aria-label="Brake">
-      <svg viewBox="0 0 22 22"><rect x="4" y="4" width="14" height="14" rx="2"/></svg>
-    </button>
-    <button class="touch-btn gas" id="touch-gas" type="button" aria-label="Accelerate">
-      <svg viewBox="0 0 28 28"><polygon points="8,22 14,6 20,22" fill="none"/><line x1="14" y1="16" x2="14" y2="22"/></svg>
-    </button>
-  </div>
-</div>
+<p class="toast" id="toast" role="status" hidden>Best lap cleared. <button id="undoButton">Undo</button></p>
+<div class="thumbs" aria-hidden="true"><i id="thumbLeft">‹</i><i id="thumbRight">›</i></div>
+<p class="sr" id="announce" aria-live="polite"></p>
 
 <script>
-(function () {
-  "use strict";
+const $ = id => document.getElementById(id)
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v
+const lerp = (a, b, t) => a + (b - a) * t
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+let seed = 11
+const rnd = (lo = 0, hi = 1) => { seed = (seed * 16807) % 2147483647; return lo + (seed / 2147483647) * (hi - lo) }
 
-  // ── Canvas setup ──
-  const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
-  let W, H, scale;
+/* ---------- the circuit, in metres. x runs east, y runs south ---------- */
+const CONTROL = [[70,240],[130,240],[190,240],[240,238],[277,224],[296,196],[298,162],[286,132],[294,100],[300,66],[293,38],[274,27],[255,37],[250,62],[251,92],[243,118],[222,133],[190,138],[150,138],[118,134],[103,116],[105,90],[110,66],[96,45],[70,37],[46,47],[34,70],[32,108],[32,150],[30,190],[35,220],[49,236]]
+const HALF = 7
+const CREST = { x: 172, y: 240, r: 27, h: 4 }
+const TUNNEL = [580, 662]
+const BRIDGE = 920
+const GANTRY = 29
+const PUDDLES = [[-13, -2.6, 5, 2.2], [57, 4.2, 7, 1.7], [196, 3, 9, 2.6], [364, -3.5, 8, 2.4], [506, 2, 9, 3], [712, -2, 7, 2.4], [818, 4, 9, 2.2], [956, -1, 8, 2.8], [1016, 3, 7, 2.2]]
 
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = W + "px";
-    canvas.style.height = H + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    scale = Math.min(W, H) / 800;
+const hill = (x, y) => CREST.h * Math.exp(-(((x - CREST.x) / CREST.r) ** 2 + ((y - CREST.y) / (CREST.r * 1.6)) ** 2))
+
+function buildTrack() {
+  const spline = (a, b, c, d, t) => {
+    const knot = (from, p, q) => from + Math.sqrt(Math.hypot(q[0] - p[0], q[1] - p[1]))
+    const t1 = knot(0, a, b), t2 = knot(t1, b, c), t3 = knot(t2, c, d), u = t1 + (t2 - t1) * t
+    const mix = (p, q, from, to) => [0, 1].map(i => ((to - u) * p[i] + (u - from) * q[i]) / (to - from))
+    const ab = mix(a, b, 0, t1), bc = mix(b, c, t1, t2), cd = mix(c, d, t2, t3)
+    return mix(mix(ab, bc, 0, t2), mix(bc, cd, t1, t3), t1, t2)
   }
-  window.addEventListener("resize", resize);
-  resize();
+  const n = CONTROL.length, dense = []
+  for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) dense.push(spline(CONTROL[(i + n - 1) % n], CONTROL[i], CONTROL[(i + 1) % n], CONTROL[(i + 2) % n], k / 30))
+  const along = [0]
+  for (let i = 1; i <= dense.length; i++) { const a = dense[i - 1], b = dense[i % dense.length]; along.push(along[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])) }
+  const length = along[dense.length], count = Math.round(length / 2), step = length / count, samples = []
+  for (let i = 0, j = 0; i < count; i++) {
+    const s = i * step
+    while (along[j + 1] < s) j++
+    const t = (s - along[j]) / (along[j + 1] - along[j]), a = dense[j], b = dense[(j + 1) % dense.length]
+    samples.push({ s, x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t) })
+  }
+  const at = i => samples[(i + count) % count]
+  samples.forEach((p, i) => {
+    const a = at(i - 1), b = at(i + 1), d = Math.hypot(b.x - a.x, b.y - a.y)
+    Object.assign(p, { tx: (b.x - a.x) / d, ty: (b.y - a.y) / d, z: hill(p.x, p.y) })
+    p.nx = -p.ty; p.ny = p.tx
+  })
+  // curve is radians turned per metre, positive to the right
+  samples.forEach((p, i) => { const a = at(i - 3), b = at(i + 3); p.curve = turnTo(Math.atan2(a.ty, a.tx), Math.atan2(b.ty, b.tx)) / (6 * step) })
 
-  // ── Track definition ──
-  // Circuit defined as centerline waypoints (in virtual 1000x1000 space)
-  // Track width is ~100 units on each side of centerline
-  const TRACK_W = 55;
-  const trackPoints = [];
-  const NUM_TRACK_PTS = 120;
+  // where the barriers stand, how far kerbs and gravel reach
+  const inRange = (p, from, to) => p.s >= from && p.s <= to
+  const spread = (i, reach, test) => { for (let k = -reach; k <= reach; k++) if (test(at(i + k))) return at(i + k) }
+  samples.forEach((p, i) => {
+    p.kerb = !!spread(i, 4, q => Math.abs(q.curve) > 1 / 75)
+    const bend = spread(i, 9, q => Math.abs(q.curve) > 1 / 34)
+    p.gravel = bend && !inRange(p, TUNNEL[0] - 12, TUNNEL[1] + 12) ? -Math.sign(bend.curve) : 0
+  })
+  for (const side of [-1, 1]) {
+    const raw = samples.map((p, i) => {
+      if (inRange(p, ...TUNNEL)) return HALF + 1.3
+      if (Math.abs(p.s - BRIDGE) < 12) return HALF + 2.6
+      let w = p.gravel === side ? HALF + 8.5 : HALF + 3.6
+      for (let k = -6; k <= 6; k++) { const q = at(i + k); if (q.curve * side > 1 / 60) w = Math.min(w, Math.max(HALF + 2, .8 / Math.abs(q.curve))) }
+      return w
+    })
+    samples.forEach((p, i) => {
+      let sum = 0
+      for (let k = -5; k <= 5; k++) sum += raw[(i + k + count) % count]
+      p[side < 0 ? 'left' : 'right'] = inRange(p, ...TUNNEL) ? HALF + 1.3 : sum / 11
+    })
+  }
+  return { samples, step, length, count, at }
+}
 
-  // Generate a closed circuit with interesting curves
-  function buildTrack() {
-    trackPoints.length = 0;
-    const cx = 500, cy = 500;
-    for (let i = 0; i < NUM_TRACK_PTS; i++) {
-      const t = (i / NUM_TRACK_PTS) * Math.PI * 2;
-      // Base ellipse
-      let r = 280 + 80 * Math.sin(t * 2) + 40 * Math.cos(t * 3);
-      // Add chicanes
-      r += 30 * Math.sin(t * 5);
-      const x = cx + r * Math.cos(t);
-      const y = cy + r * 0.75 * Math.sin(t);
-      trackPoints.push({ x, y });
+const track = buildTrack()
+const L = track.length
+
+// a point `u` meters right of the center line, `s` metres round the lap
+function pointAt(s, u = 0, lift = 0) {
+  const f = ((s % L) + L) % L / track.step, i = Math.floor(f), t = f - i, a = track.at(i), b = track.at(i + 1)
+  const x = lerp(a.x, b.x, t) + lerp(a.nx, b.nx, t) * u, y = lerp(a.y, b.y, t) + lerp(a.ny, b.ny, t) * u
+  return [x, y, hill(x, y) + lift]
+}
+const headingAt = s => { const a = track.at(Math.round((((s % L) + L) % L) / track.step)); return Math.atan2(a.ty, a.tx) }
+
+const bounds = track.samples.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), y0: Math.min(b.y0, p.y), x1: Math.max(b.x1, p.x), y1: Math.max(b.y1, p.y) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 })
+
+/* ---------- graphics plumbing ---------- */
+const canvas = $('view')
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
+if (!gl) { $('hint').textContent = 'This race needs WebGL 2, which this browser has turned off.'; $('goButton').hidden = true; throw new Error('WebGL 2 unavailable') }
+
+const HEAD = '#version 300 es\nprecision highp float;\n'
+const SAMPLERS = { uNoise: 0, uLight: 1, uMirror: 2, uText: 3 }
+function program(vertex, fragment, layout) {
+  const p = gl.createProgram()
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, HEAD + source)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader))
+    gl.attachShader(p, shader)
+  }
+  layout.forEach(([name], i) => gl.bindAttribLocation(p, i, name))
+  gl.linkProgram(p)
+  gl.useProgram(p)
+  for (const [name, unit] of Object.entries(SAMPLERS)) gl.uniform1i(gl.getUniformLocation(p, name), unit)
+  return { p, layout, stride: layout.reduce((n, [, size]) => n + size, 0), places: {} }
+}
+function use(prog, values) {
+  gl.useProgram(prog.p)
+  for (const name in values) {
+    const v = values[name], place = prog.places[name] ??= gl.getUniformLocation(prog.p, name)
+    if (typeof v === 'number') gl.uniform1f(place, v)
+    else if (v.length === 16) gl.uniformMatrix4fv(place, false, v)
+    else gl['uniform' + v.length + 'fv'](place, v)
+  }
+}
+function mesh(prog, data = []) {
+  const vao = gl.createVertexArray(), buffer = gl.createBuffer()
+  gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  let offset = 0
+  prog.layout.forEach(([, size], i) => {
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, prog.stride * 4, offset * 4)
+    offset += size
+  })
+  const m = { vao, buffer, stride: prog.stride, count: 0 }
+  fill(m, data, gl.STATIC_DRAW)
+  return m
+}
+function fill(m, data, usage = gl.DYNAMIC_DRAW) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), usage)
+  m.count = data.length / m.stride
+}
+function draw(m) {
+  if (!m.count) return
+  gl.bindVertexArray(m.vao)
+  gl.drawArrays(gl.TRIANGLES, 0, m.count)
+}
+function texture(unit, source, repeat) {
+  const t = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + unit)
+  gl.bindTexture(gl.TEXTURE_2D, t)
+  if (source.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, source.width, source.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, source.data)
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source)
+  gl.generateMipmap(gl.TEXTURE_2D)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, axis, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
+  return t
+}
+// an off-screen picture at a fraction of the screen, for the light and the reflections
+function layer(unit, share, depth) {
+  const tex = gl.createTexture(), frame = gl.createFramebuffer(), rb = depth && gl.createRenderbuffer()
+  const self = { frame, w: 0, h: 0 }
+  self.size = (w, h) => {
+    self.w = Math.max(2, Math.round(w * share)); self.h = Math.max(2, Math.round(h * share))
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, self.w, self.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR)
+    for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, a, gl.CLAMP_TO_EDGE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+    if (rb) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, self.w, self.h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb)
     }
   }
-  buildTrack();
+  return self
+}
 
-  // Compute normals and inner/outer boundaries
-  function getTrackGeometry() {
-    const inner = [], outer = [];
-    for (let i = 0; i < trackPoints.length; i++) {
-      const curr = trackPoints[i];
-      const next = trackPoints[(i + 1) % trackPoints.length];
-      const dx = next.x - curr.x;
-      const dy = next.y - curr.y;
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      inner.push({ x: curr.x + nx * TRACK_W, y: curr.y + ny * TRACK_W });
-      outer.push({ x: curr.x - nx * TRACK_W, y: curr.y - ny * TRACK_W });
+/* ---------- shaders ---------- */
+const TONE = 'vec3 tone(vec3 c) { return 1.0 - exp(-c * 1.7); }\nconst vec3 MOON = vec3(.55, .66, 1.0), WARM = vec3(1.0, .9, .72);\n'
+
+const groundProg = program(`
+in vec3 aPos; in vec2 aUv; in float aMat;
+uniform mat4 uVP;
+out vec3 vW; out vec2 vUv; out float vMat;
+void main() { vW = aPos; vUv = aUv; vMat = aMat; gl_Position = uVP * vec4(aPos, 1); }`, TONE + `
+in vec3 vW; in vec2 vUv; in float vMat;
+uniform sampler2D uNoise, uLight, uMirror;
+uniform vec2 uRes;
+uniform float uAmbient;
+out vec4 colour;
+void main() {
+  vec4 fine = texture(uNoise, vW.xy / 13.0), broad = texture(uNoise, vW.xy / 91.0);
+  vec2 screen = gl_FragCoord.xy / uRes;
+  vec3 light = texture(uLight, screen).rgb * 2.0, albedo;
+  float wet = 0.0, alpha = 1.0, shine = 1.0, gloss = 0.0;
+  bool plain = vMat < .5 || vMat > 2.5 && vMat < 4.5 || vMat < 1.5 && abs(vUv.x) < 6.0 && vUv.y > 2.4;
+  if (plain && light.r + light.g + light.b < .006) {
+    colour = vec4(tone((vMat < .5 ? vec3(.13, .19, .15) : vec3(.09)) * MOON * uAmbient), 1);
+    return;
+  }
+  if (vMat < .5) {
+    albedo = mix(vec3(.025, .058, .038), vec3(.085, .115, .055), fine.g) * (.45 + fine.r * 1.1);
+  } else if (vMat < 1.5) {
+    float u = vUv.x, s = vUv.y;
+    albedo = vec3(.1, .1, .112) * (.55 + fine.r * .9) + (broad.g - .5) * .035;
+    albedo *= 1.0 - .26 * exp(-pow(abs(u - 1.6 * sin(s / 47.0)), 2.0) / 5.0);
+    wet = smoothstep(.55, .72, broad.b) * .55;
+    albedo *= 1.0 - wet * .5;
+    float edge = smoothstep(6.24, 6.3, abs(u)) * (1.0 - smoothstep(6.6, 6.66, abs(u)));
+    albedo = mix(albedo, vec3(.68, .66, .6) * (.75 + fine.r * .45), edge);
+    if (s < 2.4) albedo = mod(floor((u + 7.0) / 1.17) + floor(s / 1.2), 2.0) < .5 ? vec3(.75) : vec3(.025);
+  } else if (vMat < 2.5) {
+    float along = fract(vUv.y / 3.2);
+    albedo = along < .5 ? vec3(.66, .05, .035) : vec3(.8, .78, .7);
+    albedo *= .62 + .5 * smoothstep(0.0, .35, fract(vUv.y / .8)) + (fine.r - .5) * .3;
+    shine = 1.45;
+  } else if (vMat < 3.5) {
+    vec4 stone = texture(uNoise, vW.xy / 4.5);
+    albedo = mix(vec3(.06, .05, .04), vec3(.36, .3, .2), smoothstep(.2, .85, stone.r)) * (.6 + broad.g * .7);
+  } else if (vMat < 4.5) {
+    albedo = vec3(.12, .115, .11) * (.7 + fine.r * .6);
+  } else {
+    float rim = length(vUv) + (fine.g - .5) * .9 + (broad.r - .5) * .4;
+    alpha = (1.0 - smoothstep(.62, 1.0, rim)) * .92;
+    albedo = vec3(.02, .028, .044);
+    wet = 1.5;
+    // long thin glints lying along the road
+    gloss = (.02 + smoothstep(.55, .8, texture(uNoise, vUv * vec2(.04, .3)).g) * .3) * max(0.0, 1.0 - rim * rim);
+  }
+  vec3 mirrored = vec3(0);
+  if (wet > 0.0) {
+    vec2 ripple = (texture(uNoise, vW.xy / 3.1).gb - .5) * .012;
+    for (int i = -1; i <= 1; i++) mirrored += texture(uMirror, screen + ripple + vec2(0, float(i) * .016)).rgb;
+  }
+  vec3 c = (vMat < .5 ? vec3(.13, .19, .15) : albedo) * MOON * uAmbient + albedo * light * shine + mirrored * wet * .5 + (light * .03 + MOON * .006) * wet + (light + MOON * .2) * gloss;
+  colour = vec4(tone(c), alpha);
+}`, [['aPos', 3], ['aUv', 2], ['aMat', 1]])
+
+// kinds: 0 lit by the light layer, 1 tree, 2 lamp, 3 paint, 4 reflective, 5 trim, 6 roof
+const solidProg = program(`
+in vec3 aPos, aNormal, aColour; in float aKind, aBase;
+uniform mat4 uVP, uModel;
+uniform float uFlip;
+out vec3 vW, vN, vColour; out float vKind; out vec4 vFoot;
+void main() {
+  vec4 w = uModel * vec4(aPos, 1);
+  float base = aBase + uModel[3].z;
+  if (uFlip > .5) w.z = 2.0 * base - w.z;
+  vW = w.xyz; vN = mat3(uModel) * aNormal; vColour = aColour; vKind = aKind;
+  vFoot = uVP * vec4(w.xy, base, 1);
+  gl_Position = uVP * w;
+}`, TONE + `
+in vec3 vW, vN, vColour; in float vKind; in vec4 vFoot;
+uniform sampler2D uLight;
+uniform vec3 uLamp, uPaint, uEye;
+uniform vec2 uDir;
+uniform float uAmbient, uPower, uAlpha, uGhost;
+out vec4 colour;
+float beam(float reach) {
+  vec2 v = vW.xy - uLamp.xy;
+  float d = length(v), c = dot(v / max(d, .01), uDir);
+  return smoothstep(.72, .96, c) * smoothstep(reach, 8.0, d) * uPower;
+}
+void main() {
+  vec3 n = normalize(vN), view = normalize(uEye - vW), toLamp = normalize(uLamp - vW);
+  if (uGhost > 0.0) {
+    float rim = pow(1.0 - abs(dot(n, view)), 1.6);
+    colour = vec4(vec3(.9, 1.0, .16) * (.14 + rim * .8) * uGhost, 1);
+    return;
+  }
+  vec3 light = texture(uLight, vFoot.xy / vFoot.w * .5 + .5).rgb * 2.0, c;
+  float up = max(n.z, 0.0);
+  if (vKind < .5) c = vColour * (MOON * uAmbient * (1.2 + up * 2.4) + light * (.6 + .5 * up));
+  else if (vKind < 1.5) c = vColour * (MOON * uAmbient * (.15 + up * .7) + WARM * beam(70.0) * (.15 + max(dot(n, toLamp), 0.0)) * 1.5 + light * .5);
+  else if (vKind < 2.5) c = vColour * 2.2;
+  else if (vKind < 3.5 || vKind > 4.5 && vKind < 5.5) {
+    vec3 paint = vKind < 3.5 ? uPaint * vColour : vColour;
+    vec3 bounce = reflect(-view, n);
+    float gloss = pow(max(dot(bounce, normalize(vec3(-.35, -.55, .75))), 0.0), 18.0);
+    c = paint * (.08 + .48 * up * up + .14 * max(n.x * -.6 - n.y * .8, 0.0) + light * .3) + MOON * (gloss * .3 + pow(1.0 - up, 3.0) * .05);
+  }
+  else if (vKind < 4.5) c = vColour * (uAmbient * .8 + beam(170.0) * 2.6 + light);
+  else c = vColour * MOON * uAmbient * 1.6;
+  colour = vec4(tone(c), uAlpha);
+}`, [['aPos', 3], ['aNormal', 3], ['aColour', 3], ['aKind', 1], ['aBase', 1]])
+
+// flat coloured pieces: lines of light, lamps, smoke, sparks, tyre marks, shadows, dust
+const QUAD = `
+in vec3 aPos; in vec2 aUv; in vec4 aColour;
+uniform mat4 uVP;
+out vec3 vW; out vec2 vUv; out vec4 vColour;
+void main() { vW = aPos; vUv = aUv; vColour = aColour; gl_Position = uVP * vec4(aPos, 1); }`
+const QUAD_LAYOUT = [['aPos', 3], ['aUv', 2], ['aColour', 4]]
+
+const glowProg = program(QUAD, `
+in vec3 vW; in vec2 vUv; in vec4 vColour;
+uniform sampler2D uLight;
+uniform vec2 uRes;
+uniform float uShape;
+out vec4 colour;
+void main() {
+  float r = dot(vUv, vUv), a = 1.0;
+  vec3 c = vColour.rgb;
+  if (uShape < .5) a = pow(max(0.0, 1.0 - r), 2.0);
+  else if (uShape < 1.5) {
+    float u = vUv.x;
+    a = (exp(-u * u * mix(150.0, 30.0, vColour.a)) + exp(-u * u * 4.0) * .22) * (1.0 - u * u);
+    c = mix(c, vec3(1), exp(-u * u * 120.0) * .55 * vColour.a);
+  }
+  else if (uShape < 2.5) a = 1.0 - smoothstep(.55, 1.0, abs(vUv.x));
+  else if (uShape < 3.5) a = exp(-r * 2.6) * (1.0 - smoothstep(.7, 1.0, r));
+  else { a = max(0.0, 1.0 - r); c *= texture(uLight, gl_FragCoord.xy / uRes).rgb * 2.0; }
+  colour = vec4(c, vColour.a * a);
+}`, QUAD_LAYOUT)
+
+const lightProg = program(QUAD, `
+in vec3 vW; in vec2 vUv; in vec4 vColour;
+uniform vec3 uLamp;
+uniform vec2 uDir;
+uniform float uShape, uPitch, uPower;
+out vec4 colour;
+void main() {
+  vec3 c;
+  if (uShape < .5) {
+    vec2 v = vW.xy - uLamp.xy;
+    float d = length(v), facing = dot(v / max(d, .01), uDir), ahead = dot(v, uDir);
+    float cone = smoothstep(.76, .95, facing) * .75 + smoothstep(.95, .995, facing) * .45;
+    float fall = smoothstep(94.0, 36.0, d) / (1.0 + d * d / 3600.0) * smoothstep(0.4, 4.0, d);
+    float gap = uLamp.z + uPitch * ahead - vW.z;
+    float lifted = 1.0 - smoothstep(1.2 + d * .025, 4.2 + d * .09, gap);
+    c = vec3(1.0, .88, .68) * cone * fall * lifted * smoothstep(-1.4, .1, gap) * uPower * .62;
+  } else if (uShape < 1.5) {
+    float f = max(0.0, 1.0 - dot(vUv, vUv));
+    c = vColour.rgb * vColour.a * f * f * .5;
+  } else c = vColour.rgb * vColour.a * exp(-vUv.x * vUv.x * 3.5) * (1.0 - vUv.x * vUv.x) * .5;
+  colour = vec4(c, 1);
+}`, QUAD_LAYOUT)
+
+const textProg = program(QUAD, TONE + `
+in vec3 vW; in vec2 vUv; in vec4 vColour;
+uniform sampler2D uText, uLight;
+uniform vec2 uRes;
+uniform float uAmbient, uAlpha, uEmit;
+out vec4 colour;
+void main() {
+  vec4 t = texture(uText, vUv);
+  vec3 light = texture(uLight, gl_FragCoord.xy / uRes).rgb * 2.0;
+  colour = vec4(tone(t.rgb * (uAmbient * 1.6 + light * .95 + uEmit)), t.a * uAlpha);
+}`, QUAD_LAYOUT)
+
+/* ---------- textures ---------- */
+function noiseImage(size) {
+  const lattice = cells => {
+    const v = Array.from({ length: cells * cells }, () => rnd())
+    return (x, y) => {
+      const gx = x / size * cells, gy = y / size * cells, ix = gx | 0, iy = gy | 0, fx = gx - ix, fy = gy - iy
+      const at = (i, j) => v[(j % cells) * cells + (i % cells)]
+      return lerp(lerp(at(ix, iy), at(ix + 1, iy), fx), lerp(at(ix, iy + 1), at(ix + 1, iy + 1), fx), fy)
     }
-    return { inner, outer };
+  }
+  const grit = lattice(128), lumps = lattice(32), patches = lattice(7), detail = lattice(19)
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    data.set([(grit(x, y) * .6 + rnd() * .4) * 255, (lumps(x, y) * .7 + detail(x, y) * .3) * 255, (patches(x, y) * .75 + detail(x, y) * .25) * 255, 255], (y * size + x) * 4)
+  }
+  return { width: size, height: size, data }
+}
+
+// words painted on the road, drawn once on a 2D canvas
+function words(rows, width = 1024, height = 512) {
+  const c = document.createElement('canvas'), g = c.getContext('2d')
+  c.width = width; c.height = height
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+  for (const [text, size, y, colour = '#e9e4d8', weight = 800] of rows) {
+    g.font = `italic ${weight} ${size}px Apex, system-ui`
+    g.fillStyle = colour
+    g.fillText(text, width / 2, y, width - 40)
+  }
+  return c
+}
+
+/* ---------- building the world once ---------- */
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const unit = a => { const d = Math.hypot(...a) || 1; return [a[0] / d, a[1] / d, a[2] / d] }
+
+// a flat face of a solid whose middle is `core`, so the normal always points out
+function face(out, points, colour, kind, base, core) {
+  let n = unit(cross(sub3(points[1], points[0]), sub3(points[2], points[0])))
+  if (core && dot3(n, sub3(points[0], core)) < 0) n = n.map(v => -v)
+  for (let i = 1; i < points.length - 1; i++) for (const p of [points[0], points[i], points[i + 1]]) out.push(...p, ...n, ...colour, kind, base)
+}
+// an outline pushed up from z0 to z1, the top pulled in by `taper`
+function prism(out, outline, z0, z1, colour, kind, base = 0, taper = 1) {
+  const cx = outline.reduce((n, p) => n + p[0], 0) / outline.length, cy = outline.reduce((n, p) => n + p[1], 0) / outline.length
+  const low = outline.map(([x, y]) => [x, y, z0]), high = outline.map(([x, y]) => [cx + (x - cx) * taper, cy + (y - cy) * taper, z1])
+  const core = [cx, cy, (z0 + z1) / 2]
+  for (let i = 0; i < low.length; i++) { const j = (i + 1) % low.length; face(out, [low[i], low[j], high[j], high[i]], colour, kind, base, core) }
+  face(out, high, colour, kind, base, core)
+}
+const box = (x, y, w, h) => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]]
+const ring = (x, y, r, sides = 8) => Array.from({ length: sides }, (_, i) => [x + Math.cos(i / sides * 6.283) * r, y + Math.sin(i / sides * 6.283) * r])
+// a box lined up with the track at `s`
+const trackBox = (s, u, along, across) => [[along / 2, across / 2], [-along / 2, across / 2], [-along / 2, -across / 2], [along / 2, -across / 2]].map(([a, c]) => pointAt(s + a, u + c).slice(0, 2))
+const groundQuad = (out, pts, uvs, mat) => { for (const i of [0, 1, 2, 0, 2, 3]) out.push(...pts[i], ...uvs[i], mat) }
+const quad = (out, pts, uvs, colour) => { for (const i of [0, 1, 2, 0, 2, 3]) out.push(...pts[i], ...uvs[i], ...colour) }
+const SQUARE = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+const flatDisc = (out, x, y, z, r, colour) => quad(out, SQUARE.map(([a, b]) => [x + a * r, y + b * r, z]), SQUARE, colour)
+
+const posts = []            // round things that throw a shadow
+const rails = []            // barrier segments the headlights stop at
+
+// one wide piece of dark ground under all the rest, so the view from above has no edge
+function sheet(ground) {
+  const far = 900, { x0, y0, x1, y1 } = bounds
+  groundQuad(ground, [[x0 - far, y0 - far, -.6], [x1 + far, y0 - far, -.6], [x1 + far, y1 + far, -.6], [x0 - far, y1 + far, -.6]], SQUARE, 0)
+  return ground
+}
+
+function buildWorld() {
+  const ground = [], puddles = [], solid = [], roof = [], deck = [], gantry = [], lamps = [], lampLight = []
+  const { samples, count, step } = track
+
+  for (let x = bounds.x0 - 100; x < bounds.x1 + 100; x += 6) for (let y = bounds.y0 - 100; y < bounds.y1 + 100; y += 6) {
+    const pts = [[x, y], [x + 6, y], [x + 6, y + 6], [x, y + 6]].map(([a, b]) => [a, b, hill(a, b) - .2])
+    groundQuad(ground, pts, SQUARE, 0)
+  }
+  // a band of ground that follows the track between two offsets from the centre line
+  const lifts = { 1: 0, 2: .03, 3: -.1, 4: -.1 }
+  const band = (i, from, to, mat) => {
+    const s = i * step, e = s + step, lift = lifts[mat]
+    groundQuad(ground, [pointAt(s, from, lift), pointAt(s, to, lift), pointAt(e, to, lift), pointAt(e, from, lift)], [[from, s], [to, s], [to, e], [from, e]], mat)
+  }
+  const inTunnel = s => s >= TUNNEL[0] && s <= TUNNEL[1]
+  samples.forEach((p, i) => {
+    if (inTunnel(p.s)) { band(i, -p.left, -HALF, 4); band(i, HALF, p.right, 4) }
+    else if (p.gravel) band(i, p.gravel * (HALF + 1.2), p.gravel * ((p.gravel < 0 ? p.left : p.right) + .2), 3)
+    for (let u = -HALF; u < HALF; u += 3.5) band(i, u, u + 3.5, 1)
+    if (p.kerb && !inTunnel(p.s)) { band(i, -HALF - 1.4, -HALF + .15, 2); band(i, HALF - .15, HALF + 1.4, 2) }
+  })
+  for (const [s, u, along, across] of PUDDLES) {
+    for (let k = 0; k < 14; k++) {
+      const rim = a => [Math.cos(a), Math.sin(a)]
+      const uvs = [[0, 0], rim(k / 14 * 6.283), rim((k + 1) / 14 * 6.283)]
+      uvs.forEach(([a, b]) => puddles.push(...pointAt(s + a * along, u + b * across, .02), a, b, 5))
+    }
   }
 
-  const trackGeo = getTrackGeometry();
-
-  // ── Checkpoints ──
-  const NUM_CHECKPOINTS = 8;
-  const checkpoints = [];
-  for (let i = 0; i < NUM_CHECKPOINTS; i++) {
-    const idx = Math.floor((i / NUM_CHECKPOINTS) * trackPoints.length);
-    checkpoints.push(idx);
-  }
-
-  // ── State ──
-  const STATE = { START: 0, COUNTDOWN: 1, PLAYING: 2, PAUSED: 3, GAMEOVER: 4 };
-  let state = STATE.START;
-
-  // ── Car ──
-  const car = {
-    x: trackPoints[0].x,
-    y: trackPoints[0].y,
-    angle: 0,
-    speed: 0,
-    vx: 0,
-    vy: 0,
-    lap: 0,
-    nextCheckpoint: 0,
-    bestLapTime: Infinity,
-    lapStartTime: 0,
-    totalTime: 0,
-    lapTimes: [],
-    offTrack: false,
-    driftAngle: 0,
-  };
-
-  const MAX_SPEED = 6;
-  const ACCEL = 0.12;
-  const BRAKE_FORCE = 0.15;
-  const FRICTION = 0.02;
-  const TURN_SPEED = 0.045;
-  const OFF_TRACK_FRICTION = 0.08;
-  const TOTAL_LAPS = 3;
-
-  // ── Input ──
-  const keys = {};
-  window.addEventListener("keydown", (e) => {
-    keys[e.code] = true;
-    if (e.code === "KeyP" && state === STATE.PLAYING) { pauseGame(); return; }
-    if (e.code === "KeyP" && state === STATE.PAUSED) { resumeGame(); return; }
-    if (e.code === "KeyR") { restartGame(); return; }
-    if (e.code === "Space" || e.code === "Enter") {
-      e.preventDefault();
-      if (state === STATE.START) startGame();
-      else if (state === STATE.GAMEOVER) restartGame();
-    }
-  });
-  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-
-  // Touch input — unified pointer events
-  const touch = { left: false, right: false, gas: false, brake: false };
-
-  function setupPointerBtn(id, prop) {
-    const el = document.getElementById(id);
-    if (!el) return;
-
-    function onDown(e) {
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      touch[prop] = true;
-      el.classList.add("active");
-    }
-
-    function onUp(e) {
-      e.preventDefault();
-      touch[prop] = false;
-      el.classList.remove("active");
-    }
-
-    el.addEventListener("pointerdown", onDown);
-    el.addEventListener("pointerup", onUp);
-    el.addEventListener("pointercancel", onUp);
-    el.addEventListener("pointerleave", onUp);
-    el.addEventListener("lostpointercapture", onUp);
-
-    // Prevent default touch/mouse to avoid double-firing
-    el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
-    el.addEventListener("mousedown", (e) => e.preventDefault());
-  }
-
-  setupPointerBtn("touch-left", "left");
-  setupPointerBtn("touch-right", "right");
-  setupPointerBtn("touch-gas", "gas");
-  setupPointerBtn("touch-brake", "brake");
-
-  // ── Helpers ──
-  function dist(a, b) {
-    const dx = a.x - b.x, dy = a.y - b.y;
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-
-  function pointInPolygon(px, py, polygon) {
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x, yi = polygon[i].y;
-      const xj = polygon[j].x, yj = polygon[j].y;
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
-        inside = !inside;
+  // barriers
+  const steel = [.4, .42, .44], dark = [.14, .15, .16], concrete = [.3, .29, .27]
+  for (const side of [-1, 1]) {
+    const edge = i => { const p = track.at(i); return pointAt(p.s, side * (side < 0 ? p.left : p.right)) }
+    for (let i = 0; i < count; i++) {
+      const a = edge(i), b = edge(i + 1), s = i * step, inward = pointAt(s, 0)
+      rails.push([a[0], a[1], b[0], b[1]])
+      const panel = (lo, hi, colour, kind) => face(solid, [[a[0], a[1], a[2] + lo], [b[0], b[1], b[2] + lo], [b[0], b[1], b[2] + hi], [a[0], a[1], a[2] + hi]], colour, kind, a[2], [2 * a[0] - inward[0], 2 * a[1] - inward[1], a[2]])
+      if (inTunnel(s + step / 2)) {
+        panel(0, 4.6, concrete, 0)
+        panel(1.3, 1.55, [.75, .72, .62], 4)
+      } else {
+        panel(.3, .66, steel, 0)
+        panel(.78, 1.08, i % 8 < 4 ? steel : dark, 0)
+        if (i % 4 === 0) {
+          prism(solid, box(a[0], a[1], .34, .34), a[2], a[2] + 1.18, dark, 0, a[2])
+          prism(solid, box(a[0], a[1], .24, .24), a[2] + 1.18, a[2] + 1.26, side < 0 ? [1, .55, .12] : [.85, .84, .78], 4, a[2])
+        }
       }
     }
-    return inside;
+  }
+  // cat's eyes, the road's shape seen far down the beam
+  for (let i = 2; i < count; i += 5) for (const u of [-6.85, 6.85]) {
+    const [x, y, z] = pointAt(i * step, u)
+    prism(solid, box(x, y, .26, .26), z, z + .07, [.9, .86, .7], 4, z)
   }
 
-  function isOnTrack(x, y) {
-    // Check if point is between inner and outer boundaries
-    return pointInPolygon(x, y, trackGeo.outer) && !pointInPolygon(x, y, trackGeo.inner);
+  // chevrons above the outside barrier of the tight bends
+  for (let i = 0, last = -9; i < count; i++) {
+    const p = samples[i]
+    if (Math.abs(p.curve) < 1 / 34 || i - last < 4 || inTunnel(p.s)) continue
+    last = i
+    const side = -Math.sign(p.curve), wall = (side < 0 ? p.left : p.right) + .5
+    const on = (a, h, deep = 0) => pointAt(p.s + a, side * (wall + deep), h)
+    face(solid, [on(-1.5, 1.2, .15), on(1.5, 1.2, .15), on(1.5, 2.8, .15), on(-1.5, 2.8, .15)], [.42, .03, .02], 4, p.z)
+    for (const rise of [-1, 1]) face(solid, [on(-.9, 2 + rise * .68), on(-.15, 2 + rise * .68), on(1.05, 2), on(.3, 2)], [.95, .93, .84], 4, p.z)
   }
-
-  function closestTrackPoint(x, y) {
-    let minD = Infinity, best = 0;
-    for (let i = 0; i < trackPoints.length; i++) {
-      const d = dist({ x, y }, trackPoints[i]);
-      if (d < minD) { minD = d; best = i; }
-    }
-    return { index: best, dist: minD };
+  // braking boards before the hairpin: three, two, one stripe
+  const hairpin = samples.reduce((best, p) => p.s > 380 && p.s < 480 && Math.abs(p.curve) > Math.abs(best.curve) ? p : best, track.at(Math.round(400 / step)))
+  const outside = -Math.sign(hairpin.curve)
+  for (const [back, stripes] of [[92, 3], [70, 2], [48, 1]]) {
+    const s = hairpin.s - back, u = outside * 9.4, z = pointAt(s, u)[2]
+    const on = (a, h) => pointAt(s, u + a, h)
+    face(solid, [on(-1, .8), on(1, .8), on(1, 2.6), on(-1, 2.6)], [.85, .83, .74], 4, z)
+    for (let k = 0; k < stripes; k++) face(solid, [pointAt(s - .06, u - .9, .95 + k * .55), pointAt(s - .06, u + .9, 1.3 + k * .55), pointAt(s - .06, u + .9, 1.6 + k * .55), pointAt(s - .06, u - .9, 1.25 + k * .55)], [.7, .05, .03], 4, z)
+    posts.push({ x: pointAt(s, u)[0], y: pointAt(s, u)[1], r: .8 })
   }
-
-  function segmentCrossesLine(p1, p2, a, b) {
-    const d1x = p2.x - p1.x, d1y = p2.y - p1.y;
-    const d2x = b.x - a.x, d2y = b.y - a.y;
-    const denom = d1x * d2y - d1y * d2x;
-    if (Math.abs(denom) < 0.001) return false;
-    const t = ((a.x - p1.x) * d2y - (a.y - p1.y) * d2x) / denom;
-    const u = ((a.x - p1.x) * d1y - (a.y - p1.y) * d1x) / denom;
-    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
-  }
-
-  // ── Particles ──
-  const particles = [];
-  function spawnParticle(x, y, color, life) {
-    if (particles.length > 120) return;
-    particles.push({
-      x, y,
-      vx: (Math.random() - 0.5) * 2,
-      vy: (Math.random() - 0.5) * 2,
-      life,
-      maxLife: life,
-      color,
-      size: 2 + Math.random() * 3,
-    });
-  }
-
-  function updateParticles(dt) {
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
+  // tyre stacks
+  for (const [s, side] of [[hairpin.s - 4, outside], [hairpin.s + 3, outside], [hairpin.s + 10, outside], [306, -1], [540, -1], [690, 1], [746, -1], [1002, -1]]) {
+    for (let k = 0; k < 3; k++) {
+      const p = track.at(Math.round((s + k * 1.5) / step))
+      const [x, y, z] = pointAt(s + k * 1.5, side * ((side < 0 ? p.left : p.right) - .35))
+      prism(solid, ring(x, y, .72), z, z + .45, [.055, .055, .06], 0, z)
+      prism(solid, ring(x, y, .75), z + .45, z + .7, k % 2 ? [.75, .06, .04] : [.85, .83, .76], 4, z)
+      prism(solid, ring(x, y, .72), z + .7, z + 1.1, [.055, .055, .06], 0, z)
+      posts.push({ x, y, r: .75 })
     }
   }
 
-  function drawParticles() {
-    for (const p of particles) {
-      const alpha = Math.max(0, p.life / p.maxLife);
-      ctx.globalAlpha = alpha * 0.7;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * scale, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+  // tunnel: roof, portals and lamps
+  for (let s = TUNNEL[0]; s < TUNNEL[1] - .1; s += step) {
+    const e = Math.min(TUNNEL[1], s + step), w = HALF + 2.3
+    face(roof, [pointAt(s, -w, 4.7), pointAt(s, w, 4.7), pointAt(e, w, 4.7), pointAt(e, -w, 4.7)], Math.floor(s / 8) % 2 ? [.2, .19, .18] : [.14, .135, .13], 6, 0)
+  }
+  for (const s of TUNNEL) {
+    const toward = s === TUNNEL[0] ? -.3 : .3
+    for (let u = -9.4; u < 9.3; u += 1.34) face(roof, [pointAt(s + toward, u, 4.3), pointAt(s + toward, u + .67, 4.3), pointAt(s + toward, u + 1.34, 5.4), pointAt(s + toward, u + .67, 5.4)], [1, .7, .08], 4, pointAt(s, 0)[2])
+  }
+  for (let s = TUNNEL[0] + 8; s < TUNNEL[1]; s += 13) for (const side of [-1, 1]) {
+    const [x, y, z] = pointAt(s, side * 7.6)
+    flatDisc(lamps, x, y, z + 3.6, 1.5, [1, .66, .3, .85])
+    flatDisc(lamps, x, y, z + 3.62, .45, [1, .9, .7, 1])
+    const [a, b] = pointAt(s, side * 4.5)
+    flatDisc(lampLight, a, b, z + .02, 11, [1, .68, .36, .5])
   }
 
-  // ── Screen coord transforms ──
-  function toScreen(vx, vy) {
-    const ox = (W / 2 - car.x) * scale + W / 2;
-    const oy = (H / 2 - car.y) * scale + H / 2;
-    return { x: vx * scale + ox, y: vy * scale + oy };
+  // the bridge the road passes under
+  const bz = pointAt(BRIDGE, 0)[2]
+  for (const u of [-11, 11]) {
+    prism(solid, trackBox(BRIDGE, u, 3.4, 1.4), bz, bz + 5, concrete, 0, bz)
+    prism(solid, trackBox(BRIDGE - 1.75, u, .1, 1), bz + .6, bz + 1.5, [1, .7, .08], 4, bz)
   }
+  prism(deck, trackBox(BRIDGE, 0, 8, 46), bz + 5, bz + 5.98, [.1, .1, .1], 6)
+  // the road on top is lit by its own two lamps, painted straight into its colour
+  for (let u = -23; u < 23; u += 1) {
+    const pool = Math.max(Math.exp(-((u + 11) ** 2) / 22), Math.exp(-((u - 11) ** 2) / 22))
+    const strip = (from, to, colour, lift) => face(deck, [pointAt(BRIDGE + from, u, lift), pointAt(BRIDGE + from, u + 1, lift), pointAt(BRIDGE + to, u + 1, lift), pointAt(BRIDGE + to, u, lift)], colour.map(c => c * (.06 + pool)), 2, 0)
+    strip(-3.7, 3.7, [.05, .038, .028], 6)
+    for (const at of [-3.2, 3.05]) strip(at, at + .15, [.26, .22, .16], 6.02)
+    if ((u + 23) % 4 < 2) strip(-.08, .08, [.3, .24, .14], 6.02)
+  }
+  face(deck, [pointAt(BRIDGE - 4.05, -23, 4.6), pointAt(BRIDGE - 4.05, 23, 4.6), pointAt(BRIDGE - 4.05, 23, 6), pointAt(BRIDGE - 4.05, -23, 6)], [.3, .29, .26], 0, bz)
+  for (let u = -9; u < 9; u += 1.5) face(deck, [pointAt(BRIDGE - 4.1, u, 4.6), pointAt(BRIDGE - 4.1, u + .75, 4.6), pointAt(BRIDGE - 4.1, u + 1.35, 5.05), pointAt(BRIDGE - 4.1, u + .6, 5.05)], [1, .7, .08], 4, bz)
+  for (let u = -22; u <= 22; u += 2) for (const s of [BRIDGE - 3.9, BRIDGE + 3.9]) prism(deck, trackBox(s, u, .14, .14), bz + 6, bz + 6.9, steel, 6, bz)
+  for (const s of [BRIDGE - 3.9, BRIDGE + 3.9]) prism(deck, trackBox(s, 0, .18, 46), bz + 6.9, bz + 7.05, steel, 6, bz)
+  for (const u of [-11, 11]) {
+    prism(deck, trackBox(BRIDGE + 3.3, u, .2, .2), bz + 6, bz + 8.4, steel, 6, bz)
+    prism(deck, trackBox(BRIDGE + 2.6, u, 1.2, .45), bz + 8.3, bz + 8.55, [1, .72, .36], 2, bz)
+  }
+  flatDisc(lampLight, ...pointAt(BRIDGE + 1, 0, .02), 9, [1, .7, .4, .28])
 
-  // ── Drawing ──
-  function drawTrack() {
-    // Draw track surface
-    ctx.fillStyle = "#1a1a2e";
-    ctx.beginPath();
-    const o0 = toScreen(trackGeo.outer[0].x, trackGeo.outer[0].y);
-    ctx.moveTo(o0.x, o0.y);
-    for (let i = 1; i < trackGeo.outer.length; i++) {
-      const p = toScreen(trackGeo.outer[i].x, trackGeo.outer[i].y);
-      ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
+  // start gantry
+  for (const u of [-11.6, 11.6]) prism(gantry, trackBox(GANTRY, u, .7, .7), 0, 6.4, dark, 0)
+  prism(gantry, trackBox(GANTRY, 0, .8, 23.8), 5.6, 6.5, dark, 0)
 
-    // Cut out inner
-    const i0 = toScreen(trackGeo.inner[0].x, trackGeo.inner[0].y);
-    ctx.moveTo(i0.x, i0.y);
-    for (let i = trackGeo.inner.length - 1; i >= 0; i--) {
-      const p = toScreen(trackGeo.inner[i].x, trackGeo.inner[i].y);
-      ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.fill("evenodd");
-
-    // Center line (dashed)
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.08)";
-    ctx.lineWidth = 1.5 * scale;
-    ctx.setLineDash([8 * scale, 12 * scale]);
-    ctx.beginPath();
-    for (let i = 0; i < trackPoints.length; i++) {
-      const p = toScreen(trackPoints[i].x, trackPoints[i].y);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Track edges - outer glow
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
-    ctx.lineWidth = 2.5 * scale;
-    ctx.shadowColor = "rgba(0, 240, 255, 0.5)";
-    ctx.shadowBlur = 10 * scale;
-    ctx.beginPath();
-    for (let i = 0; i < trackGeo.outer.length; i++) {
-      const p = toScreen(trackGeo.outer[i].x, trackGeo.outer[i].y);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-
-    // Inner edge
-    ctx.strokeStyle = "rgba(255, 0, 170, 0.35)";
-    ctx.shadowColor = "rgba(255, 0, 170, 0.4)";
-    ctx.beginPath();
-    for (let i = 0; i < trackGeo.inner.length; i++) {
-      const p = toScreen(trackGeo.inner[i].x, trackGeo.inner[i].y);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.shadowBlur = 0;
-
-    // Start/finish line
-    const sfInner = toScreen(trackGeo.inner[0].x, trackGeo.inner[0].y);
-    const sfOuter = toScreen(trackGeo.outer[0].x, trackGeo.outer[0].y);
-    ctx.strokeStyle = "rgba(255, 230, 0, 0.7)";
-    ctx.lineWidth = 3 * scale;
-    ctx.shadowColor = "rgba(255, 230, 0, 0.5)";
-    ctx.shadowBlur = 8 * scale;
-    ctx.beginPath();
-    ctx.moveTo(sfInner.x, sfInner.y);
-    ctx.lineTo(sfOuter.x, sfOuter.y);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Checkpoint markers (subtle)
-    for (let c = 1; c < checkpoints.length; c++) {
-      const ci = checkpoints[c];
-      const cpInner = toScreen(trackGeo.inner[ci].x, trackGeo.inner[ci].y);
-      const cpOuter = toScreen(trackGeo.outer[ci].x, trackGeo.outer[ci].y);
-      ctx.strokeStyle = "rgba(0, 255, 136, 0.15)";
-      ctx.lineWidth = 1.5 * scale;
-      ctx.beginPath();
-      ctx.moveTo(cpInner.x, cpInner.y);
-      ctx.lineTo(cpOuter.x, cpOuter.y);
-      ctx.stroke();
+  // pines beyond the barriers
+  for (let gx = bounds.x0 - 70; gx < bounds.x1 + 70; gx += 8.5) for (let gy = bounds.y0 - 70; gy < bounds.y1 + 70; gy += 8.5) {
+    const x = gx + rnd(-3.6, 3.6), y = gy + rnd(-3.6, 3.6)
+    let near = 1e9, hit
+    for (const p of samples) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < near) { near = d; hit = p } }
+    const clear = Math.sqrt(near) - Math.max(hit.left, hit.right)
+    if (clear < 3.2 || rnd() > (clear < 16 ? .72 : .38) || Math.abs(hit.s - BRIDGE) < 22 && clear < 17) continue
+    const z = hill(x, y), r = rnd(1.5, 3.1), green = rnd(.6, 1.25), turn = rnd(0, 1)
+    for (let tier = 0; tier < 3; tier++) {
+      const low = z + 1.1 + tier * r * .72, rr = r * (1 - tier * .24), top = [x, y, low + r * 1.15]
+      const skirt = Array.from({ length: 12 }, (_, k) => {
+        const a = turn + tier * .5 + k / 12 * 6.283, reach = rr * (k % 2 ? .55 : rnd(.95, 1.25))
+        return [x + Math.cos(a) * reach, y + Math.sin(a) * reach, low - (k % 2 ? 0 : .35)]
+      })
+      for (let k = 0; k < 12; k++) face(solid, [skirt[k], skirt[(k + 1) % 12], top], [.042 * green, .092 * green, .07 * green], 1, z, [x, y, low])
     }
   }
+  return { ground: mesh(groundProg, sheet(ground)), puddles: mesh(groundProg, puddles), solid: mesh(solidProg, solid), roof: mesh(solidProg, roof), deck: mesh(solidProg, deck), gantry: mesh(solidProg, gantry), lamps: mesh(glowProg, lamps), lampLight: mesh(lightProg, lampLight) }
+}
 
-  function drawCar() {
-    const pos = toScreen(car.x, car.y);
-    const sz = 14 * scale;
-    const glowColor = car.offTrack ? "rgba(255, 51, 85, 0.6)" : "rgba(0, 240, 255, 0.6)";
-
-    ctx.save();
-    ctx.translate(pos.x, pos.y);
-    ctx.rotate(car.angle);
-
-    // Glow
-    ctx.shadowColor = glowColor;
-    ctx.shadowBlur = 15 * scale;
-
-    // Car body
-    ctx.fillStyle = car.offTrack ? "#ff3355" : "#00f0ff";
-    ctx.beginPath();
-    ctx.moveTo(sz * 1.2, 0);
-    ctx.lineTo(-sz * 0.7, -sz * 0.6);
-    ctx.lineTo(-sz * 0.5, 0);
-    ctx.lineTo(-sz * 0.7, sz * 0.6);
-    ctx.closePath();
-    ctx.fill();
-
-    // Windshield
-    ctx.fillStyle = car.offTrack ? "rgba(255,100,120,0.5)" : "rgba(0, 100, 200, 0.5)";
-    ctx.beginPath();
-    ctx.moveTo(sz * 0.4, -sz * 0.25);
-    ctx.lineTo(sz * 0.1, -sz * 0.35);
-    ctx.lineTo(sz * 0.1, sz * 0.35);
-    ctx.lineTo(sz * 0.4, sz * 0.25);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.shadowBlur = 0;
-
-    // Exhaust particles
-    if (car.speed > 0.5) {
-      const ex = -sz * 0.8;
-      const col = car.offTrack ? "#ff3355" : "#00f0ff";
-      if (Math.random() < 0.4) {
-        spawnParticle(
-          car.x - Math.cos(car.angle) * 10,
-          car.y - Math.sin(car.angle) * 10,
-          col, 20 + Math.random() * 15
-        );
+// which barrier pieces are near a spot, so the light only tests those
+const CELL = 24, cells = new Map()
+function indexRails() {
+  rails.forEach(seg => {
+    for (let i = Math.floor(Math.min(seg[0], seg[2]) / CELL); i <= Math.floor(Math.max(seg[0], seg[2]) / CELL); i++)
+      for (let j = Math.floor(Math.min(seg[1], seg[3]) / CELL); j <= Math.floor(Math.max(seg[1], seg[3]) / CELL); j++) {
+        const key = i * 1000 + j
+        if (!cells.has(key)) cells.set(key, [])
+        cells.get(key).push(seg)
       }
+  })
+}
+function railsNear(x, y, reach) {
+  const found = new Set()
+  for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++)
+    for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++)
+      for (const seg of cells.get(i * 1000 + j) || []) found.add(seg)
+  return found
+}
+
+/* ---------- the car's shape ---------- */
+function buildCar() {
+  const body = [], wheel = [], white = [1, 1, 1], black = [.035, .037, .042], glass = [.04, .07, .11]
+  const half = pts => [...pts, ...pts.slice().reverse().map(([x, y]) => [x, -y])]
+  prism(body, half([[2.35, .5], [1.95, .96], [.75, 1.03], [.05, .84], [-.95, 1.07], [-2.05, 1.03], [-2.28, .76]]), .24, .7, white, 3, 0, .95)
+  prism(body, half([[2.42, .66], [1.95, 1.04]]), .2, .3, black, 5)
+  prism(body, half([[2.22, .4], [.8, .58]]), .7, .86, white, 3, 0, .82)
+  prism(body, half([[.95, .6], [-1.05, .68]]), .68, 1.22, glass, 5, 0, .6)
+  prism(body, half([[.1, .35], [-.62, .39]]), 1.22, 1.27, white, 3)
+  for (const y of [-.2, .2]) prism(body, box(1.5, y, 1.35, .13), .86, .875, [.08, .08, .09], 5)
+  // arches over the wheels, door mirrors, engine vents and two exhausts
+  for (const y of [-.8, .8]) {
+    prism(body, box(1.42, y, 1.3, .42), .66, .9, white, 3, 0, .55)
+    prism(body, box(-1.42, y, 1.4, .46), .66, .96, white, 3, 0, .55)
+    prism(body, box(.55, y * 1.34, .2, .3), .86, 1.0, white, 3, 0, .7)
+  }
+  for (const x of [-1.0, -1.24, -1.48]) prism(body, box(x, 0, .11, .8), .7, .735, black, 5)
+  for (const y of [-.3, .3]) prism(body, box(-2.3, y, .12, .18), .3, .46, [.3, .3, .32], 5)
+  for (const y of [-.72, .72]) prism(body, box(-1.95, y, .2, .12), .7, 1.03, black, 5)
+  prism(body, box(-2.14, 0, .48, 2.16), 1.03, 1.1, white, 3)
+  for (const y of [-1.08, 1.08]) prism(body, box(-2.14, y, .56, .07), .9, 1.22, black, 5)
+  for (const y of [-.96, .96]) prism(body, box(-1.45, y, .98, .42), 0, .68, black, 5)
+  for (const y of [-.62, .62]) {
+    prism(body, box(2.3, y, .12, .34), .46, .62, [1, .93, .75], 2)
+    prism(body, box(-2.29, y, .08, .46), .5, .64, [1, .1, .05], 2)
+  }
+  prism(wheel, box(0, 0, .92, .38), 0, .66, black, 5)
+  return { body: mesh(solidProg, body), wheel: mesh(solidProg, wheel) }
+}
+
+function model(x, y, z, heading, pitch = 0, roll = 0) {
+  const c = Math.cos(heading), s = Math.sin(heading), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll)
+  const f = [c * cp, s * cp, sp], right = [-s, c, 0], up = [-c * sp, -s * sp, cp]
+  const r = right.map((v, i) => v * cr + up[i] * sr), u = up.map((v, i) => v * cr - right[i] * sr)
+  return new Float32Array([...f, 0, ...r, 0, ...u, 0, x, y, z, 1])
+}
+const IDENTITY = model(0, 0, 0, 0)
+
+/* ---------- driving ---------- */
+const car = { x: 0, y: 0, z: 0, h: 0, vx: 0, vy: 0, w: 0, steer: 0, i: 0, s: 0, u: 0, pitch: 0, slide: 0, surface: 'asphalt', braking: false, throttle: false }
+const SURFACES = { asphalt: [1, 0], wet: [.66, 0], kerb: [.95, .4], grass: [.58, 10.5], gravel: [.5, 14] }
+
+// the nearest point of the centre line, searched from where the car last was
+function locate(x, y, hint) {
+  let best = 1e9, at = hint
+  for (let k = -8; k <= 8; k++) { const p = track.at(hint + k), d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < best) { best = d; at = (hint + k + track.count) % track.count } }
+  const p = track.at(at), along = (x - p.x) * p.tx + (y - p.y) * p.ty
+  return { i: at, p, s: ((p.s + along) % L + L) % L, u: (x - p.x) * p.nx + (y - p.y) * p.ny }
+}
+
+function surfaceUnder(p, s, u) {
+  if (PUDDLES.some(([ps, pu, along, across]) => { const d = ((s - ps + L * 1.5) % L) - L / 2; return (d / along) ** 2 + ((u - pu) / across) ** 2 < .8 })) return 'wet'
+  if (Math.abs(u) <= HALF) return 'asphalt'
+  if (s >= TUNNEL[0] && s <= TUNNEL[1]) return 'asphalt'
+  if (p.kerb && Math.abs(u) <= HALF + 1.6) return 'kerb'
+  return p.gravel === Math.sign(u) ? 'gravel' : 'grass'
+}
+
+function drive(dt, input) {
+  const c = Math.cos(car.h), s = Math.sin(car.h)
+  let forward = car.vx * c + car.vy * s, side = car.vy * c - car.vx * s
+  const speed = Math.abs(forward)
+  const rate = input.steer && input.steer * car.steer >= 0 ? 4.6 : 8.5
+  car.steer += clamp(input.steer - car.steer, -rate * dt, rate * dt)
+  const [grip, drag] = SURFACES[car.surface]
+
+  // over the crest the car goes light
+  const ahead = hill(car.x + c * 3, car.y + s * 3), behind = hill(car.x - c * 3, car.y - s * 3), bend = (ahead - 2 * car.z + behind) / 9
+  const light = 1 - clamp(-bend * speed * speed / 26, 0, .5)
+  car.pitch = Math.atan((ahead - behind) / 6)
+
+  const power = input.gas * Math.abs(car.steer) * smooth(11, 22, speed) * (1 - smooth(40, 55, speed))
+  const trail = input.brake * Math.abs(car.steer) * smooth(14, 30, speed)
+  const sliding = smooth(1.8, 8, Math.abs(side))
+  const hold = 32 * grip * light * (1 - .24 * power - .24 * trail) * (1 - .28 * sliding)
+
+  let push = 0
+  if (input.gas) push += (forward > -.5 ? 19 * Math.max(0, 1 - (forward / 61) ** 2) : 30) * input.gas
+  if (input.brake) push += forward > 1 ? -36 : forward > -9 ? -10 : 0
+  push -= .0022 * forward * speed + Math.sign(forward) * (1.1 + drag * (.6 + speed / 28))
+  forward += push * dt
+  if (!input.gas && !input.brake && Math.abs(forward) < .6) forward = 0
+
+  // the tyres pull the car's travel back onto its nose, as hard as they can hold
+  const pull = clamp(-side * 13, -hold, hold) * dt
+  side += pull
+  forward += Math.abs(pull) * .32 * Math.sign(forward) * (input.gas ? 1 : .4)
+
+  let yaw = car.steer * Math.min(speed / 7.2, 2.45, 30 / Math.max(speed, 1)) * Math.sign(forward)
+  yaw += car.steer * input.gas * .65 * sliding
+  // beyond the drift that cornering always has, the nose swings round to meet the travel
+  yaw += clamp((side + forward * car.w / 13) / Math.max(speed, 12) * 2.8, -1.5, 1.5)
+  const slip = Math.atan2(side, Math.max(speed, 5))
+  if (Math.abs(slip) > .66) yaw += Math.sign(slip) * (Math.abs(slip) - .66) * 7
+  car.w += (yaw - car.w) * Math.min(1, 11 * dt)
+
+  car.vx = c * forward - s * side
+  car.vy = s * forward + c * side
+  car.h += car.w * dt
+  car.x += car.vx * dt
+  car.y += car.vy * dt
+  car.slide = side
+  car.braking = input.brake
+  car.throttle = input.gas
+  bumpInto()
+  const here = locate(car.x, car.y, car.i)
+  Object.assign(car, { i: here.i, s: here.s, u: here.u, z: hill(car.x, car.y), surface: surfaceUnder(here.p, here.s, here.u) })
+}
+
+// barriers are the only solid things, and they turn the car along themselves: nothing stops it dead
+function bounce(nx, ny, depth) {
+  car.x -= nx * depth
+  car.y -= ny * depth
+  const into = car.vx * nx + car.vy * ny
+  if (into <= 0) return
+  car.vx -= nx * into * 1.22
+  car.vy -= ny * into * 1.22
+  const keep = 1 - Math.min(.1, into * .0042)
+  car.vx *= keep
+  car.vy *= keep
+  const tx = -ny, ty = nx, way = Math.cos(car.h) * tx + Math.sin(car.h) * ty < 0 ? -1 : 1
+  car.h += turnTo(car.h, Math.atan2(ty * way, tx * way)) * Math.min(.2, .005 + into * .012)
+  const speed = Math.hypot(car.vx, car.vy)
+  if (into > 2.5 || speed > 14) sparks(car.x + nx * 1.1, car.y + ny * 1.1, Math.min(14, 2 + into))
+  effects.shake = Math.max(effects.shake, Math.min(1, into / 14))
+}
+function bumpInto() {
+  for (const reach of [1.45, -1.45]) {
+    const x = car.x + Math.cos(car.h) * reach, y = car.y + Math.sin(car.h) * reach
+    const here = locate(x, y, car.i), side = Math.sign(here.u), limit = side < 0 ? here.p.left : here.p.right
+    const over = Math.abs(here.u) + 1.05 - limit
+    if (over > 0) bounce(here.p.nx * side, here.p.ny * side, over)
+  }
+}
+
+/* ---------- smoke, sparks, spray, dust and tyre marks ---------- */
+const effects = { particles: [], motes: Array.from({ length: 150 }, () => ({ x: 0, y: 0, z: 0 })), shake: 0, rear: null, mark: 0, smoke: 0 }
+const MARKS = 2400
+const markData = new Float32Array(MARKS * 54)
+
+function spray(kind, x, y, z, spread, life, size, vz = 0) {
+  if (effects.particles.length > 260) effects.particles.shift()
+  effects.particles.push({ kind, x, y, z, vx: rnd(-spread, spread), vy: rnd(-spread, spread), vz: vz + rnd(0, spread * .3), age: 0, life: life * rnd(.6, 1.2), size })
+}
+function sparks(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    spray('spark', x, y, car.z + rnd(.2, .8), 9, .55, .045, rnd(1, 5))
+    const p = effects.particles.at(-1)
+    p.vx += car.vx * .55; p.vy += car.vy * .55
+  }
+}
+
+function laySkids(heavy) {
+  const c = Math.cos(car.h), s = Math.sin(car.h)
+  const rear = [-.96, .96].map(side => [car.x - c * 1.45 - s * side, car.y - s * 1.45 + c * side, car.z + .025])
+  const moved = effects.rear ? Math.hypot(rear[0][0] - effects.rear[0][0], rear[0][1] - effects.rear[0][1]) : 0
+  if (!heavy || !effects.rear) effects.rear = rear
+  else if (moved > .6) {
+    rear.forEach((now, k) => {
+      const then = effects.rear[k], dx = now[0] - then[0], dy = now[1] - then[1], d = Math.hypot(dx, dy) || 1
+      if (d > 4) return
+      const ox = -dy / d * .2, oy = dx / d * .2, data = []
+      quad(data, [[then[0] + ox, then[1] + oy, then[2]], [then[0] - ox, then[1] - oy, then[2]], [now[0] - ox, now[1] - oy, now[2]], [now[0] + ox, now[1] + oy, now[2]]], [[-1, 0], [1, 0], [1, 0], [-1, 0]], [0, 0, 0, .55 * heavy])
+      markData.set(data, effects.mark * 54)
+      gl.bindBuffer(gl.ARRAY_BUFFER, marks.buffer)
+      gl.bufferSubData(gl.ARRAY_BUFFER, effects.mark * 54 * 4, markData, effects.mark * 54, 54)
+      effects.mark = (effects.mark + 1) % MARKS
+    })
+    effects.rear = rear
+  }
+  return rear
+}
+
+function tyreEffects(dt) {
+  const speed = Math.hypot(car.vx, car.vy)
+  const loose = car.surface === 'gravel' || car.surface === 'grass'
+  const skid = Math.max(smooth(2.6, 7, Math.abs(car.slide)), car.braking && speed > 18 ? .55 : 0, car.throttle && speed < 9 && speed > .2 ? .6 : 0)
+  const rear = laySkids(loose ? 0 : skid)
+  effects.smoke += dt * (skid > .7 && !loose ? 30 : loose && speed > 7 ? 34 : car.surface === 'wet' && speed > 13 ? 40 : 0)
+  while (effects.smoke >= 1) {
+    effects.smoke--
+    const [x, y, z] = rear[rnd() < .5 ? 0 : 1]
+    if (car.surface === 'wet') spray('spray', x, y, z + .3, 3.5, .45, .35, 1.5)
+    else spray(loose ? 'grit' : 'smoke', x, y, z + .3, loose ? 3 : 1.4, loose ? .8 : 1.1, loose ? .55 : .7, .5)
+  }
+  if (car.surface === 'kerb') effects.shake = Math.max(effects.shake, Math.min(.5, speed / 90))
+  if (loose) effects.shake = Math.max(effects.shake, Math.min(.35, speed / 70))
+}
+
+function moveParticles(dt) {
+  const list = effects.particles
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i]
+    p.age += dt
+    if (p.age > p.life) { list.splice(i, 1); continue }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt
+    if (p.kind === 'spark') { p.vz -= 18 * dt; if (p.z < .05) { p.z = .05; p.vz *= -.4 } }
+    else { const slow = Math.exp(-2.4 * dt); p.vx *= slow; p.vy *= slow; p.vz *= slow; p.size += dt * (p.kind === 'smoke' ? 2.6 : 1.4) }
+  }
+  // dust hanging where the headlights will find it
+  const fx = car.x + Math.cos(car.h) * 17, fy = car.y + Math.sin(car.h) * 17
+  for (const m of effects.motes) {
+    m.z += Math.sin((m.x + m.y) * 3) * dt * .12
+    if ((m.x - fx) ** 2 + (m.y - fy) ** 2 > 620) {
+      const a = rnd(0, 6.283), r = Math.sqrt(rnd()) * 24
+      m.x = fx + Math.cos(a) * r; m.y = fy + Math.sin(a) * r; m.z = car.z + rnd(.3, 2.6)
     }
-
-    ctx.restore();
   }
+}
 
-  function drawBackground() {
-    ctx.fillStyle = "#0a0a14";
-    ctx.fillRect(0, 0, W, H);
+/* ---------- the race, the lines of light and what is remembered ---------- */
+const STORE = 'neon-apex'
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const PAINTS = { chalk: [.86, .83, .75], cobalt: [.09, .24, .95], tangerine: [1, .34, .02], pine: [.04, .46, .24] }
+const RATE = 30            // recorded points a second: x, y, heading, distance, brightness
+const race = { state: 'ready', lap: 1, time: 0, laps: [], path: [], shown: null, half: false, before: 0, tick: 0, glow: .3, wrong: 0, told: 0, clock: 0 }
+let best = null, paint = 'chalk', forgotten = null
 
-    // Grid
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.03)";
-    ctx.lineWidth = 0.5;
-    const gridSize = 60 * scale;
-    const ox = ((W / 2 - car.x * scale) % gridSize + gridSize) % gridSize;
-    const oy = ((H / 2 - car.y * scale) % gridSize + gridSize) % gridSize;
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE))
+  if (saved?.best?.time > 5 && Array.isArray(saved.best.path) && saved.best.path.length % 5 === 0) best = saved.best
+  if (PAINTS[saved?.paint]) paint = saved.paint
+} catch { /* a damaged or blocked store just means no lap to chase yet */ }
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ best, paint })) } catch { /* private windows may refuse */ } }
 
-    for (let x = ox; x < W; x += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
+const clockText = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`
+const gapText = d => (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2)
+
+// when the best lap reached each ten metres, for the live gap
+function splitsOf(path) {
+  const splits = []
+  for (let i = 0; i < path.length; i += 5) {
+    const s = path[i + 3], bin = Math.floor(s / 10)
+    if (i < 300 && s > L / 2) continue
+    splits[bin] ??= i / 5 / RATE
+  }
+  return splits
+}
+let splits = best ? splitsOf(best.path) : null
+
+function glowNow() {
+  const speed = Math.hypot(car.vx, car.vy)
+  return (.3 + .7 * smooth(14, 50, speed)) * (car.braking ? .28 : 1)
+}
+function record() {
+  race.glow += (glowNow() - race.glow) * .3
+  race.path.push(+car.x.toFixed(2), +car.y.toFixed(2), +car.h.toFixed(2), +car.s.toFixed(1), +race.glow.toFixed(2))
+}
+
+function step(dt, input) {
+  drive(dt, input)
+  tyreEffects(dt)
+  if (race.state !== 'racing') return
+  race.time += dt
+  if (race.tick++ % 4 === 0) record()
+  if (car.s > L * .42 && car.s < L * .58) race.half = true
+  if (race.before > L * .7 && car.s < L * .3 && race.half) lapDone()
+  race.before = car.s
+  // facing back down the road and moving; a short reverse out of a barrier does not count
+  const p = track.at(car.i), backwards = Math.cos(car.h) * p.tx + Math.sin(car.h) * p.ty < -.3 && Math.hypot(car.vx, car.vy) > 4
+  race.wrong = clamp(race.wrong + (backwards ? dt : -2 * dt), 0, 1.5)
+}
+
+function lapDone() {
+  const time = race.time, path = race.path, was = best?.time
+  const improved = !best || time < best.time
+  race.laps.push({ time, path })
+  if (improved) { best = { time, path }; splits = splitsOf(path); save() }
+  const note = was === undefined ? 'first lap down' : improved ? `${gapText(time - was)}  new best` : `${gapText(time - was)} to best`
+  paintRoad([[clockText(time), 250, 260], [note, 120, 430, improved ? '#e6ff2e' : '#ff6a4a', 700]], .6)
+  $('announce').textContent = `Lap ${race.laps.length}: ${clockText(time)}, ${note}`
+  race.half = false
+  if (race.laps.length === 3) return finish()
+  race.lap++
+  race.time = 0
+  race.tick = 0
+  race.path = []
+  race.shown = path
+  buildLine(shownLine, path, 1)
+}
+
+/* ---------- lines of light as ribbons on the road ---------- */
+// `strength` 0..1 per recorded point; `wide` is half the ribbon's width in metres
+function ribbon(out, path, from, to, wide, strength, colour = [.9, 1, .14]) {
+  for (let i = Math.max(0, from); i < to - 5; i += 5) {
+    const ax = path[i], ay = path[i + 1], bx = path[i + 5], by = path[i + 6], d = Math.hypot(bx - ax, by - ay)
+    if (d < .05 || d > 9) continue
+    const side = j => {
+      const prev = Math.max(0, j - 5), next = Math.min(path.length - 5, j + 5)
+      const dx = path[next] - path[prev], dy = path[next + 1] - path[prev + 1], n = Math.hypot(dx, dy) || 1
+      return [-dy / n * wide, dx / n * wide]
     }
-    for (let y = oy; y < H; y += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
+    const [ax0, ay0] = side(i), [bx0, by0] = side(i + 5), az = hill(ax, ay) + .04, bz = hill(bx, by) + .04
+    const a = strength(i), b = strength(i + 5)
+    const corners = [[ax - ax0, ay - ay0, az, -1, a], [ax + ax0, ay + ay0, az, 1, a], [bx + bx0, by + by0, bz, 1, b], [bx - bx0, by - by0, bz, -1, b]]
+    for (const k of [0, 1, 2, 0, 2, 3]) { const [x, y, z, u, alpha] = corners[k]; out.push(x, y, z, u, 0, ...colour, alpha) }
+  }
+}
+function buildLine(target, path, level) {
+  const data = []
+  if (path) ribbon(data, path, 0, path.length, 1.5, i => path[i + 4] * level)
+  fill(target, data)
+}
+
+/* ---------- camera ---------- */
+const view = { w: 1, h: 1, fov: .7, dist: 60, aspect: 1 }
+const cam = { x: 0, y: 0, z: 0, yaw: 0, dist: 60, tilt: .6, eye: [0, 0, 1], vp: new Float32Array(16), right: [1, 0, 0], up: [0, 1, 0] }
+const TILT = .6
+
+function wanted() {
+  if (race.state === 'finished') return overview()
+  const speed = Math.hypot(car.vx, car.vy)
+  const travel = speed > 6 ? Math.atan2(car.vy, car.vx) : car.h
+  const road = headingAt(car.s + 14)
+  const yaw = calm.matches ? -Math.PI / 2 : race.wrong > .5 ? travel : road + turnTo(road, travel) * .4
+  const lead = Math.min(14, speed * .26)
+  // the camera sits back far enough that the car stays low in the frame with the road ahead above it
+  const push = view.dist * (view.aspect < 1 ? .17 : .1)
+  return {
+    x: car.x + Math.cos(cam.yaw) * push + (speed > 1 ? car.vx / speed * lead : 0),
+    y: car.y + Math.sin(cam.yaw) * push + (speed > 1 ? car.vy / speed * lead : 0),
+    z: car.z, yaw, tilt: TILT, dist: view.dist * (calm.matches ? 1.15 : race.state === 'ready' ? .86 : 1 + .36 * smooth(8, 56, speed))
+  }
+}
+// the whole circuit from above, fitted beside (or over) the results
+function overview() {
+  const narrow = view.w < 700, short = view.h < 520
+  const area = narrow ? { x0: 12, y0: 66, x1: view.w - 12, y1: view.h - 330 } : { x0: short ? 330 : 400, y0: short ? 56 : 70, x1: view.w - 24, y1: view.h - 24 }
+  const scale = Math.min((area.x1 - area.x0) / (bounds.x1 - bounds.x0 + 34), Math.max(120, area.y1 - area.y0) / (bounds.y1 - bounds.y0 + 34))
+  return {
+    x: (bounds.x0 + bounds.x1) / 2 - ((area.x0 + area.x1 - view.w) / 2) / scale,
+    y: (bounds.y0 + bounds.y1) / 2 - ((area.y0 + area.y1 - view.h) / 2) / scale,
+    z: 0, yaw: -Math.PI / 2, tilt: .001, dist: view.h / (2 * scale * Math.tan(view.fov / 2))
+  }
+}
+// eases toward where it should be; answers whether it is still moving
+function moveCamera(dt, snap) {
+  const to = wanted(), far = race.state === 'finished'
+  const ease = rate => snap || calm.matches && far ? 1 : 1 - Math.exp(-rate * dt)
+  const k = ease(far ? 2.4 : 7)
+  const moving = Math.abs(to.x - cam.x) + Math.abs(to.y - cam.y) + Math.abs(to.dist - cam.dist) > .15
+  cam.x += (to.x - cam.x) * k
+  cam.y += (to.y - cam.y) * k
+  cam.z += (to.z - cam.z) * ease(4)
+  cam.dist += (to.dist - cam.dist) * ease(far ? 2.4 : 2.2)
+  cam.tilt += (to.tilt - cam.tilt) * ease(2.4)
+  cam.yaw += turnTo(cam.yaw, to.yaw) * ease(far ? 2.4 : 3.6)
+  return moving
+}
+function aimCamera() {
+  const fx = Math.cos(cam.yaw), fy = Math.sin(cam.yaw), lean = Math.sin(cam.tilt) * cam.dist
+  const shake = calm.matches || race.state !== 'racing' ? 0 : effects.shake
+  const jx = rnd(-.3, .3) * shake, jy = rnd(-.3, .3) * shake
+  const eye = [cam.x - fx * lean + jx, cam.y - fy * lean + jy, cam.z + Math.cos(cam.tilt) * cam.dist]
+  const d = unit(sub3([cam.x + jx, cam.y + jy, cam.z], eye)), right = unit(cross([fx, fy, 0], d)), up = cross(d, right)
+  const f = 1 / Math.tan(view.fov / 2), near = 6, far = 2400
+  const look = [right[0], up[0], -d[0], 0, right[1], up[1], -d[1], 0, right[2], up[2], -d[2], 0, -dot3(right, eye), -dot3(up, eye), dot3(d, eye), 1]
+  const lens = [f / view.aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) cam.vp[c * 4 + r] = lens[r] * look[c * 4] + lens[4 + r] * look[c * 4 + 1] + lens[8 + r] * look[c * 4 + 2] + lens[12 + r] * look[c * 4 + 3]
+  Object.assign(cam, { eye, right, up })
+}
+
+/* ---------- drawing a frame ---------- */
+const lightLayer = layer(1, .46), mirrorLayer = layer(2, .3, true)
+let world, carShape, marks, shownLine, finishLines, trail, ghostLine, fan, beamSprites, lampSprites, motesMesh, smokeMesh, sparkMesh, shadowMesh, gantrySprites, gantryLight, ghostLight, tailLight, roadWords, roadText
+let roadGlow = .06
+
+function paintRoad(rows, glow = .06) {
+  gl.activeTexture(gl.TEXTURE3)
+  if (roadText) gl.deleteTexture(roadText)
+  roadText = texture(3, words(rows))
+  roadGlow = glow
+}
+function layWords(near, far) {
+  const data = [], wide = 6.4
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6, b = (k + 1) / 6, sa = lerp(far, near, a), sb = lerp(far, near, b)
+    quad(data, [pointAt(sa, -wide, .05), pointAt(sa, wide, .05), pointAt(sb, wide, .05), pointAt(sb, -wide, .05)], [[0, a], [1, a], [1, b], [0, b]], [1, 1, 1, 1])
+  }
+  fill(roadWords, data)
+}
+
+function ghostAt() {
+  if (!best || race.state === 'finished') return null
+  const f = (race.state === 'racing' || race.state === 'paused' ? race.time : 0) * RATE, i = Math.floor(f) * 5, path = best.path
+  if (i + 10 > path.length || race.state === 'ready') return null
+  const t = f % 1, x = lerp(path[i], path[i + 5], t), y = lerp(path[i + 1], path[i + 6], t)
+  return { x, y, z: hill(x, y), h: path[i + 2] + turnTo(path[i + 2], path[i + 7]) * t }
+}
+
+// the lit part of the road: rays from a lamp, cut short by barriers and obstacles
+function visibility(out, lx, ly) {
+  const reach = 94, rays = 56, ends = []
+  const near = [...railsNear(lx + Math.cos(car.h) * 46, ly + Math.sin(car.h) * 46, 52)]
+  const shadows = posts.filter(o => (o.x - lx) ** 2 + (o.y - ly) ** 2 < reach * reach)
+  for (let k = 0; k <= rays; k++) {
+    const a = car.h - .72 + 1.44 * k / rays, dx = Math.cos(a), dy = Math.sin(a)
+    let t = reach
+    for (const [px, py, qx, qy] of near) {
+      const ex = qx - px, ey = qy - py, den = dx * ey - dy * ex
+      if (Math.abs(den) < 1e-6) continue
+      const wx = px - lx, wy = py - ly, hit = (wx * ey - wy * ex) / den, on = (wx * dy - wy * dx) / den
+      if (hit > 0 && hit < t && on >= 0 && on <= 1) t = hit
+    }
+    for (const o of shadows) {
+      const bx = o.x - lx, by = o.y - ly, along = bx * dx + by * dy, off = bx * bx + by * by - along * along
+      if (along > 0 && off < o.r * o.r) t = Math.min(t, along - Math.sqrt(o.r * o.r - off))
+    }
+    ends.push([dx * Math.min(reach, t + .9), dy * Math.min(reach, t + .9)])
+  }
+  const shares = [0, .09, .19, .3, .43, .57, .75, 1]
+  const point = (k, f) => { const x = lx + ends[k][0] * f, y = ly + ends[k][1] * f; return [x, y, hill(x, y) + .02] }
+  for (let k = 0; k < rays; k++) for (let j = 1; j < shares.length; j++) {
+    quad(out, [point(k, shares[j - 1]), point(k + 1, shares[j - 1]), point(k + 1, shares[j]), point(k, shares[j])], SQUARE, [0, 0, 0, 0])
+  }
+}
+
+const billboard = (out, x, y, z, size, colour) => quad(out, SQUARE.map(([a, b]) => [0, 1, 2].map(i => [x, y, z][i] + (cam.right[i] * a + cam.up[i] * b) * size)), SQUARE, colour)
+
+// lamps on the car: where they are in the world
+function carPoint(forward, side, height) {
+  const c = Math.cos(car.h), s = Math.sin(car.h)
+  return [car.x + c * forward - s * side, car.y + s * forward + c * side, car.z + height + Math.sin(car.pitch) * forward]
+}
+
+function render(now) {
+  aimCamera()
+  const c = Math.cos(car.h), s = Math.sin(car.h), dir = [c, s]
+  const over = smooth(.45, .02, cam.tilt)
+  const ambient = lerp(.2, .34, over)
+  const breathing = race.state === 'ready' && !calm.matches && now < race.clock ? Math.sin(now / 420) : 0
+  const power = race.state === 'ready' ? .86 + .14 * breathing : 1
+  const ghost = ghostAt(), res = [canvas.width, canvas.height]
+  const lampsLit = race.state === 'ready', driving = race.state !== 'finished'
+
+  /* 1. light */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, lightLayer.frame)
+  gl.viewport(0, 0, lightLayer.w, lightLayer.h)
+  gl.clearColor(0, 0, 0, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.disable(gl.DEPTH_TEST)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE)
+  use(lightProg, { uVP: cam.vp, uShape: 0, uDir: dir, uPitch: Math.tan(car.pitch), uPower: power })
+  for (const side of driving ? [-.66, .66] : []) {
+    const lamp = carPoint(1.1, side, .7), data = []
+    visibility(data, lamp[0], lamp[1])
+    use(lightProg, { uLamp: lamp })
+    fill(fan, data)
+    draw(fan)
+  }
+  const pool = []
+  if (driving) {
+    flatDisc(pool, ...carPoint(2.5, 0, 0), 9, [1, .9, .75, .17 * power])
+    flatDisc(pool, ...carPoint(-3.6, 0, .02), car.braking ? 8 : 5.5, [1, .07, .03, car.braking ? .95 : .5 * power])
+  }
+  if (ghost) flatDisc(pool, ghost.x, ghost.y, ghost.z, 6, [.9, 1, .15, .3])
+  for (const p of effects.particles) if (p.kind === 'spark' && p.age < .2) flatDisc(pool, p.x, p.y, p.z, 2.2, [1, .55, .2, .25])
+  if (lampsLit) flatDisc(pool, ...pointAt(GANTRY - 2, 0), 12, [1, .08, .03, .4 + .12 * breathing])
+  fill(tailLight, pool)
+  use(lightProg, { uShape: 1 })
+  draw(tailLight)
+  draw(world.lampLight)
+  use(lightProg, { uShape: 2 })
+  draw(race.state === 'finished' ? finishLines : shownLine)
+
+  /* 2. what the wet road will mirror */
+  const lit = []
+  for (const side of driving ? [-.62, .62] : []) {
+    billboard(lit, ...carPoint(2.3, side, -.55), 1.3, [1, .9, .66, power])
+    billboard(lit, ...carPoint(-2.3, side, -.6), car.braking ? 1.7 : 1.2, [1, .1, .04, 1])
+  }
+  fill(beamSprites, lit)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, mirrorLayer.frame)
+  gl.viewport(0, 0, mirrorLayer.w, mirrorLayer.h)
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  gl.enable(gl.DEPTH_TEST)
+  gl.depthMask(true)
+  gl.disable(gl.BLEND)
+  const headlamp = carPoint(1.9, 0, .8)
+  const shared = { uVP: cam.vp, uAmbient: ambient, uPower: power, uLamp: headlamp, uDir: dir, uEye: cam.eye, uPaint: PAINTS[paint], uModel: IDENTITY, uFlip: 1, uAlpha: 1, uGhost: 0 }
+  use(solidProg, shared)
+  draw(world.solid)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+  gl.depthMask(false)
+  use(glowProg, { uVP: cam.vp, uShape: 0, uRes: res })
+  draw(beamSprites)
+
+  /* 3. the screen: ground first, then what lies on it */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  gl.depthMask(true)
+  gl.clearColor(.006, .008, .012, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  gl.disable(gl.BLEND)
+  use(groundProg, { uVP: cam.vp, uRes: res, uAmbient: ambient })
+  draw(world.ground)
+  gl.enable(gl.BLEND)
+  gl.disable(gl.DEPTH_TEST)
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+  draw(world.puddles)
+  use(glowProg, { uVP: cam.vp, uShape: 2 })
+  draw(marks)
+  const shade = []
+  const shadowAt = (forward, side) => carPoint(forward, side, .03)
+  quad(shade, [shadowAt(3.4, -1.9), shadowAt(3.4, 1.9), shadowAt(-3.4, 1.9), shadowAt(-3.4, -1.9)], SQUARE, [0, 0, 0, .75])
+  fill(shadowMesh, shade)
+  use(glowProg, { uShape: 3 })
+  draw(shadowMesh)
+  const timeShowing = race.lap > 1
+  if (timeShowing && race.time < 3.2) layWords(car.s + 11, car.s + 29)
+  if (race.state !== 'finished' && (!timeShowing || race.time < 3.2)) {
+    use(textProg, { uVP: cam.vp, uRes: res, uAmbient: ambient, uAlpha: timeShowing ? smooth(3.2, 2.5, race.time) : 1, uEmit: roadGlow })
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, roadText)
+    draw(roadWords)
+  }
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+  use(glowProg, { uShape: 1 })
+  if (race.state === 'finished') draw(finishLines)
+  else {
+    draw(shownLine)
+    const tail = [], path = race.path, from = Math.max(0, path.length - 90 * 5)
+    ribbon(tail, path, from, path.length, 1, i => path[i + 4] * ((i - from) / (path.length - from)) ** 1.5 * .8)
+    fill(trail, tail)
+    draw(trail)
+  }
+
+  /* 4. things that stand up */
+  gl.enable(gl.DEPTH_TEST)
+  gl.disable(gl.BLEND)
+  use(solidProg, { ...shared, uFlip: 0 })
+  draw(world.solid)
+  if (driving) {
+    const speed = Math.hypot(car.vx, car.vy)
+    const roll = clamp(-car.w * speed * .0017, -.07, .07)
+    const body = model(car.x, car.y, car.z, car.h, car.pitch, roll)
+    use(solidProg, { uModel: body })
+    draw(carShape.body)
+    for (const side of [-.96, .96]) {
+      use(solidProg, { uModel: model(...carPoint(1.45, side, 0), car.h + car.steer * .42, car.pitch) })
+      draw(carShape.wheel)
     }
   }
-
-  // ── Game logic ──
-  function resetCar() {
-    car.x = trackPoints[0].x;
-    car.y = trackPoints[0].y;
-    car.speed = 0;
-    car.vx = 0;
-    car.vy = 0;
-    car.lap = 0;
-    car.nextCheckpoint = 1;
-    car.bestLapTime = Infinity;
-    car.lapStartTime = 0;
-    car.totalTime = 0;
-    car.lapTimes = [];
-    car.offTrack = false;
-    car.driftAngle = 0;
-    particles.length = 0;
-
-    // Face along track direction
-    const p0 = trackPoints[0];
-    const p1 = trackPoints[1];
-    car.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  gl.enable(gl.BLEND)
+  gl.depthMask(false)
+  if (ghost) {
+    gl.blendFunc(gl.ONE, gl.ONE)
+    const gap = Math.hypot(ghost.x - car.x, ghost.y - car.y)
+    use(solidProg, { uModel: model(ghost.x, ghost.y, ghost.z, ghost.h), uGhost: .25 + .55 * smooth(1, 7, gap) })
+    draw(carShape.body)
+    use(solidProg, { uGhost: 0 })
+    const outline = [], c2 = Math.cos(ghost.h), s2 = Math.sin(ghost.h)
+    const corners = [[2.7, -.8], [2.7, .8], [2, 1.3], [-2.5, 1.3], [-2.7, 1], [-2.7, -1], [-2.5, -1.3], [2, -1.3], [2.7, -.8]]
+    for (const [a, b] of corners) outline.push(ghost.x + c2 * a - s2 * b, ghost.y + s2 * a + c2 * b, 0, 0, 1)
+    const hoop = []
+    ribbon(hoop, outline, 0, outline.length, .34, () => .5 * smooth(1, 7, gap) + .25)
+    fill(ghostLine, hoop)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+    use(glowProg, { uShape: 1 })
+    draw(ghostLine)
   }
 
-  let countdownVal = 0;
-  let countdownTimer = 0;
-  let raceStartTime = 0;
-  let lastTime = 0;
-
-  // ── Overlay management ──
-  function showOverlay(id, focusId) {
-    const el = document.getElementById(id);
-    el.classList.remove("hidden");
-    el.removeAttribute("aria-hidden");
-    if (focusId) {
-      const focusEl = document.getElementById(focusId);
-      if (focusEl) focusEl.focus();
-    }
+  // the roof, the bridge and the gantry turn to glass while the car is near them
+  const under = d => lerp(1, .12, smooth(d[1] + 12, d[1], Math.abs(car.s - d[0])))
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+  const roofAlpha = race.state === 'finished' ? .35 : under([(TUNNEL[0] + TUNNEL[1]) / 2, (TUNNEL[1] - TUNNEL[0]) / 2 + 22])
+  use(solidProg, { uModel: IDENTITY, uAlpha: roofAlpha })
+  draw(world.roof)
+  const deckAlpha = race.state === 'finished' ? .35 : under([BRIDGE, 22])
+  use(solidProg, { uAlpha: deckAlpha })
+  draw(world.deck)
+  if (driving) {
+    use(solidProg, { uAlpha: under([GANTRY, 9]) })
+    draw(world.gantry)
   }
 
-  function hideOverlay(id) {
-    const el = document.getElementById(id);
-    el.classList.add("hidden");
-    el.setAttribute("aria-hidden", "true");
-  }
-
-  function startGame() {
-    resetCar();
-    state = STATE.COUNTDOWN;
-    countdownVal = 3;
-    countdownTimer = 0;
-    hideOverlay("start-screen");
-    hideOverlay("gameover-screen");
-    hideOverlay("pause-screen");
-    showCountdown(3);
-  }
-
-  function showCountdown(n) {
-    const el = document.getElementById("countdown");
-    if (n > 0) {
-      el.textContent = n;
-      el.classList.add("visible");
+  /* 5. smoke, dust, sparks and lamp flare */
+  const smoke = [], glow = [], motes = []
+  const tints = { smoke: [.34, .3, .3, .34], grit: [.3, .23, .15, .5], spray: [.5, .56, .66, .2] }
+  for (const p of effects.particles) {
+    const fade = 1 - p.age / p.life
+    if (p.kind === 'spark') {
+      const tail = .07, ox = -p.vy, oy = p.vx, n = (Math.hypot(ox, oy) || 1) / p.size
+      quad(glow, [[p.x + ox / n, p.y + oy / n, p.z], [p.x - ox / n, p.y - oy / n, p.z], [p.x - p.vx * tail, p.y - p.vy * tail, p.z - p.vz * tail], [p.x - p.vx * tail, p.y - p.vy * tail, p.z - p.vz * tail]], [[-.2, 0], [.2, 0], [0, .9], [0, .9]], [1, .7, .28, fade * 1.6])
     } else {
-      el.textContent = "GO!";
-      el.classList.add("visible");
-      setTimeout(() => el.classList.remove("visible"), 600);
+      const [r, g, b, a] = tints[p.kind]
+      billboard(smoke, p.x, p.y, p.z, p.size, [r, g, b, a * fade * Math.min(1, p.age * 12)])
     }
   }
-
-  function showCheckpointFlash(text) {
-    const el = document.getElementById("cp-flash");
-    el.textContent = text;
-    el.classList.add("visible");
-    setTimeout(() => el.classList.remove("visible"), 1200);
+  for (const m of effects.motes) billboard(motes, m.x, m.y, m.z, .12, [1, .93, .8, .42])
+  for (const side of driving ? [-.62, .62] : []) {
+    billboard(glow, ...carPoint(2.42, side, .55), 1.05, [1, .88, .62, .55 * power])
+    billboard(glow, ...carPoint(-2.42, side, .58), car.braking ? 1.5 : .8, [1, .08, .03, car.braking ? 1 : .75])
   }
-
-  function pauseGame() {
-    if (state !== STATE.PLAYING) return;
-    state = STATE.PAUSED;
-    showOverlay("pause-screen", "resume-btn");
+  for (let k = -2; driving && k <= 2; k++) {
+    const [x, y, z] = pointAt(GANTRY - .5, k * 2.3, 6)
+    billboard(glow, x, y, z, lampsLit ? 1.25 : .45, lampsLit ? [1, .1, .04, .8 + .2 * breathing] : [.5, 1, .35, race.lap === 1 && race.time < 2.5 ? .9 : .12])
   }
+  fill(smokeMesh, smoke)
+  fill(sparkMesh, glow)
+  fill(motesMesh, motes)
+  use(glowProg, { uShape: 3 })
+  draw(smokeMesh)
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+  use(glowProg, { uShape: 4 })
+  draw(motesMesh)
+  use(glowProg, { uShape: 0 })
+  if (roofAlpha < .6) draw(world.lamps)
+  draw(sparkMesh)
+  gl.depthMask(true)
+}
 
-  function resumeGame() {
-    if (state !== STATE.PAUSED) return;
-    state = STATE.PLAYING;
-    lastTime = performance.now();
-    hideOverlay("pause-screen");
-    document.getElementById("pause-btn").focus();
+/* ---------- controls ---------- */
+const held = new Set(), thumbs = new Map()
+let touching = matchMedia('(pointer: coarse)').matches
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake' }
+
+function controls() {
+  if (race.state === 'finished') return { steer: 0, gas: false, brake: Math.hypot(car.vx, car.vy) > 1 }
+  if (race.state !== 'racing') return { steer: 0, gas: false, brake: false }
+  if (touching) {
+    const sides = [...thumbs.values()], l = sides.includes(-1), r = sides.includes(1)
+    const pace = clamp((47 - Math.hypot(car.vx, car.vy)) / 4, 0, 1) * (1 - .6 * Math.abs(car.steer))
+    return { steer: l && r ? 0 : (r ? 1 : 0) - (l ? 1 : 0), gas: l && r ? 0 : pace, brake: l && r }
   }
+  return { steer: held.has('right') - held.has('left'), gas: held.has('gas'), brake: held.has('brake') }
+}
 
-  function restartGame() {
-    state = STATE.START;
-    hideOverlay("pause-screen");
-    hideOverlay("gameover-screen");
-    showOverlay("start-screen", "start-btn");
-    resetCar();
-    updateHUD();
+function showTouch(on) {
+  touching = on
+  document.body.classList.toggle('touch', on)
+  $('hint').textContent = on ? 'Left thumb, right thumb. Both to brake.' : 'Arrows or WASD to drive. P pauses, R restarts.'
+}
+function showThumbs() {
+  const sides = [...thumbs.values()], both = sides.includes(-1) && sides.includes(1)
+  for (const [id, side] of [['thumbLeft', -1], ['thumbRight', 1]]) $(id).className = sides.includes(side) ? (both ? 'braking' : 'held') : ''
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse') {
+    if (!touching) showTouch(true)
+    thumbs.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1)
+    showThumbs()
   }
+  if (race.state === 'ready') go()
+})
+canvas.addEventListener('pointermove', e => { if (thumbs.has(e.pointerId)) { thumbs.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1); showThumbs() } })
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => { thumbs.delete(e.pointerId); showThumbs() })
+canvas.addEventListener('contextmenu', e => e.preventDefault())
 
-  function gameOver() {
-    state = STATE.GAMEOVER;
-    const titleEl = document.getElementById("go-title");
-    titleEl.textContent = "Race Complete";
-
-    const statsEl = document.getElementById("go-stats");
-    const totalFmt = formatTime(car.totalTime);
-    const bestFmt = car.bestLapTime < Infinity ? formatTime(car.bestLapTime) : "--";
-    const avgSpeed = car.lapTimes.length > 0
-      ? Math.round(car.totalTime > 0 ? (car.lap * 100) / (car.totalTime / 60) : 0)
-      : 0;
-
-    let html = "";
-    html += `<div class="stat-item"><div class="stat-label">Total Time</div><div class="stat-val">${totalFmt}</div></div>`;
-    html += `<div class="stat-item"><div class="stat-label">Best Lap</div><div class="stat-val">${bestFmt}</div></div>`;
-    for (let i = 0; i < car.lapTimes.length; i++) {
-      html += `<div class="stat-item"><div class="stat-label">Lap ${i + 1}</div><div class="stat-val">${formatTime(car.lapTimes[i])}</div></div>`;
-    }
-    statsEl.innerHTML = html;
-
-    showOverlay("gameover-screen", "replay-btn");
+addEventListener('keydown', e => {
+  if (!world || e.ctrlKey || e.metaKey || e.altKey) return
+  const onControl = e.target.closest?.('button, input, dialog')
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (race.state === 'racing') { e.preventDefault(); pause() }
+    else if (race.state === 'paused' && e.code === 'KeyP') { e.preventDefault(); resume() }
+    return
   }
-
-  function formatTime(frames) {
-    const totalSec = frames / 60;
-    const min = Math.floor(totalSec / 60);
-    const sec = Math.floor(totalSec % 60);
-    const ms = Math.floor((totalSec % 1) * 10);
-    return `${min}:${sec.toString().padStart(2, "0")}.${ms}`;
+  if (e.code === 'KeyR') return restart()
+  if (race.state === 'paused' || onControl && (e.code === 'Space' || e.code === 'Enter' || e.target.type === 'radio')) return
+  const key = KEYS[e.code]
+  if (race.state === 'ready' && (e.code === 'Enter' || e.code === 'Space' || key === 'gas')) { e.preventDefault(); go() }
+  if (race.state === 'finished' && e.code === 'Enter') { e.preventDefault(); again() }
+  if (key) {
+    e.preventDefault()
+    if (touching) showTouch(false)
+    held.add(key)
   }
+})
+addEventListener('keyup', e => held.delete(KEYS[e.code]))
+addEventListener('blur', () => { held.clear(); thumbs.clear(); showThumbs(); pause() })
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); stop() } else wake() })
 
-  function updateHUD() {
-    const displaySpeed = Math.round(Math.abs(car.speed) * 40);
-    document.getElementById("hud-speed").textContent = displaySpeed;
-    document.getElementById("hud-timer").textContent = formatTime(car.totalTime);
-    document.getElementById("hud-lap").textContent = `${Math.min(car.lap + 1, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+/* ---------- screens ---------- */
+function setState(state) {
+  race.state = state
+  document.body.dataset.state = state
+}
+function showRecord() {
+  $('startBest').innerHTML = best ? `Your best lap<b>${clockText(best.time)}</b>` : 'Three laps.<br>No best time yet.'
+  $('clearBest').hidden = !best
+  $('bestShown').textContent = best ? `best ${clockText(best.time)}` : ''
+}
+
+// back to the line, lights breathing
+function restart() {
+  if ($('pauseDialog').open) $('pauseDialog').close()
+  $('startPaint').append($('paint'))
+  setState('ready')
+  const [x, y] = pointAt(-6), h = headingAt(-6)
+  Object.assign(car, { x, y, z: hill(x, y), h, vx: 0, vy: 0, w: 0, steer: 0, s: L - 6, u: 0, pitch: 0, slide: 0, surface: 'asphalt', braking: false, throttle: false, i: Math.round((L - 6) / track.step) })
+  Object.assign(race, { lap: 1, time: 0, laps: [], path: [], shown: best?.path, half: false, before: car.s, tick: 0, glow: .3, wrong: 0, told: -1 })
+  effects.particles.length = 0
+  effects.rear = null
+  markData.fill(0)
+  fill(marks, markData)
+  buildLine(shownLine, race.shown, 1)
+  paintRoad([['NEON APEX', 196, 250], ['race your own light', 84, 400, '#e6ff2e', 600]])
+  layWords(6, 23)
+  held.clear(); thumbs.clear(); showThumbs()
+  showRecord()
+  sound.pause()
+  stir()
+}
+function go() {
+  if (race.state !== 'ready') return
+  setState('racing')
+  document.activeElement?.blur()
+  sound.play()
+  wake()
+}
+function pause() {
+  if (race.state !== 'racing') return
+  setState('paused')
+  $('pausePaint').append($('paint'))
+  $('pauseDialog').showModal()
+  held.clear(); thumbs.clear(); showThumbs()
+  sound.pause()
+}
+function resume() {
+  if ($('pauseDialog').open) $('pauseDialog').close()
+  if (race.state !== 'paused') return
+  setState('racing')
+  document.activeElement?.blur()
+  last = performance.now()
+  sound.play()
+  wake()
+}
+function again() { restart(); go() }
+
+function finish() {
+  setState('finished')
+  const laps = race.laps, fastest = laps.reduce((a, b) => b.time < a.time ? b : a)
+  const total = laps.reduce((n, l) => n + l.time, 0)
+  $('finishTitle').innerHTML = `${best.time === fastest.time ? 'New best lap' : 'Fastest lap today'}<b>${clockText(fastest.time)}</b>`
+  $('lapList').innerHTML = laps.map((l, i) => `<li class="${l === fastest ? 'fastest' : ''}"><span>Lap ${i + 1}</span><b>${clockText(l.time)}</b><span>${l === fastest ? 'fastest' : gapText(l.time - fastest.time)}</span></li>`).join('') + `<li><span>Race</span><b>${clockText(total)}</b><span></span></li>`
+  $('forgetButton').hidden = false
+  const data = []
+  for (const lap of [...laps].sort((a, b) => b.time - a.time)) {
+    const top = lap === fastest
+    ribbon(data, lap.path, 0, lap.path.length, top ? 3.4 : 2, i => lap.path[i + 4] * (top ? 1 : .3))
   }
+  fill(finishLines, data)
+  effects.particles.length = 0
+  held.clear(); thumbs.clear(); showThumbs()
+  sound.pause()
+  $('againButton').focus({ preventScroll: true })
+}
 
-  // ── Update ──
-  function update() {
-    if (state === STATE.COUNTDOWN) {
-      countdownTimer++;
-      if (countdownTimer === 60) { countdownVal = 2; showCountdown(2); }
-      if (countdownTimer === 120) { countdownVal = 1; showCountdown(1); }
-      if (countdownTimer === 180) {
-        countdownVal = 0;
-        showCountdown(0);
-        state = STATE.PLAYING;
-        raceStartTime = performance.now();
-        lastTime = performance.now();
-        car.lapStartTime = 0;
-      }
-      return;
-    }
+function forget() {
+  if (!best) return
+  forgotten = best
+  best = null; splits = null
+  save()
+  if (race.state === 'ready') { race.shown = null; buildLine(shownLine, null, 1) }
+  showRecord()
+  $('forgetButton').hidden = true
+  $('toast').hidden = false
+  $('undoButton').focus()
+  clearTimeout(forget.timer)
+  forget.timer = setTimeout(() => $('toast').hidden = true, 8000)
+  draw1()
+}
+function undo() {
+  if (forgotten && (!best || forgotten.time < best.time)) { best = forgotten; splits = splitsOf(best.path); save() }
+  if (race.state === 'ready') { race.shown = best?.path; buildLine(shownLine, race.shown, 1) }
+  showRecord()
+  $('forgetButton').hidden = false
+  $('toast').hidden = true
+  $(race.state === 'finished' ? 'againButton' : 'goButton').focus()
+  draw1()
+}
 
-    if (state !== STATE.PLAYING) return;
+$('goButton').addEventListener('click', go)
+$('againButton').addEventListener('click', again)
+$('resumeButton').addEventListener('click', resume)
+$('restartButton').addEventListener('click', restart)
+$('pauseButton').addEventListener('click', pause)
+$('pauseDialog').addEventListener('close', () => { if (race.state === 'paused') resume() })
+$('clearBest').addEventListener('click', forget)
+$('forgetButton').addEventListener('click', forget)
+$('undoButton').addEventListener('click', undo)
+$('paint').addEventListener('change', e => { paint = e.target.value; save(); draw1() })
+document.querySelector(`#paint input[value=${paint}]`).checked = true
 
-    const now = performance.now();
-    const dt = Math.min((now - lastTime) / 16.667, 3); // normalize to ~60fps
-    lastTime = now;
+/* ---------- engine and tyre noise, only when asked for ---------- */
+const sound = {
+  on: false, ac: null,
+  toggle() {
+    this.on = !this.on
+    $('soundButton').textContent = this.on ? 'Sound on' : 'Sound off'
+    $('soundButton').setAttribute('aria-pressed', this.on)
+    if (this.on && !this.ac) this.build()
+    if (race.state === 'racing') this.play()
+    else this.pause()
+  },
+  build() {
+    const ac = this.ac = new AudioContext(), out = ac.createGain()
+    out.gain.value = .14
+    out.connect(ac.destination)
+    const through = (node, type, hz) => { const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = type; f.frequency.value = hz; g.gain.value = 0; node.connect(f).connect(g).connect(out); return { f, g } }
+    const mix = ac.createGain()
+    this.pipes = ['sawtooth', 'square'].map(type => { const o = ac.createOscillator(); o.type = type; o.connect(mix); o.start(); return o })
+    this.engine = through(mix, 'lowpass', 700)
+    const hiss = ac.createBufferSource(), buffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    hiss.buffer = buffer; hiss.loop = true; hiss.start()
+    this.tyres = through(hiss, 'bandpass', 950)
+  },
+  update() {
+    if (!this.on) return
+    const speed = Math.hypot(car.vx, car.vy), gears = [0, 13, 23, 33, 44, 70], gear = Math.max(0, gears.findIndex(top => speed < top) - 1)
+    const revs = (speed - gears[gear]) / (gears[gear + 1] - gears[gear]), at = this.ac.currentTime
+    const hz = 52 + revs * 105 + gear * 9
+    this.pipes.forEach((o, i) => o.frequency.setTargetAtTime(hz * (i ? .5 : 1), at, .03))
+    this.engine.f.frequency.setTargetAtTime(car.throttle ? 1900 : 600, at, .08)
+    this.engine.g.gain.setTargetAtTime(car.throttle ? .7 : .35, at, .05)
+    const rumble = car.surface === 'kerb' || car.surface === 'gravel' ? Math.min(.8, speed / 30) : 0
+    this.tyres.f.frequency.setTargetAtTime(rumble ? 180 : 950, at, .02)
+    this.tyres.g.gain.setTargetAtTime(clamp((Math.abs(car.slide) - 2.5) / 9, 0, .5) + rumble, at, .04)
+  },
+  play() { if (this.on) this.ac.resume() },
+  pause() { this.ac?.suspend() }
+}
+$('soundButton').addEventListener('click', () => sound.toggle())
 
-    car.totalTime += dt;
-    car.lapStartTime += dt;
+/* ---------- the words and numbers over the picture ---------- */
+const shownText = {}
+function setText(id, text) { if (shownText[id] !== text) $(id).textContent = shownText[id] = text }
+function updateHud(now) {
+  if (now - race.told < 50) return
+  race.told = now
+  setText('speed', String(Math.round(Math.hypot(car.vx, car.vy) * 3.6)))
+  setText('lapNumber', String(race.lap))
+  setText('lapClock', clockText(race.time))
+  const banner = race.wrong > .7 ? 'Wrong way' : Math.abs(car.u) > HALF + 1.8 && (car.surface === 'gravel' || car.surface === 'grass') ? 'Off the track' : ''
+  setText('banner', banner)
+  const then = splits?.[Math.floor(car.s / 10)]
+  const show = then !== undefined && race.time > 1.5 && !(race.time < 6 && car.s > L / 2)
+  const gap = show ? race.time - then : 0
+  setText('delta', show ? gapText(gap) : '')
+  $('delta').className = 'delta ' + (gap < 0 ? 'ahead' : 'behind')
+  $('mapCar').setAttribute('cx', car.x); $('mapCar').setAttribute('cy', car.y)
+  const ghost = ghostAt()
+  $('mapGhost').setAttribute('cx', ghost ? ghost.x : -999); $('mapGhost').setAttribute('cy', ghost ? ghost.y : -999)
+}
 
-    // Input
-    const gas = keys["ArrowUp"] || keys["KeyW"] || touch.gas;
-    const brake = keys["ArrowDown"] || keys["KeyS"] || touch.brake;
-    const left = keys["ArrowLeft"] || keys["KeyA"] || touch.left;
-    const right = keys["ArrowRight"] || keys["KeyD"] || touch.right;
+/* ---------- the loop: it runs only while something is moving ---------- */
+const STEP = 1 / 120
+let frameId = 0, last = 0, owed = 0
 
-    // Steering
-    const turnMultiplier = car.speed > 0.3 ? 1 : car.speed / 0.3;
-    if (left) car.angle -= TURN_SPEED * turnMultiplier * dt;
-    if (right) car.angle += TURN_SPEED * turnMultiplier * dt;
-
-    // Acceleration
-    if (gas) {
-      car.speed += ACCEL * dt;
-    }
-    if (brake) {
-      car.speed -= BRAKE_FORCE * dt;
-    }
-
-    // Track status
-    car.offTrack = !isOnTrack(car.x, car.y);
-    const friction = car.offTrack ? OFF_TRACK_FRICTION : FRICTION;
-    car.speed *= (1 - friction * dt);
-
-    // Speed cap
-    const maxSpd = car.offTrack ? MAX_SPEED * 0.5 : MAX_SPEED;
-    car.speed = Math.max(-MAX_SPEED * 0.3, Math.min(maxSpd, car.speed));
-
-    // Movement with slight drift
-    const driftFactor = 0.15;
-    const targetVx = Math.cos(car.angle) * car.speed;
-    const targetVy = Math.sin(car.angle) * car.speed;
-    car.vx += (targetVx - car.vx) * (1 - driftFactor) * dt;
-    car.vy += (targetVy - car.vy) * (1 - driftFactor) * dt;
-
-    const prevX = car.x, prevY = car.y;
-    car.x += car.vx * dt;
-    car.y += car.vy * dt;
-
-    // Boundary collision - push back onto track
-    if (!isOnTrack(car.x, car.y)) {
-      const closest = closestTrackPoint(car.x, car.y);
-      const tp = trackPoints[closest.index];
-      const dx = car.x - tp.x;
-      const dy = car.y - tp.y;
-      const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const maxDist = TRACK_W * 0.95;
-      if (d > maxDist) {
-        car.x = tp.x + (dx / d) * maxDist;
-        car.y = tp.y + (dy / d) * maxDist;
-        car.speed *= 0.7;
-      }
-    }
-
-    // Checkpoint detection
-    const cpIdx = checkpoints[car.nextCheckpoint];
-    const cpPt = trackPoints[cpIdx];
-    const cpDist = dist({ x: car.x, y: car.y }, cpPt);
-
-    if (cpDist < TRACK_W * 1.5) {
-      // Check if we crossed the checkpoint line
-      const cpInner = trackGeo.inner[cpIdx];
-      const cpOuter = trackGeo.outer[cpIdx];
-      if (segmentCrossesLine(
-        { x: prevX, y: prevY }, { x: car.x, y: car.y },
-        cpInner, cpOuter
-      ) || cpDist < TRACK_W * 0.7) {
-
-        if (car.nextCheckpoint === 0 && car.lap > 0) {
-          // Crossed start/finish = lap complete
-          const lapTime = car.lapStartTime;
-          car.lapTimes.push(lapTime);
-          if (lapTime < car.bestLapTime) car.bestLapTime = lapTime;
-          showCheckpointFlash("Lap " + car.lap + ": " + formatTime(lapTime));
-        }
-
-        car.nextCheckpoint++;
-        if (car.nextCheckpoint >= NUM_CHECKPOINTS) {
-          car.nextCheckpoint = 0;
-          car.lap++;
-
-          if (car.lap >= TOTAL_LAPS) {
-            gameOver();
-            return;
-          }
-        }
-
-        if (car.nextCheckpoint !== 0) {
-          showCheckpointFlash("Checkpoint " + car.nextCheckpoint);
-        }
-      }
-    }
-
-    updateParticles(dt);
-    updateHUD();
+function frame(now) {
+  frameId = 0
+  const dt = clamp((now - last) / 1000, 0, .05)
+  last = now
+  if (race.state === 'paused') return
+  let moving = false
+  if (race.state !== 'ready') {
+    for (owed += dt; owed >= STEP; owed -= STEP) step(STEP, controls())
+    moving = race.state === 'racing' || Math.hypot(car.vx, car.vy) > .3
   }
+  moveParticles(dt)
+  effects.shake *= Math.exp(-7 * dt)
+  moving = moveCamera(dt) || moving || effects.particles.length > 0
+  if (race.state === 'ready') moving ||= !calm.matches && now < race.clock
+  render(now)
+  if (race.state === 'racing') { updateHud(now); sound.update() }
+  if (moving) wake()
+}
+function wake() { if (!frameId && !document.hidden && world) frameId = requestAnimationFrame(frame) }
+function stop() { cancelAnimationFrame(frameId); frameId = 0 }
+// breathe for a while, then hold still
+function stir() { race.clock = performance.now() + 16000; last = performance.now(); wake() }
+// one still picture, for when nothing is running
+function draw1() { if (world && race.state === 'paused') render(performance.now()); else wake() }
 
-  // ── Render ──
-  function render() {
-    drawBackground();
-    drawTrack();
-    drawParticles();
-    drawCar();
+function resize() {
+  const w = innerWidth, h = innerHeight
+  const sharp = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.45e6 / (w * h)))
+  canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp)
+  lightLayer.size(canvas.width, canvas.height)
+  mirrorLayer.size(canvas.width, canvas.height)
+  const tall = w < h
+  view.w = w; view.h = h; view.aspect = w / h
+  view.fov = (tall ? 48 : 40) * Math.PI / 180
+  const t = 2 * Math.tan(view.fov / 2)
+  view.dist = Math.max((tall ? 30 : 24) / (t * view.aspect), (h < 520 ? 35 : 41) / t)
+  if (world) { moveCamera(1, true); moveCamera(1, true); render(performance.now()); wake() }
+}
+addEventListener('resize', resize)
+addEventListener('pointermove', () => { if (race.state === 'ready' && performance.now() > race.clock) stir() })
 
-    // Speed lines when fast
-    if (Math.abs(car.speed) > 3 && state === STATE.PLAYING) {
-      ctx.globalAlpha = (Math.abs(car.speed) - 3) / MAX_SPEED * 0.3;
-      ctx.strokeStyle = "rgba(0, 240, 255, 0.2)";
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 6; i++) {
-        const sx = Math.random() * W;
-        const sy = Math.random() * H;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + (sx - W / 2) * 0.05, sy + (sy - H / 2) * 0.05);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
+async function start() {
+  await document.fonts.load('italic 800 100px Apex').catch(() => {})
+  resize()
+  texture(0, noiseImage(256), true)
+  gl.activeTexture(gl.TEXTURE0)
+  world = buildWorld()
+  indexRails()
+  carShape = buildCar()
+  marks = mesh(glowProg, markData)
+  ;[shownLine, finishLines, trail, ghostLine, fan, beamSprites, motesMesh, smokeMesh, sparkMesh, shadowMesh, tailLight, roadWords] = [glowProg, glowProg, glowProg, glowProg, lightProg, glowProg, glowProg, glowProg, glowProg, glowProg, lightProg, textProg].map(p => mesh(p))
+  const road = track.samples.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join('') + 'Z'
+  $('mapRoad').setAttribute('d', road)
+  $('map').setAttribute('viewBox', `${bounds.x0 - 8} ${bounds.y0 - 8} ${bounds.x1 - bounds.x0 + 16} ${bounds.y1 - bounds.y0 + 16}`)
+  showTouch(touching)
+  restart()
+  moveCamera(1, true); cam.yaw = wanted().yaw; moveCamera(1, true)
+  render(performance.now())
+}
+start()
 
-    // Off-track warning
-    if (car.offTrack && state === STATE.PLAYING) {
-      ctx.fillStyle = "rgba(255, 51, 85, 0.05)";
-      ctx.fillRect(0, 0, W, H);
-
-      // Flash warning text
-      if (Math.floor(car.totalTime / 8) % 2 === 0) {
-        ctx.font = `bold ${14 * scale}px ${getComputedStyle(document.body).fontFamily}`;
-        ctx.fillStyle = "rgba(255, 51, 85, 0.7)";
-        ctx.textAlign = "center";
-        ctx.fillText("OFF TRACK", W / 2, H - 100 * scale);
-      }
-    }
-  }
-
-  // ── Game loop ──
-  function loop() {
-    update();
-    render();
-    requestAnimationFrame(loop);
-  }
-
-  // ── UI wiring ──
-  document.getElementById("start-btn").addEventListener("click", startGame);
-  document.getElementById("resume-btn").addEventListener("click", resumeGame);
-  document.getElementById("restart-pause-btn").addEventListener("click", restartGame);
-  document.getElementById("replay-btn").addEventListener("click", restartGame);
-  document.getElementById("pause-btn").addEventListener("click", () => {
-    if (state === STATE.PLAYING) pauseGame();
-    else if (state === STATE.PAUSED) resumeGame();
-  });
-
-  // Init
-  resetCar();
-  updateHUD();
-  loop();
-
-})();
+// a read-only window onto the race, for scripts that drive or test it
+window.neonApex = {
+  get state() { return race.state },
+  get lap() { return race.lap },
+  get laps() { return race.laps.map(l => l.time) },
+  get best() { return best?.time },
+  get car() { return { x: car.x, y: car.y, heading: car.h, speed: Math.hypot(car.vx, car.vy), slide: car.slide, s: car.s, offset: car.u, surface: car.surface } },
+  length: L,
+  pointAt
+}
 </script>
 </body>
 </html>

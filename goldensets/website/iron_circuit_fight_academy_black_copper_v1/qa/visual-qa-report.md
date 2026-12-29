@@ -1,23 +1,17 @@
-# Visual QA Report - iron_circuit_fight_academy_black_copper_v1
+# Iron Circuit: your first class, minute by minute: how it was looked at
 
-- Generated: 2026-07-20T21:07:46.015Z
-- Canonical route: http://127.0.0.1:8931/goldensets/website/iron_circuit_fight_academy_black_copper_v1/source_snapshot/
-- Result: PASS
-- Viewports: 7
-- Source hashes: recorded in `browser-proof.json`
+Opened in WebKit on December 29, 2026. The pictures in `screenshots/` come from this run.
 
-| Viewport | HTTP | Page overflow | Next-band hint | Interactions | Runtime errors | External requests |
-| --- | ---: | --- | --- | --- | ---: | ---: |
-| desktop-1512x812 | 200 | pass | pass | pass | 0 | 0 |
-| desktop-1440x900 | 200 | pass | pass | pass | 0 | 0 |
-| desktop-1280x800 | 200 | pass | pass | pass | 0 | 0 |
-| tablet-1024x768 | 200 | pass | pass | pass | 0 | 0 |
-| tablet-768x1024 | 200 | pass | pass | pass | 0 | 0 |
-| mobile-390x844 | 200 | pass | pass | pass | 0 | 0 |
-| mobile-360x780 | 200 | pass | pass | pass | 0 | 0 |
+| Size | Picture | Sideways scroll | Errors | Outside requests |
+| --- | --- | --- | --- | --- |
+| 390 by 844 | first view | none | 0 | 0 |
+| 390 by 844 | whole page | none | 0 | 0 |
+| 1512 by 812 | first view | none | 0 | 0 |
+| 1512 by 812 | whole page | none | 0 | 0 |
+| 768 by 1024 | whole page | none | 0 | 0 |
+| 1440 by 900 | whole page | none | 0 | 0 |
+| 1280 by 800 | whole page | none | 0 | 0 |
+| 1024 by 768 | whole page | none | 0 | 0 |
+| 360 by 780 | whole page | none | 0 | 0 |
 
-The browser pass checks one H1, readable text, 44px controls, labelled form
-fields, valid internal anchors, zero page-level horizontal overflow, visible
-next-band handoff, mobile-menu behavior, pack-specific interactions, request
-validation and success states, console/page errors, failed requests, and
-external network activity.
+Contrast and the size of buttons and links were measured separately at desktop and phone widths, and the page was used by hand. It has not been tried on a real phone or with a screen reader.

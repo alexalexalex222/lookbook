@@ -1,7 +1,4 @@
-# SignalStack — Anti-Copy
+# SignalStack anti-copy
 
-- Borrow the owned-queue hierarchy, filter placement, selected-detail relationship, workflow stages, permission model, state completeness, and deployment comparison, not the brand identity.
-- Do not copy SignalStack, its mark, exact palette, sample incidents, owners, sources, actions, status labels, or console geometry verbatim.
-- Never ship sample queue data as factual customer or operational data.
-- Do not invent company logos, integrations, customer names, incident metrics, uptime/SLA figures, resolution speed, security claims, or testimonials.
-- For telemetry or analytics products without ownership workflow, route by UX role instead of copying the incident vocabulary.
+- Borrow the replayable event, the physical grouping and the record written from the visitor's own clicks. Don't reuse the paper slips, the phones, the coral-on-blue-black ink or the on-call story as they are.
+- Don't ship the made-up alerts, names or times as real data, and don't add customers, uptime figures, speed claims or quotes.

@@ -1,5 +1,7 @@
-# Axlecraft Garage Door Jefferson
+# Garage doors in Jefferson: 150 pounds on one finger
 
-- niche: precision garage-door installation and repair.
-- use when the task needs a bold mechanical hero, stronger action handling, and darker technical geometry without drifting into generic ops dashboards.
-- strongest for garage, mechanical, and repair-service pages.
+A garage at night with one bulb. Pull the red cord, lift the door with one finger, let the morning in, then snap the spring and feel it come back down.
+
+- **Take:** Let weight be felt through how a thing moves. Danger explained by the hand needs few words.
+- **Pick it for:** garage doors, machinery, heavy or sprung things.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

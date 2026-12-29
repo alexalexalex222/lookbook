@@ -1,5 +1,7 @@
-# Willowbend Dental Savannah
+# Dentist in Savannah: you missed a bit
 
-- niche: refined dental care with stronger social proof.
-- use when the task needs a cleaner light clinic shell plus more testimonial or proof-card weight below the hero.
-- strongest for dental and patient-trust-heavy clinic pages.
+Twenty-eight 3D teeth dyed hot pink. Brush for as long as you really do, and it counts what is still pink and turns the mouth to the places you missed. Then it goes around with you for two minutes.
+
+- **Take:** Borrow the trade's own test and play it straight. A loud, funny page can still teach.
+- **Pick it for:** dentists, habits, hygiene, playful health.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

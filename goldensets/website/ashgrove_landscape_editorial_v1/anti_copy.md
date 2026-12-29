@@ -1,3 +1,3 @@
 - Do not turn the page into a lawn-care flyer, nursery catalog, or patio-showroom template.
-- Do not reuse interior-living-room media or home-remodel hero grammar.
-- Do not stack process copy, proof cards, and stats rails into one oversized section.
+- Do not reuse the croquet line, the clay field, or the fall-of-the-yard tool for another trade. Find the measurement that trade lives by.
+- Do not add customer quotes, years in business, or certification rows that nobody has verified.

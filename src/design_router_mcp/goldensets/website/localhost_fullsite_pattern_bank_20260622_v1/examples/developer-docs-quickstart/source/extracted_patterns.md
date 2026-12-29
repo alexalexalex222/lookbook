@@ -1,14 +1,16 @@
-# Developer Docs Quickstart Dark — Support Pattern
+# Quickstart · Epoch: what each part of the page does
 
-- The document is the product: a compact header, left nav, content column, and right outline frame the actual steps.
-- Each section pairs a short explanation with executable-looking code blocks and copy affordances.
-- Callouts carry operational caveats; do not invent commands, schema names, package names, or licensing claims.
-- Mobile swaps side rails for compact topic chips and a menu while preserving readable code-block wrapping.
+The guide is one text column. Beside it a small real app, on two drawn screens, stays in view and does what the text says.
 
-## Section Jobs
-- main#main.app-main: Quickstart / # Install / # Describe your data / # Run the dev server / # Write a query and a mutation / # Subscribe from your app; GETTING STARTED Quickstart CORE CONCEPTS Live queries Schema & types GETTING STARTED Quickstart Install the CLI, describe your data, and get a typed, reactive database running on y
-- main.docs__content: Quickstart / # Install / # Describe your data / # Run the dev server / # Write a query and a mutation / # Subscribe from your app; GETTING STARTED Quickstart Install the CLI, describe your data, and get a typed, reactive database running on your machine. About five minutes from here to a query that updates its
-- article.doc-article: Quickstart / # Install / # Describe your data / # Run the dev server / # Write a query and a mutation / # Subscribe from your app; GETTING STARTED Quickstart Install the CLI, describe your data, and get a typed, reactive database running on your machine. About five minutes from here to a query that updates its
-- header.doc-header: Quickstart; GETTING STARTED Quickstart Install the CLI, describe your data, and get a typed, reactive database running on your machine. About five minutes from here to a query that updates its
-- footer.site-footer: PRODUCT / DEVELOPERS / RESOURCES; epoch A real-time database with serializable transactions, live queries, and end-to-end type safety. Open source, self-hostable, built for production. v0.1.0 Star on GitHub PRODUCT
-- nav.site-footer__cols: PRODUCT / DEVELOPERS / RESOURCES; PRODUCT Overview Documentation Pricing DEVELOPERS Quickstart Live queries Schema & types RESOURCES GitHub Consistency model Self-host
+- **#install**: One package, one command. Every command has its own Copy button.
+- **#schema**: A file you can edit. Buttons add a field, make a typo or put the file back; the error lands on the right line and the last good version keeps running.
+- **#dev**: What the local server does each time a file is saved.
+- **#functions**: A query and a mutation, read as one short file.
+- **#subscribe**: How the screens get a change without asking for it.
+- **#deploy**: Two ways to run it: hosted, or on your own machine.
+- **#screens**: Ana's phone and Ben's laptop share one list. An Online switch cuts one off, and the commit list shows what waited.
+- **dialog.find**: Search across the guide, from the keyboard.
+
+Sizes looked at: 1512 by 812, 390 by 844. Nothing scrolls sideways at any of them.
+
+Take how the parts work together. The names, words, numbers and drawings belong to this example.

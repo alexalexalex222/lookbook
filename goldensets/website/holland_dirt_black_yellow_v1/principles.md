@@ -1,48 +1,11 @@
-# Holland Grading - Design Principles
+# Holland Grading: what makes it work
 
-This is the sitework and earthmoving anchor. It earns trust by making terrain,
-sequence, and equipment legible.
-
-## Composition
-
-- The first viewport is an unframed terrain story with one direct site-walk
-  action. It is not a centered headline floating over an empty backdrop.
-- A compact grade board turns the hero from atmosphere into an instrument.
-- The page sequence follows the work: existing condition, service phase,
-  process, machinery, coverage, field studies, planning, request.
-- Detailed machinery and sectional drawings use multiple materials, joints,
-  hoses, tracks, edges, wear, and shadows. Simple equipment icons are not enough.
-- Section headings stay left-led. Centering is reserved for compact controls and
-  success states.
-
-## Visual System
-
-- Neutral ramp: paper, weathered stone, graphite, deep charcoal.
-- Terrain ramp: clay and earth with moss for retained landscape.
-- Safety yellow marks action, measurement, and machine identity; it does not
-  flood every surface.
-- Water blue is reserved for drainage and flow.
-- Cards are hard-edged field plates with restrained elevation.
-
-## Interaction
-
-- The before-and-after control exposes meaningful site change and works by
-  keyboard and pointer.
-- Service tabs use roving focus and preserve phase context.
-- Coverage returns a review state until a real service boundary is supplied.
-- The planner creates a useful site-walk checklist rather than a fake estimate.
-- Forms preserve input, expose specific errors, and state that the static donor
-  did not transmit data.
-
-## Proof Discipline
-
-Trust comes from scope clarity, process, detailed equipment literacy, and
-proof-safe studies. Never replace missing projects with fake photos, invented
-territories, fleet counts, badges, ratings, pricing, or completion timelines.
-
-## Routing Boundary
-
-Route here for land clearing, grading, excavation, site prep, earthwork,
-drainage, driveways, ponds, demolition, steep terrain, and equipment-led local
-service sites. Do not route here for generic home services that lack terrain,
-heavy equipment, or field-sequencing needs.
+- The page opens on the customer's real question, where to put the house, and lets them try it. A hill you can move a house around on says more about grading than any photograph of a dozer.
+- Every spot answers back in plain words: that's where the water goes, a loaded truck won't make that climb, good spot. The advice comes from the ground under the house, so it changes when the house moves.
+- Four numbers only, the ones an owner pays for: how steep, how long, how deep the cut, how much dirt.
+- The same hill can be seen three ways: as it is now, with the cut in red clay and the fill in yellow, and finished. Yellow means dirt that was added; it is also the company's color.
+- Rain runs downhill over the finished ground. Drainage is the hard part of the trade, so the page shows it.
+- Everything is one kind of object: a card and wood model under a lamp. The machines are models too. Nothing pretends to be a photograph of a finished job.
+- Black, machine yellow, red clay and bone, in big flat areas. One road-sign typeface, very heavy or plain.
+- The request form turns taps into a list for the walk, so the visitor leaves with something useful before giving a phone number.
+- On a phone the hill comes first and the question sits under it, with the same pin to drag.

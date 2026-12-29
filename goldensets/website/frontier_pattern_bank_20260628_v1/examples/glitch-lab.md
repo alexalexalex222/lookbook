@@ -1,6 +1,7 @@
-# GLITCH//LAB — RGB-Shift Image Lab
+# Glitch: wear the tape out
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- GLITCH//LAB — RGB-Shift Image Lab is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Put a photo on a video tape and wear it out: play it, copy it, hold a magnet to it, leave it in the sun. The screen lights the room.
+
+- **Take:** Name each effect after what causes it, and let causes add up.
+- **Pick it for:** image effects, retro looks, layered filters.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

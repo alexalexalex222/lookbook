@@ -1,4 +1,3 @@
-- Do not reuse Aurelia wording, Macon-specific references, modality names, or the exact `Medical precision. Couture results.` headline.
-- Do not copy the exact black, rose, and gold palette or the same proof-module list one-to-one.
-- Do not preserve Aurelia-specific membership, consultation, or brand-language details unless the target business truly owns them.
-- Borrow the treatment-led split hero, proof framing, and med-spa editorial cadence only.
+- Do not reuse Aurelia's name, Macon details, prices, day-by-day wording or the headline.
+- Do not copy the brown-black, bone and pale green palette, the four-lane ruler or the face in profile. Find the question and the instrument that belong to the new business.
+- Healing timelines and the lead times before an event are illustrations for this example. A real practice must supply and approve its own, and use photographs it has the right to show.

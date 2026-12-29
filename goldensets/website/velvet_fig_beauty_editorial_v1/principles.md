@@ -1,8 +1,8 @@
-# Velvet Fig Beauty Editorial — Anchor Principles
+# Velvet Fig: what makes it work
 
-- The first viewport is one sculpted portrait composition with one obvious booking action, not a split hero made from generic cards.
-- Service discovery is operational: filters expose a real treatment list with category, duration or scope placeholders, and direct booking paths.
-- Preparation guidance uses a readable time sequence so first-time visitors know what happens before and after the appointment.
-- Locations and memberships are comparison tools, not decorative trust rails. Selected state and mobile touch targets remain explicit.
-- Booking preserves input, validates specifically, and ends in a review state before submission.
-- Premium quality comes from illustration, pace, typography, and whitespace, never invented results, vague luxury language, or stock photography.
+- One everyday object sets the rule. A grain of rice stands beside the hair, to scale, so "is mine long enough?" is answered by looking, then by a date.
+- Time is the control. Dragging the days grows the hair; a planned trip puts the visits on the same track, and the drawing goes smooth on those days.
+- The scary part is something you do. You pull the sugar yourself, the hairs come away with roots, and each body area gets one honest line about pain.
+- One answer feeds the next: shave date to ready date, trip to visit dates, menu to minutes and money, then into the request and the dated care list.
+- Flat blocks of fig, plum, pith white and burnt amber, one macro photograph of the paste, one heavy typeface. The drawing and the photo carry the warmth.
+- The voice is a friend who does this all day: dry, kind, short sentences, real quantities (a third of a millimeter a day, about 5 mm, 24 hours).

@@ -1,5 +1,7 @@
-# Quayside Dental Savannah
+# Dentist in Savannah: raise your hand and it stops
 
-- niche: modern dental clinic, complete homepage.
-- use when the task needs cleaner clinic hierarchy, light clinical materials, and a contemporary full-page health-service flow — hero through services, comfort narrative, clinician profile, first-visit process, patient proof, coastal service area, FAQ, and a concierge consultation form — with bespoke SVG scenes in place of stock photography.
-- strongest for dental, periodontal, implant, and modern clinic pages that must ship as a whole site rather than a hero.
+A small filling goes by, all twenty minutes, in a chair by the water. Hold the big hand and everything stops, even the sea, until you let go.
+
+- **Take:** Let a frightened person practice being in control. The promise is an action, not a sentence.
+- **Pick it for:** dentists, medical procedures, anxious customers.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

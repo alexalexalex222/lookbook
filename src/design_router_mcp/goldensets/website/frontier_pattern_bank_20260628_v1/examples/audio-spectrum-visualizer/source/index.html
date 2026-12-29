@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spectra: sand on a brass plate</title>
+<meta name="description" content="Play a note into a brass plate and watch the sand draw it. Turn the knob, hum, or drop in a song.">
+<style>
+@font-face { font-family: Comm; src: url(assets/commissioner.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+:root { --ink: #1c1511; --paper: #ece2cb; --cream: #efe6d3; --soft: #bdb09a; --black: #171412; --red: #9c2f1c; --brass: #c8995a; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #0f0c0a; }
+body { color: var(--cream); font: 500 16px/1.4 Comm, "Gill Sans", system-ui, sans-serif; font-variation-settings: "FLAR" 100; -webkit-user-select: none; user-select: none; }
+button, input { font: inherit; color: inherit; font-variation-settings: inherit; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #f3c983; outline-offset: 2px; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#stage { position: fixed; left: 232px; right: 412px; top: 14px; bottom: 6px; touch-action: none; cursor: crosshair; }
+.say { position: fixed; left: 40px; top: 34px; width: 212px; pointer-events: none; }
+h1 { font-weight: 560; font-size: 46px; line-height: .98; letter-spacing: -.022em; text-wrap: balance; }
+h1 b { font: inherit; }
+.say p { margin-top: 14px; color: #d8ccb6; font-size: 17px; line-height: 1.36; text-wrap: pretty; max-width: 196px; }
+.say .name { color: var(--soft); margin-top: 8px; }
+.found { position: fixed; left: 34px; bottom: 26px; width: 210px; }
+.found h2 { font-size: 15px; font-weight: 500; color: var(--soft); margin: 0 6px 8px; }
+.prints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-height: 296px; overflow-y: auto; scrollbar-width: none; padding: 3px; }
+.print { padding: 5px 5px 3px; border-radius: 6px; font-size: 13px; line-height: 1.3; color: var(--soft); font-variant-numeric: tabular-nums; text-align: center; }
+.print svg { display: block; width: 100%; aspect-ratio: 1; border-radius: 2px; background: linear-gradient(130deg, #8b6431, #5d3f1e); margin-bottom: 3px; }
+.print path { stroke: #f0e5cd; stroke-width: 2.7; stroke-linecap: round; fill: none; }
+.print:hover, .print[aria-current=true] { color: var(--cream); background: #ffffff14; }
+.pad { position: fixed; width: 48px; height: 48px; margin: -24px; border-radius: 50%; cursor: grab; touch-action: none; }
+.pad i { position: absolute; left: 50%; top: 50%; width: var(--d, 26px); height: var(--d, 26px); transform: translate(-50%, -72%); border-radius: 50%; background: radial-gradient(circle at 36% 28%, #d9a878, #a8754a 45%, #704526 100%); box-shadow: 0 5px 0 -1px #53311a, 6px 12px 9px #000a; }
+.pad i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 60% 60%, #5a361d 0 6%, transparent 8%), radial-gradient(circle at 30% 55%, #6b4426 0 5%, transparent 7%), radial-gradient(circle at 55% 28%, #6b4426 0 5%, transparent 7%); }
+.box { position: fixed; right: 18px; top: 18px; bottom: 18px; width: 392px; padding: 20px 26px 22px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; justify-content: space-between; background: #1b1816 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.11' numOctaves='3' stitchTiles='stitch' seed='4'/%3E%3CfeDiffuseLighting surfaceScale='1.7' diffuseConstant='.95' lighting-color='%233b3532'%3E%3CfeDistantLight azimuth='235' elevation='52'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E"); box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px #000, 0 24px 60px #000b; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand { font-size: 25px; font-weight: 600; letter-spacing: .01em; }
+.sound { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 2px; }
+.sound i { width: 50px; height: 26px; border-radius: 13px; background: #0b0908; box-shadow: inset 0 2px 5px #000, 0 1px 0 #ffffff24; position: relative; }
+.sound i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #a59a89 60%, #6c6255); transition: transform .16s; }
+.sound[aria-pressed=true] i { background: #8d3a22; } .sound[aria-pressed=true] i::after { transform: translateX(24px); }
+.dial { position: relative; width: 268px; height: 236px; margin: 0 auto -4px; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dial text { fill: var(--cream); font-size: 15px; font-weight: 560; text-anchor: middle; dominant-baseline: central; }
+.knob { position: absolute; left: 50%; top: 124px; width: 150px; height: 150px; margin: -75px; border-radius: 50%; cursor: grab; touch-action: none; filter: drop-shadow(0 14px 12px #000c); }
+.knob:active { cursor: grabbing; }
+.knob .skirt { position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(#0a0807 0 4deg, #35302c 6deg 8deg, #0a0807 10deg); }
+.knob .cap { position: absolute; inset: 11px; border-radius: 50%; background: radial-gradient(circle at 36% 26%, #67605a, #2c2724 38%, #14110f 78%); box-shadow: inset 0 1px 1px #ffffff40, 0 0 0 2px #0a0807; }
+.knob .mark { position: absolute; left: 50%; top: 6px; width: 5px; height: 40px; margin-left: -2.5px; border-radius: 2px; background: var(--cream); }
+.knob .turn { position: absolute; inset: 0; }
+.step { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.key { min-height: 46px; padding: 3px 12px 2px; border-radius: 7px; background: linear-gradient(#3c3632, #2a2522); box-shadow: inset 0 1px 0 #ffffff2e, 0 2px 0 #050403, 0 3px 6px #0008; font-weight: 560; text-align: center; }
+.key:hover { background: linear-gradient(#4a433e, #332d29); }
+.key:active, .key[aria-pressed=true], .key[aria-expanded=true] { background: var(--cream); color: var(--ink); box-shadow: inset 0 2px 3px #0005, 0 1px 0 #ffffff1c; }
+.loud { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: linear-gradient(#0a0807, #0a0807) center/100% 6px no-repeat; cursor: pointer; margin: 0; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 32px; border-radius: 4px; background: linear-gradient(90deg, #26211e, #6b625a 45%, var(--cream) 46% 54%, #6b625a 55%, #26211e); box-shadow: 0 2px 5px #000c, inset 0 1px 0 #fff4; }
+input[type=range]::-moz-range-thumb { width: 20px; height: 32px; border: 0; border-radius: 4px; background: linear-gradient(90deg, #26211e, #6b625a 45%, var(--cream) 46% 54%, #6b625a 55%, #26211e); }
+.card { position: relative; border-radius: 4px; background: var(--paper); color: var(--ink); height: 172px; box-shadow: inset 0 3px 8px #0006, 0 1px 0 #ffffff26; overflow: hidden; }
+.card canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; touch-action: none; }
+.card p { position: absolute; left: 12px; right: 12px; top: 8px; display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; pointer-events: none; } .card p span + span { color: var(--red); }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); background: #0b0908; padding: 4px; border-radius: 9px; gap: 4px; box-shadow: inset 0 2px 5px #000; }
+.three label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 6px; font-weight: 560; cursor: pointer; } .three input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.three label:has(:checked) { background: var(--cream); color: var(--ink); } .three label:has(:focus-visible) { outline: 3px solid #f3c983; outline-offset: 2px; }
+.four { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+[popover] { inset: auto 428px 18px auto; width: 344px; padding: 22px 24px 24px; border: 0; border-radius: 12px; background: #231f1c; color: var(--cream); box-shadow: inset 0 1px 0 #ffffff26, 0 20px 60px #000d; max-height: calc(100dvh - 36px); overflow-y: auto; }
+[popover] h2 { font-size: 22px; font-weight: 600; margin-bottom: 14px; } [popover] fieldset { border: 0; padding: 0; margin: 0 0 16px; } legend, .lab { padding: 0 0 6px; font-size: 15px; color: #d8ccb6; } .lab { display: flex; justify-content: space-between; padding: 0; }
+[popover] .four { margin-top: 14px; } [popover] .key { font-size: 15px; } .only { display: none; }
+#note { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); max-width: min(440px, calc(100vw - 24px)); padding: 13px 18px 12px; border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 560; box-shadow: 0 12px 40px #000b; z-index: 9; } #note[hidden] { display: none; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1240px) and (min-width: 701px) { .say { width: 190px; left: 26px; } h1 { font-size: 36px; } #stage { left: 120px; } .found { left: 20px; width: 170px; } }
+@media (min-width: 701px) and (max-height: 850px) { .dial { height: 196px; width: 222px; } .knob { zoom: .83; } .card { height: 132px; } .box { gap: 8px; padding-block: 14px 16px; } .prints { max-height: 198px; } }
+@media (max-width: 700px) {
+	#stage { inset: calc(92px + env(safe-area-inset-top)) 4px 398px; } .say { left: 18px; right: 18px; top: calc(12px + env(safe-area-inset-top)); width: auto; } h1 { font-size: 29px; } .say p { max-width: none; margin-top: 4px; font-size: 16px; line-height: 1.3; } .say .name { display: none; }
+	.found { display: none; } .only { display: block; }
+	.box { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 394px; padding: 8px 14px calc(12px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; display: grid; grid-template-columns: 1fr 160px 1fr; grid-template-rows: 86px 158px 52px 46px; gap: 8px; align-content: start; }
+	.top { grid-area: 2 / 1; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0; } .brand { display: none; } .sound { flex-direction: column; align-items: center; gap: 6px; height: 64px; width: 100%; font-size: 14px; justify-content: flex-end; }
+	.card { grid-area: 1 / 1 / 2 / 4; height: auto; } .card p { font-size: 13px; top: 5px; }
+	.dial { grid-area: 2 / 2; width: 160px; height: 158px; margin: 0; } .dial svg { inset: 0; } .dial text { font-size: 24px; } .knob { zoom: 1; width: 104px; height: 104px; margin: -52px; top: 84px; } .knob .mark { height: 28px; width: 4px; margin-left: -2px; }
+	.step { display: contents; } #down { grid-area: 2 / 1; align-self: start; margin-top: 12px; } #up { grid-area: 2 / 3; align-self: start; margin-top: 12px; } .step .key { font-size: 14px; line-height: 1.15; padding: 6px 4px; min-height: 52px; }
+	.loud { grid-area: 2 / 3; align-self: end; grid-template-columns: 1fr; gap: 0; text-align: center; font-size: 14px; } .loud input { order: -1; }
+	.three { grid-area: 3 / 1 / 4 / 4; } .four { grid-area: 4 / 1 / 5 / 4; grid-template-columns: repeat(4, 1fr); gap: 7px; } .four .key { font-size: 14px; padding: 2px 3px; line-height: 1.1; }
+	[popover] { inset: auto 10px calc(10px + env(safe-area-inset-bottom)); width: auto; max-height: 72dvh; } [popover] .four { grid-template-columns: 1fr 1fr; } .only .prints { grid-template-columns: repeat(4, 1fr); max-height: none; }
+}
+@media (max-width: 700px) and (max-height: 800px) { .box { grid-template-rows: 70px 150px 50px 46px; gap: 7px; height: 366px; } #stage { bottom: 368px; } }
+@media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="stage"></div>
+<main>
+<div class="say"><h1 id="head">This is silence.</h1><p class="name" id="name"></p><p id="line" role="status"></p></div>
+<section class="found" id="found" hidden><h2>Figures you have found</h2><div class="prints" id="prints"></div></section>
+<div id="pads"></div>
+<section class="box" aria-label="Controls">
+	<div class="top"><span class="brand">Spectra</span><button class="sound" id="sound" type="button" aria-pressed="false"><span id="soundWord">Sound off</span><i></i></button></div>
+	<div class="dial" id="dial"><svg viewBox="0 0 268 236" aria-hidden="true" id="scale"></svg><div class="knob" id="knob" role="slider" tabindex="0" aria-label="Note" aria-valuemin="60" aria-valuemax="5000"><div class="skirt"></div><div class="cap"></div><div class="turn" id="turn"><div class="mark"></div></div></div></div>
+	<div class="step"><button class="key" id="down" type="button">Figure below</button><button class="key" id="up" type="button">Figure above</button></div>
+	<div class="loud"><label for="loud">Loudness</label><input id="loud" type="range" min="0" max="100" value="70"></div>
+	<div class="card"><canvas id="strip" aria-hidden="true"></canvas><p><span id="playing">What is playing</span><span>What the plate answers</span></p></div>
+	<div class="three" role="radiogroup" aria-label="Play the plate with"><label><input type="radio" name="source" value="note" checked>A note</label><label><input type="radio" name="source" value="voice">Your voice</label><label><input type="radio" name="source" value="song">A song</label></div>
+	<div class="four"><button class="key" id="climb" type="button" aria-pressed="false">Climb</button><button class="key" id="fresh" type="button">Fresh sand</button><button class="key" id="move" type="button" aria-pressed="false">See it move</button><button class="key" id="moreBtn" type="button" popovertarget="more" aria-expanded="false">More</button></div>
+</section>
+<div id="more" popover>
+	<h2>More</h2>
+	<div class="only" id="foundHere" hidden><p class="lab" style="padding-bottom:6px">Figures you have found</p><div class="prints" id="prints2"></div><p>&nbsp;</p></div>
+	<fieldset><legend>Shake it from</legend><div class="three"><label><input type="radio" name="from" value="middle" checked>The middle</label><label><input type="radio" name="from" value="edge">An edge</label><label><input type="radio" name="from" value="corner">A corner</label></div></fieldset>
+	<fieldset><legend>Listening to voice and songs</legend><label class="lab" for="fine"><span>Detail</span><span id="fineWord"></span></label><input id="fine" type="range" min="10" max="14" value="12"><label class="lab" for="smooth"><span>Smoothing</span><span id="smoothWord"></span></label><input id="smooth" type="range" min="0" max="95" value="60"></fieldset>
+	<div class="four"><button class="key" id="cork" type="button">Add a cork</button><button class="key" id="lift" type="button">Take corks off</button><button class="key" id="savePic" type="button">Save picture</button><button class="key" id="saveLines" type="button">Save as lines</button></div>
+</div>
+<input type="file" id="file" accept="audio/*" class="vh" tabindex="-1" aria-hidden="true">
+<div id="note" role="alert" hidden></div>
+</main>
+<script type="text/plain" id="solver">
+// How a free square plate can bend (Ritz's method, 1909). Each way of bending comes back as a grid of Legendre weights and its own note.
+const M = 28, NU = .35
+function points(n) { // where to sample, and how much each sample counts
+  const x = [], w = []
+  for (let i = 0; i < n; i++) { let z = Math.cos(Math.PI * (i + .75) / (n + .5)), d
+    for (let k = 0; k < 20; k++) { let a = 1, b = 0; for (let j = 0; j < n; j++) [a, b] = [((2 * j + 1) * z * a - j * b) / (j + 1), a]; d = n * (z * a - b) / (z * z - 1); z -= a / d }
+    x.push(z); w.push(2 / ((1 - z * z) * d * d)) }
+  return [x, w]
+}
+function eigen(A, n) { // turns a symmetric matrix until only its diagonal is left
+  const V = new Float64Array(n * n); for (let i = 0; i < n; i++) V[i * n + i] = 1
+  for (let sweep = 0; sweep < 14; sweep++) { let off = 0, on = 0
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i === j) on += A[i * n + j] ** 2; else off += A[i * n + j] ** 2
+    if (off < on * 1e-22) break
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) { const a = A[p * n + q]; if (a * a < off / (n * n) * 1e-5) continue
+      const th = (A[q * n + q] - A[p * n + p]) / (2 * a), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c
+      for (let k = 0, P = p * n, Q = q * n; k < n; k++, P++, Q++) { const u = A[P], v = A[Q]; A[P] = c * u - s * v; A[Q] = s * u + c * v; const y = V[P], z = V[Q]; V[P] = c * y - s * z; V[Q] = s * y + c * z }
+      for (let k = 0, P = p, Q = q; k < n; k++, P += n, Q += n) { const u = A[P], v = A[Q]; A[P] = c * u - s * v; A[Q] = s * u + c * v } } }
+  return V // one row for each way of bending
+}
+function solve(kind) {
+  const [x, w] = points(40), Q = x.length, p = [], d = [], s = []
+  for (let i = 0; i < M; i++) { p.push([]); d.push([]); s.push([]) }
+  for (let q = 0; q < Q; q++) { const P = [1, x[q]], D = [0, 1], S = [0, 0]; for (let k = 1; k < M - 1; k++) { P.push(((2 * k + 1) * x[q] * P[k] - k * P[k - 1]) / (k + 1)); D.push(D[k - 1] + (2 * k + 1) * P[k]); S.push(S[k - 1] + (2 * k + 1) * D[k]) }
+    for (let i = 0; i < M; i++) { const c = Math.sqrt(i + .5); p[i].push(P[i] * c); d[i].push(D[i] * c); s[i].push(S[i] * c) } }
+  const over = (f, g) => f.map(a => g.map(b => { let t = 0; for (let q = 0; q < Q; q++) t += w[q] * a[q] * b[q]; return t })), A = over(s, s), B = over(s, p), C = over(d, d)
+  const pair = (i, j, k, l) => (j === l ? A[i][k] : 0) + (i === k ? A[j][l] : 0) + NU * (B[i][k] * B[l][j] + B[k][i] * B[j][l]) + 2 * (1 - NU) * C[i][k] * C[j][l]
+  const base = [], [a, b, sign] = kind, h = Math.SQRT1_2 // even or odd across, even or odd down, and whether swapping the two flips it
+  for (let i = a; i < M; i += 2) for (let j = b; j < M; j += 2) if (a !== b) base.push([[i, j, 1]]); else if (i < j) base.push([[i, j, h], [j, i, sign * h]]); else if (i === j && sign > 0) base.push([[i, i, 1]])
+  const n = base.length, K = new Float64Array(n * n)
+  for (let r = 0; r < n; r++) for (let c = r; c < n; c++) { let t = 0; for (const [i, j, u] of base[r]) for (const [k, l, v] of base[c]) t += u * v * pair(i, j, k, l); K[r * n + c] = K[c * n + r] = t }
+  const V = eigen(K, n), out = []
+  for (let r = 0; r < n; r++) { const k = Math.max(0, K[r * n + r]), note = 4 * Math.sqrt(k); if (note > 2300) continue
+    const W = new Float32Array(M * M), T = new Float32Array(M * M); for (let c = 0; c < n; c++) for (const [i, j, u] of base[c]) { W[i * M + j] += V[r * n + c] * u; T[j * M + i] += V[r * n + c] * u }
+    out.push({ k, W }); if (a !== b) out.push({ k, W: T }) }
+  return out
+}
+if (typeof document === 'undefined' && typeof postMessage === 'function') onmessage = () => { for (const kind of [[0, 0, 1], [0, 0, -1], [1, 1, 1], [1, 1, -1], [0, 1, 0]]) postMessage(solve(kind)) }
+</script>
+<script>
+/* ---------- the plate: what every spot does for a given note ---------- */
+const $ = id => document.getElementById(id), N = 97, M = 28, SIDE = .24, HZ = 2.9207 // brass, 24 cm square, 1 mm thick: note = HZ × the solver's number
+const LOW = 60, HIGH = 5000, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), query = new URLSearchParams(location.search)
+let ways = [], pads = [], from = 'middle', ready = false
+const legendre = x => { const p = [1, x], out = new Float64Array(M); for (let k = 1; k < M - 1; k++) p.push(((2 * k + 1) * x * p[k] - k * p[k - 1]) / (k + 1)); for (let i = 0; i < M; i++) out[i] = p[i] * Math.sqrt(i + .5); return out }
+const rows = Array.from({ length: N }, (_, i) => legendre(i / (N - 1) * 2 - 1))
+const heightAt = (W, px, py) => { let t = 0; for (let i = 0; i < M; i++) { let r = 0; for (let j = 0; j < M; j++) r += W[i * M + j] * py[j]; t += r * px[i] } return t }
+const spots = { middle: [0, 0], edge: [0, -.97], corner: [.96, -.96] }
+let push = [], hold = [] // how strongly each way of bending is felt at the shaker and under each cork
+function feel() { const at = ([x, y]) => { const a = legendre(x), b = legendre(y); return ways.map(w => heightAt(w.W, a, b)) }; push = at(spots[from]); hold = pads.map(p => at([p.x, p.y])) }
+// how much of each way of bending this note calls up: two numbers each, in step with the shaker and a quarter turn behind it
+function answer(hz) {
+  const o = (hz / HZ) ** 2 / 16, K = ways.length, re = new Float64Array(K), im = new Float64Array(K), g = ways.map(({ k }) => { const a = k - o, b = k * .024 + .02, d = a * a + b * b; return [a / d, -b / d] })
+  let force = [push.map(v => [v, 0])]; const n = pads.length
+  if (n) { // the corks push back exactly hard enough that nothing moves under them
+    const G = (u, v) => { let a = 0, b = 0; for (let k = 0; k < K; k++) { const t = u[k] * v[k]; a += t * g[k][0]; b += t * g[k][1] } return [a, b] }
+    const A = hold.map((u, i) => [...hold.map((v, j) => { const z = G(u, v); return i === j ? [z[0] + 1e-5, z[1]] : z }), G(u, push)]), mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], div = (a, b) => { const d = b[0] ** 2 + b[1] ** 2; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d] }
+    for (let i = 0; i < n; i++) { let best = i; for (let r = i; r < n; r++) if (Math.hypot(...A[r][i]) > Math.hypot(...A[best][i])) best = r; [A[i], A[best]] = [A[best], A[i]]
+      for (let r = 0; r < n; r++) if (r !== i) { const f = div(A[r][i], A[i][i]); for (let c = i; c <= n; c++) { const t = mul(f, A[i][c]); A[r][c] = [A[r][c][0] - t[0], A[r][c][1] - t[1]] } } }
+    const back = A.map((r, i) => div(r[n], r[i])); force = [push.map((v, k) => { let a = v, b = 0; hold.forEach((h, j) => { a -= back[j][0] * h[k]; b -= back[j][1] * h[k] }); return [a, b] })] }
+  let sum = 0; for (let k = 0; k < K; k++) { const [a, b] = force[0][k]; re[k] = o * (a * g[k][0] - b * g[k][1]); im[k] = o * (a * g[k][1] + b * g[k][0]); sum += re[k] ** 2 + im[k] ** 2 }
+  return { re, im, all: Math.sqrt(sum / 4) }
+}
+const still = { re: new Float32Array(N * N), im: new Float32Array(N * N), size: new Float32Array(N * N), dx: new Float32Array(N * N), dy: new Float32Array(N * N) }
+function shape(part) { // from weights to a surface
+  const W = new Float64Array(M * M), half = new Float64Array(N * M), out = new Float32Array(N * N)
+  ways.forEach((w, k) => { const a = part[k]; if (Math.abs(a) > 1e-4) for (let i = 0; i < M * M; i++) W[i] += a * w.W[i] })
+  for (let x = 0; x < N; x++) for (let j = 0; j < M; j++) { let t = 0; for (let i = 0; i < M; i++) t += rows[x][i] * W[i * M + j]; half[x * M + j] = t }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0; for (let j = 0; j < M; j++) t += half[x * M + j] * rows[y][j]; out[y * N + x] = t }
+  return out
+}
+// several notes at once add up as energy; the loudest one decides what "see it move" shows
+function drive(notes, loud) {
+  const { size, dx, dy } = still; size.fill(0); let most = 0
+  notes.forEach(({ hz, amount }, n) => { const a = answer(hz), re = shape(a.re), im = shape(a.im); if (!n) { still.re = re; still.im = im } for (let i = 0; i < size.length; i++) size[i] += (re[i] ** 2 + im[i] ** 2) * amount * amount })
+  for (let i = 0; i < size.length; i++) { size[i] = Math.sqrt(size[i]) * loud; if (size[i] > most) most = size[i] }
+  if (!notes.length) { still.re = new Float32Array(N * N); still.im = new Float32Array(N * N) }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, a = size[i + (x < N - 1 ? 1 : 0)] - size[i - (x ? 1 : 0)], b = size[i + (y < N - 1 ? N : 0)] - size[i - (y ? N : 0)], l = Math.hypot(a, b) + most * .02 + 1e-6; dx[i] = a / l; dy[i] = b / l }
+  still.most = most; return most
+}
+/* ---------- the sand ---------- */
+const COUNT = matchMedia('(max-width: 700px)').matches ? 17000 : 26000, H = 200, GRAIN = .0052, DROP = -.17
+const px = new Float32Array(COUNT), py = new Float32Array(COUNT), pz = new Float32Array(COUNT), vx = new Float32Array(COUNT), vy = new Float32Array(COUNT), vz = new Float32Array(COUNT), state = new Uint8Array(COUNT), heap = new Uint8Array(H * H) // state: 0 lying, 1 in the air, 2 on the bench
+let seed = 7; const any = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const cell = i => Math.min(H - 1, (py[i] + 1) * H / 2 | 0) * H + Math.min(H - 1, (px[i] + 1) * H / 2 | 0)
+let hopping = 0, lost = 0
+function lie(i) { // a grain settles; on a full heap it rolls to the lowest place next to it
+  for (let t = 0; t < 4; t++) { const c = cell(i), n = heap[c]; if (n < 5) break
+    let best = -1, low = n - 1, s = any() * 8 | 0; for (let k = 0; k < 8; k++) { const [a, b] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]][(k + s) % 8], x = c % H + a, y = (c / H | 0) + b; if (x < 0 || y < 0 || x >= H || y >= H) continue; if (heap[y * H + x] < low) { low = heap[y * H + x]; best = k + s & 7 } }
+    if (best < 0) break; const [a, b] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]][best]; px[i] = clamp(px[i] + a * 2 / H, -.999, .999); py[i] = clamp(py[i] + b * 2 / H, -.999, .999) }
+  const c = cell(i), n = heap[c]++; pz[i] = GRAIN * (.5 + .8 * (n / 5 | 0)); state[i] = 0
+}
+function scatter(gently) { heap.fill(0); lost = 0; for (let i = 0; i < COUNT; i++) { px[i] = (any() * 2 - 1) * .985; py[i] = (any() * 2 - 1) * .985; vx[i] = vy[i] = vz[i] = 0; if (gently) { state[i] = 1; pz[i] = .25 + any() * .5 } else lie(i) } hopping = gently ? COUNT : 0 }
+function step(dt) {
+  const { size, dx, dy, most } = still; hopping = 0
+  for (let i = 0; i < COUNT; i++) { const s = state[i]; if (s === 2) continue
+    if (s) { px[i] += vx[i] * dt; py[i] += vy[i] * dt; vz[i] -= 3.4 * dt; pz[i] += vz[i] * dt
+      if (Math.abs(px[i]) > 1 || Math.abs(py[i]) > 1) { if (pz[i] > .012 && any() < .05) { state[i] = 3 } else { px[i] = clamp(px[i], -.998, .998); py[i] = clamp(py[i], -.998, .998); vx[i] *= -.4; vy[i] *= -.4 } }
+      if (state[i] === 3) { if (pz[i] < DROP) { pz[i] = DROP + GRAIN * .5; state[i] = 2; lost++ } hopping++; continue }
+      if (pz[i] > GRAIN * .5) { hopping++; continue } lie(i) }
+    const gx = (px[i] + 1) * (N - 1) / 2, gy = (py[i] + 1) * (N - 1) / 2, x = Math.min(N - 2, gx | 0), y = Math.min(N - 2, gy | 0), a = gx - x, b = gy - y, k = y * N + x
+    const force = (size[k] * (1 - a) + size[k + 1] * a) * (1 - b) + (size[k + N] * (1 - a) + size[k + N + 1] * a) * b // how hard the plate throws it, in g
+    if (force > .3) { const c = cell(i); if (any() > Math.min(.5, (force - .3 - heap[c] * .05) * .4)) continue; heap[c]--; const up = .062 * Math.pow(Math.min(force * 1.7, 26), .62) * (.6 + any() * .8); vz[i] = up; vx[i] = up * ((any() - .5) * 1.5 - dx[k] * .62); vy[i] = up * ((any() - .5) * 1.5 - dy[k] * .62); pz[i] = Math.max(pz[i], GRAIN * .5); state[i] = 1; hopping++ } }
+}
+function lines(field) { // the still lines as strokes, for the small prints and the drawing you can take away
+  const out = []; for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { const v = [field[y * N + x], field[y * N + x + 1], field[(y + 1) * N + x + 1], field[(y + 1) * N + x]], cut = []
+    for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if (a < 0 === b < 0) continue; const t = a / (a - b), p = [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]][e]; cut.push([x + p[0], y + p[1]]) }
+    for (let i = 0; i + 1 < cut.length; i += 2) out.push([...cut[i], ...cut[i + 1]].map(q => +(q / (N - 1) * 100).toFixed(2))) }
+  return out
+}
+/* ---------- brass, sand and bench ---------- */
+const view = $('view'), eye = { tilt: 1.05, goal: 1.05, phase: 0, moving: false }
+let gl, flat, W = 0, HT = 0, brass, bench, dust, shade, mesh, meshCount, fieldTex, grainBuf, cam
+const G3 = `vec3 sun = normalize(vec3(-0.55, 0.5, 0.67));
+float h1(float p) { p = fract(p * 0.1031); p *= p + 33.33; return fract(p * (p + p)); }
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+vec3 tone(vec3 c) { c = c * (1.0 + c * 0.12) / (1.0 + c); return pow(c, vec3(1.0 / 2.2)); }`
+function program(vs, fs, extra) { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp sampler2D;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o) }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n) } return { p, u } }
+const wave = `uniform sampler2D field; uniform vec2 swing; uniform float lift;
+float rise(vec2 p) { vec2 q = clamp(p * 0.5 + 0.5, 0.0, 1.0) * 96.0; ivec2 i = ivec2(min(floor(q), 95.0)); vec2 f = q - vec2(i), a = mix(texelFetch(field, i, 0).xy, texelFetch(field, i + ivec2(1, 0), 0).xy, f.x), b = mix(texelFetch(field, i + ivec2(0, 1), 0).xy, texelFetch(field, i + ivec2(1, 1), 0).xy, f.x); return dot(mix(a, b, f.y), swing) * lift; }`
+function start() {
+  if (query.has('flat')) throw Error('flat'); gl = view.getContext('webgl2', { antialias: true, preserveDrawingBuffer: false }); if (!gl) throw Error('no 3D')
+  bench = program(`out vec2 at; uniform mat4 back; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0; at = p; gl_Position = vec4(p, 0.9999, 1); }`,
+    `in vec2 at; out vec4 c; uniform mat4 back; uniform vec3 eye; ${G3}
+    float box(vec2 p, float s) { vec2 a = smoothstep(vec2(-1.0 - s), vec2(-1.0 + s), p) * (1.0 - smoothstep(vec2(1.0 - s), vec2(1.0 + s), p)); return a.x * a.y; }
+    void main() { vec4 f = back * vec4(at, 1, 1); vec3 d = normalize(f.xyz / f.w - eye); float t = (${DROP.toFixed(3)} - eye.z) / min(d.z, -0.02); vec2 p = (eye + d * t).xy;
+      vec2 w = p * mat2(0.94, 0.342, -0.342, 0.94); float board = floor(w.y * 1.15 + 0.4), ring = n2(vec2(w.x * 0.9 + board * 17.0, w.y * 13.0 + n2(w * vec2(1.1, 2.0) + board) * 5.0)), pore = smoothstep(0.62, 0.9, n2(vec2(w.x * 7.0 + board * 5.0, w.y * 190.0))), seam = smoothstep(0.0, 0.012, abs(fract(w.y * 1.15 + 0.4) - 0.5) * -1.0 + 0.5);
+      vec3 col = mix(vec3(0.0105, 0.0068, 0.0048), vec3(0.0215, 0.0135, 0.0088), ring) * (1.0 - 0.55 * pore) * (0.25 + 0.75 * seam) * (0.86 + 0.28 * h1(board * 3.7));
+      float lamp = exp(-dot(p - vec2(-0.75, 0.65), p - vec2(-0.75, 0.65)) * 0.2); col *= 0.30 + 1.7 * lamp;
+      float gap = max(box(p - vec2(0.14, -0.13), 0.26), box(p - vec2(0.05, -0.05), 0.1) * 0.8); col *= 1.0 - 0.93 * gap; col += vec3(0.05, 0.028, 0.01) * box(p - vec2(-0.25, 0.2), 0.7) * (1.0 - gap) * 0.12;
+      c = vec4(tone(col * 1.5) + (h2(gl_FragCoord.xy) - 0.5) / 255.0, 1); }`)
+  brass = program(`layout(location=0) in vec3 a; uniform mat4 cam; out vec3 pos; out vec2 slope; out float edge; ${wave}
+    void main() { float z = rise(a.xy), e = 0.0208; slope = vec2(rise(a.xy + vec2(e, 0)) - rise(a.xy - vec2(e, 0)), rise(a.xy + vec2(0, e)) - rise(a.xy - vec2(0, e))) / (2.0 * e); pos = vec3(a.xy, z - a.z * 0.0145); edge = a.z; gl_Position = cam * vec4(pos, 1); }`,
+    `in vec3 pos; in vec2 slope; in float edge; out vec4 c; uniform vec3 eye; uniform sampler2D dustmap; ${G3}
+    vec3 room(vec3 d) { float up = max(d.z, 0.0); vec3 c = vec3(0.030, 0.027, 0.026) + vec3(0.05, 0.045, 0.04) * up;
+      vec2 q = d.xy / max(d.z, 0.12); float a = (q.x + 0.085) / 0.062, b = (q.x - 0.13) / 0.05; c += vec3(1.0, 0.93, 0.80) * exp(-a * a) * smoothstep(0.1, 0.75, q.y) * 0.62; return c + vec3(1.0, 0.70, 0.40) * exp(-b * b) * 0.13; }
+    void main() { vec3 v = normalize(eye - pos); float line = n1(pos.y * 420.0 + n1(pos.x * 1.1) * 0.7) - 0.5, fine = n1(pos.y * 1100.0 + pos.x * 2.0) - 0.5, tarnish = n2(pos.xy * 2.1) * 0.6 + n2(pos.xy * 6.0) * 0.4, rim = max(abs(pos.x), abs(pos.y));
+      vec3 metal = mix(vec3(0.86, 0.50, 0.150), vec3(0.62, 0.31, 0.080), smoothstep(0.3, 0.85, tarnish)), sum = vec3(0);
+      if (edge > 0.01) { c = vec4(tone(metal * mix(1.15, 0.12, smoothstep(0.0, 0.35, edge)) * (0.6 + 0.5 * n1((pos.x + pos.y) * 60.0))), 1); return; }
+      for (int i = 0; i < 9; i++) { float k = (float(i) - 4.0) / 4.0; vec3 n = normalize(vec3(-slope.x + k * k * k * 0.03, -slope.y + k * 0.30 + (line * 0.10 + fine * 0.07), 1)); sum += room(reflect(-v, n)); }
+      vec3 n = normalize(vec3(-slope, 1)); float lit = max(dot(n, sun), 0.0);
+      vec3 col = metal * (sum / 9.0 * 1.25 + 0.115 * lit + 0.02) * (1.0 + line * 0.20 + fine * 0.20);
+      vec2 b = pos.xy; float r = length(b), hex = max(abs(b.x) * 0.866 + abs(b.y) * 0.5, abs(b.y));
+      col *= 1.0 - 0.6 * (1.0 - smoothstep(0.034, 0.066, length(b - vec2(0.010, -0.010)))); if (hex < 0.034) { float slot = step(abs(b.x * 0.8 + b.y * 0.6), 0.0052); vec3 m = normalize(vec3(b * smoothstep(0.016, 0.034, r) * 26.0, 1)); col = vec3(0.42, 0.40, 0.37) * (room(reflect(-v, m)) + 0.10 * max(dot(m, sun), 0.0) + 0.03) * 1.1; col *= 1.0 - 0.8 * slot; }
+      col *= 1.0 - 0.32 * smoothstep(0.955, 1.0, rim); col += metal * 0.35 * smoothstep(0.991, 0.999, rim); c = vec4(tone(col * 1.35), 1); }`)
+  const grain = `layout(location=0) in vec3 g; uniform mat4 cam; uniform float dot_; out float id, high; ${wave} ${G3}`
+  shade = program(`${grain} void main() { bool on = max(abs(g.x), abs(g.y)) <= 1.0; float z = on ? rise(g.xy) : ${DROP.toFixed(3)}, h = on ? g.z : g.z - z; high = h; id = 0.0; vec4 p = cam * vec4(g.xy + vec2(0.55, -0.5) / 0.67 * (h + 0.0016), z + 0.0006, 1); gl_Position = p; gl_PointSize = dot_ / p.w * (1.75 + min(h * 16.0, 2.2)); }`,
+    `in float high; out vec4 c; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; c = vec4(0.03, 0.016, 0.006, (1.0 - smoothstep(0.35, 1.0, r)) * 0.62 / (1.0 + high * 26.0)); }`)
+  dust = program(`${grain} void main() { bool on = max(abs(g.x), abs(g.y)) <= 1.0; id = float(gl_VertexID); high = g.z; vec4 p = cam * vec4(g.xy, g.z + (on ? rise(g.xy) : 0.0), 1); gl_Position = p; gl_PointSize = dot_ / p.w * (0.82 + 0.42 * h1(id * 1.7)); }`,
+    `in float id, high; out vec4 c; ${G3} void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; vec3 n = vec3(q.x, -q.y, sqrt(1.0 - r)); float l = max(dot(n, sun), 0.0), k = h1(id * 0.77);
+      vec3 col = mix(vec3(0.84, 0.66, 0.42), vec3(0.98, 0.86, 0.64), h1(id * 0.31)); if (k > 0.965) col = vec3(0.30, 0.20, 0.13); else if (k > 0.90) col = vec3(0.78, 0.55, 0.36); c = vec4(tone(col * (0.20 + 1.25 * l) * 1.25), 1); }`)
+  const v = [], f = [], T = 96; for (let y = 0; y <= T; y++) for (let x = 0; x <= T; x++) v.push(x / T * 2 - 1, y / T * 2 - 1, 0); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const a = y * (T + 1) + x; f.push(a, a + 1, a + T + 1, a + 1, a + T + 2, a + T + 1) }
+  for (const s of [0, 1, 2, 3]) for (let i = 0; i <= T; i++) { const t = i / T * 2 - 1, [x, y] = [[t, -1], [1, t], [-t, 1], [-1, -t]][s], n = v.length / 3; v.push(x, y, .02, x, y, 1); if (i < T) f.push(n, n + 1, n + 2, n + 1, n + 3, n + 2) }
+  mesh = gl.createVertexArray(); gl.bindVertexArray(mesh); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(f), gl.STATIC_DRAW); meshCount = f.length
+  grainBuf = { a: gl.createVertexArray(), b: gl.createBuffer(), d: new Float32Array(COUNT * 3) }; gl.bindVertexArray(grainBuf.a); gl.bindBuffer(gl.ARRAY_BUFFER, grainBuf.b); gl.bufferData(gl.ARRAY_BUFFER, grainBuf.d.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
+  fieldTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, fieldTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, N, N); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+}
+function sendField() { if (!gl) return; const d = new Float32Array(N * N * 2); for (let i = 0; i < N * N; i++) { d[i * 2] = still.re[i]; d[i * 2 + 1] = still.im[i] } gl.bindTexture(gl.TEXTURE_2D, fieldTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RG, gl.FLOAT, d) }
+const times = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o }
+function aim() { // the plate sits inside #stage, wherever the layout puts it
+  const s = $('stage').getBoundingClientRect(), t = eye.tilt, d = 7.2, f = 1 / Math.tan(.17), a = W / HT, e = [0, -Math.cos(t) * d, Math.sin(t) * d], S = Math.sin(t), C = Math.cos(t)
+  const look = new Float32Array([1, 0, 0, 0, 0, S, C, 0, 0, C, -S, 0, 0, 0, 0, 1]); look[6] = -C; look[10] = S; look[14] = -d // right, up, towards you
+  const wide = 2.04 * d / (d - C) + .05, tall = 2.12 * S + .3 * C + .05, fit = Math.min(s.width / wide, s.height / tall) // pixels for one unit at the plate's middle
+  const z = fit * 2 * d / innerHeight, cx = (s.left + s.width / 2) / innerWidth * 2 - 1, cy = 1 - (s.top + s.height / 2) / innerHeight * 2, near = 3, far = 14
+  const lens = new Float32Array([z / a, 0, 0, 0, 0, z, 0, 0, -cx, -cy, -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0])
+  cam = { m: times(lens, look), e, z, cx, cy, S, C, d, a, fit }
+  const inv = cam.back = invert(cam.m); return inv
+}
+function invert(m) { const a = []; for (let r = 0; r < 4; r++) a.push([m[r], m[4 + r], m[8 + r], m[12 + r], +(r === 0), +(r === 1), +(r === 2), +(r === 3)]); for (let i = 0; i < 4; i++) { let b = i; for (let r = i; r < 4; r++) if (Math.abs(a[r][i]) > Math.abs(a[b][i])) b = r; [a[i], a[b]] = [a[b], a[i]]; const v = a[i][i]; for (let c = 0; c < 8; c++) a[i][c] /= v; for (let r = 0; r < 4; r++) if (r !== i) { const f = a[r][i]; for (let c = 0; c < 8; c++) a[r][c] -= f * a[i][c] } } const o = new Float32Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = a[r][c + 4]; return o }
+const through = (m, x, y, z) => { const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w, w] }
+const onScreen = (x, y, z = 0) => { const p = through(cam.m, x, y, z); return [(p[0] + 1) / 2 * innerWidth, (1 - p[1]) / 2 * innerHeight] }
+const onPlate = (sx, sy) => { const a = through(cam.back, sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2, 0), e = cam.e, t = -e[2] / (a[2] - e[2]); return [e[0] + (a[0] - e[0]) * t, e[1] + (a[1] - e[1]) * t] }
+function draw() {
+  const r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.4e6 / (innerWidth * innerHeight))); W = innerWidth; HT = innerHeight; const w = Math.round(W * r), h = Math.round(HT * r); if (view.width !== w || view.height !== h) { view.width = w; view.height = h } aim(); if (flat) return drawFlat(r)
+  const lift = eye.moving ? .11 / Math.max(.5, fieldMost()) : 0, swing = [Math.cos(eye.phase), -Math.sin(eye.phase)], use = (p, o) => { gl.useProgram(p.p); const u = p.u; if (u.cam) gl.uniformMatrix4fv(u.cam, false, cam.m); if (u.back) gl.uniformMatrix4fv(u.back, false, cam.back); if (u.eye) gl.uniform3fv(u.eye, cam.e); if (u.swing) gl.uniform2fv(u.swing, swing); if (u.lift) gl.uniform1f(u.lift, lift); if (u.dot_) gl.uniform1f(u.dot_, GRAIN * cam.fit * cam.d * r * 1.06) }
+  gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fieldTex)
+  use(bench); gl.bindVertexArray(grainBuf.a); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); use(brass); gl.bindVertexArray(mesh); gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_SHORT, 0)
+  const d = grainBuf.d; for (let i = 0, k = 0; i < COUNT; i++) { d[k++] = px[i]; d[k++] = py[i]; d[k++] = pz[i] } gl.bindVertexArray(grainBuf.a); gl.bindBuffer(gl.ARRAY_BUFFER, grainBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d)
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); use(shade); gl.drawArrays(gl.POINTS, 0, COUNT); gl.disable(gl.BLEND); gl.depthMask(true); use(dust); gl.drawArrays(gl.POINTS, 0, COUNT); place()
+}
+let mostNow = 0; const fieldMost = () => mostNow || 1
+function drawFlat(r) { // without 3D: the plate as a plan, sand as dots
+  const x = view.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.fillStyle = '#0f0c0a'; x.fillRect(0, 0, W, HT); const q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => onScreen(a, b)); const g = x.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]); g.addColorStop(0, '#a87c3c'); g.addColorStop(.4, '#80592a'); g.addColorStop(1, '#5f3f1d'); x.fillStyle = g; x.beginPath(); q.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...p)); x.fill()
+  x.fillStyle = '#eadfc8'; const m = cam.m, s = Math.max(1, GRAIN * cam.fit * .9); for (let i = 0; i < COUNT; i++) { const w = m[7] * py[i] + m[11] * pz[i] + m[15]; x.fillRect(((m[0] * px[i] + m[8] * pz[i] + m[4] * py[i] + m[12]) / w + 1) / 2 * W, (1 - (m[5] * py[i] + m[9] * pz[i] + m[13]) / w) / 2 * HT, s, s) } place()
+}
+/* ---------- playing it ---------- */
+const SILENT = query.has('silent'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)'), fmt = n => Math.round(n).toLocaleString('en-US')
+let hz = 1000, source = 'note', soundOn = false, climbing = null, curve = [], peaks = [], tuned = 0, settled = true, found = [], songName = '', heard = [], notesNow = [], level = 0
+const STEPS = 420, toHz = t => LOW * (HIGH / LOW) ** t, toT = f => Math.log(f / LOW) / Math.log(HIGH / LOW), loudness = () => .46 * ($('loud').value / 100) ** 2
+const NAMES = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'A flat', 'A', 'B flat', 'B']
+function nameOf(f) { const m = 69 + 12 * Math.log2(f / 440), n = Math.round(m), off = m - n; return `${Math.abs(off) < .12 ? 'The note ' : off > 0 ? 'Just above ' : 'Just below '}${NAMES[(n % 12 + 12) % 12]}` }
+function listen() { // where the plate rings: its answer to every note on the dial
+  feel(); curve = Array.from({ length: STEPS + 1 }, (_, i) => answer(toHz(i / STEPS)).all); peaks = []
+  for (let i = 2; i < STEPS - 1; i++) if (curve[i] > curve[i - 1] && curve[i] >= curve[i + 1]) { let l = i, r = i; while (l > 0 && curve[l - 1] < curve[l]) l--; while (r < STEPS && curve[r + 1] < curve[r]) r++; if (curve[i] < 1.12 * Math.max(curve[l], curve[r])) continue
+    let a = toHz((i - 1) / STEPS), b = toHz((i + 1) / STEPS); for (let k = 0; k < 14; k++) { const u = a + (b - a) * .38, v = a + (b - a) * .62; if (answer(u).all > answer(v).all) b = v; else a = u } peaks.push((a + b) / 2) }
+}
+const ringing = () => peaks.find(p => Math.abs(hz / p - 1) < .014)
+function retune(keep) { // the note, a cork or the loudness changed
+  notesNow = source === 'note' ? [{ hz, amount: 1 }] : heard; const most = drive(notesNow, loudness()); let raw = 0; for (let i = 0; i < N * N; i++) raw = Math.max(raw, Math.hypot(still.re[i], still.im[i])); mostNow = raw; level = most; sendField()
+  if (!keep) { tuned = performance.now(); settled = false } if (source === 'note') tone(); words(); wake()
+}
+function setNote(f, by) { hz = clamp(f, LOW, HIGH); if (by !== 'climb') stopClimb(); if (source !== 'note') choose('note'); $('turn').style.transform = `rotate(${toT(hz) * 280 - 140}deg)`; $('knob').setAttribute('aria-valuenow', Math.round(hz)); $('knob').setAttribute('aria-valuetext', `${fmt(hz)} hertz. ${nameOf(hz)}`); retune() }
+function words() {
+  let h, l, n = ''; const ring = ringing()
+  if (source === 'note') { h = `This is <b>${fmt(hz)}</b> hertz.`; n = nameOf(hz)
+    l = !ready ? '' : $('loud').value < 6 ? 'It is too quiet to move the sand.' : level < 1.5 ? 'The plate barely answers. It sits between two of its own notes.' : !ring ? 'The plate stirs, but this is not quite one of its own notes.' : settled ? 'The plate rings here. The sand has found the lines that hold still.' : 'The plate rings here. Sand slides off everything that shakes.' }
+  else if (source === 'voice') { h = heard.length ? 'This is your voice.' : 'This is silence.'; l = heard.length ? `Loudest at ${fmt(heard[0].hz)} hertz. ${nameOf(heard[0].hz)}.` : 'Hum one long note and hold it.' }
+  else { h = heard.length ? 'This is a song.' : 'This is silence.'; l = heard.length ? `${songName}. Loudest at ${fmt(heard[0].hz)} hertz.` : songName ? 'A quiet moment in the song.' : 'Pick a song from your computer.' }
+  if ($('head').innerHTML !== h) $('head').innerHTML = h; if ($('line').textContent !== l) $('line').textContent = l; $('name').textContent = n
+}
+/* ---------- sound: off until asked for, and with ?silent never on ---------- */
+let ctx, out, osc, oscGain, ears, mic, song
+function audio() { if (ctx) { ctx.resume(); return ctx } const A = window.AudioContext || window.webkitAudioContext; if (!A) return null
+  ctx = new A(); out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); ears = ctx.createAnalyser(); ears.minDecibels = -90; ears.maxDecibels = -15; const sink = ctx.createGain(); sink.gain.value = 0; ears.connect(sink); sink.connect(ctx.destination); ear(); return ctx }
+function ear() { const f = $('fine').value, s = $('smooth').value; $('fineWord').textContent = ['quick and rough', 'quick', 'balanced', 'fine', 'fine but slow'][f - 10]; $('smoothWord').textContent = s + '%'; if (ears) { ears.fftSize = 2 ** f; ears.smoothingTimeConstant = s / 100 } strip() }
+const quiet = (g, v, t = .03) => g.gain.setTargetAtTime(SILENT ? 0 : v, ctx.currentTime, t)
+function tone() { if (!ctx) return; if (soundOn && source === 'note' && !osc) { osc = ctx.createOscillator(); oscGain = ctx.createGain(); osc.connect(oscGain); oscGain.connect(out); osc.frequency.value = hz; oscGain.gain.value = 0; osc.start() }
+  if (osc) { osc.frequency.setTargetAtTime(hz, ctx.currentTime, .015); quiet(oscGain, source === 'note' ? .34 * Math.min(1, (420 / hz) ** .75) * ($('loud').value / 100) ** 1.5 : 0) }
+  quiet(out, soundOn && source !== 'voice' ? 1 : 0) }
+function setSound(on) { soundOn = on; $('sound').setAttribute('aria-pressed', on); $('soundWord').textContent = on ? 'Sound on' : 'Sound off'; if (on && !audio()) { tell('This browser cannot make sound. The plate still works.'); return setSound(false) } if (ctx) tone() }
+function stopMic() { mic?.getTracks().forEach(t => t.stop()); mic = null } function stopSong() { song?.el.pause() }
+async function choose(s) {
+  stopClimb(); if (s === 'song' && !song) { $('file').click(); return pick(source) }
+  source = s; pick(s); heard = []; if (s !== 'voice') stopMic(); if (s !== 'song') stopSong()
+  if (s === 'voice') { if (!audio() || !navigator.mediaDevices?.getUserMedia) { tell('This browser has no way to listen here. Turn the knob instead.'); return choose('note') }
+    try { const got = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (source !== 'voice') return got.getTracks().forEach(t => t.stop()); mic = got; ctx.createMediaStreamSource(got).connect(ears) }
+    catch (e) { if (source !== 'voice') return; tell(e.name === 'NotFoundError' ? 'There is no microphone here. Turn the knob instead.' : 'The microphone is blocked for this page. Allow it in the address bar, or turn the knob instead.'); return choose('note') } }
+  if (s === 'song') { audio(); setSound(true); song.el.play().catch(() => tell('Press “A song” again to start it.')) }
+  tone(); ref = 1e-3; retune()
+}
+function pick(s) { document.querySelector(`[name=source][value=${s}]`).checked = true; $('playing').textContent = s === 'voice' ? 'Your voice' : s === 'song' ? 'The song' : 'What is playing' }
+async function open_(file) { if (!file) return; const el = new Audio(); el.loop = true; el.src = URL.createObjectURL(file); const fine = await new Promise(r => { el.oncanplay = () => r(true); el.onerror = () => r(false); el.load(); setTimeout(() => r(el.readyState > 1), 6000) })
+  if (!fine) return tell(`${file.name} has no sound I can play. Try an MP3, M4A or WAV.`); audio(); stopSong(); song?.node.disconnect(); const node = ctx.createMediaElementSource(el); node.connect(ears); node.connect(out); song = { el, node }; songName = file.name.replace(/\.[^.]+$/, ''); choose('song') }
+let ref = 1e-3, spectrum = new Float32Array(1), waveData = new Float32Array(1)
+function hear() { // the loudest five notes in what the microphone or the song is doing
+  const n = ears.frequencyBinCount, w = ctx.sampleRate / ears.fftSize; if (spectrum.length !== n) { spectrum = new Float32Array(n); waveData = new Float32Array(ears.fftSize) } ears.getFloatFrequencyData(spectrum); ears.getFloatTimeDomainData(waveData)
+  const tops = []; for (let i = Math.max(2, LOW / w | 0); i < Math.min(n - 1, HIGH / w); i++) { const v = spectrum[i]; if (v > -72 && v > spectrum[i - 1] && v >= spectrum[i + 1]) tops.push([i, v]) }
+  tops.sort((a, b) => b[1] - a[1]); const list = tops.slice(0, 5).map(([i, v]) => { const a = spectrum[i - 1], b = spectrum[i + 1], d = clamp((a - b) / (2 * (a - 2 * v + b) || 1), -.5, .5); return { hz: (i + d) * w, amount: 10 ** (v / 20) } }); if (list.length) ref = Math.max(ref * .992, list[0].amount, 2e-3); heard = list.map(t => ({ hz: t.hz, amount: t.amount / ref })).filter(t => t.amount > .06); retune(true)
+}
+/* ---------- the paper strip ---------- */
+const card = $('strip')
+function strip() {
+  const r = Math.min(devicePixelRatio || 1, 2), b = card.getBoundingClientRect(); if (!b.width) return; const w = b.width, h = b.height; if (card.width !== Math.round(w * r) || card.height !== Math.round(h * r)) { card.width = Math.round(w * r); card.height = Math.round(h * r) }
+  const x = card.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); const L = 12, R = w - 12, base = h - 22, head = 30, X = t => L + (R - L) * t; x.font = '600 12px Comm, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1c1511'
+  for (const f of [100, 200, 500, 1000, 2000, 4000]) { const p = X(toT(f)); x.globalAlpha = .28; x.fillRect(p, base, 1, 5); x.globalAlpha = 1; x.fillText(f >= 1000 ? f / 1000 + 'k' : f, p, h - 6) } x.fillRect(L, base, R - L, 1)
+  const live = source !== 'note' && ears, fft = 2 ** $('fine').value, rate = ctx?.sampleRate || 48000, bars = 56; x.fillStyle = '#1c1511'
+  for (let i = 0; i < bars; i++) { const f0 = toHz(i / bars), f1 = toHz((i + 1) / bars); let v = 0
+    if (live) { const w0 = rate / fft; let m = -120; for (let k = Math.max(1, Math.floor(f0 / w0)); k <= Math.max(Math.ceil(f1 / w0) - 1, Math.floor(f0 / w0)) && k < spectrum.length; k++) m = Math.max(m, spectrum[k]); v = clamp((m - 20 * Math.log10(ref) + 54) / 54, 0, 1) }
+    else { const off = Math.max(0, f0 - hz, hz - f1) / (rate / fft); v = off < 3 ? Math.cos(off / 3 * Math.PI / 2) ** 2 * ($('loud').value / 100) : 0 } // one pure note, as wide as the chosen detail can tell it apart
+    if (v > .004) x.fillRect(X(i / bars) + 1, base - v * (base - head), (R - L) / bars - 2, v * (base - head)) }
+  if (curve.length) { const top_ = Math.max(...curve); x.strokeStyle = '#9c2f1c'; x.lineWidth = 1.75; x.lineJoin = 'round'; x.beginPath(); curve.forEach((v, i) => x[i ? 'lineTo' : 'moveTo'](X(i / STEPS), base - 3 - (v / top_) ** .75 * (base - head - 6))); x.stroke() }
+  if (source === 'note') { const p = X(toT(hz)); x.fillStyle = '#1c1511'; x.beginPath(); x.moveTo(p, base + 1); x.lineTo(p - 6, base + 10); x.lineTo(p + 6, base + 10); x.fill() }
+}
+const tuneStrip = e => { const b = card.getBoundingClientRect(), t = clamp((e.clientX - b.left - 12) / (b.width - 24), 0, 1), f = toHz(t), p = peaks.reduce((a, q) => Math.abs(toT(q) - t) < Math.abs(toT(a) - t) ? q : a, 1e9); setNote(Math.abs(toT(p) - t) * (b.width - 24) < 7 ? p : f) }
+card.onpointerdown = e => { card.setPointerCapture(e.pointerId); tuneStrip(e) }; card.onpointermove = e => { if (card.hasPointerCapture(e.pointerId)) tuneStrip(e) }
+/* ---------- knob, corks, figures ---------- */
+{ const s = [], at = (t, r) => { const a = (t * 280 - 140 - 90) * Math.PI / 180; return [134 + Math.cos(a) * r, 124 + Math.sin(a) * r] }
+  for (const f of [60, 70, 80, 90, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) { const big = [60, 100, 200, 500, 1000, 2000, 5000].includes(f), t = toT(f), [a, b] = at(t, 82), [c, d] = at(t, big ? 95 : 90); s.push(`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#efe6d3" stroke-width="${big ? 2.4 : 1.3}"/>`); if (big) { const [p, q] = at(t, small.matches ? 118 : 112); s.push(`<text x="${p}" y="${q}">${f < 1000 ? f : f / 1000 + 'k'}</text>`) } } $('scale').innerHTML = s.join('') }
+let grab = null; const knob = $('knob'), angle = e => { const b = knob.getBoundingClientRect(); return Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180 / Math.PI }
+knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); grab = { a: angle(e), t: toT(hz) }; knob.focus({ preventScroll: true }) }
+knob.onpointermove = e => { if (!grab) return; const a = angle(e); let d = a - grab.a; d -= Math.round(d / 360) * 360; grab.a = a; grab.t = clamp(grab.t + d / 280, 0, 1); setNote(toHz(grab.t)) }; knob.onpointerup = knob.onpointercancel = () => { grab = null }
+knob.addEventListener('wheel', e => { e.preventDefault(); setNote(hz * 2 ** (clamp(e.deltaY, -40, 40) / 2400)) }, { passive: false })
+knob.onkeydown = e => { const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; const f = k ? hz + k * (e.shiftKey ? 1 : Math.max(1, Math.round(hz * .005))) : e.key === 'PageUp' ? hz * 1.0595 : e.key === 'PageDown' ? hz / 1.0595 : e.key === 'Home' ? LOW : e.key === 'End' ? HIGH : 0; if (f) { e.preventDefault(); setNote(f) } }
+const next = d => d > 0 ? peaks.find(p => p > hz * 1.004) : peaks.filter(p => p < hz * .996).pop()
+for (const [id, d] of [['up', 1], ['down', -1]]) $(id).onclick = () => { const p = next(d); p ? setNote(p) : tell(d > 0 ? 'That is the highest figure on this dial.' : 'That is the lowest figure on this dial.') }
+function stopClimb() { if (climbing) { climbing = null; $('climb').setAttribute('aria-pressed', false); $('climb').textContent = 'Climb' } }
+$('climb').onclick = () => { if (climbing) return stopClimb(); if (source !== 'note') choose('note'); if (!next(1)) setNote(LOW); climbing = { to: next(1), rest: 0 }; $('climb').setAttribute('aria-pressed', true); $('climb').textContent = 'Stop here'; wake() }
+function place() { pads.forEach(p => { const [x, y] = onScreen(p.x, p.y); p.el.style.left = x + 'px'; p.el.style.top = y + 'px'; p.el.style.setProperty('--d', Math.max(18, cam.fit * .072) + 'px') }) }
+let redo = 0; function corked() { cancelAnimationFrame(redo); redo = requestAnimationFrame(() => { listen(); retune() }) }
+function addPad(x, y) { if (pads.length > 3) return tell('Four corks is plenty. Tap one to take it off.'); const el = document.createElement('button'); el.className = 'pad'; el.type = 'button'; el.innerHTML = '<i></i>'; el.setAttribute('aria-label', 'Cork. Arrow keys move it, Delete takes it off.'); const p = { x: clamp(x, -.97, .97), y: clamp(y, -.97, .97), el }; pads.push(p); $('pads').append(el); let from_
+  const off = () => { pads = pads.filter(q => q !== p); el.remove(); corked() }
+  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); from_ = [e.clientX, e.clientY, false] }; el.onpointermove = e => { if (!from_ || !el.hasPointerCapture(e.pointerId)) return; if (!from_[2] && Math.hypot(e.clientX - from_[0], e.clientY - from_[1]) < 5) return; from_[2] = true; const [a, b] = onPlate(e.clientX, e.clientY); p.x = clamp(a, -.97, .97); p.y = clamp(b, -.97, .97); corked() }
+  el.onclick = e => { if (from_?.[2]) { from_ = null; return } if (e.detail) off() }; el.onkeydown = e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k) { e.preventDefault(); p.x = clamp(p.x + k[0] * .04, -.97, .97); p.y = clamp(p.y + k[1] * .04, -.97, .97); corked() } else if (['Delete', 'Backspace', 'Enter'].includes(e.key)) { e.preventDefault(); off(); $('moreBtn').focus() } }
+  corked(); return el }
+$('stage').onclick = e => { const [x, y] = onPlate(e.clientX, e.clientY); if (Math.abs(x) < 1 && Math.abs(y) < 1) addPad(x, y) }
+$('cork').onclick = () => { const el = addPad(.5, .5); if (el) { $('more').hidePopover(); el.focus() } }; $('lift').onclick = () => { pads.forEach(p => p.el.remove()); pads = []; corked() }
+document.querySelectorAll('[name=from]').forEach(r => r.onchange = () => { from = r.value; corked() }); document.querySelectorAll('[name=source]').forEach(r => { r.onchange = () => choose(r.value); r.onclick = () => { if (r.value === 'song' && source === 'song') $('file').click() } })
+$('file').onchange = e => { open_(e.target.files[0]); e.target.value = '' }; addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); open_(e.dataTransfer.files[0]) })
+$('sound').onclick = () => setSound(!soundOn); $('loud').oninput = () => retune(); $('fine').oninput = $('smooth').oninput = ear
+$('fresh').onclick = () => { scatter(!calm.matches); tuned = performance.now(); settled = false; wake() }; $('move').onclick = () => { eye.moving = !eye.moving; eye.goal = eye.moving ? .62 : 1.05; $('move').setAttribute('aria-pressed', eye.moving); if (calm.matches) { eye.tilt = eye.goal; eye.phase = Math.atan2(-Math.max(...still.im.map(Math.abs)), Math.max(...still.re.map(Math.abs))) } wake() }
+$('more').addEventListener('toggle', e => $('moreBtn').setAttribute('aria-expanded', e.newState === 'open'))
+const plain = () => { let a = 0, b = 0; for (let i = 0; i < N * N; i++) { a += still.re[i] ** 2; b += still.im[i] ** 2 } return a > b ? still.re : still.im } // the half of the swing that carries the figure
+function keepFigure() { if (source !== 'note' || !ringing()) return; const key = Math.round(hz / 6) + from + pads.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(); if (found.some(f => f.key === key || !pads.length && !f.pads.length && f.from === from && Math.abs(f.hz / hz - 1) < .015)) return showFound()
+  found.push({ key, hz, from, pads: pads.map(p => [p.x, p.y]), d: lines(plain()).map(([a, b, c, e]) => `M${a} ${(100 - b).toFixed(1)}L${c} ${(100 - e).toFixed(1)}`).join('') }); if (found.length > 24) found.shift(); found.sort((a, b) => a.hz - b.hz); try { localStorage.setItem('spectra-found', JSON.stringify(found.map(f => ({ ...f, d: f.d.replace(/(\d+\.\d)\d/g, '$1') })))) } catch {} showFound() }
+function showFound() { for (const id of ['prints', 'prints2']) { $(id).innerHTML = found.map((f, i) => `<button class="print" type="button" data-i="${i}" ${Math.abs(f.hz / hz - 1) < .014 && f.from === from ? 'aria-current="true"' : ''} aria-label="${fmt(f.hz)} hertz"><svg viewBox="-3 -3 106 106" aria-hidden="true"><path d="${f.d}"/></svg>${fmt(f.hz)}</button>`).join('') } $('found').hidden = $('foundHere').hidden = !found.length }
+for (const id of ['prints', 'prints2']) $(id).onclick = e => { const b = e.target.closest('.print'); if (!b) return; const f = found[b.dataset.i]; from = f.from; document.querySelector(`[name=from][value=${from}]`).checked = true; pads.forEach(p => p.el.remove()); pads = []; f.pads.forEach(p => addPad(...p)); listen(); setNote(f.hz); showFound() }
+const give = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }, fileName = () => `spectra-${source === 'note' ? Math.round(hz) + '-hertz' : source}`
+$('savePic').onclick = () => { draw(); view.toBlob(b => { give(b, fileName() + '.png'); tell('Picture saved.') }) }
+$('saveLines').onclick = () => { if (!mostNow) return tell('There is no figure to save yet.'); give(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="240mm" height="240mm" viewBox="0 0 100 100"><path d="${lines(plain()).map(([a, b, c, e]) => `M${a} ${(100 - b).toFixed(2)}L${c} ${(100 - e).toFixed(2)}`).join('')}" fill="none" stroke="#000" stroke-width=".6" stroke-linecap="round"/></svg>`], { type: 'image/svg+xml' }), fileName() + '.svg'); tell('Lines saved, 24 cm across like the plate.') }
+let quietTimer; function tell(t) { $('note').textContent = t; $('note').hidden = false; clearTimeout(quietTimer); quietTimer = setTimeout(() => { $('note').hidden = true }, 4600) }
+/* ---------- the clock: runs only while something moves ---------- */
+let awake = false, last = 0, wordy = 0
+function wake() { strip(); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(tick) } }
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); if (dt < .029 && !calm.matches) return requestAnimationFrame(tick); last = now
+  if (source !== 'note' && ears && !document.hidden) { hear(); strip(); if (now - wordy > 260) { wordy = now; words() } }
+  if (climbing) { if (climbing.rest > 0) { climbing.rest -= dt; if (climbing.rest <= 0) { climbing.to = next(1); if (!climbing.to) stopClimb() } } else { const f = Math.min(climbing.to, hz * 2 ** (dt * .5)); setNote(f, 'climb'); if (f >= climbing.to) climbing.rest = 3.1 } }
+  const since = now - tuned
+  if (calm.matches) { if (!settled) for (let i = 0; i < 420; i++) step(1 / 60) } else { step(dt / 2); step(dt / 2) }
+  const rest = calm.matches || hopping < COUNT * .012 || since > 6500; if (!settled && (calm.matches || since > 1700 && (hopping < COUNT * .05 || since > 3600))) { settled = true; keepFigure(); words() }
+  eye.tilt += (eye.goal - eye.tilt) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(eye.tilt - eye.goal) < .002) eye.tilt = eye.goal; if (eye.moving && !calm.matches) eye.phase += dt * 4.4
+  draw(); if (lost > COUNT * .25 && !tick.told) { tick.told = true; tell('A quarter of the sand is on the bench. Press “Fresh sand” for more.') }
+  if (source === 'note' && settled && rest && !climbing && eye.tilt === eye.goal && (!eye.moving || calm.matches)) { for (let i = 0; i < COUNT; i++) if (state[i] === 1) lie(i); draw(); awake = false; return } requestAnimationFrame(tick)
+}
+addEventListener('resize', () => { strip(); if (!awake) draw() }); document.fonts.ready.then(strip); new ResizeObserver(strip).observe(card)
+try { start() } catch (e) { flat = true; gl = null; if (!/flat|no 3D/.test(e.message)) console.warn(e.message) }
+try { found = JSON.parse(localStorage.getItem('spectra-found')) || [] } catch {}
+ear(); scatter(); $('turn').style.transform = `rotate(${toT(hz) * 280 - 140}deg)`; words(); draw()
+const worker = new Worker(URL.createObjectURL(new Blob([$('solver').textContent], { type: 'text/javascript' }))); let parts = 0
+worker.onmessage = ({ data }) => { ways.push(...data); parts++; if (parts === 5) { ways.sort((a, b) => a.k - b.k); worker.terminate(); ready = true; listen(); showFound(); setNote(peaks.reduce((a, p) => Math.abs(p - 1700) < Math.abs(a - 1700) ? p : a, 1e9)) } }; worker.postMessage(0)
+</script>
+</body>
+</html>

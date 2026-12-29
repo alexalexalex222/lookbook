@@ -1,6 +1,7 @@
-# Frame — Image Cropper
+# Two Cards: a photo cropper
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Frame — Image Cropper is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Two L-shaped black cards on a print. The wall, the phone and the wallet change as you slide them.
+
+- **Take:** Show the crop where it will be used, all places at once. Use the tool photographers already hold.
+- **Pick it for:** cropping, avatars, multi-size exports.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

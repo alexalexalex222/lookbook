@@ -99,7 +99,7 @@ def resolve_design_context(
     pattern_lock_strict: bool = False,
     pattern_lock_exact: bool = False,
     full_code_mode: bool = True,
-    prefer_angular_geometry: bool = True,
+    prefer_angular_geometry: bool = False,
     host_browser_review: bool = False,
     token_mode: TokenMode | str = "unbounded",
     local_model_profile: str | None = None,

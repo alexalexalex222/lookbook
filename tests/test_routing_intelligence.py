@@ -38,7 +38,7 @@ def test_hybrid_router_passes_hidden_gate_and_calibrates():
     assert report["splits"]["hidden"]["forbidden_violations"] == 0
     assert report["calibration"] == {
         "available": True,
-        "threshold": 0.57,
+        "threshold": 0.56,
         "accuracy": 1.0,
         "false_confident": 0,
         "false_clarify": 0,

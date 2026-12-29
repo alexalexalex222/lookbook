@@ -1,1582 +1,1898 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark light">
-<title>Spark — Live Code Playground</title>
-<meta name="description" content="A live HTML/CSS/JS playground. Type and see it render instantly in a sandboxed preview, with a captured console — no build step.">
-
-<!-- Pin every CodeMirror 6 package + shared deps to single instances (singleton @codemirror/state is required). -->
-<script type="importmap">
-{
-  "imports": {
-    "@codemirror/state": "https://esm.sh/@codemirror/state@6.5.2",
-    "@codemirror/view": "https://esm.sh/@codemirror/view@6.36.4?external=@codemirror/state",
-    "@codemirror/language": "https://esm.sh/@codemirror/language@6.10.8?external=@codemirror/state,@codemirror/view",
-    "@codemirror/commands": "https://esm.sh/@codemirror/commands@6.8.0?external=@codemirror/state,@codemirror/view,@codemirror/language",
-    "@codemirror/search": "https://esm.sh/@codemirror/search@6.5.8?external=@codemirror/state,@codemirror/view",
-    "@codemirror/autocomplete": "https://esm.sh/@codemirror/autocomplete@6.18.4?external=@codemirror/state,@codemirror/view,@codemirror/language",
-    "@codemirror/lint": "https://esm.sh/@codemirror/lint@6.8.4?external=@codemirror/state,@codemirror/view",
-    "codemirror": "https://esm.sh/codemirror@6.0.1?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@codemirror/search,@codemirror/autocomplete,@codemirror/lint",
-    "@codemirror/lang-html": "https://esm.sh/@codemirror/lang-html@6.4.9?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/autocomplete",
-    "@codemirror/lang-css": "https://esm.sh/@codemirror/lang-css@6.3.1?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/autocomplete",
-    "@codemirror/lang-javascript": "https://esm.sh/@codemirror/lang-javascript@6.2.2?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/autocomplete,@codemirror/lint",
-    "@codemirror/theme-one-dark": "https://esm.sh/@codemirror/theme-one-dark@6.1.2?external=@codemirror/state,@codemirror/view,@codemirror/language"
-  }
-}
-</script>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Spark: pull on a number and watch</title>
 <style>
-/* ============================== TOKENS ============================== */
-:root{
-  /* fluid type — body >= 16px, ratio-locked */
-  --fs-300: clamp(.75rem, .72rem + .15vw, .8125rem);   /* 12–13 micro */
-  --fs-400: clamp(.8125rem, .78rem + .18vw, .875rem);  /* 13–14 ui */
-  --fs-500: clamp(1rem, .97rem + .2vw, 1.0625rem);     /* 16–17 body */
-  --fs-600: clamp(1.125rem, 1.06rem + .4vw, 1.3125rem);
-  --fs-700: clamp(1.4rem, 1.2rem + 1vw, 2rem);
+@font-face { font-family: Rec; src: url(assets/recursive-casual.woff2) format('woff2'); font-weight: 300 1000; font-display: swap; }
+@font-face { font-family: RecMono; src: url(assets/recursive-mono.woff2) format('woff2'); font-weight: 300 1000; font-display: swap; }
 
-  --ff-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --ff-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", "Fira Code", Menlo, Consolas, "Liberation Mono", monospace;
+:root {
+	--bench: #e9dcc2; --paper: #fffdf8; --ink: #251f18; --soft: #5f5343; --rule: #e6dcc8; --edge: #c9b48d;
+	--blue: #1a4e9b; --red: #b32b08; --green: #176740; --grey: #6e5f4c;
+	--mark: #ffe170; --mark-soft: #fff2bd;
+	--line: 22px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; color: var(--ink); background: var(--bench) var(--grain, none) center / cover; font: 500 15px/1.4 Rec, ui-rounded, system-ui, sans-serif; font-variation-settings: "CASL" .5; }
+[hidden] { display: none !important; }
+button, input { font: inherit; font-variation-settings: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.btn { min-height: 44px; min-width: 44px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); box-shadow: 0 2px 0 var(--edge); font-weight: 700; white-space: nowrap; }
+.btn:active { transform: translateY(2px); box-shadow: none; }
+.btn.strong { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.link { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; font-weight: 700; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 
-  /* spacing — 4px scale */
-  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px; --s8:48px;
+.bar { display: flex; align-items: center; gap: 18px; padding: 12px 20px; }
+.brand { font-size: 32px; line-height: 1; font-weight: 950; letter-spacing: -.02em; font-variation-settings: "CASL" 1; }
+.say { flex: 1; min-width: 0; font-size: 17px; line-height: 1.3; }
+.say b { font-weight: 800; color: var(--red); }
+.say.bad { color: var(--red); font-weight: 700; }
+.tools { display: flex; align-items: center; gap: 2px; }
+.tools .btn { background: none; border-color: transparent; box-shadow: none; }
+.tools .btn:hover { background: var(--paper); border-color: var(--edge); }
+.tools .btn:active { transform: translateY(1px); }
+.tools .layouts { margin: 0 10px; }
+.more { display: none; }
+.layouts { display: flex; padding: 2px; gap: 2px; border-radius: 12px; background: #d8c6a2; }
+.layouts button { width: 46px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; }
+.layouts button[aria-pressed="true"] { background: var(--paper); box-shadow: 0 1px 3px #5a40202e; }
+.layouts svg { width: 26px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.layouts svg .fill { fill: currentColor; stroke: none; }
 
-  --r-xs:5px; --r-sm:8px; --r-md:11px; --r-lg:16px; --r-pill:999px;
+.bench { flex: 1; min-height: 0; display: grid; gap: 14px 18px; padding: 0 20px 18px; }
+[data-layout="middle"] .bench { grid-template: "html stand css" auto "js stand css" minmax(0, 1fr) "js tape css" 178px / minmax(0, 432px) minmax(0, 1fr) minmax(0, 432px); }
+[data-layout="side"] .bench { grid-template: "html css stand" auto "js css stand" minmax(0, 1fr) "js css tape" 178px / minmax(0, 366px) minmax(0, 432px) minmax(0, 1fr); }
+[data-layout="picture"] .bench { grid-template: "stand" minmax(0, 1fr) "tape" 168px / minmax(0, 1fr); }
+[data-layout="picture"] .sheet { display: none; }
+.sheet[data-pane="html"] { grid-area: html; max-height: 40dvh; }
+.sheet[data-pane="css"] { grid-area: css; }
+.sheet[data-pane="js"] { grid-area: js; }
+.stand { grid-area: stand; }
+.tape { grid-area: tape; }
+.tabs { display: none; }
 
-  --dur-1:120ms; --dur-2:200ms; --dur-3:320ms;
-  --ease:cubic-bezier(.2,.7,.2,1);
-  --ease-out:cubic-bezier(.16,1,.3,1);
+.sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--paper); border-radius: 4px 14px 4px 4px; box-shadow: 0 1px 1px #5a402033, 0 10px 22px -14px #5a402080; }
+.sheet > header { display: flex; align-items: baseline; gap: 10px; padding: 9px 16px 7px 44px; border-bottom: 1px solid var(--rule); }
+.sheet h2 { font-size: 17px; font-weight: 850; }
+.sheet header span { color: var(--soft); font-size: 14px; }
+.scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.page { position: relative; min-height: 100%; display: flex; flex-direction: column; }
+.ink, .page textarea { margin: 0; padding: 7px 10px 12px 44px; font: 400 14px/var(--line) RecMono, ui-monospace, Menlo, monospace; font-variation-settings: "MONO" 1; font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; tab-size: 2; }
+.ink { flex: 1; pointer-events: none; }
+.page textarea { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; resize: none; overflow: hidden; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--ink); touch-action: pan-y; }
+.page textarea::selection { background: #1a4e9b33; }
+.page textarea:focus-visible { outline-offset: -3px; }
+.ln { position: relative; min-height: var(--line); }
+.ln::before { content: attr(data-n); position: absolute; left: -38px; width: 26px; text-align: right; color: var(--grey); font-size: 12px; }
+.ln.lit { background: var(--mark); box-shadow: -44px 0 0 var(--mark), 10px 0 0 var(--mark); }
+.ln.lit.soft { background: var(--mark-soft); box-shadow: -44px 0 0 var(--mark-soft), 10px 0 0 var(--mark-soft); }
+.ln.lit::after { content: ""; position: absolute; left: -44px; top: 0; bottom: 0; width: 5px; background: #e5a800; }
+.ln.wrong { background: #ffdcd2; box-shadow: -44px 0 0 #ffdcd2, 10px 0 0 #ffdcd2; }
+.ln.wrong::before { color: var(--paper); background: var(--red); border-radius: 4px; font-weight: 800; }
+.ln.unsure { background: #fdeeb4; box-shadow: -44px 0 0 #fdeeb4, 10px 0 0 #fdeeb4; }
+.ln.unsure::before { content: "!"; color: var(--ink); background: #f2b705; border-radius: 4px; font-weight: 900; }
+.t-sel, .t-kw { color: var(--blue); font-weight: 650; }
+.t-str, .t-val { color: var(--green); }
+.t-com { color: var(--grey); font-style: italic; }
+.t-num, .t-color { color: var(--red); font-weight: 700; text-decoration: underline dotted #b32b0880; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.t-color { text-decoration: underline solid var(--c); text-decoration-thickness: 4px; }
+.t-num.hot, .t-color.hot { background: var(--paper); border-radius: 3px; box-shadow: 0 0 0 2px var(--red); }
+.tip { position: relative; }
+.tip::after { content: "drag me ↔"; position: absolute; left: -6px; bottom: calc(100% + 3px); padding: 0 9px; border-radius: 9px 9px 9px 2px; background: var(--red); color: #fff; font: 700 13px/20px Rec, sans-serif; font-variation-settings: "CASL" 1; white-space: nowrap; }
+.oops { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; background: #ffdcd2; color: #6d1a04; font-size: 14px; line-height: 1.35; }
+.oops span { flex: 1; }
+.oops.warn { background: #fdeeb4; color: #533c00; }
 
-  --cm-font-size:13.5px;
-  --pane-h:80px;          /* editor pane sizing min */
-  --tap:44px;
+.stand { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.easel { position: relative; flex: 1; min-height: 0; margin: 0 8px 28px; padding: 9px; background: var(--paper); border-radius: 6px 6px 0 0; box-shadow: 0 0 0 1px #5a402018, 0 14px 30px -14px #46301080; }
+.easel::after { content: ""; position: absolute; top: 100%; left: -10px; right: -10px; height: 16px; border-radius: 2px 2px 5px 5px; background: linear-gradient(#d9b57f 0 5px, #b4854d 5px, #96693a); box-shadow: 0 1px 0 #6e4a22, 0 16px 18px -8px #46301099; }
+.screen { position: relative; width: 100%; height: 100%; overflow: hidden; background: #fff; }
+.screen iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+.screen iframe.coming { visibility: hidden; }
+.empty { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; background: var(--paper); }
+.stale { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; z-index: 3; padding: 7px 14px; border-radius: 20px; background: var(--red); color: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.plate { display: flex; align-items: center; gap: 8px; }
+.plate p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+.plate code { font: 700 13px RecMono, monospace; font-variation-settings: "MONO" 1; background: var(--mark); padding: 1px 5px; border-radius: 4px; }
+
+.tape { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--paper); border-radius: 4px; box-shadow: 0 1px 1px #5a402033, 0 10px 22px -14px #5a402080; }
+.tape header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 14px; border-bottom: 1px dashed var(--edge); }
+.tape h2 { font-size: 14px; font-weight: 850; }
+.tape ol { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px 14px; list-style: none; font: 13px/1.5 RecMono, monospace; font-variation-settings: "MONO" 1, "CASL" .6; }
+.tape li { display: flex; gap: 10px; padding: 1px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tape li span { flex: 1; }
+.tape li small { color: var(--grey); font-size: 12px; white-space: nowrap; }
+.tape li.typed { color: var(--blue); }
+.tape li.warn { color: #6b4d00; }
+.tape li.error { color: var(--red); }
+.tape li.hint { color: var(--soft); font-family: Rec, sans-serif; font-variation-settings: "CASL" .5; }
+.tape form { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; border-top: 1px solid var(--rule); }
+.tape label { color: var(--blue); font-weight: 900; }
+.tape input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; font: 14px RecMono, monospace; font-variation-settings: "MONO" 1; }
+.tape input::placeholder { color: var(--grey); }
+
+.threads { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; fill: none; stroke-linecap: round; }
+.threads .under { stroke: #3a2600; stroke-width: 4.5; opacity: .5; }
+.threads .over { stroke: #ffd83d; stroke-width: 2.5; }
+.threads .under.fine { stroke-width: 3; opacity: .35; }
+.threads .over.fine { stroke-width: 1.5; stroke-dasharray: 6 5; }
+.threads circle { fill: #ffd83d; stroke: #3a2600; stroke-width: 1.5; }
+.bubble { position: fixed; z-index: 9; translate: -50% -100%; min-width: 130px; padding: 7px 14px; border-radius: 14px; background: var(--ink); color: var(--paper); text-align: center; pointer-events: none; box-shadow: 0 10px 20px -8px #000a; }
+.bubble b { display: block; font: 800 26px/1.15 RecMono, monospace; font-variation-settings: "MONO" 1, "CASL" 1; }
+.bubble span { font-size: 13px; }
+.dragging, .dragging * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
+.dragging iframe { pointer-events: none; }
+
+.dial { position: fixed; z-index: 8; width: 340px; max-height: calc(100dvh - 16px); overflow: auto; padding: 10px 14px 14px; border-radius: 16px; background: var(--paper); border: 1px solid var(--edge); box-shadow: 0 24px 50px -16px #3a260880; }
+.dial-head { display: flex; align-items: center; gap: 10px; }
+.dial-head p { flex: 1; line-height: 1.25; }
+.dial-head b { font-weight: 850; }
+.dial-code { margin: 8px 0 0; padding: 4px 10px; border-radius: 6px; background: var(--mark-soft); overflow: hidden; white-space: pre; text-overflow: ellipsis; font: 13px/1.7 RecMono, monospace; font-variation-settings: "MONO" 1; }
+.dial input[type="number"] { display: block; width: 100%; height: 56px; margin: 4px 0; border: 0; background: none; text-align: center; color: var(--red); font: 800 42px RecMono, monospace; font-variation-settings: "MONO" 1, "CASL" 1; }
+.dial input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+.dial input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 52px; margin: 0; background: none; touch-action: none; }
+.dial input[type="range"]::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: var(--track, linear-gradient(#e3d3b2, #efe4cc)); box-shadow: inset 0 1px 2px #5a402066; }
+.dial input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 44px; margin-top: -14px; border-radius: 50%; border: 5px solid var(--paper); background: var(--thumb, var(--red)); box-shadow: 0 2px 8px #0006; }
+.dial-colour label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.dial-steps { display: grid; grid-template-columns: 1fr 64px 64px 1fr; gap: 8px; margin-top: 6px; }
+.dial-steps .btn { padding: 0; }
+
+dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--edge); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 30px 60px -20px #3a2608a0; }
+dialog::backdrop { background: #3a260855; }
+dialog h2 { font-size: 20px; margin-bottom: 8px; }
+dialog .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; }
+dialog dt { font: 700 13px RecMono, monospace; font-variation-settings: "MONO" 1; }
+dialog dd { margin: 0; }
+.toast { position: fixed; z-index: 10; left: 50%; bottom: 18px; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 20px); padding: 6px 8px 6px 16px; border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: 0 14px 30px -10px #000a; }
+.toast .btn { color: var(--ink); box-shadow: none; }
+
+@media (min-width: 861px) and (max-width: 1239px) {
+	[data-layout="middle"] .bench, [data-layout="side"] .bench { grid-template: "html stand" auto "css stand" minmax(0, 1fr) "js tape" minmax(200px, 1.25fr) / minmax(0, 420px) minmax(0, 1fr); }
+	.sheet[data-pane="html"] { max-height: 30dvh; }
+	.tools .btn { padding: 0 10px; }
+	.say { font-size: 15px; }
+	.threads { display: none; }
 }
 
-/* dark (default) */
-:root, [data-theme="dark"]{
-  --bg:#0a0d13;
-  --bg-2:#10141c;
-  --bg-3:#070a0f;
-  --surface:#141a24;
-  --surface-2:#192230;
-  --border:#222b3a;
-  --border-2:#2e3a4d;
-  --text:#e8eef7;
-  --text-2:#97a4b6;
-  --text-3:#5e6b7c;
-  --accent:#7c8bff;
-  --accent-2:#b07bff;
-  --accent-ink:#0a0d13;
-  --accent-soft:rgba(124,139,255,.14);
-  --ok:#46d6a0;
-  --warn:#f5b14c;
-  --err:#ff6b6b;
-  --info:#5cc8ff;
-  --shadow-1:0 1px 2px rgba(0,0,0,.4);
-  --shadow-2:0 8px 24px -8px rgba(0,0,0,.55);
-  --shadow-3:0 22px 60px -16px rgba(0,0,0,.7);
-  --grid-line:rgba(255,255,255,.03);
-  --scrim:rgba(4,6,10,.66);
-}
-[data-theme="light"]{
-  --bg:#eef1f6;
-  --bg-2:#ffffff;
-  --bg-3:#e6eaf1;
-  --surface:#ffffff;
-  --surface-2:#f5f7fb;
-  --border:#e0e5ee;
-  --border-2:#cdd5e2;
-  --text:#19212e;
-  --text-2:#586477;
-  --text-3:#8a96a7;
-  --accent:#5a63ff;
-  --accent-2:#8a52ff;
-  --accent-ink:#ffffff;
-  --accent-soft:rgba(90,99,255,.1);
-  --ok:#0f9d6b;
-  --warn:#c07d12;
-  --err:#d6453f;
-  --info:#1f8fd6;
-  --shadow-1:0 1px 2px rgba(20,30,55,.08);
-  --shadow-2:0 10px 26px -10px rgba(20,30,55,.18);
-  --shadow-3:0 24px 60px -18px rgba(20,30,55,.28);
-  --grid-line:rgba(20,30,55,.04);
-  --scrim:rgba(28,36,52,.42);
-}
-
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;
-  font-family:var(--ff-ui);
-  font-size:var(--fs-400);
-  color:var(--text);
-  background:var(--bg);
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
-  overflow:hidden;
-}
-.app{display:flex;flex-direction:column;height:100dvh;height:100vh}
-
-/* subtle ambient backdrop */
-body::before{
-  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:
-    radial-gradient(900px 500px at 88% -10%, var(--accent-soft), transparent 60%),
-    radial-gradient(700px 480px at -5% 110%, color-mix(in oklab, var(--accent-2) 50%, transparent) 0%, transparent 55%);
-  opacity:.5;
-}
-.app, header, .workspace, footer{position:relative;z-index:1}
-
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}
-
-/* skip link */
-.skip{position:absolute;left:var(--s3);top:-60px;z-index:60;background:var(--surface);
-  border:1px solid var(--border-2);padding:var(--s2) var(--s4);border-radius:var(--r-sm);
-  box-shadow:var(--shadow-2);transition:top var(--dur-2) var(--ease)}
-.skip:focus{top:var(--s3)}
-
-/* ============================== HEADER ============================== */
-header{
-  display:flex;align-items:center;gap:var(--s3);
-  padding:var(--s3) clamp(var(--s3),2vw,var(--s5));
-  background:color-mix(in oklab, var(--bg-2) 86%, transparent);
-  backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--border);
-  flex:0 0 auto;
-}
-.brand{display:flex;align-items:center;gap:var(--s3);min-width:0}
-.mark{width:30px;height:30px;flex:0 0 auto;filter:drop-shadow(0 2px 8px var(--accent-soft))}
-.brand b{font-size:var(--fs-500);font-weight:650;letter-spacing:-.01em;line-height:1}
-.brand .sub{color:var(--text-3);font-size:var(--fs-300);font-weight:500;letter-spacing:.02em}
-.brand-text{display:flex;flex-direction:column;gap:1px}
-
-.toolbar{display:flex;align-items:center;gap:var(--s2);margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
-.tgroup{display:flex;align-items:center;gap:2px;padding:3px;background:var(--bg-3);
-  border:1px solid var(--border);border-radius:var(--r-md)}
-
-/* buttons */
-.btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);
-  height:36px;padding:0 var(--s3);min-width:36px;
-  border:1px solid var(--border-2);border-radius:var(--r-sm);
-  background:var(--surface);color:var(--text);
-  font-size:var(--fs-400);font-weight:550;line-height:1;white-space:nowrap;
-  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),
-             transform var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
-}
-.btn svg{width:17px;height:17px;flex:0 0 auto}
-.btn:hover{background:var(--surface-2);border-color:var(--border-2)}
-.btn:active{transform:translateY(1px)}
-.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
-.btn.icon{padding:0;width:36px}
-.btn.ghost{background:transparent;border-color:transparent}
-.btn.ghost:hover{background:var(--surface-2)}
-.btn.in-group{height:30px;min-width:30px;border-color:transparent;background:transparent;border-radius:var(--r-xs);color:var(--text-2)}
-.btn.in-group:hover{background:var(--surface);color:var(--text)}
-.btn.in-group[aria-pressed="true"],.btn.in-group.active{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 35%,transparent)}
-.btn.primary{
-  background:linear-gradient(180deg, color-mix(in oklab,var(--accent) 92%, #fff 8%), var(--accent));
-  color:var(--accent-ink);border-color:transparent;font-weight:650;
-  box-shadow:0 1px 0 rgba(255,255,255,.25) inset, var(--shadow-1);
-}
-.btn.primary:hover{filter:brightness(1.06)}
-.btn.primary:disabled{filter:saturate(.4)}
-
-/* run-state dot */
-.run-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-ink);opacity:.7}
-.is-running .run-dot{animation:spin 1s linear infinite;opacity:1;
-  background:conic-gradient(from 0deg,transparent,var(--accent-ink));border-radius:50%}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* switch */
-.switch{display:inline-flex;align-items:center;gap:var(--s2);height:36px;padding:0 var(--s3) 0 var(--s2);
-  border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg-3);
-  font-size:var(--fs-400);color:var(--text-2);user-select:none}
-.switch .track{width:34px;height:20px;border-radius:var(--r-pill);background:var(--border-2);position:relative;
-  transition:background var(--dur-2) var(--ease)}
-.switch .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
-  box-shadow:var(--shadow-1);transition:transform var(--dur-2) var(--ease-out)}
-.switch input{position:absolute;opacity:0;width:1px;height:1px}
-.switch input:checked + .track{background:var(--accent)}
-.switch input:checked + .track .knob{transform:translateX(14px)}
-.switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
-.switch:hover{color:var(--text)}
-
-/* ============================== WORKSPACE ============================== */
-.workspace{display:flex;flex:1 1 auto;min-height:0;padding:var(--s3);gap:0;overflow:hidden}
-.workspace[data-dir="h"]{flex-direction:row}
-.workspace[data-dir="v"]{flex-direction:column}
-.editors{display:flex;min-width:0;min-height:0;flex:1 1 0;overflow:hidden}
-.workspace[data-dir="h"] .editors{flex-direction:column}
-.workspace[data-dir="v"] .editors{flex-direction:row}
-
-/* panes */
-.pane,.preview{
-  display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 0;
-  background:var(--surface);border:1px solid var(--border);overflow:hidden;
-  box-shadow:var(--shadow-1);
-}
-.pane{border-radius:var(--r-sm)}
-.preview{border-radius:var(--r-sm)}
-
-.pane-head{
-  display:flex;align-items:center;gap:var(--s2);height:38px;padding:0 var(--s2) 0 var(--s3);
-  border-bottom:1px solid var(--border);flex:0 0 auto;background:var(--bg-2);
-  border-radius:var(--r-sm) var(--r-sm) 0 0;
-}
-.pane-title{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-300);font-weight:600;
-  letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}
-.lang-chip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:18px;border-radius:var(--r-xs);
-  font-size:9.5px;font-weight:800;letter-spacing:.02em;color:var(--accent-ink)}
-.lang-html .lang-chip{background:#ff7a59}
-.lang-css .lang-chip{background:#56b6f7}
-.lang-js .lang-chip{background:#f0c14b;color:#27200a}
-.pane-head .spacer{margin-left:auto}
-.pane-foot{font-size:var(--fs-300);color:var(--text-3);padding:3px var(--s3);border-top:1px solid var(--border);
-  display:flex;justify-content:space-between;gap:var(--s3);flex:0 0 auto;background:var(--bg-2)}
-
-.editor-host{flex:1 1 auto;min-height:0;overflow:hidden;position:relative}
-.cm-editor{height:100%;background:transparent}
-.cm-editor .cm-scroller{font-family:var(--ff-mono);font-size:var(--cm-font-size);line-height:1.6}
-.cm-editor.cm-focused{outline:none}
-.cm-gutters{background:transparent !important;border-right:1px solid var(--border) !important;color:var(--text-3) !important}
-
-/* textarea fallback editor */
-.ta-fallback{position:relative;display:flex;height:100%}
-.ta-lines{flex:0 0 auto;padding:8px 6px 8px 8px;text-align:right;font-family:var(--ff-mono);
-  font-size:var(--cm-font-size);line-height:1.6;color:var(--text-3);background:var(--bg-2);
-  border-right:1px solid var(--border);user-select:none;overflow:hidden;white-space:pre}
-.ta-fallback textarea{flex:1 1 auto;border:0;resize:none;background:transparent;color:var(--text);
-  font-family:var(--ff-mono);font-size:var(--cm-font-size);line-height:1.6;padding:8px 10px;outline:none;
-  tab-size:2;white-space:pre;overflow:auto}
-
-/* gutters (resizers) */
-.gutter{flex:0 0 10px;position:relative;background:transparent;z-index:3;touch-action:none}
-.workspace[data-dir="h"] .editors .gutter{cursor:row-resize;height:10px;flex-basis:10px}
-.workspace[data-dir="v"] .editors .gutter{cursor:col-resize;width:10px;flex-basis:10px}
-.workspace[data-dir="h"] .gutter-main{cursor:col-resize;width:10px}
-.workspace[data-dir="v"] .gutter-main{cursor:row-resize;height:10px}
-.gutter::after{content:"";position:absolute;inset:0;margin:auto;background:var(--border-2);border-radius:var(--r-pill);
-  opacity:0;transition:opacity var(--dur-1) var(--ease),background var(--dur-1) var(--ease)}
-.workspace[data-dir="h"] .editors .gutter::after,
-.workspace[data-dir="v"] .gutter-main::after{height:3px;width:30px}
-.workspace[data-dir="v"] .editors .gutter::after,
-.workspace[data-dir="h"] .gutter-main::after{width:3px;height:30px}
-.gutter:hover::after,.gutter.dragging::after{opacity:1;background:var(--accent)}
-.gutter:focus-visible::after{opacity:1;background:var(--accent)}
-
-.workspace.dragging{user-select:none;cursor:inherit}
-.workspace.dragging iframe{pointer-events:none}
-
-/* ============================== PREVIEW ============================== */
-.preview-tabs{display:flex;align-items:center;gap:var(--s1);height:38px;padding:0 var(--s2);
-  border-bottom:1px solid var(--border);background:var(--bg-2);flex:0 0 auto;border-radius:var(--r-sm) var(--r-sm) 0 0}
-.ptab{display:inline-flex;align-items:center;gap:var(--s2);height:28px;padding:0 var(--s3);border-radius:var(--r-xs);
-  background:transparent;border:1px solid transparent;color:var(--text-2);font-size:var(--fs-400);font-weight:600}
-.ptab svg{width:15px;height:15px}
-.ptab:hover{background:var(--surface-2);color:var(--text)}
-.ptab[aria-selected="true"]{background:var(--surface);color:var(--text);border-color:var(--border)}
-.ptab .count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;
-  border-radius:var(--r-pill);background:var(--border-2);color:var(--text);font-size:11px;font-weight:700}
-.ptab.has-err .count{background:var(--err);color:#fff}
-.preview-tabs .spacer{margin-left:auto}
-.dot-live{width:8px;height:8px;border-radius:50%;background:var(--text-3);flex:0 0 auto;margin-right:2px;
-  transition:background var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
-.is-fresh .dot-live{background:var(--ok);box-shadow:0 0 0 4px color-mix(in oklab,var(--ok) 26%,transparent)}
-.has-error .dot-live{background:var(--err);box-shadow:0 0 0 4px color-mix(in oklab,var(--err) 26%,transparent)}
-
-.preview-body{flex:1 1 auto;min-height:0;position:relative;background:
-  conic-gradient(from 0deg, var(--bg-3) 0 25%, transparent 0 50%) 0 0 / 22px 22px;
-  background-color:#fff}
-[data-theme="dark"] .preview-body{background-color:#0d1016}
-.result{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:block}
-[data-theme="dark"] .result{background:#0d1016}
-
-.console{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg-3);
-  overflow:auto;visibility:hidden}
-.preview[data-tab="console"] .console{visibility:visible}
-.preview[data-tab="console"] .result{visibility:hidden}
-.console-row{display:flex;gap:var(--s3);align-items:flex-start;padding:6px var(--s4);
-  border-bottom:1px solid color-mix(in oklab,var(--border) 60%,transparent);
-  font-family:var(--ff-mono);font-size:12.5px;line-height:1.55;color:var(--text)}
-.console-row .ic{flex:0 0 auto;width:14px;height:14px;margin-top:2px}
-.console-row .msg{white-space:pre-wrap;word-break:break-word;min-width:0;flex:1}
-.console-row .seq{color:var(--text-3);font-size:10px;margin-top:3px;flex:0 0 auto}
-.console-row.lvl-warn{background:color-mix(in oklab,var(--warn) 9%,transparent)}
-.console-row.lvl-warn .msg{color:color-mix(in oklab,var(--warn) 92%, var(--text))}
-.console-row.lvl-warn .ic{color:var(--warn)}
-.console-row.lvl-error{background:color-mix(in oklab,var(--err) 11%,transparent)}
-.console-row.lvl-error .msg{color:color-mix(in oklab,var(--err) 96%, var(--text))}
-.console-row.lvl-error .ic{color:var(--err)}
-.console-row.lvl-info .ic{color:var(--info)}
-.console-row.lvl-debug{color:var(--text-2)}
-.console-row.run-sep{justify-content:center;color:var(--text-3);font-size:10.5px;letter-spacing:.08em;
-  text-transform:uppercase;background:var(--bg-2);padding:3px;gap:var(--s2)}
-.console-row.run-sep::before,.console-row.run-sep::after{content:"";height:1px;flex:1;background:var(--border);align-self:center}
-
-/* overlays on preview body */
-.ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
-  gap:var(--s4);padding:var(--s6);text-align:center;background:var(--bg-3)}
-.ov.show{display:flex}
-.ov h3{margin:0;font-size:var(--fs-500);font-weight:600;color:var(--text)}
-.ov p{margin:0;max-width:34ch;color:var(--text-2);font-size:var(--fs-400)}
-.ov-ico{width:46px;height:46px;color:var(--text-3)}
-.empty-ov .ov-ico{color:var(--accent)}
-.loading-ov{background:color-mix(in oklab,var(--bg-3) 80%, transparent);backdrop-filter:blur(2px);gap:var(--s3)}
-.spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--border-2);border-top-color:var(--accent);
-  animation:spin .8s linear infinite}
-.loading-ov span{font-size:var(--fs-300);color:var(--text-2);letter-spacing:.04em}
-
-/* ============================== MOBILE TABBAR ============================== */
-.mobile-tabs{display:none;flex:0 0 auto;gap:var(--s1);padding:var(--s2) var(--s3) 0;background:transparent}
-.mtab{flex:1;height:38px;border-radius:var(--r-sm) var(--r-sm) 0 0;border:1px solid var(--border);
-  border-bottom:none;background:var(--bg-2);color:var(--text-2);font-weight:600;font-size:var(--fs-300);
-  display:flex;align-items:center;justify-content:center;gap:6px}
-.mtab .lang-chip{width:18px;height:16px}
-.mtab[aria-selected="true"]{background:var(--surface);color:var(--text)}
-
-/* ============================== POPOVERS / MENUS ============================== */
-.pop{position:absolute;z-index:50;min-width:240px;max-width:min(92vw,360px);
-  background:var(--surface);border:1px solid var(--border-2);border-radius:var(--r-md);
-  box-shadow:var(--shadow-3);padding:var(--s3);display:none;
-  transform-origin:top right;animation:pop var(--dur-2) var(--ease-out)}
-.pop.open{display:block}
-@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
-.pop h4{margin:0 0 var(--s2);font-size:var(--fs-300);text-transform:uppercase;letter-spacing:.06em;color:var(--text-3)}
-.pop .row{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0;justify-content:space-between}
-.pop .row + .row{border-top:1px solid var(--border)}
-.menu-item{display:flex;align-items:center;gap:var(--s3);width:100%;padding:var(--s3);border-radius:var(--r-sm);
-  border:1px solid transparent;background:transparent;text-align:left;color:var(--text);font-size:var(--fs-400);font-weight:550}
-.menu-item svg{width:18px;height:18px;color:var(--text-2);flex:0 0 auto}
-.menu-item:hover{background:var(--surface-2)}
-.menu-item small{display:block;color:var(--text-3);font-weight:450;font-size:var(--fs-300);margin-top:2px}
-.menu-item .stack{display:flex;flex-direction:column;min-width:0}
-
-.seg{display:flex;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r-sm);padding:2px;gap:2px}
-.seg button{flex:1;height:30px;border:0;background:transparent;color:var(--text-2);border-radius:var(--r-xs);font-weight:600;font-size:var(--fs-300)}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-1)}
-
-.stepper{display:flex;align-items:center;gap:var(--s2)}
-.stepper button{width:30px;height:30px;border:1px solid var(--border-2);background:var(--surface);border-radius:var(--r-xs);
-  display:grid;place-items:center;font-size:16px;line-height:1}
-.stepper button:hover{background:var(--surface-2)}
-.stepper output{min-width:46px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600;color:var(--text)}
-
-/* package adder */
-.pkg-field{display:flex;gap:var(--s2)}
-.pkg-field input{flex:1;height:36px;padding:0 var(--s3);border:1px solid var(--border-2);border-radius:var(--r-sm);
-  background:var(--bg-3);color:var(--text);font-size:var(--fs-400)}
-.pkg-field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
-.field-err{color:var(--err);font-size:var(--fs-300);min-height:1em;margin-top:var(--s1)}
-.pkg-list{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2);max-height:160px;overflow:auto}
-.pkg-chip{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s2) var(--s2) var(--s3);
-  background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r-sm);font-size:var(--fs-300);font-family:var(--ff-mono)}
-.pkg-chip .url{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
-.pkg-chip .kind{font-size:9px;font-weight:800;text-transform:uppercase;padding:2px 5px;border-radius:var(--r-xs);
-  background:var(--accent-soft);color:var(--accent);letter-spacing:.04em}
-.pkg-chip button{width:24px;height:24px;border:0;background:transparent;color:var(--text-3);border-radius:var(--r-xs);display:grid;place-items:center}
-.pkg-chip button:hover{background:var(--surface-2);color:var(--err)}
-.curated{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s2)}
-.curated button{font-size:var(--fs-300);padding:5px var(--s3);border:1px solid var(--border-2);background:var(--surface);
-  border-radius:var(--r-pill);color:var(--text-2);font-weight:550}
-.curated button:hover{border-color:var(--accent);color:var(--accent)}
-.curated button:disabled{opacity:.4;cursor:default;border-color:var(--border)}
-
-/* ============================== MODAL (help) ============================== */
-.scrim{position:fixed;inset:0;z-index:70;background:var(--scrim);backdrop-filter:blur(3px);
-  display:none;align-items:center;justify-content:center;padding:var(--s4)}
-.scrim.open{display:flex;animation:fade var(--dur-2) var(--ease)}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-.modal{width:min(560px,96vw);max-height:88vh;overflow:auto;background:var(--surface);border:1px solid var(--border-2);
-  border-radius:var(--r-lg);box-shadow:var(--shadow-3);padding:var(--s6)}
-.modal h2{margin:0 0 var(--s2);font-size:var(--fs-600);letter-spacing:-.01em}
-.modal .lede{color:var(--text-2);margin:0 0 var(--s5)}
-.kbd-grid{display:grid;grid-template-columns:1fr auto;gap:var(--s2) var(--s4);align-items:center}
-.kbd-grid .k{justify-self:end;display:flex;gap:5px}
-kbd{font-family:var(--ff-mono);font-size:11.5px;background:var(--bg-3);border:1px solid var(--border-2);
-  border-bottom-width:2px;border-radius:var(--r-xs);padding:3px 7px;color:var(--text);min-width:24px;text-align:center}
-.kbd-grid .lbl{color:var(--text-2)}
-.modal-x{position:sticky;top:0;float:right;margin:-8px -8px 0 0}
-
-/* ============================== TOASTS ============================== */
-.toasts{position:fixed;right:var(--s4);bottom:var(--s4);z-index:80;display:flex;flex-direction:column;gap:var(--s2);
-  align-items:flex-end;pointer-events:none}
-.toast{display:flex;align-items:center;gap:var(--s2);background:var(--surface);border:1px solid var(--border-2);
-  border-radius:var(--r-sm);box-shadow:var(--shadow-2);padding:var(--s2) var(--s4);font-size:var(--fs-400);font-weight:550;
-  color:var(--text);animation:toastIn var(--dur-3) var(--ease-out);max-width:min(92vw,340px)}
-.toast svg{width:17px;height:17px;flex:0 0 auto}
-.toast.ok svg{color:var(--ok)} .toast.err svg{color:var(--err)} .toast.info svg{color:var(--info)}
-@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-
-footer{flex:0 0 auto;display:flex;align-items:center;gap:var(--s3);padding:6px clamp(var(--s3),2vw,var(--s5));
-  border-top:1px solid var(--border);background:var(--bg-2);font-size:var(--fs-300);color:var(--text-3)}
-footer .sep{width:1px;height:12px;background:var(--border-2)}
-footer b{color:var(--text-2);font-weight:600}
-footer .right{margin-left:auto;display:flex;align-items:center;gap:var(--s3)}
-.save-state{display:inline-flex;align-items:center;gap:6px}
-.save-state .d{width:6px;height:6px;border-radius:50%;background:var(--ok);transition:background var(--dur-2)}
-.save-state.saving .d{background:var(--warn)}
-
-/* hide the desktop toolbar labels earlier, then go mobile */
-@media (max-width:1180px){ .btn .lbl-hide{display:none} }
-@media (max-width:980px){ .brand .sub{display:none} }
-
-/* ===== mobile single-pane tab mode ===== */
-@media (max-width:860px){
-  header{flex-wrap:wrap}
-  .workspace{padding:0 var(--s3) var(--s3);flex-direction:column !important}
-  .editors{display:contents}
-  .gutter{display:none}
-  .pane,.preview{display:none !important;flex:1 1 auto;border-radius:0 0 var(--r-sm) var(--r-sm)}
-  .pane-head{border-radius:0}
-  .mobile-tabs{display:flex}
-  .workspace[data-m="html"] .pane-html,
-  .workspace[data-m="css"] .pane-css,
-  .workspace[data-m="js"] .pane-js,
-  .workspace[data-m="preview"] .preview{display:flex !important}
-  .toolbar{gap:6px}
-}
-@media (max-width:520px){
-  .btn .lbl{display:none}
-  .btn{padding:0 10px}
-  footer .right{display:none}
-}
-
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+@media (max-width: 860px) {
+	:root { --line: 26px; }
+	.bar { position: relative; gap: 10px; padding: 6px 10px; }
+	.brand { font-size: 24px; }
+	.say { font-size: 14px; }
+	.more { display: block; }
+	.tools { display: none; position: absolute; z-index: 7; top: 100%; right: 10px; width: 210px; padding: 10px; flex-direction: column; align-items: stretch; border-radius: 14px; background: var(--paper); border: 1px solid var(--edge); box-shadow: 0 20px 40px -14px #3a260899; }
+	.tools.open { display: flex; }
+	.tools .btn { border-color: var(--rule); }
+	.tools .layouts, #keys { display: none; }
+	.bench, [data-layout] .bench { display: flex; flex-direction: column; gap: 0; padding: 0 8px 8px; }
+	.stand { flex: none; height: clamp(262px, 43dvh, 480px); }
+	.easel { margin: 0 4px 13px; padding: 6px; }
+	.easel::after { left: -5px; right: -5px; height: 9px; }
+	.plate { min-height: 48px; }
+	.plate p { font-size: 13px; }
+	.plate .btn { padding: 0 10px; font-size: 14px; }
+	.tabs { display: flex; gap: 3px; padding-top: 4px; }
+	.tabs button { flex: 1; height: 44px; border: 0; border-radius: 10px 10px 0 0; background: #d9c8a5; font-weight: 800; }
+	.tabs button[aria-selected="true"] { background: var(--paper); }
+	.tabs i { display: inline-block; min-width: 19px; margin-left: 5px; border-radius: 10px; background: var(--mark); font: 800 12px/19px RecMono, monospace; }
+	.sheet, .tape, [data-layout="picture"] .sheet { display: none; flex: 1; min-height: 0; border-radius: 0 0 6px 6px; max-height: none; }
+	.sheet[data-pane] { max-height: none; }
+	.sheet > header { display: none; }
+	[data-tab="html"] .sheet[data-pane="html"], [data-tab="css"] .sheet[data-pane="css"], [data-tab="js"] .sheet[data-pane="js"], [data-tab="console"] .tape { display: flex; }
+	.ink, .page textarea { font-size: 16px; letter-spacing: -.02em; padding-left: 34px; padding-right: 6px; }
+	.ln::before { left: -29px; width: 20px; }
+	.ln.lit::after { left: -34px; }
+	.tape ol { font-size: 14px; }
+	.tape input { font-size: 16px; }
+	.threads { display: none; }
+	.dial { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; border-radius: 18px 18px 0 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+	.toast { bottom: auto; top: 58px; }
 }
 </style>
 </head>
-<body>
-<a class="skip" href="#editor-html">Skip to the editor</a>
-<div class="app">
+<body data-layout="middle" data-tab="js">
+<header class="bar">
+	<h1 class="brand">Spark</h1>
+	<p class="say" id="say" role="status">Drag a red number and watch the lantern.</p>
+	<button class="btn more" id="more" aria-expanded="false" aria-controls="tools">More</button>
+	<div class="tools" id="tools">
+		<button class="btn" id="undo">Undo</button>
+		<button class="btn" id="tidy">Tidy</button>
+		<div class="layouts" role="group" aria-label="Layout">
+			<button data-set="middle" aria-label="Picture in the middle" title="Picture in the middle"><svg viewBox="0 0 26 18" aria-hidden="true"><rect x="1" y="1" width="6" height="16" rx="1"/><rect class="fill" x="9" y="1" width="8" height="16" rx="1"/><rect x="19" y="1" width="6" height="16" rx="1"/></svg></button>
+			<button data-set="side" aria-label="Code left, picture right" title="Code left, picture right"><svg viewBox="0 0 26 18" aria-hidden="true"><rect x="1" y="1" width="6" height="16" rx="1"/><rect x="9" y="1" width="6" height="16" rx="1"/><rect class="fill" x="17" y="1" width="8" height="16" rx="1"/></svg></button>
+			<button data-set="picture" aria-label="Picture only" title="Picture only"><svg viewBox="0 0 26 18" aria-hidden="true"><rect class="fill" x="1" y="1" width="24" height="16" rx="1"/></svg></button>
+		</div>
+		<button class="btn" id="share">Share</button>
+		<button class="btn" id="download">Download</button>
+		<button class="btn" id="fresh">Start fresh</button>
+		<button class="btn" id="keys" aria-label="Keyboard shortcuts">Keys</button>
+	</div>
+</header>
 
-  <!-- ========================= HEADER ========================= -->
-  <header>
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="none">
-        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="url(#g1)"/>
-        <path d="M16 7.5l1.9 4.9 4.9 1.9-4.9 1.9L16 21.1l-1.9-4.9-4.9-1.9 4.9-1.9L16 7.5z" fill="#fff" opacity=".96"/>
-        <path d="M23.5 19.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" fill="#fff" opacity=".75"/>
-        <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#7c8bff"/><stop offset="1" stop-color="#b07bff"/></linearGradient></defs>
-      </svg>
-      <div class="brand-text">
-        <b>Spark</b>
-        <span class="sub">Live Code Playground</span>
-      </div>
-    </div>
+<main class="bench">
+	<section class="stand" aria-label="Your page, running">
+		<div class="easel">
+			<div class="screen" id="screen">
+				<div class="empty" id="empty" hidden>
+					<p>There is nothing on the page yet.<br>Type some HTML, or bring the lantern back.</p>
+					<button class="btn strong" id="bringBack">Bring the lantern back</button>
+				</div>
+			</div>
+			<p class="stale" id="stale" hidden>Still showing your last working version</p>
+		</div>
+		<div class="plate">
+			<p id="caption"></p>
+			<button class="btn" id="hold">Hold still</button>
+			<button class="btn" id="again">Restart</button>
+		</div>
+	</section>
+	<div class="tabs" role="tablist" aria-label="Code and console">
+		<button role="tab" data-tab="html">HTML</button>
+		<button role="tab" data-tab="css">CSS</button>
+		<button role="tab" data-tab="js">JS</button>
+		<button role="tab" data-tab="console">Console</button>
+	</div>
+	<section class="sheet" data-pane="html" aria-label="HTML"><header><h2>HTML</h2><span>what is on the page</span></header></section>
+	<section class="sheet" data-pane="css" aria-label="CSS"><header><h2>CSS</h2><span>how it looks</span></header></section>
+	<section class="sheet" data-pane="js" aria-label="JavaScript"><header><h2>JavaScript</h2><span>what it does</span></header></section>
+	<section class="tape" aria-label="Console">
+		<header><h2>Console</h2><button class="link" id="clear">Clear</button></header>
+		<ol id="log" aria-live="polite"></ol>
+		<form id="ask"><label for="askIn">›</label><input id="askIn" placeholder="Try  swing = 40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Run a line of JavaScript in your page"></form>
+	</section>
+</main>
 
-    <div class="toolbar" role="toolbar" aria-label="Playground actions">
-      <button class="btn primary" id="btn-run" title="Run (Ctrl/Cmd + Enter)">
-        <span class="run-dot" aria-hidden="true"></span><span class="lbl">Run</span>
-      </button>
+<svg class="threads" id="threads" aria-hidden="true"></svg>
+<div class="bubble" id="bubble" hidden><b></b><span></span></div>
 
-      <label class="switch" title="Re-run automatically as you type">
-        <input type="checkbox" id="chk-auto" checked>
-        <span class="track"><span class="knob"></span></span>
-        <span class="lbl-hide">Auto-run</span>
-      </label>
-
-      <div class="tgroup" role="group" aria-label="Layout">
-        <button class="btn in-group" id="lay-h" title="Split: editors beside preview" aria-pressed="true" aria-label="Side-by-side layout">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg>
-        </button>
-        <button class="btn in-group" id="lay-v" title="Split: editors above preview" aria-pressed="false" aria-label="Stacked layout">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="8" rx="1.5"/><rect x="4" y="13" width="16" height="8" rx="1.5"/></svg>
-        </button>
-        <button class="btn in-group" id="lay-focus-e" title="Focus the editors" aria-label="Focus editors">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="13" height="16" rx="1.5"/><rect x="18" y="4" width="3" height="16" rx="1.5"/></svg>
-        </button>
-        <button class="btn in-group" id="lay-focus-p" title="Focus the preview" aria-label="Focus preview">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="3" height="16" rx="1.5"/><rect x="8" y="4" width="13" height="16" rx="1.5"/></svg>
-        </button>
-        <button class="btn in-group" id="lay-max" title="Maximize the preview (Ctrl/Cmd + .)" aria-pressed="false" aria-label="Maximize preview">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4H5a1 1 0 0 0-1 1v4M15 4h4a1 1 0 0 1 1 1v4M9 20H5a1 1 0 0 1-1-1v-4M15 20h4a1 1 0 0 0 1-1v-4"/></svg>
-        </button>
-      </div>
-
-      <button class="btn" id="btn-format" title="Format all panes (Shift + Alt + F)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
-        <span class="lbl lbl-hide">Format</span>
-      </button>
-
-      <button class="btn" id="btn-pkgs" title="Add libraries (CSS/JS via CDN)" aria-haspopup="true" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
-        <span class="lbl lbl-hide">Libraries</span>
-      </button>
-
-      <button class="btn" id="btn-share" title="Copy a shareable link" aria-haspopup="true" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/></svg>
-        <span class="lbl lbl-hide">Share</span>
-      </button>
-
-      <button class="btn icon" id="btn-settings" title="Settings" aria-haspopup="true" aria-expanded="false" aria-label="Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M21.5 12h-2.4M4.9 12H2.5M18.7 5.3l-1.7 1.7M7 17l-1.7 1.7M18.7 18.7L17 17M7 7L5.3 5.3"/></svg>
-      </button>
-
-      <button class="btn icon" id="btn-help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts and help">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1.9-1.1 1.7v.3"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
-      </button>
-
-      <button class="btn icon" id="btn-new" title="New / reset to a blank pen" aria-label="New pen">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/><path d="M12 18v-5M9.5 15.5h5"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- mobile pane tabs -->
-  <nav class="mobile-tabs" id="mobile-tabs" aria-label="Choose pane">
-    <button class="mtab" data-m="html" aria-selected="true"><span class="lang-chip">H</span>HTML</button>
-    <button class="mtab" data-m="css" aria-selected="false"><span class="lang-chip">C</span>CSS</button>
-    <button class="mtab" data-m="js" aria-selected="false"><span class="lang-chip">JS</span>JS</button>
-    <button class="mtab" data-m="preview" aria-selected="false">Result</button>
-  </nav>
-
-  <!-- ========================= WORKSPACE ========================= -->
-  <main class="workspace" id="workspace" data-dir="h" data-m="html">
-    <div class="editors" id="editors">
-      <!-- HTML -->
-      <section class="pane pane-html lang-html" aria-label="HTML editor">
-        <header class="pane-head">
-          <span class="pane-title"><span class="lang-chip">H</span>HTML</span>
-          <span class="spacer"></span>
-        </header>
-        <div class="editor-host" id="editor-html"></div>
-      </section>
-      <div class="gutter" tabindex="0" role="separator" aria-label="Resize HTML / CSS" aria-orientation="horizontal" data-resize="e1"></div>
-      <!-- CSS -->
-      <section class="pane pane-css lang-css" aria-label="CSS editor">
-        <header class="pane-head">
-          <span class="pane-title"><span class="lang-chip">C</span>CSS</span>
-          <span class="spacer"></span>
-        </header>
-        <div class="editor-host" id="editor-css"></div>
-      </section>
-      <div class="gutter" tabindex="0" role="separator" aria-label="Resize CSS / JS" aria-orientation="horizontal" data-resize="e2"></div>
-      <!-- JS -->
-      <section class="pane pane-js lang-js" aria-label="JavaScript editor">
-        <header class="pane-head">
-          <span class="pane-title"><span class="lang-chip">JS</span>JavaScript</span>
-          <span class="spacer"></span>
-        </header>
-        <div class="editor-host" id="editor-js"></div>
-      </section>
-    </div>
-
-    <div class="gutter gutter-main" tabindex="0" role="separator" aria-label="Resize editors / preview" data-resize="main"></div>
-
-    <!-- PREVIEW -->
-    <section class="preview" id="preview" data-tab="result" aria-label="Preview and console">
-      <header class="preview-tabs" role="tablist" aria-label="Preview tabs">
-        <span class="dot-live" id="dot-live" aria-hidden="true"></span>
-        <button class="ptab" id="tab-result" role="tab" aria-selected="true" aria-controls="result-frame">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><circle cx="6" cy="6.2" r=".6" fill="currentColor"/><circle cx="8" cy="6.2" r=".6" fill="currentColor"/></svg>
-          Result
-        </button>
-        <button class="ptab" id="tab-console" role="tab" aria-selected="false" aria-controls="console-panel">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
-          Console <span class="count" id="console-count">0</span>
-        </button>
-        <span class="spacer"></span>
-        <button class="btn in-group" id="btn-clear-console" title="Clear console" aria-label="Clear console">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/></svg>
-        </button>
-      </header>
-      <div class="preview-body">
-        <iframe class="result" id="result-frame" title="Live preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
-        <div class="console" id="console-panel" role="log" aria-live="polite" aria-label="Captured console output"></div>
-
-        <div class="ov loading-ov" id="ov-loading"><div class="spinner" aria-hidden="true"></div><span>Rendering…</span></div>
-        <div class="ov empty-ov" id="ov-empty">
-          <svg class="ov-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
-          <h3>Your canvas is blank</h3>
-          <p>Type some HTML, CSS, or JavaScript on the left — the preview renders here, live.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <span class="save-state" id="save-state"><span class="d"></span><span id="save-label">Saved locally</span></span>
-    <span class="sep"></span>
-    <span>Sandboxed preview · <b id="editor-mode">CodeMirror</b></span>
-    <span class="right">
-      <span>Press <b>?</b> for shortcuts</span>
-    </span>
-  </footer>
+<div class="dial" id="dial" role="dialog" aria-labelledby="dialWhat" hidden>
+	<div class="dial-head"><p id="dialWhat"></p><button class="btn strong" id="dialDone">Done</button></div>
+	<pre class="dial-code" id="dialCode"></pre>
+	<div id="dialNumber">
+		<input type="number" id="dialValue" inputmode="decimal" aria-label="Exact value">
+		<input type="range" id="dialRange" aria-label="Slide to change the value">
+	</div>
+	<div class="dial-colour" id="dialColour">
+		<label>Color <input type="range" id="hue" min="0" max="360"></label>
+		<label>Light <input type="range" id="light" min="0" max="100"></label>
+	</div>
+	<div class="dial-steps">
+		<button class="btn" id="dialPrev">‹ Back</button>
+		<button class="btn" id="dialLess" aria-label="A little less">−</button>
+		<button class="btn" id="dialMore" aria-label="A little more">+</button>
+		<button class="btn" id="dialNext">Next ›</button>
+	</div>
 </div>
 
-<!-- ============= POPOVERS ============= -->
-<div class="pop" id="pop-pkgs" role="dialog" aria-label="Add libraries">
-  <h4>Add a library by URL</h4>
-  <form class="pkg-field" id="pkg-form">
-    <input type="url" id="pkg-url" placeholder="https://cdn…/library.js or .css" aria-label="Library URL" autocomplete="off" spellcheck="false">
-    <button class="btn primary" type="submit">Add</button>
-  </form>
-  <div class="field-err" id="pkg-err" aria-live="polite"></div>
-  <h4 style="margin-top:var(--s3)">Quick add</h4>
-  <div class="curated" id="pkg-curated"></div>
-  <h4 style="margin-top:var(--s4)">In this pen <span id="pkg-counter" style="color:var(--text-2)"></span></h4>
-  <div class="pkg-list" id="pkg-list"></div>
-</div>
+<dialog id="sure" aria-labelledby="sureTitle">
+	<h2 id="sureTitle">Start fresh?</h2>
+	<p>Your code is swapped for the lantern. Undo brings yours back.</p>
+	<form method="dialog" class="row">
+		<button class="btn" value="keep" autofocus>Keep my code</button>
+		<button class="btn strong" value="fresh">Start fresh</button>
+	</form>
+</dialog>
+<dialog id="keysBox" aria-labelledby="keysTitle">
+	<h2 id="keysTitle">Keys</h2>
+	<dl>
+		<dt>Alt ↑ ↓</dt><dd>Change the number the cursor is in. Add Shift for bigger steps.</dd>
+		<dt>Alt Enter</dt><dd>Open a slider for that number or color.</dd>
+		<dt>⌘ Z</dt><dd>Undo. With Shift, redo.</dd>
+		<dt>Esc, Tab</dt><dd>Leave the code box. Tab alone indents.</dd>
+	</dl>
+	<form method="dialog" class="row"><button class="btn strong">Close</button></form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden><span></span><button class="btn">Undo</button></div>
 
-<div class="pop" id="pop-share" role="dialog" aria-label="Share and export">
-  <button class="menu-item" id="mi-copy-link">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>
-    <span class="stack">Copy share link<small>State is encoded in the URL</small></span>
-  </button>
-  <button class="menu-item" id="mi-copy-code">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
-    <span class="stack">Copy combined HTML<small>The full document to your clipboard</small></span>
-  </button>
-  <button class="menu-item" id="mi-download">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
-    <span class="stack">Download .html<small>A standalone, runnable file</small></span>
-  </button>
-</div>
-
-<div class="pop" id="pop-settings" role="dialog" aria-label="Settings">
-  <div class="row"><span>Theme</span>
-    <div class="seg" id="seg-theme" role="group" aria-label="Theme">
-      <button data-theme-val="dark" aria-pressed="true">Dark</button>
-      <button data-theme-val="light" aria-pressed="false">Light</button>
-    </div>
-  </div>
-  <div class="row"><span>Editor font size</span>
-    <div class="stepper">
-      <button id="font-dec" aria-label="Decrease font size">−</button>
-      <output id="font-out">13.5px</output>
-      <button id="font-inc" aria-label="Increase font size">+</button>
-    </div>
-  </div>
-  <div class="row"><span>Re-run debounce</span>
-    <div class="seg" id="seg-debounce" role="group" aria-label="Debounce">
-      <button data-ms="120" aria-pressed="false">120ms</button>
-      <button data-ms="250" aria-pressed="true">250ms</button>
-      <button data-ms="600" aria-pressed="false">600ms</button>
-    </div>
-  </div>
-</div>
-
-<!-- ============= HELP MODAL ============= -->
-<div class="scrim" id="scrim-help">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
-    <button class="btn icon ghost modal-x" id="help-close" aria-label="Close">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <h2 id="help-title">Shortcuts &amp; how it works</h2>
-    <p class="lede">Spark concatenates your three panes into one document and renders it in a <b>sandboxed iframe</b> (scripts allowed, but it can’t touch this page). Your <code>console.*</code> calls and uncaught errors are captured and shown in the Console tab.</p>
-    <div class="kbd-grid">
-      <span class="lbl">Run the preview</span><span class="k"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
-      <span class="lbl">Save / download .html</span><span class="k"><kbd>Ctrl</kbd><kbd>S</kbd></span>
-      <span class="lbl">Format all panes</span><span class="k"><kbd>Shift</kbd><kbd>Alt</kbd><kbd>F</kbd></span>
-      <span class="lbl">Focus HTML / CSS / JS</span><span class="k"><kbd>Ctrl</kbd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
-      <span class="lbl">Maximize preview</span><span class="k"><kbd>Ctrl</kbd><kbd>.</kbd></span>
-      <span class="lbl">Indent in editor</span><span class="k"><kbd>Tab</kbd></span>
-      <span class="lbl">This help</span><span class="k"><kbd>?</kbd></span>
-    </div>
-  </div>
-</div>
-
-<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
-
-<!-- ============= INJECTED CONSOLE/ERROR BRIDGE (runs inside the sandbox) ============= -->
-<script type="text/template" id="penBridge">
-(function(){
-  function ser(v, d){
-    d = d || 0;
-    try{
-      if(v === null) return 'null';
-      if(v === undefined) return 'undefined';
-      var t = typeof v;
-      if(t === 'string') return d === 0 ? v : JSON.stringify(v);
-      if(t === 'number' || t === 'boolean') return String(v);
-      if(t === 'bigint') return v + 'n';
-      if(t === 'symbol') return v.toString();
-      if(t === 'function') return 'function ' + (v.name || 'anonymous') + '()';
-      if(v instanceof Error) return v.name + ': ' + v.message;
-      if(typeof Node !== 'undefined' && v instanceof Node){
-        if(v.nodeType === 1){ return '<' + v.tagName.toLowerCase() + (v.id ? '#' + v.id : '') + '>'; }
-        return '#' + (v.nodeName || 'node');
-      }
-      if(v instanceof Date) return v.toISOString();
-      if(d >= 4) return Array.isArray(v) ? 'Array(' + v.length + ')' : '{…}';
-      if(Array.isArray(v)){
-        var a = v.slice(0, 100).map(function(x){ return ser(x, d + 1); });
-        return '[' + a.join(', ') + (v.length > 100 ? ', …' : '') + ']';
-      }
-      var ks = Object.keys(v).slice(0, 100);
-      var body = ks.map(function(k){ return k + ': ' + ser(v[k], d + 1); });
-      var nm = (v.constructor && v.constructor.name && v.constructor.name !== 'Object') ? v.constructor.name + ' ' : '';
-      return nm + '{' + body.join(', ') + (Object.keys(v).length > 100 ? ', …' : '') + '}';
-    }catch(e){ try{ return String(v); }catch(_){ return '[unserializable]'; } }
-  }
-  function post(payload){ try{ parent.postMessage(Object.assign({ __pen: 1 }, payload), '*'); }catch(e){} }
-  function send(level, args){
-    var parts = [];
-    for(var i = 0; i < args.length; i++){ parts.push(ser(args[i], 0)); }
-    post({ kind: 'log', level: level, parts: parts, t: Date.now() });
-  }
-  ['log','info','warn','error','debug'].forEach(function(lvl){
-    var orig = console[lvl] ? console[lvl].bind(console) : null;
-    console[lvl] = function(){ send(lvl, arguments); if(orig){ try{ orig.apply(null, arguments); }catch(e){} } };
-  });
-  // table -> log fallback
-  if(console.table){ var ot = console.table.bind(console); console.table = function(d){ send('log', [d]); try{ ot(d); }catch(e){} }; }
-
-  var overlay = null;
-  function showOverlay(title, body){
-    try{
-      if(!overlay){
-        overlay = document.createElement('div');
-        overlay.setAttribute('data-pen-overlay','');
-        overlay.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:55%;overflow:auto;'
-          + 'margin:0;padding:14px 16px;background:#2a0d10;color:#ffd9d9;border-top:3px solid #ff6b6b;'
-          + 'font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;'
-          + 'box-shadow:0 -10px 30px rgba(0,0,0,.4)';
-        (document.body || document.documentElement).appendChild(overlay);
-      }
-      overlay.textContent = title + '\n\n' + body;
-      overlay.style.display = 'block';
-    }catch(e){}
-  }
-  window.addEventListener('error', function(e){
-    var name = (e.error && e.error.name) ? e.error.name : 'Error';
-    var msg = e.message || (e.error ? String(e.error) : 'Script error');
-    var where = (e.lineno ? ('line ' + e.lineno + ':' + e.colno) : '');
-    var stack = (e.error && e.error.stack) ? e.error.stack : (msg + (where ? '  (' + where + ')' : ''));
-    showOverlay('Uncaught ' + name + ': ' + msg, stack);
-    post({ kind: 'error', name: name, message: msg, where: where, stack: stack });
-  }, true);
-  window.addEventListener('unhandledrejection', function(e){
-    var r = e.reason;
-    var msg = (r && r.message) ? r.message : ser(r, 0);
-    var stack = (r && r.stack) ? r.stack : msg;
-    showOverlay('Unhandled promise rejection', stack);
-    post({ kind: 'error', name: 'UnhandledRejection', message: msg, where: '', stack: stack });
-  });
-  post({ kind: 'ready' });
-})();
-</script>
-
-<!-- ============= APP LOGIC ============= -->
-<script type="module">
-const $  = (s, r=document) => r.querySelector(s);
-const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-
-/* ---------- starter demo (my own, no fabricated content) ---------- */
+<script>
+'use strict';
+const HINT = `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Point at'} anything in the picture to find its code.`;
 const STARTER = {
-  html:
-`<main class="card">
-  <div class="orb" aria-hidden="true"></div>
-  <p class="eyebrow">Spark · live playground</p>
-  <h1>Hello, <span>world</span>.</h1>
-  <p class="copy">Edit the HTML, CSS &amp; JS panes — this preview
-     re-renders as you type. Try the button, then open the Console tab.</p>
-  <button id="ping" type="button">Ping the console</button>
-</main>`,
-  css:
-`*{box-sizing:border-box}
-body{
-  margin:0;min-height:100vh;display:grid;place-items:center;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  background:radial-gradient(120% 120% at 0% 0%,#1b2440,#0a0d18 60%);
-  color:#eaf0ff;padding:24px;
+html: `<div class="hang">
+  <div class="cord"></div>
+  <div class="cap"></div>
+  <div class="lantern"></div>
+  <div class="cap"></div>
+  <div class="tassel"></div>
+</div>`,
+css: `body {
+  margin: 0; height: 100vh; overflow: hidden;
+  background:
+    radial-gradient(#435b8c, #131b31 75%);
 }
-.card{
-  position:relative;max-width:420px;padding:40px 36px;border-radius:22px;
-  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
-  box-shadow:0 30px 80px -30px rgba(0,0,0,.7);overflow:hidden;
+.hang {
+  width: 210px; margin: 0 auto;
+  transform-origin: top;
 }
-.orb{
-  position:absolute;inset:-40% 30% auto -20%;height:220px;
-  background:conic-gradient(from 90deg,#7c8bff,#b07bff,#56e1c9,#7c8bff);
-  filter:blur(46px);opacity:.55;border-radius:50%;
-  animation:float 7s ease-in-out infinite;
+.cord, .cap {
+  margin: 0 auto; background: #17100f;
 }
-@keyframes float{50%{transform:translate(40px,30px) scale(1.1)}}
-.eyebrow{margin:0;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#9fb0ff}
-h1{margin:.3em 0 .2em;font-size:38px;line-height:1.05;letter-spacing:-.02em}
-h1 span{background:linear-gradient(90deg,#7c8bff,#56e1c9);-webkit-background-clip:text;background-clip:text;color:transparent}
-.copy{color:#aab6d6;line-height:1.6;margin:0 0 24px}
-button{
-  font:600 15px/1 inherit;color:#0a0d18;cursor:pointer;
-  padding:13px 20px;border:0;border-radius:12px;
-  background:linear-gradient(180deg,#9aa7ff,#7c8bff);
-  box-shadow:0 10px 24px -8px rgba(124,139,255,.8);
-  transition:transform .15s ease,filter .15s ease;
+.cord { width: 4px; height: 118px; }
+.cap {
+  position: relative; border-radius: 5px;
+  width: 96px; height: 18px;
 }
-button:hover{filter:brightness(1.07)}
-button:active{transform:translateY(1px)}
-@media (prefers-reduced-motion:reduce){.orb{animation:none}}`,
-  js:
-`const btn = document.getElementById('ping');
-let count = 0;
+.lantern {
+  height: 204px; margin: -7px 0;
+  border-radius: 46%;
+  box-shadow: 0 0 90px #ff9a3c,
+    inset 0 0 44px #c02a0e;
+  background:
+    radial-gradient(#fff8c4, #0000 68%),
+    repeating-radial-gradient(
+      circle at 50% 330%,
+      #f9762c 0 23px, #b4331a 23px 26px);
+}
+.tassel {
+  width: 30px; height: 72px; margin: 0 auto;
+  background: repeating-linear-gradient(
+    90deg, #f5bd45 0 3px, #0000 3px 5px);
+}`,
+js: `const lamp = document
+  .querySelector('.hang');
 
-btn.addEventListener('click', () => {
-  count++;
-  console.log('ping', { count, when: new Date().toLocaleTimeString() });
-  if (count === 3) console.warn('That\\'s three pings — feeling chatty?');
-});
+let swing = 14; // how far
+let speed = 2;  // how fast
+let t = 0;
 
-console.info('Preview ready. Open the Console tab to watch logs land.');`
+function wind() {
+  t = t + speed / 60;
+  let lean = Math.sin(t) * swing;
+  lamp.style.rotate = lean + 'deg';
+  requestAnimationFrame(wind);
+}
+wind();
+
+lamp.onclick = () => {
+  swing = swing + 8; // a push
+  console.log('Push!', swing);
+};`
 };
 
-/* curated CDN libraries */
-const CURATED = [
-  { name:'Modern CSS Reset', url:'https://cdn.jsdelivr.net/npm/the-new-css-reset@1.11.3/css/reset.min.css' },
-  { name:'normalize.css',    url:'https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css' },
-  { name:'Lodash',           url:'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js' },
-  { name:'Day.js',           url:'https://cdn.jsdelivr.net/npm/dayjs@1.11.13/dayjs.min.js' },
-  { name:'canvas-confetti',  url:'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js' },
-  { name:'Animate.css',      url:'https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css' },
-];
+const PANES = ['html', 'css', 'js'];
+const TITLES = { html: 'HTML', css: 'CSS', js: 'JavaScript' };
+const STORE = 'spark.lantern.1';
+const $ = (selector, root = document) => root.querySelector(selector);
+$('#caption').textContent = HINT;
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const escapeHtml = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const phone = matchMedia('(max-width: 860px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-const LS_PEN = 'spark.pen.v2';
-const LS_CFG = 'spark.cfg.v2';
+/* reading the code */
 
-const state = {
-  html: STARTER.html, css: STARTER.css, js: STARTER.js,
-  packages: [],
+const RX = {
+	space: /\s+/y,
+	jsComment: /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)/y,
+	jsString: /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?/y,
+	jsRegex: /\/(?![*\/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n\[])+\/[a-z]*/y,
+	jsNumber: /0[xXbBoO][\da-fA-F_]+n?|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d+)(?:[eE][+-]?\d+)?n?/y,
+	word: /[A-Za-z_$\u00C0-\u024F][\w$\u00C0-\u024F]*/y,
+	jsPunct: /=>|\.\.\.|===|!==|\*\*=|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\+\+|--|\*\*|[+\-*\/%&|^]=|[\s\S]/y,
+	cssComment: /\/\*[\s\S]*?(?:\*\/|$)/y,
+	cssString: /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?/y,
+	cssWord: /@?-{0,2}[A-Za-z_\u00C0-\u024F\\][\w\-\u00C0-\u024F\\]*|--[\w-]+/y,
+	cssNumber: /[+-]?(?:\d*\.\d+|\d+)(?:[eE][+-]?\d+)?(?:%|[A-Za-z]+)?/y,
+	hex: /#[\da-fA-F]{3,8}(?![\w-])/y,
+	htmlComment: /<!--[\s\S]*?(?:-->|$)|<![^>]*>?/y,
+	tag: /<\/?[A-Za-z][\w:-]*/y,
+	tagEnd: /\/?>/y,
+	attrString: /"[^"]*"?|'[^']*'?/y,
+	attrWord: /[^\s"'<>\/=]+/y,
+	text: /[^<]+|</y
 };
-const cfg = {
-  theme:'dark', fontSize:13.5, autoRun:true, debounce:250,
-  dir:'h', split:null, maximized:false,
-};
+const read = (rx, src, i) => { rx.lastIndex = i; const m = rx.exec(src); return m && m[0]; };
+const KEYWORDS = new Set('async await break case catch class const continue default delete do else export extends false finally for function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield'.split(' '));
+// a colour you can see: a hex code, or a name the browser knows
+const isNamed = text => /^[a-z]{3,}$/i.test(text) && !/^(transparent|inherit|initial|unset|revert|currentcolor)$/i.test(text) && CSS.supports('color', text);
+const isColour = text => isNamed(text) || /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(text) && !/^#(...0|.{6}00)$/.test(text);
 
-/* ---------- safe localStorage ---------- */
-const store = {
-  get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
-  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
-};
+// is a minus or a slash here the start of a value?
+const valueComes = prev => !prev
+	|| (prev.type === 'p' && !/^([)\]}]|\+\+|--)$/.test(prev.text))
+	|| (prev.type === 'kw' && !/^(this|true|false|null|undefined|super)$/.test(prev.text));
 
-/* ---------- toasts ---------- */
-const ICONS = {
-  ok:'<path d="M20 6L9 17l-5-5"/>',
-  err:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/>',
-  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
-};
-function toast(msg, kind='ok'){
-  const t = document.createElement('div');
-  t.className = 'toast ' + kind;
-  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICONS[kind]||ICONS.info}</svg><span></span>`;
-  t.querySelector('span').textContent = msg;
-  $('#toasts').appendChild(t);
-  setTimeout(()=>{ t.style.transition='opacity .3s, transform .3s'; t.style.opacity='0'; t.style.transform='translateY(8px)';
-    setTimeout(()=>t.remove(), 320); }, 2400);
+function lexJS(src) {
+	const out = [];
+	let i = 0, prev = null;
+	while (i < src.length) {
+		let text, type;
+		if ((text = read(RX.space, src, i))) type = 'space';
+		else if ((text = read(RX.jsComment, src, i))) type = 'com';
+		else if (src[i] === '/' && valueComes(prev) && (text = read(RX.jsRegex, src, i))) type = 'str';
+		else if ((text = read(RX.jsString, src, i))) type = 'str';
+		else if ((text = read(RX.jsNumber, src, i))) type = 'num';
+		else if ((text = read(RX.word, src, i))) type = KEYWORDS.has(text) ? 'kw' : 'id';
+		else if (src[i] === '-' && valueComes(prev) && (text = read(RX.jsNumber, src, i + 1))) { text = '-' + text; type = 'num'; }
+		else { text = read(RX.jsPunct, src, i); type = 'p'; }
+		const token = { type, text, at: i };
+		if (type === 'num' && /0[xXbBoO]|n$/.test(text)) token.type = 'val';
+		const inner = type === 'str' && /^(['"`])(.*)\1$/.exec(text);
+		if (inner && isColour(inner[2])) {
+			out.push({ type: 'str', text: inner[1], at: i }, { type: 'color', text: inner[2], at: i + 1 }, { type: 'str', text: inner[1], at: i + text.length - 1 });
+		} else out.push(token);
+		if (type !== 'space' && type !== 'com') prev = token;
+		i += text.length;
+	}
+	return out;
 }
 
-/* ============================================================
-   EDITORS — CodeMirror 6 with a graceful textarea fallback
-   ============================================================ */
-const editors = {};            // {html, css, js} -> editor api
-let usingCM = false;
-let onAnyChange = ()=>{};
-
-async function buildEditors(){
-  const specs = [
-    { key:'html', host:'#editor-html', doc:state.html },
-    { key:'css',  host:'#editor-css',  doc:state.css  },
-    { key:'js',   host:'#editor-js',   doc:state.js   },
-  ];
-  try{
-    const [cmCore, cmState, cmView, cmCommands, langHtml, langCss, langJs, oneDarkMod] = await Promise.all([
-      import('codemirror'),
-      import('@codemirror/state'),
-      import('@codemirror/view'),
-      import('@codemirror/commands'),
-      import('@codemirror/lang-html'),
-      import('@codemirror/lang-css'),
-      import('@codemirror/lang-javascript'),
-      import('@codemirror/theme-one-dark'),
-    ]);
-    const { EditorView, basicSetup } = cmCore;
-    const { Compartment } = cmState;
-    const { keymap, lineNumbers } = cmView;
-    const { indentWithTab } = cmCommands;
-    const langOf = { html: langHtml.html(), css: langCss.css(), js: langJs.javascript() };
-    const themeC = {};   // per-editor theme compartment
-    const fontC  = {};
-
-    function mkFontTheme(px){ return EditorView.theme({ '.cm-scroller':{ fontSize: px + 'px' } }); }
-
-    for(const s of specs){
-      themeC[s.key] = new Compartment();
-      fontC[s.key]  = new Compartment();
-      const view = new EditorView({
-        parent: $(s.host),
-        doc: s.doc,
-        extensions: [
-          basicSetup,
-          keymap.of([indentWithTab]),
-          langOf[s.key],
-          themeC[s.key].of(cfg.theme === 'dark' ? oneDarkMod.oneDark : []),
-          fontC[s.key].of(mkFontTheme(cfg.fontSize)),
-          EditorView.updateListener.of(u => { if(u.docChanged){ state[s.key] = u.state.doc.toString(); onAnyChange(); } }),
-          EditorView.lineWrapping,
-        ],
-      });
-      editors[s.key] = {
-        getValue: () => view.state.doc.toString(),
-        setValue: (v) => view.dispatch({ changes:{ from:0, to:view.state.doc.length, insert:v } }),
-        focus: () => view.focus(),
-        setTheme: (dark) => view.dispatch({ effects: themeC[s.key].reconfigure(dark ? oneDarkMod.oneDark : []) }),
-        setFont: (px) => view.dispatch({ effects: fontC[s.key].reconfigure(mkFontTheme(px)) }),
-      };
-    }
-    usingCM = true;
-    $('#editor-mode').textContent = 'CodeMirror';
-  }catch(err){
-    // Fallback: styled textareas with line numbers + tab handling. App stays fully usable offline.
-    usingCM = false;
-    $('#editor-mode').textContent = 'Plain editor';
-    for(const s of specs){
-      const host = $(s.host);
-      host.innerHTML = '';
-      const wrap = document.createElement('div'); wrap.className = 'ta-fallback';
-      const lines = document.createElement('div'); lines.className = 'ta-lines';
-      const ta = document.createElement('textarea');
-      ta.spellcheck = false; ta.value = s.doc; ta.setAttribute('aria-label', s.key + ' source');
-      wrap.append(lines, ta); host.append(wrap);
-      const renderLines = () => {
-        const n = ta.value.split('\n').length;
-        lines.textContent = Array.from({length:n}, (_,i)=>i+1).join('\n');
-      };
-      ta.addEventListener('scroll', ()=>{ lines.scrollTop = ta.scrollTop; });
-      ta.addEventListener('input', ()=>{ state[s.key] = ta.value; renderLines(); onAnyChange(); });
-      ta.addEventListener('keydown', (e)=>{
-        if(e.key === 'Tab'){ e.preventDefault();
-          const a = ta.selectionStart, b = ta.selectionEnd;
-          ta.value = ta.value.slice(0,a) + '  ' + ta.value.slice(b);
-          ta.selectionStart = ta.selectionEnd = a + 2;
-          state[s.key] = ta.value; renderLines(); onAnyChange();
-        }
-      });
-      renderLines();
-      editors[s.key] = {
-        getValue: ()=>ta.value,
-        setValue: (v)=>{ ta.value = v; renderLines(); },
-        focus: ()=>ta.focus(),
-        setTheme: ()=>{}, setFont: ()=>{},
-      };
-    }
-  }
+function lexCSS(src) {
+	const out = [];
+	let i = 0, depth = 0, value = false, prop = '';
+	const push = (type, text) => { out.push({ type, text, at: i, label: prop }); i += text.length; };
+	const nextSign = from => { const m = /[{};]/.exec(src.slice(from)); return m && m[0]; };
+	while (i < src.length) {
+		let text;
+		if ((text = read(RX.space, src, i))) push('space', text);
+		else if ((text = read(RX.cssComment, src, i))) push('com', text);
+		else if ((text = read(RX.cssString, src, i))) push('str', text);
+		else if (value && (text = read(RX.hex, src, i))) push(isColour(text) ? 'color' : 'val', text);
+		else if ((text = read(RX.cssWord, src, i))) {
+			const after = src.slice(i + text.length);
+			if (value) push(after[0] === '(' ? 'p' : isNamed(text) ? 'color' : 'val', text);
+			else if (depth && /^\s*:/.test(after) && nextSign(i) !== '{') { prop = text; push('prop', text); }
+			else push('sel', text);
+		} else if ((text = read(RX.cssNumber, src, i))) push('num', text);
+		else {
+			const c = src[i];
+			if (c === '{') { depth++; value = false; prop = ''; }
+			else if (c === '}') { depth = Math.max(0, depth - 1); value = false; prop = ''; }
+			else if (c === ';') { value = false; prop = ''; }
+			else if (c === ':' && depth && !value && nextSign(i) !== '{') value = true;
+			push(!value && (c === '.' || c === '#' || c === ':') && nextSign(i) === '{' ? 'sel' : 'p', c);
+		}
+	}
+	return out;
 }
 
-/* ============================================================
-   PREVIEW PIPELINE
-   ============================================================ */
-const frame   = $('#result-frame');
-const bridge  = $('#penBridge').textContent;
-let runSeq    = 0;
-let consoleEntries = 0;
-let consoleErrors  = 0;
-
-function escScriptClose(js){ return String(js).replace(/<\/(script)/gi, '<\\/$1'); }
-
-function pkgTags(){
-  const css = state.packages.filter(p=>p.type==='css')
-    .map(p=>`<link rel="stylesheet" href="${p.url}">`).join('\n');
-  const js  = state.packages.filter(p=>p.type==='js')
-    .map(p=>`<script src="${p.url}"><\/script>`).join('\n');
-  return { css, js };
+function lexHTML(src) {
+	const out = [];
+	let i = 0, inTag = false, tag = '', attr = '', equals = false;
+	const push = (type, text, label) => { out.push({ type, text, at: i, label }); i += text.length; };
+	// numbers and colours in text or quotes drag too
+	const pushValue = (text, type, label) => {
+		for (const part of text.split(/(#[\da-fA-F]{3,8}(?![\w-])|(?<![\w.#\/-])-?(?:\d*\.\d+|\d+)(?:px|%|em|rem|deg|vw|vh|ms|s)?(?![\w.\/-]))/)) {
+			if (!part) continue;
+			const kind = /^#/.test(part) ? (isColour(part) ? 'color' : type) : /^-?(\d|\.\d)/.test(part) ? 'num' : type;
+			push(kind, part, label);
+		}
+	};
+	while (i < src.length) {
+		let text;
+		if (!inTag) {
+			if ((text = read(RX.htmlComment, src, i))) push('com', text);
+			else if ((text = read(RX.tag, src, i))) { inTag = true; tag = text[1] === '/' ? '' : text.slice(1).toLowerCase(); attr = ''; push('sel', text); }
+			else pushValue(read(RX.text, src, i), 'text', 'text');
+		} else if ((text = read(RX.space, src, i))) push('space', text);
+		else if ((text = read(RX.tagEnd, src, i))) {
+			inTag = false;
+			push('sel', text);
+			if (tag === 'style' || tag === 'script') {
+				const end = src.toLowerCase().indexOf('</' + tag, i);
+				const body = src.slice(i, end < 0 ? src.length : end);
+				if (body) push('text', body);
+			}
+		} else if (src[i] === '=') { equals = true; push('p', '='); }
+		else if ((text = read(RX.attrString, src, i))) { pushValue(text, 'str', attr); equals = false; }
+		else if ((text = read(RX.attrWord, src, i))) {
+			if (equals) pushValue(text, 'str', attr); else { attr = text; push('prop', text); }
+			equals = false;
+		} else push('p', src[i]);
+	}
+	return out;
 }
 
-function buildDoc(){
-  const { css:linkTags, js:scriptTags } = pkgTags();
-  return `<!doctype html><html><head><meta charset="utf-8">`
-    + `<meta name="viewport" content="width=device-width,initial-scale=1">`
-    + `<style>${state.css}</style>${linkTags}</head><body>\n${state.html}\n`
-    + `<script>${bridge}<\/script>\n${scriptTags}\n`
-    + `<script>\ntry{\n${escScriptClose(state.js)}\n}catch(__e){window.dispatchEvent(new ErrorEvent('error',{message:__e.message,error:__e,lineno:0,colno:0}));}\n<\/script>`
-    + `</body></html>`;
-}
-function buildExportDoc(){
-  const { css:linkTags, js:scriptTags } = pkgTags();
-  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n`
-    + `<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Spark pen</title>\n`
-    + (linkTags ? linkTags + '\n' : '')
-    + `<style>\n${state.css}\n</style>\n</head>\n<body>\n${state.html}\n`
-    + (scriptTags ? scriptTags + '\n' : '')
-    + `<script>\n${state.js}\n<\/script>\n</body>\n</html>\n`;
+const LEX = { html: lexHTML, css: lexCSS, js: lexJS };
+const solid = tokens => tokens.filter(t => t.type !== 'space' && t.type !== 'com');
+const lineAt = (src, offset) => { let n = 0; for (let i = 0; i < offset; i++) if (src[i] === '\n') n++; return n; };
+
+/* which lines make what */
+
+function mapCSS(src) {
+	const rules = [], frames = [], stack = [], declarations = [];
+	let head = [], inComment = false;
+	for (const token of lexCSS(src)) {
+		if (token.type === 'com') continue;
+		const c = token.text;
+		if (c === '{') {
+			const text = head.map(t => t.text).join('').trim();
+			const first = head.find(t => t.type !== 'space');
+			const frame = stack.some(s => s.text.startsWith('@keyframes') || s.text.startsWith('@-webkit-keyframes'));
+			stack.push({ text, from: lineAt(src, first ? first.at : token.at), frame });
+			head = [];
+		} else if (c === '}' || c === ';') {
+			addDeclaration(head);
+			head = [];
+			if (c === '}' && stack.length) {
+				const block = stack.pop(), to = lineAt(src, token.at);
+				const key = /^@(?:-webkit-)?keyframes\s+([\w-]+)/.exec(block.text);
+				if (key) frames.push({ name: key[1], from: block.from, to });
+				else if (!block.frame && !block.text.startsWith('@')) rules.push({ selector: block.text, from: block.from, to });
+			}
+		} else head.push(token);
+	}
+	function addDeclaration(tokens) {
+		if (!stack.length) return;
+		const text = tokens.map(t => t.text).join('');
+		const colon = text.indexOf(':');
+		const first = tokens.find(t => t.type !== 'space');
+		if (first) declarations.push({ prop: colon < 0 ? '' : text.slice(0, colon).trim(), value: text.slice(colon + 1).trim(), text: text.trim(), line: lineAt(src, first.at) });
+	}
+	// a selector an element can be tested against
+	for (const rule of rules) rule.test = rule.selector.replace(/::[\w-]+(\([^)]*\))?|:(before|after|hover|active|focus|focus-visible|focus-within|visited)\b/g, '').trim().replace(/([,>+~]\s*|^)(?=,|$)/g, '$1*') || '*';
+	return { rules, frames, declarations, open: stack };
 }
 
-const isEmpty = () => !state.html.trim() && !state.css.trim() && !state.js.trim();
+const VOID = new Set('area base br col embed hr img input link meta source track wbr path rect circle ellipse line polygon polyline stop use'.split(' '));
+function mapHTML(src) {
+	let marked = '';
+	const open = [], stray = [];
+	let pending = null;
+	for (const token of lexHTML(src)) {
+		marked += token.text;
+		if (token.type !== 'sel') continue;
+		const line = lineAt(src, token.at);
+		if (token.text[0] === '<' && token.text[1] !== '/') {
+			pending = { name: token.text.slice(1).toLowerCase(), line };
+			marked += ` data-sl="${line}"`;
+		} else if (token.text[0] === '<') {
+			const name = token.text.slice(2).toLowerCase();
+			const at = open.map(o => o.name).lastIndexOf(name);
+			if (at < 0) stray.push({ name, line });
+			else open.splice(at);
+		} else if (pending) {
+			if (token.text === '>' && !VOID.has(pending.name)) open.push(pending);
+			pending = null;
+		}
+	}
+	return { marked, open: open.filter(o => !/^(p|li|td|tr|option|html|body|head)$/.test(o.name)), stray };
+}
 
-function run(){
-  const preview = $('#preview');
-  if(isEmpty()){
-    frame.srcdoc = '<!doctype html><meta charset=utf-8><body></body>';
-    $('#ov-empty').classList.add('show');
-    $('#ov-loading').classList.remove('show');
-    clearConsole(true);
-    return;
-  }
-  $('#ov-empty').classList.remove('show');
-  // loading state (auto-hidden on 'ready' or load; guarded timeout)
-  $('#ov-loading').classList.add('show');
-  $('#btn-run').classList.add('is-running');
-  preview.classList.remove('is-fresh','has-error');
-  runSeq++;
-  clearConsole(false);
-  addRunSeparator(runSeq);
-  frame.srcdoc = buildDoc();
-  clearTimeout(run._lt);
-  run._lt = setTimeout(()=>$('#ov-loading').classList.remove('show'), 1500);
+const BUILT_IN = new Set('document console window Math style querySelector querySelectorAll getElementById getElementsByClassName addEventListener requestAnimationFrame setTimeout setInterval log warn error'.split(' '));
+function mapJS(src) {
+	const tokens = solid(lexJS(src));
+	const lines = src.split('\n').map(() => ({ uses: new Set(), sets: new Set(), opens: null }));
+	const selectors = [], braces = [];
+	tokens.forEach((token, i) => {
+		const line = lineAt(src, token.at), next = tokens[i + 1];
+		if (token.text === '{') braces.push(line);
+		if (token.text === '}' && braces.length) {
+			const from = braces.pop();
+			if (from !== line) lines[from].opens = line;
+		}
+		if (token.type === 'id' && !BUILT_IN.has(token.text) && tokens[i - 1]?.text !== '.') {
+			lines[line].uses.add(token.text);
+			const declared = /^(let|const|var|function)$/.test(tokens[i - 1]?.text || '');
+			if (declared || /^([+\-*\/]?=|\+\+|--)$/.test(next?.text || '')) lines[line].sets.add(token.text);
+		}
+		const call = /^(querySelector|querySelectorAll|getElementById|getElementsByClassName)$/.exec(token.text);
+		if (call && next?.text === '(' && tokens[i + 2]?.type === 'str') {
+			const raw = tokens[i + 2].text.slice(1, -1);
+			const selector = call[1] === 'getElementById' ? '#' + raw : call[1] === 'getElementsByClassName' ? '.' + raw : raw;
+			let j = i - 1;
+			while (j > 0 && tokens[j].text !== '=' && !/^[;{}]$/.test(tokens[j].text)) j--;
+			const name = tokens[j]?.text === '=' && tokens[j - 1]?.type === 'id' ? tokens[j - 1].text : null;
+			selectors.push({ selector, name, line, from: name ? lineAt(src, tokens[j - 1].at) : line });
+		}
+	});
+	return { lines, selectors };
 }
-function settleRun(){
-  $('#ov-loading').classList.remove('show');
-  $('#btn-run').classList.remove('is-running');
-  const preview = $('#preview');
-  if(consoleErrors === 0){
-    preview.classList.add('is-fresh');
-    setTimeout(()=>preview.classList.remove('is-fresh'), 1200);
-  }
-}
-frame.addEventListener('load', ()=> setTimeout(settleRun, 30));
 
-/* ---- console ---- */
-const consoleEl = $('#console-panel');
-const LVL_ICON = {
-  log:'<circle cx="12" cy="12" r="3.4"/>',
-  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
-  warn:'<path d="M12 3l9.5 16.5h-19L12 3z"/><path d="M12 10v4M12 17v.01"/>',
-  error:'<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>',
-  debug:'<path d="M5 12h14"/>',
-};
-function addRunSeparator(n){
-  const r = document.createElement('div');
-  r.className = 'console-row run-sep';
-  r.textContent = 'Run #' + n;
-  consoleEl.appendChild(r);
+// the script lines that move a thing, and what feeds them
+function jsLinesFor(map, which) {
+	const found = new Set(), names = new Set();
+	for (const index of which) {
+		const s = map.selectors[index];
+		if (!s) continue;
+		for (let n = s.from; n <= s.line; n++) found.add(n);
+		if (s.name) names.add(s.name);
+	}
+	map.lines.forEach((line, n) => {
+		if (![...names].some(name => line.uses.has(name))) return;
+		found.add(n);
+		if (line.opens !== null && !/^\s*function/.test(pen.js.split('\n')[n])) for (let m = n; m <= line.opens; m++) found.add(m);
+	});
+	for (let round = 0; round < 3; round++) {
+		const wanted = new Set();
+		for (const n of found) for (const name of map.lines[n].uses) if (!names.has(name)) wanted.add(name);
+		map.lines.forEach((line, n) => { if ([...line.sets].some(name => wanted.has(name))) found.add(n); });
+	}
+	return found;
 }
-function addConsoleEntry(level, parts){
-  consoleEntries++;
-  if(level === 'error') consoleErrors++;
-  const row = document.createElement('div');
-  row.className = 'console-row lvl-' + level;
-  row.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${LVL_ICON[level]||LVL_ICON.log}</svg><span class="msg"></span><span class="seq"></span>`;
-  row.querySelector('.msg').textContent = parts.join(' ');
-  row.querySelector('.seq').textContent = new Date().toLocaleTimeString();
-  consoleEl.appendChild(row);
-  consoleEl.scrollTop = consoleEl.scrollHeight;
-  updateConsoleBadge();
-}
-function updateConsoleBadge(){
-  $('#console-count').textContent = String(consoleEntries);
-  $('#tab-console').classList.toggle('has-err', consoleErrors > 0);
-  $('#preview').classList.toggle('has-error', consoleErrors > 0);
-}
-function clearConsole(full){
-  consoleEl.innerHTML = '';
-  consoleEntries = 0; consoleErrors = 0;
-  updateConsoleBadge();
-}
-$('#btn-clear-console').addEventListener('click', ()=>{ clearConsole(true); toast('Console cleared','info'); });
 
-/* ---- receive messages from the sandbox ---- */
-window.addEventListener('message', (e)=>{
-  if(e.source !== frame.contentWindow) return;          // only our preview frame
-  const d = e.data;
-  if(!d || d.__pen !== 1) return;
-  if(d.kind === 'ready'){ settleRun(); }
-  else if(d.kind === 'log'){ addConsoleEntry(d.level, d.parts); }
-  else if(d.kind === 'error'){
-    addConsoleEntry('error', [ (d.name ? 'Uncaught ' + d.name + ': ' : '') + d.message + (d.where ? '  (' + d.where + ')' : '') ]);
-  }
+// numbers are looked up so they can change while running; endless loops get stopped
+function compileJS(src) {
+	const tokens = lexJS(src);
+	const sure = solid(tokens);
+	const out = tokens.map(t => t.text);
+	const numbers = [], live = [], names = [];
+	const index = new Map(tokens.map((t, i) => [t, i]));
+	const braces = [], loops = [];
+	let functionNext = false;
+	sure.forEach((token, s) => {
+		const before = sure[s - 1], after = sure[s + 1];
+		if (token.text === 'function' || token.text === '=>') functionNext = true;
+		if (token.text === '{') { braces.push(functionNext); functionNext = false; }
+		if (token.text === '}') braces.pop();
+		if (token.type === 'num') {
+			const k = numbers.length;
+			numbers.push(Number(token.text.replace(/_/g, '')));
+			if (after?.text !== ':' || before?.text === '?' || before?.text === 'case') out[index.get(token)] = ` spark_n[${k}]`;
+			live[k] = braces.some(Boolean);
+			const declares = before?.text === '=' && /^(let|const|var)$/.test(sure[s - 3]?.text || '');
+			const ends = !after || after.text === ';' || src.slice(token.at + token.text.length, after.at).includes('\n') && after.type !== 'p';
+			if (declares && ends && !braces.length) {
+				out[index.get(sure[s - 3])] = 'var';
+				names[k] = sure[s - 2].text;
+				live[k] = true;
+			}
+		}
+		if ((token.text === 'while' || token.text === 'for') && after?.text === '(') loops.push(s);
+	});
+	for (const s of loops) {
+		let depth = 0, end = s + 1;
+		const semis = [];
+		for (; end < sure.length; end++) {
+			if (/^[([{]$/.test(sure[end].text)) depth++;
+			else if (/^[)\]}]$/.test(sure[end].text)) { if (!--depth) break; }
+			else if (sure[end].text === ';' && depth === 1) semis.push(end);
+		}
+		if (end >= sure.length) continue;
+		const open = index.get(sure[s + 1]), close = index.get(sure[end]);
+		if (sure[s].text === 'while') { out[open] += 'spark_loop()&&('; out[close] = ')' + out[close]; }
+		else if (semis.length === 2) {
+			const a = index.get(sure[semis[0]]), b = index.get(sure[semis[1]]);
+			if (semis[1] === semis[0] + 1) out[a] += 'spark_loop()';
+			else { out[a] += 'spark_loop()&&('; out[b] = ')' + out[b]; }
+		}
+	}
+	return { code: out.join(''), numbers, live, names };
+}
+
+/* the page that runs inside the picture */
+
+function stage(cfg) {
+	const send = message => parent.postMessage(Object.assign({ spark: cfg.run }, message), '*');
+	const raf = window.requestAnimationFrame.bind(window);
+	const waiting = new Map();
+	let held = false, asked = false, lastFrame = 0, frameId = 0;
+	let rules = cfg.rules, scripted = cfg.selectors, picked = null, marked = [], told = '';
+
+	window.spark_n = cfg.numbers;
+	let turns = 0;
+	window.spark_loop = () => {
+		if (!turns) setTimeout(() => turns = 0);
+		if (++turns > 3e6) throw new Error('A loop went round three million times, so it was stopped.');
+		return true;
+	};
+
+	// at most sixty frames a second, and they can be held
+	const flush = now => {
+		const due = [...waiting.values()];
+		waiting.clear();
+		for (const fn of due) {
+			try { fn(now); } catch (error) { fail(error.name + ': ' + error.message, lineFrom(error.stack)); }
+		}
+	};
+	const tick = now => {
+		asked = false;
+		if (held) return;
+		if (now - lastFrame > 14) { lastFrame = now; flush(now); }
+		wake();
+	};
+	const wake = () => { if (!asked && !held && waiting.size) { asked = true; raf(tick); } };
+	window.requestAnimationFrame = fn => { waiting.set(++frameId, fn); wake(); return frameId; };
+	window.cancelAnimationFrame = id => waiting.delete(id);
+	const hold = on => {
+		held = on;
+		document.documentElement.toggleAttribute('data-spark-still', on);
+		wake();
+	};
+
+	// code run from a blob address keeps its error messages inside a sandbox
+	const lineFrom = stack => { const m = /blob:[^\s)]*?:(\d+):\d+/.exec(stack || ''); return m ? +m[1] : null; };
+	const show = value => {
+		if (typeof value === 'string') return value;
+		if (value instanceof Element) return '<' + value.tagName.toLowerCase() + (value.className ? ' class="' + value.className + '"' : '') + '>';
+		if (typeof value === 'function') return 'function ' + value.name;
+		if (value instanceof Error) return value.name + ': ' + value.message;
+		try { const text = JSON.stringify(value); return text === undefined ? String(value) : text; } catch (e) { return String(value); }
+	};
+	let burst = 0;
+	const report = (level, text, line) => {
+		if (!burst) setTimeout(() => burst = 0, 1000);
+		if (++burst <= 40) send({ type: 'log', level, text: text.slice(0, 600), line });
+	};
+	let loading = true;
+	const failures = [];
+	const fail = (text, line) => {
+		if (loading) failures.push({ text, line });
+		else report('error', text, line);
+	};
+	for (const level of ['log', 'info', 'warn', 'error', 'debug']) console[level] = (...args) => report(level, args.map(show).join(' '), lineFrom(new Error().stack));
+	addEventListener('error', e => fail(e.message.replace(/^Uncaught /, ''), /^blob:/.test(e.filename || '') ? e.lineno : lineFrom(e.error && e.error.stack)));
+	addEventListener('unhandledrejection', e => fail('Promise: ' + show(e.reason), null));
+
+	// tell the editor what is under the pointer, and follow it
+	const chainOf = el => {
+		const chain = [];
+		for (; el && el !== document.documentElement; el = el.parentElement) chain.push(el);
+		return chain;
+	};
+	const test = (el, selector) => { try { return el.matches(selector); } catch (e) { return false; } };
+	const facts = el => ({
+		line: el.hasAttribute('data-sl') ? +el.getAttribute('data-sl') : null,
+		css: rules.map((s, i) => test(el, s) ? i : -1).filter(i => i >= 0),
+		js: scripted.map((s, i) => test(el, s) ? i : -1).filter(i => i >= 0),
+		animation: getComputedStyle(el).animationName
+	});
+	const name = el => el.id ? '#' + el.id : el.classList.length ? '.' + el.classList[0] : el.tagName.toLowerCase();
+	const describe = el => ({ name: name(el), own: facts(el), above: chainOf(el).slice(1).map(facts) });
+	const unmark = () => { for (const el of $$('[data-spark-lit]')) el.removeAttribute('data-spark-lit'); };
+	const $$ = selector => { try { return [...document.querySelectorAll(selector)]; } catch (e) { return []; } };
+	let following = false;
+	const follow = () => {
+		const el = picked || marked[0];
+		if (!el || !el.isConnected) { following = false; return; }
+		const r = el.getBoundingClientRect();
+		const rect = [r.x, r.y, r.width, r.height].map(Math.round);
+		if (String(rect) !== told) { told = String(rect); send({ type: 'rect', rect }); }
+		raf(follow);
+	};
+	const track = () => { told = ''; if (!following) { following = true; raf(follow); } };
+	const pick = (target, tapped) => {
+		const el = target === document.documentElement ? document.body : target;
+		if (el === picked && !tapped) return;
+		unmark();
+		marked = [];
+		picked = el;
+		el.setAttribute('data-spark-lit', '');
+		send(Object.assign({ type: 'pick', tapped }, describe(el)));
+		track();
+	};
+	const drop = () => { unmark(); picked = null; marked = []; };
+	addEventListener('pointermove', e => { send({ type: 'alive' }); if (e.pointerType === 'mouse') pick(e.target); }, true);
+	addEventListener('pointerdown', e => { turns = 0; send({ type: 'alive' }); pick(e.target, true); }, true);
+	document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { drop(); send({ type: 'unpick' }); } });
+	addEventListener('keydown', e => e.key === 'Escape' && send({ type: 'unpick' }));
+
+	addEventListener('message', e => {
+		const m = e.data;
+		if (e.source !== parent || !m) return;
+		if (m.type === 'css') {
+			document.getElementById('spark-css').textContent = m.css;
+			rules = m.rules;
+			if (held) flush(performance.now());
+		} else if (m.type === 'number') {
+			spark_n[m.index] = m.value;
+			if (m.name) { try { (0, eval)(m.name + '=' + m.value); } catch (error) {} }
+			if (held) flush(performance.now());
+		} else if (m.type === 'hold') hold(m.on);
+		else if (m.type === 'mark') {
+			drop();
+			marked = [...new Set([].concat(...m.selectors.map($$), ...m.lines.map(n => $$('[data-sl="' + n + '"]'))))].slice(0, 12);
+			for (const el of marked) el.setAttribute('data-spark-lit', '');
+			if (marked.length) { send(Object.assign({ type: 'marked', count: marked.length }, describe(marked[0]))); track(); }
+			else send({ type: 'marked', count: 0 });
+		} else if (m.type === 'unmark') drop();
+		else if (m.type === 'eval') {
+			try { report('result', '← ' + show((0, eval)(m.code)), null); }
+			catch (error) { report('error', error.name + ': ' + error.message, null); }
+			if (held) flush(performance.now());
+		}
+	});
+
+	const style = (id, text) => {
+		const el = document.createElement('style');
+		el.id = id;
+		el.textContent = text;
+		document.head.appendChild(el);
+	};
+	style('spark-css', cfg.css);
+	style('spark-marks', '[data-spark-lit]{outline:3px dashed #ffe14d!important;outline-offset:5px!important}body[data-spark-lit]{outline-offset:-9px!important}[data-spark-still] *{animation-play-state:paused!important}body>*{will-change:transform}');
+
+	const ready = () => {
+		loading = false;
+		if (cfg.held) {
+			// show the lantern caught mid swing
+			for (let i = 0; i < 45; i++) flush(i * 16);
+			hold(true);
+		}
+		send({ type: 'ran', failures });
+	};
+	document.body.innerHTML = cfg.html;
+	for (const old of $$('body script')) { const script = document.createElement('script'); script.textContent = old.textContent; old.replaceWith(script); }
+	let code = cfg.code;
+	try { new Function(code); } catch (error) { code = cfg.source; }
+	const script = document.createElement('script');
+	script.src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+	script.onload = script.onerror = () => { script.remove(); ready(); };
+	document.body.appendChild(script);
+}
+
+/* state */
+
+let pen = Object.assign({}, STARTER);
+let layout = 'middle', tipped = false;
+let past = [], future = [];
+try {
+	const saved = JSON.parse(localStorage.getItem(STORE));
+	if (saved && PANES.every(p => typeof saved.pen[p] === 'string')) ({ pen, layout = 'middle', tipped = false } = saved);
+} catch (e) { /* nothing saved, or saving is switched off */ }
+
+let saveTimer = 0;
+function save() {
+	clearTimeout(saveTimer);
+	saveTimer = setTimeout(store, 200);
+}
+function store() {
+	try { localStorage.setItem(STORE, JSON.stringify({ pen, layout, tipped })); }
+	catch (e) { toast('This browser will not save. Use Download to keep your work.'); }
+}
+addEventListener('pagehide', store);
+
+/* the three sheets of code */
+
+const sheets = {};
+for (const name of PANES) {
+	const sheet = $(`.sheet[data-pane="${name}"]`);
+	sheet.insertAdjacentHTML('beforeend', `<div class="scroll"><div class="page"><div class="ink" aria-hidden="true"></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="${TITLES[name]} code" aria-description="Alt up or down changes a number. Escape, Tab leaves."></textarea></div></div><p class="oops" role="alert" hidden><span></span><button class="link">Show me</button></p>`);
+	sheets[name] = { name, sheet, scroll: $('.scroll', sheet), ink: $('.ink', sheet), box: $('textarea', sheet), oops: $('.oops', sheet), knobs: [], lit: new Map(), wrong: -1 };
+}
+
+// what each number or colour is for, in words
+const MEANINGS = { width: 'how wide', height: 'how tall', 'border-radius': 'how round the corners are', margin: 'the space around it', 'box-shadow': 'the glow around it', background: 'what fills it', 'transform-origin': 'the point it turns about', padding: 'the space inside it', 'font-size': 'how big the letters are', color: 'the letter color', rotate: 'how far it turns', opacity: 'how solid it looks' };
+function labelKnobs(name, tokens) {
+	const knobs = [], sure = solid(tokens);
+	const lines = pen[name].split('\n');
+	for (const token of tokens) {
+		if (token.type !== 'num' && token.type !== 'color') continue;
+		const knob = { pane: name, index: knobs.length, at: token.at, text: token.text, kind: token.type, line: lineAt(pen[name], token.at) };
+		let label = token.label || '', meaning = MEANINGS[label] || '';
+		if (name === 'js') {
+			const s = sure.indexOf(token), op = sure[s - 1]?.text || '', left = sure[s - 2];
+			const note = /\/\/\s*(.+)$/.exec(lines[knob.line]);
+			if (op === '=' && left?.type === 'id') { label = left.text; meaning = note ? note[1] : ''; }
+			else if (left?.type === 'id' && /^[\/*+\-]$/.test(op)) { label = `${left.text} ${op}`; meaning = op === '/' ? 'bigger is slower' : note ? note[1] : ''; }
+			else { label = 'number'; meaning = note ? note[1] : ''; }
+			knob.divides = op === '/';
+		}
+		knob.label = label || (token.type === 'color' ? 'color' : 'number');
+		knob.meaning = meaning;
+		if (knob.kind === 'num') {
+			const [, number, unit] = /^([+-]?(?:\d[\d_]*\.?[\d_]*|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/.exec(token.text);
+			knob.value = parseFloat(number.replace(/_/g, ''));
+			knob.unit = unit;
+			knob.places = (number.split('.')[1] || '').length;
+			if (name === 'js' && !knob.places && Math.abs(knob.value) <= 5) knob.places = 1;
+		}
+		knobs.push(knob);
+	}
+	return knobs;
+}
+
+function paint(name) {
+	const sheet = sheets[name];
+	const tokens = LEX[name](pen[name]);
+	sheet.knobs = labelKnobs(name, tokens);
+	const lines = [''];
+	let k = 0;
+	for (const token of tokens) {
+		const knob = token.type === 'num' || token.type === 'color';
+		token.text.split('\n').forEach((part, i) => {
+			if (i) lines.push('');
+			if (!part) return;
+			const style = token.type === 'color' ? ` style="--c:${escapeHtml(token.text)}"` : '';
+			lines[lines.length - 1] += `<span class="t-${token.type}"${knob ? ` data-k="${k}"` : ''}${style}>${escapeHtml(part)}</span>`;
+		});
+		if (knob) k++;
+	}
+	sheet.ink.innerHTML = lines.map((html, i) => `<div class="ln" data-n="${i + 1}">${html || '<br>'}</div>`).join('');
+	if (name === 'js' && !tipped) {
+		const first = sheet.knobs.find(knob => knob.label === 'swing');
+		if (first) $(`[data-k="${first.index}"]`, sheet.ink).classList.add('tip');
+	}
+	dressLines(name);
+	if (sheet.box.value !== pen[name]) sheet.box.value = pen[name];
+	sheet.box.scrollTop = 0;
+}
+function dressLines(name) {
+	const sheet = sheets[name];
+	[...sheet.ink.children].forEach((line, n) => {
+		line.classList.toggle('lit', sheet.lit.has(n));
+		line.classList.toggle('soft', sheet.lit.get(n) === 'soft');
+		line.classList.toggle('wrong', sheet.wrong === n);
+		line.classList.toggle('unsure', sheet.unsure === n);
+	});
+}
+function paintAll() { PANES.forEach(paint); }
+
+function scrollToLine(name, n) {
+	const sheet = sheets[name], line = sheet.ink.children[n];
+	if (!line || !sheet.scroll.clientHeight) return;
+	const top = line.offsetTop, view = sheet.scroll;
+	if (top < view.scrollTop + 4 || top + line.offsetHeight > view.scrollTop + view.clientHeight - 4) view.scrollTop = Math.max(0, top - view.clientHeight * .25);
+}
+
+/* running the picture */
+
+const screenBox = $('#screen');
+const still = { user: calm.matches, rest: false };
+const held = () => still.user || still.rest;
+let showing = null, coming = null, runs = 0, runTimer = 0, maps = null, scale = 1;
+
+const toStage = message => showing?.frame.contentWindow.postMessage(message, '*');
+const readMaps = () => { maps = { css: mapCSS(pen.css), html: mapHTML(pen.html), js: mapJS(pen.js) }; };
+
+function run() {
+	clearTimeout(runTimer);
+	readMaps();
+	coming?.frame.remove();
+	const js = compileJS(pen.js);
+	const cfg = {
+		run: ++runs, html: maps.html.marked, css: pen.css, source: pen.js, code: js.code, numbers: js.numbers, held: held(),
+		rules: maps.css.rules.map(r => r.test), selectors: maps.js.selectors.map(s => s.selector)
+	};
+	const frame = document.createElement('iframe');
+	frame.setAttribute('sandbox', 'allow-scripts');
+	frame.title = 'Your page, running';
+	frame.className = 'coming';
+	frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>(${stage})(${JSON.stringify(cfg).replace(/</g, '\\u003c')})<\/script></body></html>`;
+	coming = { run: cfg.run, frame, js, logs: [], timer: setTimeout(() => failed([{ text: 'The page took too long to start.', line: null }]), 5000) };
+	screenBox.appendChild(frame);
+	fit();
+	$('#empty').hidden = pen.html.trim() !== '';
+}
+function runSoon(wait) {
+	clearTimeout(runTimer);
+	runTimer = setTimeout(run, wait);
+}
+function swapIn() {
+	clearTimeout(coming.timer);
+	showing?.frame.remove();
+	showing = coming;
+	coming = null;
+	showing.frame.className = '';
+	showing.logs.forEach(addLog);
+	unpick();
+}
+function failed(failures) {
+	const first = failures[0];
+	clearTimeout(coming.timer);
+	const broken = coming;
+	// an emptied page is not a script mistake
+	if (!pen.html.trim()) { clearTrouble(); swapIn(); return; }
+	if (showing) { broken.frame.remove(); coming = null; }
+	else swapIn();
+	$('#stale').hidden = showing === broken;
+	const line = first.line ? first.line - 1 : -1;
+	const message = explain(first.text);
+	setTrouble('js', line, `${line >= 0 ? `Line ${line + 1}: ` : ''}${message}`, false, first.text);
+	say(`JavaScript${line >= 0 ? ` line ${line + 1}` : ''} has a mistake. The picture stays as it last worked.`, true);
+	addLog({ level: 'error', text: first.text, line: first.line });
+}
+function explain(text) {
+	let m;
+	if (/Unexpected EOF|end of script|Unexpected end/i.test(text)) return 'something is opened and never closed. Look for a missing ) } or quote.';
+	if ((m = /Can't find variable: (\S+)|(\S+) is not defined/.exec(text))) return `there is nothing called ${m[1] || m[2]}. Check the spelling.`;
+	if (/null is not an object|Cannot (read|set) propert\w+ .*null/.test(text)) return 'that came up empty. Check the name inside querySelector.';
+	if ((m = /Unexpected (?:token|keyword|identifier|string literal|number)\s*('[^']*')?/.exec(text))) return `the browser did not expect ${m[1] || 'that'} here. Look just before it.`;
+	return text.replace(/^\w*Error:\s*/, '');
+}
+function setTrouble(name, line, text, warn, detail = '') {
+	const sheet = sheets[name];
+	sheet.wrong = warn ? -1 : line;
+	sheet.unsure = warn && text ? line : -1;
+	sheet.warnLine = line;
+	dressLines(name);
+	sheet.oops.hidden = !text;
+	sheet.oops.classList.toggle('warn', warn);
+	$('span', sheet.oops).textContent = text ? text[0].toUpperCase() + text.slice(1) : '';
+	sheet.oops.title = detail;
+	$('button', sheet.oops).hidden = line < 0;
+	markTabs();
+}
+function clearTrouble() {
+	setTrouble('js', -1, '', false);
+	$('#stale').hidden = true;
+}
+
+// a browser skips these without a word, so say it
+function checkQuiet() {
+	const { css, html } = maps;
+	const bad = css.declarations.find(d => d.text && (!d.prop || (!d.prop.startsWith('--') && !d.value.includes('var(') && !CSS.supports(d.prop, d.value.replace(/\s*!important$/, '')))));
+	if (css.open.length) setTrouble('css', css.open[0].from, `Line ${css.open[0].from + 1}: this { is never closed.`, true);
+	else if (bad) setTrouble('css', bad.line, `Line ${bad.line + 1}: the browser skips “${bad.text.replace(/\s+/g, ' ').slice(0, 44)}”.`, true);
+	else setTrouble('css', -1, '', true);
+	if (html.open.length) setTrouble('html', html.open[0].line, `Line ${html.open[0].line + 1}: <${html.open[0].name}> is never closed.`, true);
+	else if (html.stray.length) setTrouble('html', html.stray[0].line, `Line ${html.stray[0].line + 1}: </${html.stray[0].name}> closes nothing.`, true);
+	else setTrouble('html', -1, '', true);
+}
+
+function fit() {
+	const w = screenBox.clientWidth, h = screenBox.clientHeight;
+	if (!w || !h) return;
+	scale = Math.min(1.12, w / 340, h / (phone.matches ? 480 : 540));
+	for (const frame of $$('iframe', screenBox)) {
+		frame.style.width = w / scale + 'px';
+		frame.style.height = h / scale + 'px';
+		frame.style.transform = `scale(${scale})`;
+	}
+}
+new ResizeObserver(() => { fit(); clearThreads(); }).observe(screenBox);
+
+addEventListener('message', e => {
+	const m = e.data;
+	if (!m) return;
+	if (coming && e.source === coming.frame.contentWindow && m.spark === coming.run) {
+		if (m.type === 'log') coming.logs.push(m);
+		if (m.type === 'ran') {
+			if (m.failures.length) failed(m.failures);
+			else { clearTrouble(); if ($('#say').classList.contains('bad')) say('Fixed. Your new code is running.'); swapIn(); }
+		}
+		return;
+	}
+	if (!showing || e.source !== showing.frame.contentWindow || m.spark !== showing.run) return;
+	if (m.type === 'log') addLog(m);
+	else if (m.type === 'alive') stir();
+	else if (m.type === 'pick') picked(m);
+	else if (m.type === 'marked') marked(m);
+	else if (m.type === 'rect') follow(m.rect);
+	else if (m.type === 'unpick') unpick();
 });
 
-/* ============================================================
-   RUN SCHEDULING (debounce + auto-run)
-   ============================================================ */
-let debTimer = null;
-function scheduleRun(){
-  markUnsaved();
-  saveSoon();
-  if(!cfg.autoRun) return;
-  clearTimeout(debTimer);
-  debTimer = setTimeout(run, cfg.debounce);
-}
-onAnyChange = scheduleRun;
+/* pointing: code and picture light each other */
 
-/* ============================================================
-   PERSISTENCE (localStorage + URL hash)
-   ============================================================ */
-let saveTimer = null;
-function markUnsaved(){ $('#save-state').classList.add('saving'); $('#save-label').textContent = 'Saving…'; }
-function saveSoon(){
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(()=>{
-    const ok = store.set(LS_PEN, { html:state.html, css:state.css, js:state.js, packages:state.packages });
-    $('#save-state').classList.remove('saving');
-    $('#save-label').textContent = ok ? 'Saved locally' : 'Save unavailable';
-  }, 400);
+let thread = null;
+function setLit(lines) {
+	for (const name of PANES) {
+		sheets[name].lit = lines[name] || new Map();
+		dressLines(name);
+	}
+	markTabs();
 }
-function saveCfg(){ store.set(LS_CFG, cfg); }
-
-function encodeShare(){
-  const o = { h:state.html, c:state.css, j:state.js, p:state.packages };
-  return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
-}
-function decodeShare(s){
-  const o = JSON.parse(decodeURIComponent(escape(atob(s))));
-  return { html:o.h||'', css:o.c||'', js:o.j||'', packages:Array.isArray(o.p)?o.p:[] };
+function markTabs() {
+	for (const tab of $$('.tabs [data-tab]')) {
+		const sheet = sheets[tab.dataset.tab];
+		if (!sheet) continue;
+		const count = [...sheet.lit.values()].filter(v => v === 'bright').length;
+		tab.innerHTML = (tab.dataset.tab === 'js' ? 'JS' : TITLES[tab.dataset.tab]) + (sheet.wrong >= 0 ? '<i style="background:#ffbcaa">!</i>' : count ? `<i>${count}</i>` : sheet.lit.size ? '<i>·</i>' : '');
+	}
 }
 
-/* ============================================================
-   PACKAGES (add libraries)
-   ============================================================ */
-function pkgTypeFromUrl(url){
-  const clean = url.split('?')[0].split('#')[0].toLowerCase();
-  if(clean.endsWith('.css')) return 'css';
-  if(clean.endsWith('.js') || clean.endsWith('.mjs')) return 'js';
-  return null;
+// turn what the picture told us into lines of code
+function linesFor(info) {
+	const html = new Map(), css = new Map(), js = new Map();
+	const add = (map, from, to, strength) => { for (let n = from; n <= to; n++) if (map.get(n) !== 'bright') map.set(n, strength); };
+	const addRules = (facts, strength) => {
+		for (const i of facts.css) {
+			const rule = maps.css.rules[i];
+			if (rule) add(css, rule.from, rule.to, strength);
+		}
+		for (const frame of maps.css.frames) if (facts.animation.split(', ').includes(frame.name)) add(css, frame.from, frame.to, strength);
+	};
+	addRules(info.own, 'bright');
+	if (info.own.line !== null) add(html, info.own.line, info.own.line, 'bright');
+	for (const facts of info.above) if (facts.line !== null) add(html, facts.line, facts.line, 'soft');
+	// parents move and hold their children, so their lines show paler
+	const carriers = info.above.slice(0, -1);
+	carriers.forEach(facts => addRules(facts, 'soft'));
+	for (const n of jsLinesFor(maps.js, info.own.js)) js.set(n, 'bright');
+	for (const n of jsLinesFor(maps.js, carriers.flatMap(f => f.js))) if (!js.has(n)) js.set(n, 'soft');
+	return { html, css, js };
 }
-function addPackage(url){
-  url = url.trim();
-  const err = $('#pkg-err');
-  if(!url){ err.textContent = 'Enter a URL.'; return false; }
-  let u;
-  try{ u = new URL(url); }catch(_){ err.textContent = 'That is not a valid URL.'; return false; }
-  if(u.protocol !== 'https:'){ err.textContent = 'Use an https:// URL.'; return false; }
-  let type = pkgTypeFromUrl(url);
-  if(!type){ err.textContent = 'URL must end in .css or .js'; return false; }
-  if(state.packages.some(p=>p.url === url)){ err.textContent = 'Already added.'; return false; }
-  err.textContent = '';
-  state.packages.push({ url, type });
-  renderPackages();
-  saveSoon(); run();
-  return true;
+
+const count = (map, strength) => [...map.values()].filter(v => !strength || v === strength).length;
+function picked(info) {
+	if (drag || !dial.hidden) return;
+	const lines = linesFor(info);
+	setLit(lines);
+	for (const name of PANES) {
+		const first = Math.min(...[...lines[name]].filter(([, v]) => v === 'bright').map(([n]) => n));
+		if (isFinite(first)) scrollToLine(name, first);
+	}
+	if (info.tapped && phone.matches) {
+		const tab = count(lines.css, 'bright') ? 'css' : count(lines.js) ? 'js' : 'html';
+		if (![...sheets[document.body.dataset.tab]?.lit.values() ?? []].includes('bright')) setTab(tab);
+		const open = document.body.dataset.tab;
+		const all = [...sheets[open].lit];
+		const bright = all.filter(([, v]) => v === 'bright');
+		const first = Math.min(...(bright.length ? bright : all).map(([n]) => n));
+		if (isFinite(first)) scrollToLine(open, first);
+	}
+	const parts = PANES.filter(p => lines[p].size).map(p => `${TITLES[p] === 'JavaScript' ? 'JS' : TITLES[p]} ${count(lines[p])}`);
+	$('#caption').innerHTML = `<code>${escapeHtml(info.name)}</code> is lit in ${parts.join(', ') || 'no lines yet'}${parts.length ? ' lines' : ''}.`;
 }
-function removePackage(url){
-  state.packages = state.packages.filter(p=>p.url !== url);
-  renderPackages(); saveSoon(); run();
+function marked(info) {
+	if (!info.count) { clearThreads(); return; }
+	const lines = linesFor(info);
+	const from = thread?.from;
+	if (from) {
+		// the line under the pointer stays the bright one in its own sheet
+		for (const n of lines[from.pane].keys()) lines[from.pane].set(n, 'soft');
+		for (const n of from.lines) lines[from.pane].set(n, 'bright');
+	}
+	setLit(lines);
+	if (!from) return;
+	const does = { html: 'is', css: 'styles', js: 'helps move' }[from.pane];
+	$('#caption').innerHTML = `Line ${from.line + 1} ${does} <code>${escapeHtml(info.name)}</code>${info.count > 1 ? ` and ${info.count - 1} more` : ''}.`;
 }
-function renderPackages(){
-  const list = $('#pkg-list');
-  list.innerHTML = '';
-  if(!state.packages.length){
-    list.innerHTML = `<p style="color:var(--text-3);font-size:var(--fs-300);margin:4px 0">No libraries yet.</p>`;
-  }
-  for(const p of state.packages){
-    const chip = document.createElement('div');
-    chip.className = 'pkg-chip';
-    chip.innerHTML = `<span class="kind">${p.type}</span><span class="url"></span>
-      <button title="Remove" aria-label="Remove library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-    chip.querySelector('.url').textContent = p.url;
-    chip.querySelector('button').addEventListener('click', ()=>removePackage(p.url));
-    list.appendChild(chip);
-  }
-  $('#pkg-counter').textContent = state.packages.length ? `(${state.packages.length})` : '';
-  // curated availability
-  $$('#pkg-curated button').forEach(b=>{
-    b.disabled = state.packages.some(p=>p.url === b.dataset.url);
-  });
+function unpick() {
+	if (drag || !dial.hidden) return;
+	setLit({});
+	clearThreads();
+	thread = null;
+	$('#caption').textContent = HINT;
 }
-function renderCurated(){
-  const wrap = $('#pkg-curated'); wrap.innerHTML = '';
-  for(const c of CURATED){
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = c.name; b.dataset.url = c.url;
-    b.addEventListener('click', ()=>{ if(addPackage(c.url)) toast(c.name + ' added','ok'); });
-    wrap.appendChild(b);
-  }
+
+// what does this line touch? Wait a beat, so passing over does nothing.
+let hoverTimer = 0;
+function hoverSoon(name, n) {
+	clearTimeout(hoverTimer);
+	hoverTimer = setTimeout(() => hoverLine(name, n), 130);
 }
-$('#pkg-form').addEventListener('submit', (e)=>{
-  e.preventDefault();
-  const url = $('#pkg-url').value;
-  if(addPackage(url)){ $('#pkg-url').value=''; toast('Library added','ok'); }
+function hoverLine(name, n) {
+	if (drag || !dial.hidden) return;
+	if (thread?.from && thread.from.pane === name && thread.from.line === n) return;
+	const selectors = [], htmlLines = [], lines = [n];
+	if (name === 'css') {
+		const rule = maps.css.rules.filter(r => n >= r.from && n <= r.to).pop();
+		if (rule) {
+			selectors.push(rule.test);
+			lines.length = 0;
+			for (let i = rule.from; i <= rule.to; i++) lines.push(i);
+		}
+	} else if (name === 'html') htmlLines.push(n);
+	else {
+		const all = maps.js.selectors.map((s, i) => [s, i]);
+		for (const [s, i] of all) if (jsLinesFor(maps.js, [i]).has(n)) selectors.push(s.selector);
+	}
+	if (!selectors.length && !htmlLines.length) { toStage({ type: 'unmark' }); unpick(); return; }
+	thread = { from: { pane: name, line: n, lines } };
+	toStage({ type: 'mark', selectors, lines: htmlLines });
+}
+function leaveLine() {
+	clearTimeout(hoverTimer);
+	if (!thread?.from) return;
+	toStage({ type: 'unmark' });
+	unpick();
+}
+
+// strings of light from the lit lines to the thing they make
+const threads = $('#threads');
+function clearThreads() { threads.innerHTML = ''; }
+function follow(rect) {
+	if (phone.matches || drag || !dial.hidden || layout === 'picture') return;
+	const screen = screenBox.getBoundingClientRect();
+	const x = screen.left + rect[0] * scale, y = screen.top + rect[1] * scale, w = rect[2] * scale, h = rect[3] * scale;
+	if (w > screen.width * .9 && h > screen.height * .9) { clearThreads(); return; }
+	let out = '';
+	PANES.forEach((name, order) => {
+		const sheet = sheets[name];
+		const bright = [...sheet.lit].filter(([, v]) => v === 'bright').map(([n]) => n);
+		// a sheet with only pale lines gets a finer string
+		const lines = bright.length ? bright : [...sheet.lit.keys()];
+		if (!lines.length) return;
+		const view = sheet.scroll.getBoundingClientRect();
+		const line = sheet.ink.children[Math.min(...lines)];
+		if (!line) return;
+		const box = line.getBoundingClientRect();
+		const left = view.right <= screen.left;
+		const ax = left ? view.right - 2 : view.left + 2;
+		const ay = clamp(box.top + box.height / 2, view.top + 4, view.bottom - 4);
+		const inset = Math.min(w * .22, 44);
+		const bx = clamp(left ? x + inset : x + w - inset, screen.left + 8, screen.right - 8);
+		const by = clamp(y + h * (.4 + order * .1), screen.top + 8, screen.bottom - 8);
+		const sag = 26 + Math.abs(bx - ax) * .12, mid = (bx - ax) * .45;
+		const d = `M${ax} ${ay}C${ax + mid} ${ay + sag},${bx - mid} ${by + sag},${bx} ${by}`;
+		const fine = bright.length ? '' : ' fine';
+		out += `<path class="under${fine}" d="${d}"/><path class="over${fine}" d="${d}"/><circle cx="${bx}" cy="${by}" r="${fine ? 3 : 5}"/>`;
+	});
+	threads.innerHTML = out;
+}
+
+/* changing numbers and colours */
+
+const bubble = $('#bubble'), dial = $('#dial');
+let drag = null, turning = null, hot = null, rerunOnRelease = false, throttled = 0;
+
+function spread(knob) {
+	const v = knob.value, size = Math.abs(v);
+	if (knob.unit === 'deg') return size <= 180 ? [-180, 180] : [-360, 360];
+	const nice = n => { const p = 10 ** Math.floor(Math.log10(n)); return Math.ceil(n / p) * p; };
+	let top = size === 0 ? 100 : nice(size * 3);
+	if (knob.unit === '%') top = Math.max(100, top);
+	const bottom = v < 0 || /^(margin|rotate|translate|top|left|right|bottom|letter-spacing|transform)/.test(knob.label) ? -top : knob.divides ? 1 : 0;
+	return [bottom, top];
+}
+const stepOf = knob => 10 ** -knob.places;
+const write = (knob, value) => value.toFixed(knob.places) + knob.unit;
+
+// put a new value into the code and show it at once
+function turn(pane, index, text) {
+	const knob = sheets[pane].knobs[index];
+	if (!knob || knob.text === text) return;
+	const src = pen[pane];
+	const space = text[0] === '-' && src[knob.at - 1] === '-' ? ' ' : '';
+	const box = sheets[pane].box, caret = box.selectionStart;
+	pen[pane] = src.slice(0, knob.at) + space + text + src.slice(knob.at + knob.text.length);
+	paint(pane);
+	if (document.activeElement === box) {
+		const moved = caret > knob.at + knob.text.length ? caret + text.length - knob.text.length : caret;
+		box.setSelectionRange(moved, moved);
+	}
+	markHot(pane, index);
+	save();
+	if (pane === 'css') applyCSS();
+	else if (pane === 'js' && knob.kind === 'num' && showing?.js.live[index] !== undefined) {
+		const value = Number(text.replace(/_/g, ''));
+		toStage({ type: 'number', index, value, name: showing.js.names[index] });
+		rerunOnRelease = !showing.js.live[index];
+		readMaps();
+	} else if (!throttled) throttled = setTimeout(() => { throttled = 0; run(); }, 90);
+	if (!tipped) { tipped = true; $('.tip')?.classList.remove('tip'); }
+}
+function applyCSS() {
+	readMaps();
+	toStage({ type: 'css', css: pen.css, rules: maps.css.rules.map(r => r.test) });
+	checkQuiet();
+}
+function settle() {
+	if (rerunOnRelease) { rerunOnRelease = false; run(); }
+}
+
+function announce(knob, was) {
+	const unit = knob.unit || '';
+	$('#say').classList.remove('bad');
+	$('#say').innerHTML = `${escapeHtml(knob.label)} <b>${escapeHtml(sheets[knob.pane].knobs[knob.index].text)}</b>${knob.meaning && !phone.matches ? `, ${escapeHtml(knob.meaning)}` : ''}. It was ${escapeHtml(was || String(knob.value) + unit)}.`;
+}
+
+function toHsl(text) {
+	const probe = document.createElement('canvas').getContext('2d');
+	probe.fillStyle = text;
+	const value = probe.fillStyle;
+	let r, g, b, a = 1;
+	if (value[0] === '#') [r, g, b] = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16) / 255);
+	else { [r, g, b, a] = value.match(/[\d.]+/g).map(Number); r /= 255; g /= 255; b /= 255; }
+	const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+	const h = !d ? 0 : max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+	return { h: h * 60, s: d ? d / (1 - Math.abs(2 * l - 1)) * 100 : 0, l: l * 100, a };
+}
+function toHex({ h, s, l, a }) {
+	s /= 100; l /= 100;
+	const channel = n => {
+		const k = (n + h / 30) % 12;
+		return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+	};
+	const two = v => Math.round(v * 255).toString(16).padStart(2, '0');
+	return '#' + two(channel(0)) + two(channel(8)) + two(channel(4)) + (a < 1 ? two(a) : '');
+}
+
+// a mouse has to be on the number; a finger gets a target about 44 points square
+function knobAt(name, x, y, finger) {
+	const across = finger ? 16 : 3, down = finger ? 12 : 4;
+	let best = null, near = Infinity;
+	for (const span of sheets[name].ink.querySelectorAll('[data-k]')) {
+		for (const r of span.getClientRects()) {
+			if (x < r.left - across || x > r.right + across || y < r.top - down || y > r.bottom + down) continue;
+			const d = Math.abs(x - (r.left + r.right) / 2) + Math.abs(y - (r.top + r.bottom) / 2) * 2;
+			if (d < near) { near = d; best = { index: +span.dataset.k, span, rect: r }; }
+		}
+	}
+	return best;
+}
+function markHot(pane, index) {
+	hot?.classList.remove('hot');
+	hot = index === null ? null : $(`[data-k="${index}"]`, sheets[pane].ink);
+	hot?.classList.add('hot');
+}
+const lineUnder = (name, y) => [...sheets[name].ink.children].findIndex(line => y < line.getBoundingClientRect().bottom);
+
+function startDrag(name, found, e) {
+	leaveLine();
+	const knob = sheets[name].knobs[found.index];
+	drag = { name, knob, x: e.clientX, y: e.clientY, moved: false, touch: e.pointerType !== 'mouse', span: found.rect, was: knob.text, colour: knob.kind === 'color' ? toHsl(knob.text) : null };
+	closeDial();
+	clearThreads();
+	toStage({ type: 'unmark' });
+	addEventListener('pointermove', moveDrag);
+	addEventListener('pointerup', endDrag);
+	addEventListener('pointercancel', endDrag);
+}
+function moveDrag(e) {
+	const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+	const { knob, name } = drag;
+	if (!drag.moved) {
+		if (Math.abs(dx) < 4 && (knob.kind === 'num' || Math.abs(dy) < 4)) return;
+		drag.moved = true;
+		remember();
+		document.body.classList.add('dragging');
+		stir();
+	}
+	let text;
+	if (knob.kind === 'num') {
+		const [lo, hi] = spread(knob), step = stepOf(knob);
+		const pixels = clamp(360 / ((hi - lo) / step), 3, 14);
+		text = write(knob, clamp(knob.value + Math.round(dx / pixels) * step, Math.min(lo, knob.value), Math.max(hi, knob.value)));
+	} else {
+		const c = drag.colour;
+		text = toHex({ h: (c.h + dx + 720) % 360, s: c.s < 8 ? Math.min(100, Math.abs(dx)) : c.s, l: clamp(c.l - dy * .4, 4, 96), a: c.a });
+	}
+	turn(name, knob.index, text);
+	announce(knob, drag.was);
+	if (!drag.touch) {
+		bubble.hidden = false;
+		bubble.style.left = clamp(e.clientX, 90, innerWidth - 90) + 'px';
+		bubble.style.top = Math.max(86, drag.span.top - 14) + 'px';
+		$('b', bubble).textContent = text;
+		$('span', bubble).textContent = knob.kind === 'color' ? 'across: color · up: lighter' : knob.meaning || knob.label;
+	}
+}
+function endDrag(e) {
+	removeEventListener('pointermove', moveDrag);
+	removeEventListener('pointerup', endDrag);
+	removeEventListener('pointercancel', endDrag);
+	const { name, knob, moved, touch } = drag;
+	document.body.classList.remove('dragging');
+	bubble.hidden = true;
+	drag = null;
+	markHot(name, null);
+	settle();
+	if (e.type === 'pointercancel') return;
+	if (touch) openDial(name, knob.index);
+	else if (!moved) {
+		// a plain click puts the cursor where it was clicked
+		const span = $(`[data-k="${knob.index}"]`, sheets[name].ink).getBoundingClientRect();
+		const offset = clamp(Math.round((e.clientX - span.left) / (span.width / knob.text.length)), 0, knob.text.length);
+		sheets[name].box.focus();
+		sheets[name].box.setSelectionRange(knob.at + offset, knob.at + offset);
+	}
+}
+
+/* the big slider, for thumbs and keyboards */
+function openDial(pane, index, from) {
+	const knob = sheets[pane].knobs[index];
+	if (!knob) return;
+	remember();
+	toStage({ type: 'unmark' });
+	clearThreads();
+	turning = { pane, index, was: knob.text, from: from || (dial.hidden ? document.activeElement : turning.from) };
+	setLit({ [pane]: new Map([[knob.line, 'bright']]) });
+	dial.hidden = false;
+	const isNumber = knob.kind === 'num';
+	$('#dialNumber').hidden = !isNumber;
+	$('#dialColour').hidden = isNumber;
+	$('#dialWhat').innerHTML = `<b>${escapeHtml(knob.label)}</b>${knob.meaning ? `<br>${escapeHtml(knob.meaning)}` : ''}`;
+	if (isNumber) {
+		const [lo, hi] = spread(knob), range = $('#dialRange');
+		range.min = lo; range.max = hi; range.step = stepOf(knob); range.value = knob.value;
+		$('#dialValue').value = knob.value.toFixed(knob.places);
+	} else {
+		turning.hsl = toHsl(knob.text);
+		for (const [id, key] of [['#hue', 'h'], ['#light', 'l']]) $(id).value = turning.hsl[key];
+		dressColour();
+	}
+	dialLine();
+	markHot(pane, index);
+	placeDial();
+	scrollToLine(pane, knob.line);
+}
+function placeDial() {
+	if (phone.matches) {
+		// keep the changing line above the slider
+		const sheet = sheets[turning.pane], line = sheet.ink.children[sheet.knobs[turning.index].line];
+		const over = line.getBoundingClientRect().bottom - dial.getBoundingClientRect().top;
+		if (over > 0) sheet.scroll.scrollTop += over;
+		return;
+	}
+	const r = $(`[data-k="${turning.index}"]`, sheets[turning.pane].ink).getBoundingClientRect();
+	const box = dial.getBoundingClientRect();
+	dial.style.left = clamp(r.left - 60, 8, innerWidth - box.width - 8) + 'px';
+	dial.style.top = (r.bottom + box.height + 16 < innerHeight ? r.bottom + 12 : Math.max(8, r.top - box.height - 12)) + 'px';
+}
+const dialKnob = () => sheets[turning.pane].knobs[turning.index];
+function dialLine() {
+	$('#dialCode').textContent = pen[turning.pane].split('\n')[dialKnob().line].trim();
+}
+function dressColour() {
+	const c = turning.hsl;
+	const tint = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+	dial.style.setProperty('--thumb', tint(c.h, c.s, c.l));
+	$('#hue').style.setProperty('--track', `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map(h => tint(h, 80, 55)).join(',')})`);
+	$('#light').style.setProperty('--track', `linear-gradient(90deg, #000, ${tint(c.h, c.s, 50)}, #fff)`);
+}
+function dialTo(text) {
+	turn(turning.pane, turning.index, text);
+	const knob = dialKnob();
+	setLit({ [turning.pane]: new Map([[knob.line, 'bright']]) });
+	markHot(turning.pane, turning.index);
+	dialLine();
+	if (knob.kind === 'num') $('#dialValue').value = parseFloat(text).toFixed(knob.places);
+	announce(knob, turning.was);
+}
+function closeDial() {
+	if (dial.hidden) return;
+	dial.hidden = true;
+	dial.style.removeProperty('--thumb');
+	markHot(turning.pane, null);
+	settle();
+	setLit({});
+	if (turning.from?.isConnected && turning.from !== document.body) turning.from.focus({ preventScroll: true });
+}
+$('#dialRange').addEventListener('input', e => dialTo(write(dialKnob(), +e.target.value)));
+$('#dialRange').addEventListener('change', settle);
+$('#dialValue').addEventListener('change', e => {
+	const knob = dialKnob();
+	if (e.target.value === '' || !isFinite(+e.target.value)) {
+		say('That is not a number. Try something like 20.', true);
+		e.target.value = parseFloat(knob.text);
+		return;
+	}
+	knob.places = Math.max(knob.places, (e.target.value.split('.')[1] || '').length);
+	dialTo(write(knob, +e.target.value));
+	$('#dialRange').value = e.target.value;
+	settle();
+});
+for (const [id, key] of [['#hue', 'h'], ['#light', 'l']]) {
+	$(id).addEventListener('input', e => {
+		turning.hsl[key] = +e.target.value;
+		if (key === 'h' && turning.hsl.s < 8) turning.hsl.s = 70;
+		dressColour();
+		dialTo(toHex(turning.hsl));
+	});
+}
+function nudge(direction) {
+	const knob = dialKnob();
+	if (knob.kind === 'color') {
+		turning.hsl.h = (turning.hsl.h + direction * 12 + 360) % 360;
+		$('#hue').value = turning.hsl.h;
+		dressColour();
+		dialTo(toHex(turning.hsl));
+		return;
+	}
+	const value = parseFloat(knob.text) + direction * stepOf(knob);
+	dialTo(write(knob, value));
+	$('#dialRange').value = value;
+	settle();
+}
+function hop(direction) {
+	const { pane, index } = turning;
+	const n = sheets[pane].knobs.length;
+	markHot(pane, null);
+	settle();
+	openDial(pane, (index + direction + n) % n);
+}
+$('#dialLess').addEventListener('click', () => nudge(-1));
+$('#dialMore').addEventListener('click', () => nudge(1));
+$('#dialPrev').addEventListener('click', () => hop(-1));
+$('#dialNext').addEventListener('click', () => hop(1));
+$('#dialDone').addEventListener('click', closeDial);
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!dial.hidden) closeDial(); if ($('#tools').classList.contains('open')) { openMenu(false); $('#more').focus(); } });
+addEventListener('pointerdown', e => {
+	if (!dial.hidden && !e.target.closest('#dial, .page')) closeDial();
+	if (!e.target.closest('#more, #tools')) openMenu(false);
 });
 
-/* ============================================================
-   FORMAT (Prettier via CDN, with a built-in fallback)
-   ============================================================ */
-let prettierReady = null;
-function loadScript(src){
-  return new Promise((res,rej)=>{
-    const s = document.createElement('script'); s.src = src;
-    s.onload = res; s.onerror = ()=>rej(new Error('load '+src)); document.head.appendChild(s);
-  });
-}
-async function ensurePrettier(){
-  if(prettierReady) return prettierReady;
-  prettierReady = (async()=>{
-    const base = 'https://unpkg.com/prettier@3.3.3';
-    await loadScript(base + '/standalone.js');
-    await Promise.all([
-      loadScript(base + '/plugins/html.js'),
-      loadScript(base + '/plugins/postcss.js'),
-      loadScript(base + '/plugins/babel.js'),
-      loadScript(base + '/plugins/estree.js'),
-    ]);
-    if(!window.prettier) throw new Error('prettier missing');
-    return window.prettier;
-  })().catch(e=>{ prettierReady = null; throw e; });
-  return prettierReady;
-}
-function basicIndent(src, lang){
-  // minimal, non-destructive re-indent fallback (2-space) by brace/tag depth
-  const lines = src.replace(/\t/g,'  ').split('\n');
-  let depth = 0; const out = [];
-  const opens = lang==='html' ? /<[a-zA-Z][^>]*[^/]>/g : /[{([]/g;
-  for(let raw of lines){
-    let line = raw.trim();
-    let dec = 0;
-    if(lang==='html'){ if(/^<\//.test(line)) dec = 1; }
-    else { if(/^[}\])]/.test(line)) dec = 1; }
-    const lvl = Math.max(0, depth - dec);
-    out.push(line ? '  '.repeat(lvl) + line : '');
-    if(lang==='html'){
-      const o = (line.match(/<[a-zA-Z][^>]*?>/g)||[]).filter(t=>!/\/>$/.test(t) && !/^<(area|br|hr|img|input|link|meta|col|source|track|wbr)\b/i.test(t)).length;
-      const c = (line.match(/<\//g)||[]).length;
-      depth = Math.max(0, depth + o - c);
-    } else {
-      const o = (line.match(/[{([]/g)||[]).length;
-      const c = (line.match(/[}\])]/g)||[]).length;
-      depth = Math.max(0, depth + o - c);
-    }
-  }
-  return out.join('\n');
-}
-async function formatAll(){
-  const btn = $('#btn-format'); btn.disabled = true;
-  const map = { html:'html', css:'postcss', js:'babel' };
-  try{
-    const p = await ensurePrettier();
-    for(const key of ['html','css','js']){
-      const code = editors[key].getValue();
-      if(!code.trim()) continue;
-      try{
-        const out = await p.format(code, {
-          parser: map[key],
-          plugins: window.prettierPlugins,
-          printWidth: 80, tabWidth: 2, semi: true, singleQuote: false,
-        });
-        editors[key].setValue(out.replace(/\n$/,'')); state[key] = editors[key].getValue();
-      }catch(e){ /* leave that pane untouched on parse error */ }
-    }
-    toast('Formatted with Prettier','ok');
-  }catch(e){
-    // offline fallback
-    for(const key of ['html','css','js']){
-      const code = editors[key].getValue();
-      if(!code.trim()) continue;
-      const out = basicIndent(code, key);
-      editors[key].setValue(out); state[key] = out;
-    }
-    toast('Formatted (basic, offline)','info');
-  }finally{
-    btn.disabled = false; saveSoon(); run();
-  }
-}
-$('#btn-format').addEventListener('click', formatAll);
+/* typing */
 
-/* ============================================================
-   LAYOUT
-   ============================================================ */
-const workspace = $('#workspace');
-function setDir(dir){
-  cfg.dir = dir; cfg.maximized = false;
-  workspace.dataset.dir = dir;
-  $('#lay-h').setAttribute('aria-pressed', dir==='h');
-  $('#lay-v').setAttribute('aria-pressed', dir==='v');
-  $('#lay-max').setAttribute('aria-pressed','false');
-  // reset flex sizing on direction change
-  $('#editors').style.flex = '';
-  $('.pane-html').style.flex = ''; $('.pane-css').style.flex = '';
-  saveCfg();
+let typedAt = 0, typedIn = null;
+function remember() {
+	const snap = JSON.stringify(pen);
+	if (past[past.length - 1] !== snap) past.push(snap);
+	if (past.length > 200) past.shift();
+	future = [];
+	typedIn = null;
 }
-function setMainSplit(editorsPct){
-  $('#editors').style.flex = `0 0 ${editorsPct}%`;
+function travel(back) {
+	const from = back ? past : future, to = back ? future : past;
+	let snap = from.pop();
+	while (snap !== undefined && snap === JSON.stringify(pen)) snap = from.pop();
+	if (snap === undefined) { say(back ? 'Nothing to undo yet.' : 'Nothing to redo.'); return; }
+	to.push(JSON.stringify(pen));
+	closeDial();
+	load(JSON.parse(snap));
+	typedIn = null;
+	say(back ? 'Undone.' : 'Redone.');
 }
-$('#lay-h').addEventListener('click', ()=>setDir('h'));
-$('#lay-v').addEventListener('click', ()=>setDir('v'));
-$('#lay-focus-e').addEventListener('click', ()=>{ $('#preview').style.flex=''; setMainSplit(74); cfg.maximized=false; $('#lay-max').setAttribute('aria-pressed','false'); $('#editors').style.display=''; });
-$('#lay-focus-p').addEventListener('click', ()=>{ $('#preview').style.flex=''; setMainSplit(28); cfg.maximized=false; $('#lay-max').setAttribute('aria-pressed','false'); $('#editors').style.display=''; });
-function toggleMax(force){
-  cfg.maximized = (force===undefined) ? !cfg.maximized : force;
-  $('#editors').style.display = cfg.maximized ? 'none' : '';
-  $('.gutter-main').style.display = cfg.maximized ? 'none' : '';
-  $('#lay-max').setAttribute('aria-pressed', cfg.maximized);
-  if(!cfg.maximized){ $('#editors').style.flex=''; }
+addEventListener('keydown', e => {
+	if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || e.target.matches('input')) return;
+	e.preventDefault();
+	travel(!e.shiftKey);
+});
+function load(next) {
+	pen = next;
+	paintAll();
+	unpick();
+	save();
+	run();
+	checkQuiet();
 }
-$('#lay-max').addEventListener('click', ()=>toggleMax());
-
-/* ---- resizable gutters ---- */
-function initGutters(){
-  $$('.gutter').forEach(g=>{
-    let active = false, startPos = 0, startSize = 0, target = null, axis = 'x';
-    const main = g.dataset.resize === 'main';
-    function pickTarget(){
-      if(main) return $('#editors');
-      return g.previousElementSibling; // the pane before this gutter
-    }
-    function down(e){
-      if(window.innerWidth <= 860) return; // mobile = tabbed, no resize
-      active = true; g.classList.add('dragging'); workspace.classList.add('dragging');
-      target = pickTarget();
-      axis = main ? (cfg.dir==='h'?'x':'y') : (cfg.dir==='h'?'y':'x');
-      const r = target.getBoundingClientRect();
-      startSize = axis==='x' ? r.width : r.height;
-      startPos = axis==='x' ? e.clientX : e.clientY;
-      g.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    }
-    function move(e){
-      if(!active) return;
-      const pos = axis==='x' ? e.clientX : e.clientY;
-      const parent = target.parentElement.getBoundingClientRect();
-      const max = (axis==='x' ? parent.width : parent.height) - 120;
-      const next = Math.max(90, Math.min(max, startSize + (pos - startPos)));
-      target.style.flex = `0 0 ${next}px`;
-    }
-    function up(e){
-      if(!active) return; active = false;
-      g.classList.remove('dragging'); workspace.classList.remove('dragging');
-      try{ g.releasePointerCapture(e.pointerId); }catch(_){}
-    }
-    g.addEventListener('pointerdown', down);
-    g.addEventListener('pointermove', move);
-    g.addEventListener('pointerup', up);
-    g.addEventListener('pointercancel', up);
-    // keyboard resize
-    g.addEventListener('keydown', (e)=>{
-      const t = pickTarget();
-      const ax = main ? (cfg.dir==='h'?'x':'y') : (cfg.dir==='h'?'y':'x');
-      const inc = (e.key==='ArrowRight'||e.key==='ArrowDown')?24:(e.key==='ArrowLeft'||e.key==='ArrowUp')?-24:0;
-      if(!inc) return;
-      e.preventDefault();
-      const r = t.getBoundingClientRect();
-      const cur = ax==='x'?r.width:r.height;
-      t.style.flex = `0 0 ${Math.max(90, cur+inc)}px`;
-    });
-  });
+function edited(name) {
+	const sheet = sheets[name];
+	pen[name] = sheet.box.value;
+	paint(name);
+	save();
+	stir();
+	clearThreads();
+	if (!$('#say').classList.contains('bad')) say('Drag a red number and watch the lantern.');
+	const line = pen[name].slice(0, sheet.box.selectionStart).split('\n').length - 1;
+	requestAnimationFrame(() => sheet.ink.children[line]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+	if (name === 'css') applyCSS();
+	else {
+		readMaps();
+		checkQuiet();
+		runSoon(name === 'js' ? 750 : 250);
+	}
+}
+function insert(box, text) {
+	if (!document.execCommand('insertText', false, text)) {
+		box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+		box.dispatchEvent(new Event('input'));
+	}
 }
 
-/* ---- preview tabs ---- */
-function setPreviewTab(tab){
-  $('#preview').dataset.tab = tab;
-  $('#tab-result').setAttribute('aria-selected', tab==='result');
-  $('#tab-console').setAttribute('aria-selected', tab==='console');
+for (const name of PANES) {
+	const sheet = sheets[name], box = sheet.box;
+	let escaped = false;
+	box.addEventListener('beforeinput', e => {
+		if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); travel(e.inputType === 'historyUndo'); return; }
+		if (typedIn !== name || Date.now() - typedAt > 900) remember();
+		typedIn = name;
+		typedAt = Date.now();
+	});
+	box.addEventListener('input', () => edited(name));
+	// moving the cursor with the keys points at things too
+	box.addEventListener('keyup', e => {
+		if (/^(Arrow|Page|Home|End)/.test(e.key) && !e.altKey && dial.hidden) hoverLine(name, pen[name].slice(0, box.selectionStart).split('\n').length - 1);
+	});
+	box.addEventListener('blur', () => { if (dial.hidden) leaveLine(); });
+	box.addEventListener('keydown', e => {
+		const mod = e.metaKey || e.ctrlKey;
+		if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter')) {
+			const caret = box.selectionStart;
+			const line = pen[name].slice(0, caret).split('\n').length - 1;
+			const onLine = sheet.knobs.filter(k => k.line === line);
+			const knob = onLine.find(k => caret >= k.at && caret <= k.at + k.text.length) || onLine.find(k => k.at >= caret) || onLine[onLine.length - 1];
+			e.preventDefault();
+			if (!knob) { say('There is no number on this line.'); return; }
+			if (e.key === 'Enter') { openDial(name, knob.index); $(knob.kind === 'num' ? '#dialRange' : '#hue').focus(); return; }
+			remember();
+			const by = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1);
+			const was = knob.text;
+			if (knob.kind === 'num') turn(name, knob.index, write(knob, knob.value + by * stepOf(knob)));
+			else { const c = toHsl(knob.text); c.h = (c.h + by * 6 + 360) % 360; turn(name, knob.index, toHex(c)); }
+			announce(knob, was);
+			markHot(name, null);
+			settle();
+			return;
+		}
+		if (e.key === 'Escape') { escaped = true; say('Press Tab to leave the code.'); return; }
+		if (e.key === 'Tab' && !escaped && !e.shiftKey && !mod) { e.preventDefault(); insert(box, '  '); return; }
+		if (e.key === 'Enter' && !mod) {
+			const before = box.value.slice(0, box.selectionStart);
+			const indent = /^[ \t]*/.exec(before.slice(before.lastIndexOf('\n') + 1))[0] + (/[{(\[]$/.test(before) ? '  ' : '');
+			e.preventDefault();
+			insert(box, '\n' + indent);
+		}
+		if (e.key !== 'Shift') escaped = false;
+	});
+	box.addEventListener('pointerdown', e => {
+		if (e.button) return;
+		const found = knobAt(name, e.clientX, e.clientY, e.pointerType !== 'mouse');
+		if (!found) { if (!dial.hidden) closeDial(); return; }
+		e.preventDefault();
+		startDrag(name, found, e);
+	});
+	// a finger on a number must not scroll or raise the keyboard
+	for (const type of ['touchstart', 'touchend']) {
+		box.addEventListener(type, e => {
+			const t = e.changedTouches[0];
+			if (drag || knobAt(name, t.clientX, t.clientY, true)) e.preventDefault();
+		}, { passive: false });
+	}
+	box.addEventListener('pointermove', e => {
+		if (drag || !dial.hidden || e.pointerType !== 'mouse') return;
+		const found = knobAt(name, e.clientX, e.clientY, false);
+		markHot(name, found ? found.index : null);
+		box.style.cursor = found ? 'ew-resize' : 'text';
+		const n = lineUnder(name, e.clientY);
+		if (n >= 0) hoverSoon(name, n);
+	});
+	box.addEventListener('pointerleave', () => { if (!drag && dial.hidden) { markHot(name, null); leaveLine(); } });
+	sheet.scroll.addEventListener('scroll', clearThreads, { passive: true });
+	$('button', sheet.oops).addEventListener('click', () => {
+		const line = sheet.warnLine;
+		scrollToLine(name, line);
+		const at = pen[name].split('\n').slice(0, line).join('\n').length + (line ? 1 : 0);
+		box.focus();
+		box.setSelectionRange(at, at + pen[name].split('\n')[line].length);
+	});
 }
-$('#tab-result').addEventListener('click', ()=>setPreviewTab('result'));
-$('#tab-console').addEventListener('click', ()=>setPreviewTab('console'));
 
-/* ---- mobile tabs ---- */
-$$('#mobile-tabs .mtab').forEach(b=>{
-  b.addEventListener('click', ()=>{
-    workspace.dataset.m = b.dataset.m;
-    $$('#mobile-tabs .mtab').forEach(x=>x.setAttribute('aria-selected', x===b));
-  });
+/* console */
+
+const log = $('#log');
+let lastLog = '';
+function emptyLog() {
+	log.innerHTML = '<li class="hint">What your code prints lands here. Try a push on the lantern.</li>';
+	lastLog = '';
+}
+function addLog({ level, text, line }) {
+	$('.hint', log)?.remove();
+	const key = level + text + line;
+	if (key === lastLog) {
+		const item = log.lastElementChild;
+		item.dataset.times = +(item.dataset.times || 1) + 1;
+		$('small', item).textContent = `×${item.dataset.times}${line ? `  line ${line}` : ''}`;
+		return;
+	}
+	lastLog = key;
+	const item = document.createElement('li');
+	item.className = level;
+	item.innerHTML = `<span>${escapeHtml(text)}</span><small>${line ? `line ${line}` : ''}</small>`;
+	log.appendChild(item);
+	while (log.children.length > 80) log.firstElementChild.remove();
+	log.scrollTop = log.scrollHeight;
+}
+$('#clear').addEventListener('click', emptyLog);
+$('#ask').addEventListener('submit', e => {
+	e.preventDefault();
+	const input = $('#askIn'), code = input.value.trim();
+	if (!code) { say('Type a line first, like swing = 40.', true); input.focus(); return; }
+	addLog({ level: 'typed', text: '› ' + code });
+	stir();
+	toStage({ type: 'eval', code });
+	input.value = '';
 });
 
-/* ============================================================
-   POPOVERS / MENUS
-   ============================================================ */
-function positionPop(pop, btn){
-  const r = btn.getBoundingClientRect();
-  pop.style.top = (r.bottom + 8) + 'px';
-  const w = pop.offsetWidth || 260;
-  let left = r.right - w;
-  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-  pop.style.left = left + 'px';
-}
-const POPS = [
-  { btn:'#btn-pkgs', pop:'#pop-pkgs', onOpen:()=>{ renderPackages(); setTimeout(()=>$('#pkg-url').focus(),30); } },
-  { btn:'#btn-share', pop:'#pop-share' },
-  { btn:'#btn-settings', pop:'#pop-settings' },
-];
-let openPop = null;
-function closePops(){
-  if(!openPop) return;
-  $(openPop.pop).classList.remove('open');
-  $(openPop.btn).setAttribute('aria-expanded','false');
-  openPop = null;
-}
-POPS.forEach(p=>{
-  $(p.btn).addEventListener('click', (e)=>{
-    e.stopPropagation();
-    const isOpen = openPop && openPop.pop === p.pop;
-    closePops();
-    if(isOpen) return;
-    const pop = $(p.pop);
-    pop.classList.add('open');
-    $(p.btn).setAttribute('aria-expanded','true');
-    positionPop(pop, $(p.btn));
-    openPop = p;
-    p.onOpen && p.onOpen();
-  });
-});
-document.addEventListener('click', (e)=>{
-  if(openPop && !$(openPop.pop).contains(e.target) && !$(openPop.btn).contains(e.target)) closePops();
-});
-window.addEventListener('resize', ()=>{ if(openPop) positionPop($(openPop.pop), $(openPop.btn)); });
+/* tools */
 
-/* ---- share menu actions ---- */
-async function copyText(text){
-  try{ await navigator.clipboard.writeText(text); return true; }
-  catch(e){
-    try{ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
-      document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }
-    catch(_){ return false; }
-  }
+function say(text, bad = false) {
+	$('#say').textContent = text;
+	$('#say').classList.toggle('bad', bad);
 }
-$('#mi-copy-link').addEventListener('click', async()=>{
-  const hash = '#pen=' + encodeShare();
-  history.replaceState(null,'',location.pathname + location.search + hash);
-  const ok = await copyText(location.href);
-  closePops(); toast(ok ? 'Share link copied' : 'Could not copy link', ok?'ok':'err');
-});
-$('#mi-copy-code').addEventListener('click', async()=>{
-  const ok = await copyText(buildExportDoc());
-  closePops(); toast(ok ? 'Combined HTML copied' : 'Could not copy', ok?'ok':'err');
-});
-$('#mi-download').addEventListener('click', ()=>{ downloadHtml(); closePops(); });
-function downloadHtml(){
-  const blob = new Blob([buildExportDoc()], { type:'text/html' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = 'spark-pen.html';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url), 1000);
-  toast('Downloaded spark-pen.html','ok');
+let toastTimer = 0;
+function toast(text, undo) {
+	const box = $('#toast');
+	$('span', box).textContent = text;
+	$('button', box).hidden = !undo;
+	box.hidden = false;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => box.hidden = true, 6000);
 }
+$('#toast button').addEventListener('click', () => { $('#toast').hidden = true; travel(true); });
 
-/* ============================================================
-   SETTINGS
-   ============================================================ */
-function applyTheme(t){
-  cfg.theme = t;
-  document.documentElement.dataset.theme = t;
-  $$('#seg-theme button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.themeVal===t));
-  Object.values(editors).forEach(ed=>ed.setTheme && ed.setTheme(t==='dark'));
-  saveCfg();
+function openMenu(open) {
+	$('#tools').classList.toggle('open', open);
+	$('#more').setAttribute('aria-expanded', open);
 }
-$$('#seg-theme button').forEach(b=> b.addEventListener('click', ()=>applyTheme(b.dataset.themeVal)));
+$('#more').addEventListener('click', () => openMenu(!$('#tools').classList.contains('open')));
+$('#tools').addEventListener('click', e => { if (e.target.closest('.btn')) openMenu(false); });
+$('#undo').addEventListener('click', () => travel(true));
 
-function applyFont(px){
-  cfg.fontSize = Math.max(11, Math.min(22, px));
-  document.documentElement.style.setProperty('--cm-font-size', cfg.fontSize + 'px');
-  $('#font-out').textContent = cfg.fontSize + 'px';
-  Object.values(editors).forEach(ed=>ed.setFont && ed.setFont(cfg.fontSize));
-  saveCfg();
+function setLayout(next) {
+	layout = next;
+	document.body.dataset.layout = next;
+	for (const button of $$('[data-set]')) button.setAttribute('aria-pressed', button.dataset.set === next);
+	unpick();
+	save();
 }
-$('#font-inc').addEventListener('click', ()=>applyFont(cfg.fontSize + 1));
-$('#font-dec').addEventListener('click', ()=>applyFont(cfg.fontSize - 1));
+$$('[data-set]').forEach(button => button.addEventListener('click', () => setLayout(button.dataset.set)));
 
-$$('#seg-debounce button').forEach(b=> b.addEventListener('click', ()=>{
-  cfg.debounce = +b.dataset.ms;
-  $$('#seg-debounce button').forEach(x=>x.setAttribute('aria-pressed', x===b));
-  saveCfg();
-}));
-
-const chkAuto = $('#chk-auto');
-chkAuto.addEventListener('change', ()=>{
-  cfg.autoRun = chkAuto.checked; saveCfg();
-  if(cfg.autoRun) run();
-  toast(cfg.autoRun ? 'Auto-run on' : 'Auto-run off — use Run', 'info');
+function setTab(tab) {
+	document.body.dataset.tab = tab;
+	for (const button of $$('.tabs button')) {
+		button.setAttribute('aria-selected', button.dataset.tab === tab);
+		button.tabIndex = button.dataset.tab === tab ? 0 : -1;
+	}
+	closeDial();
+}
+$$('.tabs button').forEach((button, i, all) => {
+	button.addEventListener('click', () => setTab(button.dataset.tab));
+	button.addEventListener('keydown', e => {
+		const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+		if (!step) return;
+		const next = all[(i + step + all.length) % all.length];
+		setTab(next.dataset.tab);
+		next.focus();
+	});
 });
 
-/* ============================================================
-   HELP MODAL
-   ============================================================ */
-let lastFocus = null;
-function openHelp(){ lastFocus = document.activeElement; $('#scrim-help').classList.add('open'); $('#help-close').focus(); }
-function closeHelp(){ $('#scrim-help').classList.remove('open'); lastFocus && lastFocus.focus && lastFocus.focus(); }
-$('#btn-help').addEventListener('click', openHelp);
-$('#help-close').addEventListener('click', closeHelp);
-$('#scrim-help').addEventListener('click', (e)=>{ if(e.target === $('#scrim-help')) closeHelp(); });
-
-/* ---- new / reset ---- */
-$('#btn-new').addEventListener('click', ()=>{
-  state.html=''; state.css=''; state.js=''; state.packages=[];
-  editors.html.setValue(''); editors.css.setValue(''); editors.js.setValue('');
-  renderPackages(); saveSoon(); run();
-  setPreviewTab('result');
-  workspace.dataset.m = 'html';
-  $$('#mobile-tabs .mtab').forEach(x=>x.setAttribute('aria-selected', x.dataset.m==='html'));
-  editors.html.focus();
-  toast('Started a blank pen','info');
-});
-$('#btn-run').addEventListener('click', ()=>{ run(); setPreviewTab('result'); });
-
-/* ============================================================
-   GLOBAL KEYBOARD
-   ============================================================ */
-window.addEventListener('keydown', (e)=>{
-  const mod = e.metaKey || e.ctrlKey;
-  if(mod && e.key === 'Enter'){ e.preventDefault(); run(); setPreviewTab('result'); }
-  else if(mod && (e.key === 's' || e.key === 'S')){ e.preventDefault(); downloadHtml(); }
-  else if(mod && e.key === '.'){ e.preventDefault(); toggleMax(); }
-  else if(mod && e.key === '1'){ e.preventDefault(); editors.html.focus(); }
-  else if(mod && e.key === '2'){ e.preventDefault(); editors.css.focus(); }
-  else if(mod && e.key === '3'){ e.preventDefault(); editors.js.focus(); }
-  else if(e.shiftKey && e.altKey && (e.key === 'f' || e.key === 'F')){ e.preventDefault(); formatAll(); }
-  else if(e.key === 'Escape'){ closePops(); closeHelp(); }
-  else if(e.key === '?' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && !document.activeElement.closest('.cm-editor')){ openHelp(); }
-});
-
-/* ============================================================
-   BOOT
-   ============================================================ */
-function loadInitial(){
-  // 1) URL hash share wins, 2) localStorage, 3) starter
-  let src = null, from = 'starter';
-  if(location.hash.startsWith('#pen=')){
-    try{ src = decodeShare(location.hash.slice(5)); from = 'share'; }catch(e){ src = null; }
-  }
-  if(!src){
-    const saved = store.get(LS_PEN);
-    if(saved && (saved.html !== undefined)){ src = saved; from = 'local'; }
-  }
-  if(!src){ src = { html:STARTER.html, css:STARTER.css, js:STARTER.js, packages:[] }; }
-  state.html = src.html || ''; state.css = src.css || ''; state.js = src.js || '';
-  state.packages = Array.isArray(src.packages) ? src.packages.filter(p=>p && p.url && (p.type==='css'||p.type==='js')) : [];
-  return from;
+// tidy only moves white space, so it cannot change what the code does
+function onePerLine(src) {
+	let paren = 0, out = '';
+	for (const token of lexCSS(src)) {
+		const mark = token.type === 'p' && !paren ? token.text : '';
+		if (token.text === '(') paren++;
+		if (token.text === ')') paren--;
+		if (mark === '}' && /\S[ \t]*$/.test(out)) out += '\n';
+		out += token.text;
+		if (/^[{};]$/.test(mark) && !/^[ \t]*(\n|\/\*|$)/.test(src.slice(token.at + 1))) out += '\n';
+	}
+	return out.replace(/\n\s*\n(\s*\n)+/g, '\n\n');
 }
-function loadCfg(){
-  const c = store.get(LS_CFG);
-  if(c){ Object.assign(cfg, c); }
+function tidy(name, src) {
+	if (name === 'html' && /<(pre|textarea|script|style)\b/i.test(src)) return src;
+	if (name === 'css') src = onePerLine(src);
+	const marks = src.split('\n').map(() => []);
+	const kept = new Set();
+	let paired = false;
+	for (const token of LEX[name](src)) {
+		const line = lineAt(src, token.at);
+		if (token.type === 'com' || token.type === 'str') for (let i = token.text.split('\n').length - 1; i > 0; i--) kept.add(line + i);
+		let change = 0;
+		if (name === 'html' && token.type === 'sel') {
+			if (token.text.startsWith('</')) change = -1;
+			else if (token.text[0] === '<') { paired = !VOID.has(token.text.slice(1).toLowerCase()); change = paired ? 1 : 0; }
+			else if (token.text === '/>' && paired) change = -1;
+		} else if (name !== 'html' && token.type === 'p') change = /^[{(\[]$/.test(token.text) ? 1 : /^[})\]]$/.test(token.text) ? -1 : 0;
+		if (change) marks[line].push(change);
+	}
+	// one step in for each earlier line that is still open
+	const open = [];
+	let before = '', start = 0;
+	return src.split('\n').map((text, n) => {
+		const line = text.trim();
+		const todo = [...marks[n]];
+		const leading = name === 'html' ? +line.startsWith('</') : /^[})\]]*/.exec(line)[0].length;
+		for (let i = 0; i < leading && todo[0] === -1; i++) { open.pop(); todo.shift(); }
+		let level = new Set(open).size;
+		// a CSS declaration that runs over several lines steps in once more
+		if (name === 'css' && (!before || /([{};]|\*\/)$/.test(before))) start = n;
+		const carriesOn = name === 'css' ? open.length && start !== n && !open.includes(start)
+			: name === 'js' && (/^(\.|\?|:|&&|\|\|)/.test(line) || /([=&|?]|[^+]\+|[^-]-)$/.test(before));
+		if (carriesOn && !leading) level++;
+		for (const change of todo) change > 0 ? open.push(n) : open.pop();
+		if (line) before = line.replace(/\s*\/\/.*$/, '');
+		return kept.has(n) ? text : line ? '  '.repeat(level) + line : '';
+	}).join('\n').trimEnd();
+}
+$('#tidy').addEventListener('click', () => {
+	const next = Object.fromEntries(PANES.map(p => [p, tidy(p, pen[p])]));
+	if (PANES.every(p => next[p] === pen[p])) { say('Already tidy.'); return; }
+	remember();
+	load(next);
+	toast('Tidied the spacing.', true);
+});
+
+const pack = data => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = text => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+$('#share').addEventListener('click', async () => {
+	const link = location.href.split('#')[0] + '#pen=' + pack(PANES.map(p => pen[p]));
+	try {
+		await navigator.clipboard.writeText(link);
+		toast('Link copied. Whoever opens it gets your code.');
+	} catch (e) {
+		prompt('Copy this link. Whoever opens it gets your code.', link);
+	}
+});
+function openShared() {
+	if (!location.hash.startsWith('#pen=')) return;
+	try {
+		const parts = unpack(location.hash.slice(5));
+		if (parts.length !== 3 || !parts.every(p => typeof p === 'string')) throw new Error('not a pen');
+		const next = { html: parts[0], css: parts[1], js: parts[2] };
+		if (PANES.some(p => next[p] !== pen[p])) {
+			remember();
+			pen = next;
+			save();
+			toast('This is shared code. Undo brings yours back.', true);
+		}
+	} catch (e) {
+		toast('That link is damaged, so here is your own code.');
+	}
+	history.replaceState(null, '', location.pathname + location.search);
 }
 
-(async function boot(){
-  loadCfg();
-  loadInitial();
-  // apply config to chrome
-  document.documentElement.dataset.theme = cfg.theme;
-  $$('#seg-theme button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.themeVal===cfg.theme));
-  document.documentElement.style.setProperty('--cm-font-size', cfg.fontSize + 'px');
-  $('#font-out').textContent = cfg.fontSize + 'px';
-  $$('#seg-debounce button').forEach(b=>b.setAttribute('aria-pressed', (+b.dataset.ms)===cfg.debounce));
-  chkAuto.checked = cfg.autoRun;
-  setDir(cfg.dir || 'h');
+$('#download').addEventListener('click', () => {
+	const page = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Made in Spark</title>\n<style>\n${pen.css}\n</style>\n</head>\n<body>\n${pen.html}\n<script>\n${pen.js}\n<\/script>\n</body>\n</html>\n`;
+	const link = document.createElement('a');
+	link.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+	link.download = 'my-page.html';
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+	toast('Saved my-page.html. It opens in any browser.');
+});
 
-  await buildEditors();
-  renderCurated();
-  renderPackages();
-  initGutters();
-  setPreviewTab('result');
+function freshStart() {
+	remember();
+	closeDial();
+	emptyLog();
+	load(Object.assign({}, STARTER));
+	say('A fresh lantern. Drag a red number.');
+	toast('Started fresh.', true);
+}
+$('#fresh').addEventListener('click', () => {
+	if (PANES.every(p => pen[p] === STARTER[p])) { run(); emptyLog(); say('This is already the fresh lantern.'); return; }
+	$('#sure').returnValue = '';
+	$('#sure').showModal();
+});
+$('#sure').addEventListener('close', () => { if ($('#sure').returnValue === 'fresh') freshStart(); });
+$('#bringBack').addEventListener('click', freshStart);
+$('#keys').addEventListener('click', () => $('#keysBox').showModal());
 
-  // first render
-  run();
+/* holding still */
 
-  // mark saved baseline
-  $('#save-state').classList.remove('saving');
-  $('#save-label').textContent = 'Saved locally';
-})();
+function applyHold() {
+	toStage({ type: 'hold', on: held() });
+	$('#hold').textContent = still.user ? 'Let it move' : 'Hold still';
+}
+$('#hold').addEventListener('click', () => { still.user = !still.user; applyHold(); });
+$('#again').addEventListener('click', () => { still.user = false; applyHold(); run(); });
+// nobody watching for a while: stop drawing
+let restTimer = 0;
+function stir() {
+	if (still.rest) {
+		still.rest = false;
+		applyHold();
+		$('#caption').textContent = HINT;
+	}
+	clearTimeout(restTimer);
+	restTimer = setTimeout(() => {
+		if (still.user) return;
+		still.rest = true;
+		applyHold();
+		clearThreads();
+		$('#caption').textContent = 'Resting to spare your battery. Move to wake it.';
+	}, 45000);
+}
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(type, stir, { passive: true });
 
-/* expose a tiny hook so automated checks can drive the editors deterministically */
-window.__spark = {
-  setPane:(k,v)=>{ editors[k].setValue(v); state[k]=v; onAnyChange(); },
-  run, getDoc:buildDoc, getExport:buildExportDoc,
-  state, cfg,
-  consoleCount:()=>consoleEntries, errorCount:()=>consoleErrors,
-};
+/* the workbench: pale birch, drawn once */
+function grain() {
+	const canvas = document.createElement('canvas');
+	canvas.width = 1200; canvas.height = 800;
+	const g = canvas.getContext('2d');
+	let seed = 11;
+	const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+	g.fillStyle = '#eaddc3';
+	g.fillRect(0, 0, 1200, 800);
+	// long soft streaks, then the short dark flecks birch has, then two plank seams
+	for (let i = 0; i < 300; i++) {
+		const x = chance() * 1500 - 300, y = chance() * 800, long = 200 + chance() * 800;
+		g.strokeStyle = chance() < .55 ? `rgba(166,128,76,${.03 + chance() * .07})` : `rgba(255,249,233,${.1 + chance() * .22})`;
+		g.lineWidth = .8 + chance() * 5;
+		g.beginPath();
+		g.moveTo(x, y);
+		g.quadraticCurveTo(x + long / 2, y + chance() * 8 - 4, x + long, y + chance() * 4 - 2);
+		g.stroke();
+	}
+	for (let i = 0; i < 170; i++) {
+		g.fillStyle = `rgba(122,88,48,${.09 + chance() * .17})`;
+		g.fillRect(chance() * 1200, chance() * 800, 4 + chance() * 16, 1 + chance() * 1.6);
+	}
+	for (const y of [268, 560]) {
+		g.fillStyle = '#805c2e3d';
+		g.fillRect(0, y, 1200, 1.5);
+		g.fillStyle = '#fffaecbf';
+		g.fillRect(0, y + 1.5, 1200, 1.5);
+	}
+	document.body.style.setProperty('--grain', `url(${canvas.toDataURL('image/jpeg', .84)})`);
+}
+
+/* open */
+grain();
+openShared();
+addEventListener('hashchange', () => { openShared(); paintAll(); run(); checkQuiet(); });
+emptyLog();
+setLayout(layout);
+setTab('js');
+paintAll();
+readMaps();
+checkQuiet();
+applyHold();
+run();
+document.fonts.ready.then(() => { paintAll(); fit(); });
+stir();
 </script>
 </body>
 </html>

@@ -1,6 +1,7 @@
-# WEAVE · Relationship Matrix — reading the flows between entities (illustrative sample data)
+# Weave: who moved where
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- WEAVE · Relationship Matrix — reading the flows between entities (illustrative sample data) is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+House moves in a small town as cotton threads on a nail board. Touch a neighborhood, its threads pull tight and a sentence says who left and for where.
+
+- **Take:** A tangled flow chart becomes readable when one touch quiets the rest and a sentence reads it out.
+- **Pick it for:** migration, transfers, from-to tables.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

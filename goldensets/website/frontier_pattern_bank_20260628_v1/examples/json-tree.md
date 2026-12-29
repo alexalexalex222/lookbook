@@ -1,6 +1,7 @@
-# PRISM — JSON Inspector
+# Prism: your JSON, read to you
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- PRISM — JSON Inspector is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+It reads the data in plain words, circles what looks wrong and mends broken text one step at a time.
+
+- **Take:** Say what the data means before showing its shape. Repair in steps the person can check.
+- **Pick it for:** data viewers, API tools, config editors.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

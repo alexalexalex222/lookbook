@@ -1,6 +1,7 @@
-# Atelier Stroke — SVG line-draw animator
+# Atelier Stroke: sign it
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Atelier Stroke — SVG line-draw animator is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Sign on the paper and it writes back the way your hand did, pauses and all. Play it on a letter, a van door or a cake, and take the file.
+
+- **Take:** Record the timing, not only the line. Preview it where it will be used.
+- **Pick it for:** signature tools, line animation, logo reveals.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

@@ -1,7 +1,7 @@
-# 45 Stackpoint Storage Columbus
+# Storage in Columbus: a year behind two doors
 
-- strength_tags: `dark_contrast`, `visual_restraint`, `service_clarity`, `navigation_clarity`
-- motif_tags: `hero_shell`, `dark_texture`, `sticky_nav`, `high_contrast_blocking`
-- good when the task needs darker restraint and cleaner service messaging instead of loud decorative moves.
-- use this to calm a packet down when other sources are already intense.
-- hero visual is a bespoke inline-SVG steel vault door — fully self-contained, zero raster dependencies.
+The same six things behind a plain door and a cooled door, dragged through a year. Then you load your own things and get the right unit, even when it is the cheaper one.
+
+- **Take:** Compare options by what happens to the customer's things. Recommend down when down is right.
+- **Pick it for:** storage, rentals, plans and tiers.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

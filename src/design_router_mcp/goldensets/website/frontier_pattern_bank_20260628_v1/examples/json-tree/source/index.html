@@ -1,0 +1,1433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism: your JSON, read to you</title>
+<style>
+@font-face { font-family: Literata; src: url(assets/literata-latin-opsz-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap }
+@font-face { font-family: Martian; src: url(assets/martian-mono-latin-standard-normal.woff2) format('woff2'); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: swap }
+:root {
+  --ink: #15203b; --soft: #47526d; --faint: #646d86; --rule: #dce1ec; --pencil: #07704a; --wash: #e4f4eb; --hover: #f3f5f9;
+  --serif: Literata, Georgia, serif; --mono: Martian, ui-monospace, Menlo, monospace; --row: 34px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html { -webkit-text-size-adjust: 100% }
+body { background: #fff; color: var(--ink); font: 400 16px/1.5 var(--serif) }
+button, input, textarea { font: inherit; color: inherit }
+button { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px }
+button:disabled { opacity: .4; cursor: default }
+:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px }
+::selection { background: #c9ead8 }
+[hidden] { display: none !important }
+
+.btn { padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 3px; font-weight: 500; font-size: 15px; white-space: nowrap }
+.btn:hover:not(:disabled) { background: var(--hover) }
+.btn.solid { background: var(--ink); color: #fff }
+.btn.solid:hover { background: #26355e }
+.btn.green { background: var(--pencil); border-color: var(--pencil); color: #fff }
+.btn.green:hover { background: #055c3c }
+.link { padding: 0 6px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; font-size: 15px }
+.link:hover { color: var(--pencil) }
+
+header { height: 68px; display: flex; align-items: center; gap: 22px; padding: 0 24px 0 32px; border-bottom: 2px solid var(--ink) }
+.brand { font-size: 28px; font-weight: 700; letter-spacing: -.02em }
+.file { font: 400 12px/1.4 var(--mono); font-stretch: 87.5%; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.file b { color: var(--ink); font-weight: 500; margin-right: 12px }
+.actions { margin-left: auto; display: flex; gap: 8px; align-items: center }
+
+main { display: grid; grid-template-columns: minmax(400px, 39%) minmax(0, 1fr); height: calc(100vh - 68px); height: calc(100dvh - 68px) }
+
+/* what the data says */
+.reading { overflow-y: auto; padding: 36px 40px 40px 32px; border-right: 1px solid var(--rule) }
+.lede { font-size: clamp(26px, 2.25vw, 33px); line-height: 1.42; font-weight: 400; letter-spacing: -.008em; text-wrap: pretty }
+.door { color: inherit; text-decoration: none; padding: 4px 0 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.5C18 3 33 6.5 52 4.5S83 3 99 4.5' fill='none' stroke='%2307704a' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") left bottom / 100% 8px no-repeat }
+.door:hover { background-color: var(--wash) }
+.door.bad { color: var(--pencil); font-weight: 600 }
+.lede del { color: var(--faint); text-decoration-color: var(--pencil); text-decoration-thickness: 3px; animation: struck 1.7s forwards }
+.lede .fresh { animation: fresh 2.6s ease-out }
+@keyframes fresh { 0%, 45% { background: var(--wash); color: var(--pencil) } }
+@keyframes struck { 70% { opacity: 1 } 100% { opacity: 0 } }
+
+.slip { margin-top: 30px; border-top: 1px solid var(--ink) }
+.slip h2 { font-size: 15px; font-weight: 400; color: var(--soft); padding: 12px 0 4px }
+.line { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 10px 6px 8px; text-align: left; font-size: 17px; line-height: 1.35 }
+button.line:hover { background: var(--hover) }
+.line .dots { flex: 1; min-width: 18px; border-bottom: 2px dotted #aab3c7; align-self: flex-end; margin-bottom: 7px }
+.line .sum .nan { margin-right: 3px }
+.line .sum { font-variant-numeric: tabular-nums; white-space: nowrap; position: relative }
+.line.total { border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 12px; font-size: 24px; font-weight: 650 }
+.line.extra { color: var(--soft) }
+.sum del { color: var(--faint); font-weight: 400; margin-right: 10px; text-decoration-color: var(--pencil); text-decoration-thickness: 2px }
+.sum.new { color: var(--pencil); font-weight: 600 }
+.nan { color: var(--pencil); font-weight: 700; position: relative; display: inline-block; padding: 0 5px }
+
+.fix { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 20px; align-items: center }
+.aside { margin-top: 22px; font-size: 16px; color: var(--soft); line-height: 1.65 }
+.aside .door { color: var(--ink) }
+.done { margin-top: 18px; color: var(--pencil); font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+
+/* the data */
+.sheet { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.tools { display: flex; align-items: center; gap: 16px; padding: 8px 16px 0; border-bottom: 1px solid var(--rule) }
+.views { display: flex }
+.views button { padding: 4px 14px 8px; border-bottom: 3px solid transparent; font-size: 16px; color: var(--soft) }
+.views button[aria-selected=true] { border-color: var(--pencil); color: var(--ink); font-weight: 600 }
+.find { margin-left: auto; min-height: 52px; display: flex; align-items: center; gap: 2px; padding-bottom: 8px }
+.find input { width: min(300px, 26vw); height: 44px; padding: 0 12px; border: 1px solid #8a93aa; border-radius: 3px; font-size: 15px }
+.find output { flex: none; font-size: 14px; color: var(--soft); padding: 0 8px; white-space: nowrap }
+.find output:empty { display: none }
+.find button { font-size: 20px }
+.path { display: flex; align-items: center; gap: 2px; min-height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--rule); font: 400 12px var(--mono); font-stretch: 87.5% }
+.path .crumbs { display: flex; flex: 1; min-width: 0; overflow-x: auto; align-items: center; scrollbar-width: none; white-space: nowrap }
+.path .crumbs button { padding: 0; flex: none; min-width: 44px }
+.path .link { font: 400 15px var(--serif) }
+.path .crumbs button:hover { color: var(--pencil); text-decoration: underline }
+.path .hint { font: 400 15px var(--serif); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.path .link { flex: none }
+.view { position: relative; flex: 1; min-height: 0 }
+
+.scroller { position: absolute; inset: 0 64px 0 0; overflow: auto; overscroll-behavior: contain }
+.scroller:focus-visible { outline: 0 }
+.scroller:focus-visible .row.sel { outline: 2px solid var(--pencil); outline-offset: -2px }
+.scroller:focus-visible:not([aria-activedescendant]) { outline: 2px solid var(--pencil); outline-offset: -2px }
+.tall { position: relative; overflow: hidden }
+.rows { position: absolute; left: 0; right: 0; top: 0 }
+.row { height: var(--row); display: flex; align-items: center; font: 400 13px/1 var(--mono); font-stretch: 87.5%; white-space: nowrap; cursor: default }
+.row:hover { background: var(--hover) }
+.row.sel { background: var(--wash) }
+.ln { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; width: var(--ln, 56px); padding-right: 12px; border-right: 1px solid var(--rule); color: var(--faint); font-size: 11px }
+.code { display: flex; align-items: center; min-width: 0; padding-left: 8px }
+.tw { flex: none; width: 20px; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; color: var(--faint); cursor: pointer }
+.k { color: var(--soft) }
+.p { color: var(--faint) }
+.v { position: relative; font-weight: 600; cursor: text; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; padding: 8px 1px }
+.v.ringed { overflow: visible; margin: 0 8px; color: var(--pencil) }
+.v.new, ins { color: var(--pencil); text-decoration: none; font-weight: 700 }
+.row del { color: var(--faint); margin-right: 10px; text-decoration-color: var(--pencil); text-decoration-thickness: 2px }
+.count { color: var(--faint); margin: 0 6px; font-size: 11px }
+mark { background: #bfe8d2; color: inherit; border-radius: 2px }
+.margin { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px; justify-content: flex-end }
+.margin .lead { flex: 1; min-width: 12px; height: 8px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4C40 2 70 6 110 4S170 3 200 4' fill='none' stroke='%2307704a' stroke-width='1' stroke-dasharray='5 4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% }
+.note { font: 500 14px var(--serif); color: var(--pencil); white-space: nowrap }
+.ring { position: absolute; left: -9px; right: -9px; top: -2px; bottom: -2px; width: calc(100% + 18px); height: calc(100% + 4px); overflow: visible; pointer-events: none }
+.ring path { fill: none; stroke: var(--pencil); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100 }
+.nan .ring { top: -6px; height: calc(100% + 12px) }
+.draw .ring path { animation: draw .75s cubic-bezier(.45, .05, .35, 1) both }
+@keyframes draw { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } }
+.row.draw { background: var(--wash) }
+
+.map { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; border-left: 1px solid var(--rule); cursor: pointer; touch-action: none }
+.map canvas { display: block; width: 100%; height: 100% }
+.map i { position: absolute; left: 0; right: 0; top: 0; background: rgba(21, 32, 59, .08); border-block: 1.5px solid var(--ink); pointer-events: none }
+.away { position: absolute; right: 84px; bottom: 16px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 0 18px; background: #fff; border: 1.5px solid var(--pencil); border-radius: 30px; color: var(--pencil); font-size: 15px; font-weight: 500; box-shadow: 0 6px 18px rgba(21, 32, 59, .14) }
+.away.up { bottom: auto; top: 12px }
+.away:hover { background: var(--wash) }
+
+.row input { font: 600 13px var(--mono); font-stretch: 87.5%; height: 32px; width: 24ch; padding: 0 8px; border: 2px solid var(--pencil); border-radius: 3px; background: #fff }
+.row .btn { font-family: var(--serif); height: 44px; font-size: 14px }
+.row .link { font-family: var(--serif) }
+
+/* broken data, marked up like a proof */
+.proof { position: absolute; inset: 0; overflow: auto; padding: 14px 0 80px; font: 400 13px var(--mono); font-stretch: 87.5% }
+.proof .row { height: 40px; white-space: pre }
+.proof .row:hover { background: none }
+.proof .row.here { background: var(--wash) }
+.proof .src { padding-left: 16px; white-space: pre }
+.add, .cut { position: relative }
+.add { display: inline-block; width: 0; height: 1em; vertical-align: baseline }
+.add b { position: absolute; left: -15px; bottom: calc(100% + 3px); width: 30px; height: 30px; border: 2px solid var(--pencil); border-radius: 50%; background: #fff; color: var(--pencil); font: 800 22px/14px var(--mono); text-align: center; white-space: pre }
+.add svg { position: absolute; left: -13px; top: calc(100% - 3px); width: 26px; height: 18px; fill: none; stroke: var(--pencil); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+.cut { text-decoration: line-through; text-decoration-color: var(--pencil); text-decoration-thickness: 3px; background: #c9ead8 }
+.cut[data-put]::before { content: attr(data-put); position: absolute; left: 0; bottom: 1.35em; color: var(--pencil); font-weight: 800; font-size: 1.25em; white-space: pre }
+.proof .row.here { height: 78px; font-weight: 700 }
+.loupe { margin: 26px 0 6px; padding: 8px 0; border-block: 1px solid var(--ink); font: 400 18px/1 var(--mono); font-stretch: 87.5%; overflow: hidden }
+.loupe span { min-width: 0 }
+.loupe div { display: flex; align-items: center; gap: 14px; height: 42px; white-space: pre }
+.loupe div.here { height: 88px }
+.loupe i { flex: none; width: 34px; text-align: right; font-style: normal; font-size: 12px; color: var(--faint) }
+
+/* text and types */
+.pane { position: absolute; inset: 0; display: flex; flex-direction: column }
+.pane .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--rule) }
+.pane .bar p { margin-left: auto; font-size: 14px; color: var(--soft) }
+.pane .bar p.wrong { color: var(--pencil); font-weight: 600 }
+.pane textarea { flex: 1; width: 100%; border: 0; resize: none; padding: 16px 24px; font: 400 13px/1.9 var(--mono); font-stretch: 87.5%; tab-size: 2 }
+.pane textarea:focus-visible { outline-offset: -3px }
+.pane .big { padding: 32px; font-size: 18px; max-width: 34em }
+.types { overflow: auto; flex: 1; padding: 10px 0 40px }
+.types > div { columns: 340px; column-gap: 0; column-rule: 1px solid var(--rule) }
+.type { break-inside: avoid; display: flex; align-items: baseline; gap: 14px; padding: 6px 20px; font: 400 13px/1.6 var(--mono); font-stretch: 87.5% }
+.type:hover { background: var(--hover) }
+.type .n { color: var(--ink); font-weight: 600 }
+.type .t { color: var(--faint) }
+.type .note { margin-left: auto }
+
+/* nothing loaded */
+.start { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; padding: 24px 32px }
+.start textarea, dialog textarea { width: 100%; padding: 14px 16px; border: 1.5px solid #8a93aa; border-radius: 3px; font: 400 13px/1.8 var(--mono); font-stretch: 87.5%; resize: vertical }
+.start textarea { flex: 1; resize: none }
+.start .choices, dialog .choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.why { color: var(--pencil); font-weight: 600; font-size: 15px; min-height: 1.5em }
+
+dialog { margin: auto; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 2px solid var(--ink); border-radius: 4px; padding: 24px; color: var(--ink); box-shadow: 0 30px 70px rgba(21, 32, 59, .25) }
+dialog::backdrop { background: rgba(21, 32, 59, .4) }
+dialog .shut { position: absolute; top: 14px; right: 18px }
+dialog h2 { font-size: 24px; font-weight: 600; margin-bottom: 14px }
+dialog .why { margin: 6px 0 }
+
+.toast { position: fixed; z-index: 9; right: 84px; bottom: 72px; max-width: calc(100vw - 32px); padding: 10px 18px; background: var(--ink); color: #fff; border-radius: 3px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.toast:empty { display: none }
+.dropping { position: fixed; inset: 10px; z-index: 8; border: 3px dashed var(--pencil); background: rgba(228, 244, 235, .94); display: grid; place-items: center; font-size: 30px; color: var(--pencil); pointer-events: none }
+
+/* one level at a time */
+.levels { padding-bottom: 24px }
+.where { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 12px; border-bottom: 1px solid var(--rule); font: 500 13px var(--mono); font-stretch: 87.5% }
+.where button { flex: none }
+.where .back { font: 600 15px var(--serif); padding: 0 10px 0 4px }
+.where span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
+.item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 18px; border-bottom: 1px solid var(--rule); text-align: left; font: 400 13px/1.5 var(--mono); font-stretch: 87.5% }
+.item .k { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis }
+.item .what { margin-left: auto; text-align: right; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: flex-end; gap: 4px }
+.item .v { max-width: 100%; white-space: nowrap; padding: 4px 1px }
+.item .v.ringed { margin-right: 10px }
+.item .go { font-size: 22px; color: var(--faint); font-family: var(--serif) }
+.item.sel, .item.draw { background: var(--wash) }
+.results .item { flex-wrap: wrap; gap: 2px 12px }
+.results .item .k { max-width: 100%; flex: 1 1 100% }
+.results .item .what { margin-left: 0; align-items: flex-start; flex: 1 }
+.editor { padding: 12px 18px 16px; background: var(--wash); border-bottom: 1px solid var(--rule) }
+.editor input { width: 100%; height: 48px; padding: 0 12px; border: 2px solid var(--pencil); border-radius: 3px; font: 600 16px var(--mono); font-stretch: 87.5% }
+.editor p { font-size: 14px; color: var(--pencil); margin: 6px 0 10px }
+.editor div { display: flex; flex-wrap: wrap; gap: 8px }
+.editor .btn:not(.green) { background: #fff }
+
+@media (max-width: 1150px) {
+  header { gap: 14px }
+  .find input { width: 190px }
+}
+
+@media (max-width: 860px) {
+  header { height: 62px; padding: 0 12px 0 18px; gap: 10px }
+  .brand { font-size: 24px }
+  .file { display: none }
+  .actions { gap: 6px }
+  .actions .btn { padding: 0 12px }
+  main { display: block; height: auto }
+  .reading { overflow: visible; border: 0; padding: 24px 18px 30px }
+  .lede { font-size: 25px; line-height: 1.45 }
+  .line { font-size: 16px }
+  .line.total { font-size: 22px }
+  .sheet { display: block; border-top: 2px solid var(--ink) }
+  .sheet.twice { display: none }
+  .loupe { font-size: 14px }
+  .tools { display: block; padding: 6px 12px 0 }
+  .find { margin: 6px 0 0 }
+  .find input { flex: 1; min-width: 0; width: auto; font-size: 16px }
+  .path { display: none }
+  .view { min-height: 420px }
+  .pane, .proof, .start { position: static }
+  .pane textarea { height: 62vh; flex: none; padding: 14px 16px }
+  .pane .bar p { margin-left: 0; width: 100% }
+  .start { padding: 18px }
+  .start textarea { min-height: 220px; flex: none }
+  .types { overflow: visible }
+  .type { flex-wrap: wrap; gap: 4px 10px }
+  .toast { right: auto; left: 50%; transform: translateX(-50%); white-space: normal; width: max-content }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+  .lede del { display: none }
+}
+</style>
+</head>
+<body>
+<header>
+  <p class="brand">Prism</p>
+  <p class="file" id="fileInfo"></p>
+  <div class="actions">
+    <button class="link" id="undo" disabled>Undo</button>
+    <button class="btn" id="open">Open file</button>
+    <button class="btn solid" id="paste">Paste data</button>
+  </div>
+</header>
+
+<main>
+  <section class="reading" id="reading" aria-label="What this data says"></section>
+  <section class="sheet" id="sheet" aria-label="The data">
+    <div class="tools">
+      <div class="views" role="tablist" aria-label="Ways to see the data">
+        <button role="tab" id="tab-tree" data-view="tree" aria-controls="view">Tree</button>
+        <button role="tab" id="tab-text" data-view="text" aria-controls="view">Text</button>
+        <button role="tab" id="tab-types" data-view="types" aria-controls="view">Types</button>
+      </div>
+      <div class="find" role="search">
+        <input type="search" id="find" placeholder="Find a word or number" aria-label="Find in the data" autocomplete="off" spellcheck="false">
+        <output id="hits" aria-live="polite"></output>
+        <button id="prev" aria-label="Previous match" disabled>‹</button>
+        <button id="next" aria-label="Next match" disabled>›</button>
+      </div>
+    </div>
+    <div class="path" id="path"></div>
+    <div class="view" id="view" role="tabpanel"></div>
+  </section>
+</main>
+
+<dialog id="pasteBox" aria-labelledby="pasteTitle">
+  <button class="link shut" data-do="closePaste">Close</button>
+  <h2 id="pasteTitle">Paste the data</h2>
+  <textarea id="pasteText" rows="10" spellcheck="false" aria-label="Data to read" placeholder='{ "paste": "anything that looks like this" }'></textarea>
+  <p class="why" id="pasteWhy" role="alert"></p>
+  <div class="choices">
+    <button class="btn green" data-do="readPaste">Read it</button>
+    <button class="btn" data-do="pickFile">Open a file</button>
+    <button class="link" data-do="sample">Sample order</button>
+    <button class="link" data-do="broken">Broken sample</button>
+    <button class="link" data-do="empty">Clear everything</button>
+  </div>
+</dialog>
+<input type="file" id="file" accept=".json,.txt,.log,application/json,text/plain" hidden>
+<p class="toast" id="toast" role="status"></p>
+<div class="dropping" id="dropping" hidden>Drop it and I’ll read it.</div>
+
+<script>
+'use strict'
+/* ---------- the sample: one shop order, pasted into a chat ---------- */
+function sampleOrder () {
+  const address = { name: 'Dana Whitfield', street: '48 Sweetgum Lane', city: 'Asheville', state: 'NC', zip: '28801', country: 'US' }
+  const line = (id, sku, name, qty, price, catalog, grams, bin, onHand, options) => ({
+    id, sku, name, qty, price, catalog_price: catalog, options, weight_g: grams,
+    stock: { warehouse: 'Asheville', bin, on_hand: onHand, reserved: qty },
+    images: ['front', 'detail', 'in use'].map((view, i) => ({ url: `https://example.com/p/${sku.toLowerCase()}-${i + 1}.jpg`, alt: `${name}, ${view}` })),
+    tags: ['kitchen', 'gift']
+  })
+  const log = rows => rows.map(([at, by, what]) => ({ at: `2026-03-${at}Z`, by, what }))
+  return {
+    order: '10482', placed_at: '2026-03-04T16:12:08Z', status: 'paid', currency: 'USD',
+    customer: { id: 'C-2291', name: 'Dana Whitfield', email: 'dana.w@example.com', phone: '+1 828 555 0147', orders_before: 2, newsletter: false },
+    shipping_address: address,
+    billing_address: { ...address },
+    payment: { method: 'card', brand: 'visa', last4: '4242', status: 'authorized', risk: 'low', charge_id: 'ch_8fQ2m1' },
+    events: log([
+      ['02T08:00:00', 'import', 'Prices loaded from spring-prices.csv'], ['04T16:03:11', 'web', 'Cart started'], ['04T16:04:40', 'web', 'Added linen apron'],
+      ['04T16:06:02', 'web', 'Added cherry spoon set'], ['04T16:09:41', 'web', 'Added walnut serving board'], ['04T16:11:55', 'web', 'Address entered'],
+      ['04T16:12:08', 'web', 'Order placed'], ['04T16:12:10', 'payments', 'Card authorized'], ['04T16:12:11', 'mail', 'Receipt queued'],
+      ['04T17:30:00', 'ana', 'Picked apron and spoons'], ['04T17:36:12', 'ana', 'Board set aside, price question']
+    ]),
+    lines: [
+      line('L1', 'APR-LIN-OAT', 'Linen apron', 2, 34, 34, 260, 'A-14', 41, { colour: 'oat', size: 'one size' }),
+      line('L2', 'SPN-CHR-03', 'Cherry spoon set', 1, 26, 26, 190, 'B-02', 18, { wood: 'cherry', pieces: 3 }),
+      line('L3', 'BRD-WAL-L', 'Walnut serving board', 1, 'null', 58, 1180, 'C-07', 6, { wood: 'walnut', size: 'large' })
+    ],
+    shipping_fee: 9.5, tax_rate: 0.07, coupon: null, gift_note: '',
+    pick_list: [['A-14', 'APR-LIN-OAT', 2], ['B-02', 'SPN-CHR-03', 1], ['C-07', 'BRD-WAL-L', 1]].map(([bin, sku, qty]) => ({ bin, sku, qty, picker: 'ana', packed: false })),
+    emails: [['order_received', true], ['payment_ok', true], ['packing', false]].map(([template, opened]) => ({ template, to: 'dana.w@example.com', sent: true, opened })),
+    parcel: { carrier: 'USPS', service: 'Ground Advantage', boxes: 1, length_in: 18, width_in: 12, height_in: 4, label_printed: false },
+    shipping_quotes: [['USPS', 'Ground Advantage', 9.5, 4], ['USPS', 'Priority Mail', 13.2, 2], ['UPS', 'Ground', 12.75, 3]].map(([carrier, service, price, days]) => ({ carrier, service, price, days, chosen: price === 9.5 })),
+    tax_lines: [['North Carolina', 0.0475], ['Buncombe County', 0.0225]].map(([place, rate]) => ({ place, rate, on_shipping: false })),
+    stock_moves: [['APR-LIN-OAT', 43, -2], ['SPN-CHR-03', 19, -1], ['BRD-WAL-L', 7, -1], ['BRD-WAL-L', 6, 0]].map(([sku, before, change]) => ({ sku, before, change, after: before + change })),
+    webhooks: log([['04T16:12:09', 'order.created', 200], ['04T16:12:11', 'payment.authorized', 200], ['04T17:30:05', 'order.picking', 200], ['04T17:36:20', 'order.on_hold', 502], ['04T17:41:20', 'order.on_hold', 200]]).map(({ at, by: topic, what: status }) => ({ at, topic, status, url: 'https://example.com/hooks/orders' })),
+    source: { channel: 'web', campaign: 'spring-table', device: 'phone', browser: 'Safari', locale: 'en-US', first_visit: '2026-02-27T21:14:09Z' }
+  }
+}
+const sampleText = () => JSON.stringify(sampleOrder(), null, 2)
+// the same order with one comma lost in the copying
+const brokenText = () => sampleText().replace('"qty": 1,', '"qty": 1')
+
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s)
+const view = $('#view'), reading = $('#reading'), findBox = $('#find')
+const phone = matchMedia('(max-width: 860px)'), calm = matchMedia('(prefers-reduced-motion: reduce)')
+const ROW = 34
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const isBox = v => v !== null && typeof v === 'object'
+const isRecord = v => isBox(v) && !Array.isArray(v)
+const kindOf = v => v === null ? 'empty' : Array.isArray(v) ? 'list' : typeof v === 'object' ? 'object' : typeof v === 'string' ? 'text' : typeof v === 'number' ? 'number' : 'yes/no'
+const entries = v => Array.isArray(v) ? v.map((c, i) => [i, c]) : Object.entries(v)
+const size = v => Array.isArray(v) ? v.length : Object.keys(v).length
+const keyOf = path => JSON.stringify(path)
+const get = path => path.reduce((v, k) => isBox(v) ? v[k] : undefined, S.data)
+const starts = (path, head) => head.every((k, i) => path[i] === k)
+const human = k => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase()
+const singular = k => human(k).replace(/people$/, 'person').replace(/children$/, 'child').replace(/ies$/, 'y').replace(/(ss)es$/, '$1').replace(/([^s])s$/, '$1')
+const short = (s, n = 60) => s.length > n ? s.slice(0, n - 1) + '…' : s
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth']
+const count = n => NUMBERS[n] || n.toLocaleString('en-US')
+const which = (i, noun) => PLACES[i] ? `the ${PLACES[i]} ${noun}` : `${noun} ${(i + 1).toLocaleString('en-US')}`
+const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1)
+const plural = (n, word) => `${count(n)} ${n === 1 ? word : /person$/.test(word) ? word.replace(/person$/, 'people') : /child$/.test(word) ? word + 'ren' : /(s|x|ch)$/.test(word) ? word + 'es' : /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : word + 's'}`
+const pathText = path => path.reduce((s, k) => typeof k === 'number' ? `${s}[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? (s ? `${s}.${k}` : k) : `${s}[${JSON.stringify(k)}]`, '') || '$'
+const fileSize = s => s.length < 1024 ? `${s.length} bytes` : s.length < 1048576 ? `${(s.length / 1024).toFixed(1)} KB` : `${(s.length / 1048576).toFixed(1)} MB`
+const shown = v => v === undefined ? '' : isBox(v) ? (Array.isArray(v) ? '[…]' : '{…}') : JSON.stringify(v)
+// drawn at the width of what it goes round, so the pencil line stays the same weight
+const ring = w => {
+  const x = f => (f * w / 100).toFixed(1)
+  return `<svg class="ring" viewBox="0 0 ${w} 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M${x(64)} 4C${x(38)} 0 ${x(4)} 7 ${x(2)} 20S${x(23)} 39 ${x(52)} 38S${x(99)} 30 ${x(98)} 18S${x(74)} 1 ${x(36)} 6"/></svg>`
+}
+
+/* ---------- state ---------- */
+const S = { started: false, orig: null, text: '', name: '', data: undefined, error: null, minified: false, view: 'tree', closed: new Set(), sel: null, marks: new Map(), history: [], editing: null, level: [], came: null, shownCount: 100, q: '', hits: [], at: -1, was: null }
+let found = { bad: new Map(), small: [] }, rows = [], lineCounts = new WeakMap(), doors = [], spots = []
+
+/* ---------- looking for what is wrong ---------- */
+const NULLISH = /^(null|undefined|nan|none|n\/a|\[object object\])$/i
+const MONEY = /(price|amount|total|cost|fee)$/i
+
+function inspect (root) {
+  const bad = new Map(), small = []
+  let seen = 0
+  const flag = (path, value, want, note) => { const k = keyOf(path); if (!bad.has(k)) bad.set(k, { path, value, want, note }) }
+  // records in one list should agree with each other
+  const compare = (list, path) => {
+    const keys = new Set(list.slice(0, 200).flatMap(Object.keys))
+    for (const key of keys) {
+      const tally = {}
+      let present = 0
+      for (const item of list) {
+        const v = item[key]
+        if (v !== undefined) present++
+        if (v === undefined || v === null || (typeof v === 'string' && NULLISH.test(v))) continue
+        tally[kindOf(v)] = (tally[kindOf(v)] || 0) + 1
+      }
+      let [usual, n] = Object.entries(tally).sort((a, b) => b[1] - a[1])[0] || []
+      // no clear habit: numbers written as text are still the likelier slip
+      if (tally.number && tally.text && !(n * 2 > list.length) && list.every(item => typeof item[key] !== 'string' || item[key].trim() !== '' && !isNaN(item[key]))) usual = 'number'
+      else if (!(n * 2 > list.length)) continue
+      list.forEach((item, i) => {
+        const v = item[key]
+        if (v === undefined) { if (list.length > 3 && present >= list.length * .75) flag([...path, i], undefined, key, `no ${human(key)}`) } else if (v === null) { if (usual === 'number' || usual === 'text') flag([...path, i, key], v, usual, 'empty') } else if (kindOf(v) !== usual) flag([...path, i, key], v, usual, `${kindOf(v)}, not ${usual === 'text' || usual === 'yes/no' ? '' : 'a '}${usual === 'object' ? 'record' : usual}`)
+      })
+    }
+    const ids = new Set()
+    list.forEach((item, i) => { if (item.id === undefined) return; if (ids.has(item.id)) flag([...path, i, 'id'], item.id, 'id', 'same id twice'); ids.add(item.id) })
+  }
+  const walk = (v, path) => {
+    if (++seen > 200000) return
+    if (Array.isArray(v) && v.length > 1 && v.every(isRecord)) compare(v, path)
+    if (isBox(v)) { for (const [k, child] of entries(v)) walk(child, [...path, k]); return }
+    if (typeof v === 'string' && NULLISH.test(v.trim())) flag(path, v, 'value', `the word “${v}” as text`)
+    else if (typeof v === 'number' && v < 0 && MONEY.test(path[path.length - 1])) flag(path, v, 'number', 'below zero')
+    else if (v === '' || v === null) small.push(path)
+  }
+  walk(root, [])
+  return { bad, small: small.filter(p => !bad.has(keyOf(p))) }
+}
+
+/* ---------- putting it into words ---------- */
+// A sentence is a list of pieces; a piece is plain text or [text, path, isWrong].
+function theOrder (data) {
+  if (!isRecord(data)) return null
+  for (const [key, list] of Object.entries(data)) {
+    if (!Array.isArray(list) || !list.length || !list.every(isRecord)) continue
+    const keys = [...new Set(list.flatMap(Object.keys))]
+    const price = keys.find(k => /^(price|unit_?price|amount|unit_?cost)$/i.test(k)), name = keys.find(k => /^(name|title|description|label|product)$/i.test(k)), qty = keys.find(k => /^(qty|quantity|count)$/i.test(k))
+    if (price && name && (qty || /^(lines|line_?items|items|cart)$/i.test(key))) return { key, list, price, name, qty }
+  }
+  return null
+}
+function wrongThing (v) {
+  if (v === undefined) return 'nothing at all'
+  if (v === null) return 'an empty value'
+  if (v === '') return 'empty text'
+  if (typeof v === 'string') return NULLISH.test(v) ? `the word “${v}”` : `the text “${short(v, 24)}”`
+  return { number: `the number ${v}`, 'yes/no': `“${v}”`, list: 'a whole list', object: 'a whole record' }[kindOf(v)]
+}
+function placeName (path) {
+  const last = path[path.length - 1], before = path[path.length - 2]
+  if (typeof last === 'number') return which(last, singular(before === undefined ? 'item' : before))
+  if (typeof before === 'number') return `the ${human(last)} in ${which(before, singular(path[path.length - 3] === undefined ? 'record' : path[path.length - 3]))}`
+  return path.length ? `the ${human(last)}` : 'the whole thing'
+}
+function problemSentences (list, sofar) {
+  if (!list.length) return sofar ? [] : [['Nothing in it looks wrong.']]
+  const [p] = list
+  const say = p.value === undefined ? [[cap(placeName(p.path)), p.path, true], ` has no ${human(p.want)}.`]
+    : [[cap(placeName(p.path)), p.path], ' is ', [wrongThing(p.value), p.path, true], p.want === 'number' ? ' instead of a number.' : p.want === 'id' ? ', and so is another one.' : '.']
+  if (list.length === 1) return [[sofar ? 'One other thing looks wrong.' : 'One thing looks wrong.'], say]
+  say[0] = [placeName(p.path), ...say[0].slice(1)]
+  return [[`${cap(count(list.length))} ${sofar ? 'other ' : ''}things look wrong.`], ['The first is ', ...say]]
+}
+function dateIn (data) {
+  for (const [k, v] of Object.entries(data)) {
+    if (typeof v !== 'string' || !/(date|placed|created|generated|updated|issued|_at$|At$|time)/.test(k) || !/^\d{4}-\d\d-\d\d/.test(v)) continue
+    const d = new Date(v)
+    if (!isNaN(d)) return [d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: d.getUTCFullYear() === new Date().getFullYear() ? undefined : 'numeric', timeZone: 'UTC' }), [k]]
+  }
+  return null
+}
+function read (data) {
+  const bad = [...found.bad.values()]
+  if (!isBox(data)) return { sentences: [[`Just ${data === null ? 'an empty value' : data === true || data === false ? 'a yes or no' : 'a single ' + kindOf(data)}: `, [short(shown(data), 80), []], '.']] }
+  if (!size(data)) return { sentences: [[`It’s an empty ${Array.isArray(data) ? 'list' : 'record'}. There is nothing inside.`]] }
+  const order = theOrder(data)
+  if (order) return readOrder(data, order, bad)
+  if (Array.isArray(data)) return readList(data, [], 'record', bad)
+  const listKey = Object.keys(data).filter(k => Array.isArray(data[k]) && data[k].length > 2 && data[k].every(isRecord)).sort((a, b) => data[b].length - data[a].length)[0]
+  if (listKey && Object.keys(data).length < 6) return readList(data[listKey], [listKey], singular(listKey), bad)
+  const keys = Object.keys(data)
+  const fields = [plural(keys.length, 'field'), []]
+  const titled = typeof data.name === 'string' && data.name
+  const intro = titled ? ['This is ', [short(data.name, 40), ['name']], ...(typeof data.version === 'string' ? [', version ', [data.version, ['version']]] : []), '. It has ', fields, ': ']
+    : ['One record with ', fields, ': ']
+  intro.push(...named(keys, k => [k]))
+  return { sentences: [intro, ...problemSentences(bad)] }
+}
+// "a, b, c and two more."
+function named (keys, path) {
+  const out = []
+  keys.slice(0, 5).forEach((k, i, a) => out.push(i ? (i === a.length - 1 && keys.length <= 5 ? ' and ' : ', ') : '', [human(k), path(k)]))
+  out.push(keys.length > 5 ? ` and ${count(keys.length - 5)} more.` : '.')
+  return out
+}
+function readList (list, at, noun, bad) {
+  if (!list.every(isRecord)) {
+    const kinds = [...new Set(list.map(kindOf))]
+    return { sentences: [['A list of ', [`${count(list.length)} ${kinds.length === 1 ? { text: 'pieces of text', number: 'numbers', list: 'lists', 'yes/no': 'yes or no answers', empty: 'empty values', object: 'records' }[kinds[0]] : 'mixed things'}`, at], '.'], ...problemSentences(bad)] }
+  }
+  const keys = [...new Set(list.slice(0, 200).flatMap(Object.keys))]
+  const everywhere = keys.filter(k => list.every(item => item[k] !== undefined))
+  const intro = ['A list of ', [plural(list.length, noun), at], '.']
+  const each = [list.length === 1 ? 'It has these fields: ' : 'Each one has these fields: ', ...named(everywhere, k => [...at, 0, k])]
+  const tally = keys.slice(0, 8).map(k => {
+    const gaps = list.map((item, i) => item[k] === undefined || item[k] === null || item[k] === '' || typeof item[k] === 'string' && NULLISH.test(item[k].trim()) ? i : -1).filter(i => i >= 0)
+    const i = gaps.length ? gaps[0] : 0
+    return { label: human(k), have: list.length - gaps.length, of: list.length, path: list[i][k] === undefined ? [...at, i] : [...at, i, k] }
+  })
+  return { sentences: [intro, ...(everywhere.length ? [each] : []), ...problemSentences(bad)], tally }
+}
+function readOrder (data, o, bad) {
+  const n = o.list.length, when = dateIn(data)
+  const noun = 'invoice' in data ? 'invoice' : 'cart' in data || o.key === 'cart' ? 'cart' : 'order'
+  const who = ['customer', 'buyer', 'user'].find(k => data[k] && typeof data[k].name === 'string')
+  const first = [noun === 'cart' ? 'A cart' : `An ${noun}`]
+  if (when) first.push(' from ', when)
+  if (who) first.push(' for ', [data[who].name, [who, 'name']])
+  first.push(' with ', [plural(n, 'line'), [o.key]], '.')
+  const priceName = human(o.price)
+  const wrong = o.list.map((item, i) => typeof item[o.price] === 'number' && item[o.price] >= 0 ? -1 : i).filter(i => i >= 0)
+  const good = n - wrong.length, sentences = [first]
+  const line = i => PLACES[i] ? ['The ', [PLACES[i], [o.key, i]]] : [[`Line ${i + 1}`, [o.key, i]]]
+  const doorTo = i => o.list[i][o.price] === undefined ? [o.key, i] : [o.key, i, o.price]
+  if (!wrong.length) sentences.push([n === 1 ? `It has a ${priceName}.` : `${n === 2 ? 'Both' : 'All ' + count(n)} have a ${priceName}.`])
+  else {
+    if (good) sentences.push([[cap(count(good)), [o.key]], ` ${good === 1 ? 'has' : 'have'} a ${priceName}.`])
+    const i = wrong[0], v = o.list[i][o.price]
+    if (wrong.length === 1) {
+      sentences.push(v === undefined ? [...line(i), ' has ', [`no ${priceName}`, doorTo(i), true], ' at all.']
+        : [...line(i), ' has ', [wrongThing(v), doorTo(i), true], ` where a ${priceName} should be.`])
+    } else sentences.push([[cap(count(wrong.length)), doorTo(i), true], ` do not. The first of those has ${wrongThing(v)}.`])
+  }
+  const others = bad.filter(p => !(p.path[0] === o.key && (p.path[2] === o.price || p.path.length === 2 && p.want === o.price)))
+  if (others.length) sentences.push(...problemSentences(others, true))
+  return { sentences, slip: addUp(data, o) }
+}
+// the sum a shop page would show
+function addUp (data, o) {
+  const lines = o.list.map((item, i) => {
+    const q = o.qty ? item[o.qty] : 1, p = item[o.price]
+    return { label: `${o.qty ? q + ' × ' : ''}${item[o.name] ?? 'no name'}`, amount: typeof p === 'number' && typeof q === 'number' ? p * q : NaN, path: p === undefined ? [o.key, i] : [o.key, i, o.price] }
+  })
+  const goods = lines.reduce((s, l) => s + l.amount, 0), extra = []
+  if (typeof data.discount === 'number') extra.push({ label: 'Discount', amount: -data.discount, path: ['discount'] })
+  if (typeof data.tax_rate === 'number' && data.tax_rate < 1) extra.push({ label: `Tax ${+(data.tax_rate * 100).toFixed(2)}%`, amount: Math.round(goods * data.tax_rate * 100) / 100, path: ['tax_rate'] })
+  else if (typeof data.tax === 'number') extra.push({ label: 'Tax', amount: data.tax, path: ['tax'] })
+  const ship = ['shipping_fee', 'shipping_price', 'shipping_cost', 'shipping'].find(k => typeof data[k] === 'number')
+  if (ship) extra.push({ label: 'Shipping', amount: data[ship], path: [ship] })
+  const sign = { USD: '$', EUR: '€', GBP: '£' }[data.currency] ?? (data.currency ? data.currency + ' ' : '$')
+  const all = [...lines, ...extra]
+  return { lines: lines.slice(0, 6), more: Math.max(0, lines.length - 6), extra, total: all.reduce((s, l) => s + l.amount, 0), sign, key: o.key }
+}
+const money = (n, sign) => isNaN(n) ? `${sign}NaN` : `${n < 0 ? '−' : ''}${sign}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/* ---------- the reading column ---------- */
+const door = (text, path, wrong) => `<a href="#" class="door${wrong ? ' bad' : ''}" data-door="${doors.push(path) - 1}">${esc(text)}</a>`
+const spell = sentence => sentence.map(p => typeof p === 'string' ? esc(p) : door(p[0], p[1], p[2])).join('')
+const plain = sentence => sentence.map(p => typeof p === 'string' ? p : p[0]).join('')
+
+function renderReading () {
+  doors = []
+  if (S.error) return renderTrouble()
+  if (S.data === undefined) {
+    reading.innerHTML = '<h1 class="lede">Nothing to read yet. Paste the data, or drop a file anywhere on the page. I’ll tell you what’s in it.</h1>'
+    S.was = null
+    return
+  }
+  const r = read(S.data), was = S.was
+  S.was = { texts: r.sentences.map(plain), step: S.history.length }
+  // the figures as they stood before any correction, to strike through afterwards
+  if (r.slip && !S.marks.size) S.orig = { sums: [...r.slip.lines, ...r.slip.extra].map(l => money(l.amount, r.slip.sign)), total: money(r.slip.total, r.slip.sign) }
+  const changedNow = was && was.step < S.history.length
+  const gone = changedNow ? was.texts.filter(t => !S.was.texts.includes(t)) : []
+  let struck = false
+  const lede = r.sentences.map(s => {
+    const fresh = changedNow && !was.texts.includes(plain(s))
+    const old = fresh && !struck && gone.length ? (struck = true, `<del aria-hidden="true">${esc(gone.join(' '))}</del> `) : ''
+    return `${old}<span${fresh ? ' class="fresh"' : ''}>${spell(s)}</span>`
+  }).join(' ')
+  let html = `<h1 class="lede">${lede}</h1>`
+  if (r.slip) {
+    const { slip } = r
+    // once something is put right, the old figure stays on the slip, struck through
+    const figure = (amount, before) => {
+      const now = money(amount, slip.sign)
+      if (isNaN(amount)) return `<span class="sum"><span class="nan">${now}${ring(Math.round(now.length * 13 + 12))}</span></span>`
+      return before && before !== now ? `<span class="sum new"><del>${before}</del>${now}</span>` : `<span class="sum">${now}</span>`
+    }
+    const before = S.marks.size && S.orig
+    const row = (l, i, cls) => `<button class="line ${cls}" data-door="${doors.push(l.path) - 1}"><span>${esc(short(l.label, 34))}</span><span class="dots"></span>${figure(l.amount, before && before.sums[i])}</button>`
+    html += `<div class="slip"><h2>Added up the way a shop page does it</h2>${slip.lines.map((l, i) => row(l, i, '')).join('')}${slip.more ? `<p class="line extra">and ${slip.more} more lines</p>` : ''}${slip.extra.map((l, i) => row(l, slip.lines.length + i, 'extra')).join('')}<p class="line total"><span>Total</span><span class="dots"></span>${figure(slip.total, before && before.total)}</p></div>`
+  }
+  if (r.tally) {
+    html += `<div class="slip"><h2>How many have each one filled in</h2>${r.tally.map(t => `<button class="line" data-door="${doors.push(t.path) - 1}"><span>${esc(cap(t.label))}</span><span class="dots"></span><span class="sum">${t.have < t.of ? `<span class="nan">${t.have.toLocaleString('en-US')}${ring(16 + 10 * String(t.have).length)}</span>&ensp;` : t.have.toLocaleString('en-US')} of ${t.of.toLocaleString('en-US')}</span></button>`).join('')}</div>`
+  }
+  html += offer()
+  const empties = found.small.slice(0, 3)
+  if (empties.length) {
+    const names = empties.map(p => [placeName(p), p])
+    const list = names.flatMap((p, i) => [i ? (i === names.length - 1 && found.small.length <= 3 ? ' and ' : ', ') : '', p])
+    html += `<p class="aside">${spell(['Also empty: ', ...list, found.small.length > 3 ? ` and ${count(found.small.length - 3)} more.` : '.'])}</p>`
+  }
+  if (S.history.length && S.history[S.history.length - 1].said) html += `<p class="done">${esc(S.history[S.history.length - 1].said)} <button class="link" data-do="undo">Undo</button></p>`
+  reading.innerHTML = html
+}
+// the likely repair for the first wrong value
+function offer () {
+  const p = [...found.bad.values()].find(b => b.value !== undefined && b.want !== 'id')
+  if (!p) return ''
+  const parent = get(p.path.slice(0, -1)), field = human(p.path[p.path.length - 1])
+  const hint = p.want === 'number' && isRecord(parent) && Object.keys(parent).find(k => /(catalog|list|regular|default|base|msrp).?price/i.test(k) && typeof parent[k] === 'number' && k !== p.path[p.path.length - 1])
+  const text = typeof p.value === 'string' && p.value.trim() !== '' && p.want === 'number' && !isNaN(p.value)
+  const i = doors.push(p.path) - 1
+  let html = ''
+  if (hint) html += `<button class="btn green" data-do="use" data-door="${i}" data-value="${parent[hint]}">Use ${parent[hint]}, the ${esc(human(hint))}</button>`
+  else if (text) html += `<button class="btn green" data-do="use" data-door="${i}" data-value="${Number(p.value)}">Make it the number ${Number(p.value)}</button>`
+  return `<div class="fix">${html}<button class="${html ? 'link' : 'btn green'}" data-do="type" data-door="${i}">${html ? 'Type a different one' : `Write in the ${esc(field)}`}</button></div>`
+}
+
+/* ---------- loading, changing, undoing ---------- */
+function snapshot (said) {
+  return { text: S.text, name: S.name, marks: [...S.marks], orig: S.orig, said }
+}
+function remember (said) {
+  S.history.push(snapshot(said))
+  if (S.history.length > (S.text.length > 1e6 ? 4 : 40)) S.history.shift()
+}
+function parse () {
+  S.data = undefined; S.error = null; lineCounts = new WeakMap()
+  if (!S.text.trim()) return
+  try { S.data = JSON.parse(S.text) } catch (e) { S.error = diagnose(S.text) || { pos: 0, say: e.message } }
+}
+function load (text, name, said) {
+  if (S.started) remember(said)
+  S.started = true
+  S.text = text.replace(/^\uFEFF/, ''); S.name = name
+  S.marks.clear(); S.orig = null; S.closed.clear(); S.sel = null; S.editing = null; S.level = []; S.was = null; S.minified = false
+  S.q = ''; S.hits = []; S.at = -1; findBox.value = ''; S.came = null
+  parse()
+  S.view = 'tree'
+  if (S.data !== undefined && lineCount(S.data) > 3000) foldDeep(S.data, [])
+  refresh()
+  view.querySelector('.scroller')?.scrollTo(0, 0)
+  reading.scrollTop = 0
+}
+function foldDeep (v, path) {
+  if (!isBox(v)) return
+  if (path.length >= 2) { S.closed.add(keyOf(path)); return }
+  for (const [k, child] of entries(v)) foldDeep(child, [...path, k])
+}
+function rewrite () {
+  S.text = JSON.stringify(S.data, null, S.minified ? 0 : 2)
+  lineCounts = new WeakMap()
+}
+function change (path, value) {
+  const k = keyOf(path), before = shown(get(path))
+  if (shown(value) === before && !isBox(value)) return
+  const line = lineOf(path)
+  remember(line ? `Changed line ${line}.` : 'Changed.')
+  if (!path.length) S.data = value
+  else get(path.slice(0, -1))[path[path.length - 1]] = value
+  if (!S.marks.has(k)) S.marks.set(k, before)
+  rewrite(); refresh()
+}
+function removeAt (path) {
+  if (!path.length) return
+  remember(`Removed ${pathText(path)}.`)
+  const parent = get(path.slice(0, -1)), k = path[path.length - 1]
+  if (Array.isArray(parent)) { parent.splice(k, 1); S.marks.clear() } else { delete parent[k]; S.marks.delete(keyOf(path)) }
+  S.sel = null; S.editing = null
+  rewrite(); refresh()
+  toast(`Removed ${pathText(path)}`)
+}
+function undo () {
+  const last = S.history.pop()
+  if (!last) return
+  S.text = last.text; S.name = last.name; S.marks = new Map(last.marks); S.orig = last.orig; S.editing = null; S.was = null
+  parse(); refresh()
+  toast('Undone')
+}
+function refresh () {
+  found = S.data === undefined ? { bad: new Map(), small: [] } : inspect(S.data)
+  if (S.q) runFind(S.q, false)
+  renderReading(); renderSheet(); header(); save()
+}
+function header () {
+  const lines = S.data !== undefined ? lineCount(S.data) : S.text.split('\n').length
+  view.style.setProperty('--ln', `${Math.max(56, String(lines).length * 8 + 24)}px`)
+  $('#fileInfo').innerHTML = S.text.trim() ? `<b>${esc(S.name)}</b>${lines.toLocaleString('en-US')} ${lines === 1 ? 'line' : 'lines'}, ${fileSize(S.text)}` : ''
+  $('#undo').disabled = !S.history.length
+}
+function save () {
+  try {
+    if (S.text.length < 1.5e6) localStorage.setItem('prism-doc', JSON.stringify({ text: S.text, name: S.name, marks: [...S.marks], minified: S.minified }))
+    else localStorage.removeItem('prism-doc')
+  } catch { /* private windows can refuse storage */ }
+}
+function restore () {
+  try {
+    const d = JSON.parse(localStorage.getItem('prism-doc'))
+    if (!d || typeof d.text !== 'string') return false
+    S.text = d.text; S.name = d.name; S.marks = new Map(d.marks); S.minified = d.minified; S.started = true
+    parse()
+    if (S.data !== undefined && lineCount(S.data) > 3000) foldDeep(S.data, [])
+    refresh()
+    return true
+  } catch { return false }
+}
+
+/* ---------- the data: tree ---------- */
+function lineCount (v) {
+  if (!isBox(v)) return 1
+  let n = lineCounts.get(v)
+  if (n === undefined) {
+    const kids = Object.values(v)
+    n = kids.length ? kids.reduce((s, c) => s + lineCount(c), 2) : 1
+    lineCounts.set(v, n)
+  }
+  return n
+}
+// which line of the tidied text a value starts on
+function lineOf (path) {
+  let v = S.data, line = 1
+  for (const k of path) {
+    if (!isBox(v)) return 0
+    line++
+    for (const [key, child] of entries(v)) { if (key === k) { v = child; break } line += lineCount(child) }
+  }
+  return line
+}
+function flatten () {
+  rows = []
+  if (S.data === undefined) return
+  let line = 1
+  const walk = (v, path, key, depth, last) => {
+    const row = { v, path, key, depth, last, line }
+    rows.push(row)
+    if (!isBox(v) || !size(v)) { line++; return }
+    if (S.closed.size && S.closed.has(keyOf(path))) { row.closed = true; line += lineCount(v); return }
+    row.open = true; line++
+    const kids = entries(v)
+    kids.forEach(([k, child], i) => walk(child, [...path, k], k, depth + 1, i === kids.length - 1))
+    rows.push({ v, path, depth, last, line: line++, end: true })
+  }
+  walk(S.data, [], null, 0, true)
+}
+function marked (text) {
+  if (!S.q) return esc(text)
+  const at = text.toLowerCase().indexOf(S.q)
+  return at < 0 ? esc(text) : `${esc(text.slice(0, at))}<mark>${esc(text.slice(at, at + S.q.length))}</mark>${marked(text.slice(at + S.q.length))}`
+}
+function valueHtml (v, path) {
+  const k = keyOf(path), wrong = found.bad.has(k), before = S.marks.get(k)
+  const text = typeof v === 'string' ? `"${marked(short(JSON.stringify(v).slice(1, -1), phone.matches ? 30 : 64))}"` : marked(String(v))
+  const del = before !== undefined && before !== shown(v) ? `<del>${esc(short(before, 20))}</del>` : ''
+  const circled = wrong || S.came?.key === k && !del
+  return `${del}<span class="v${circled ? ' ringed' : ''}${del ? ' new' : ''}" data-v>${text}${circled ? ring(Math.round(Math.min(64, shown(v).length) * 8.6 + 18)) : ''}</span>`
+}
+function rowHtml (r, i) {
+  const comma = r.last ? '' : '<span class="p">,</span>'
+  const k = keyOf(r.path), sel = S.sel === k
+  const attrs = `class="row${sel ? ' sel' : ''}" id="row-${i}" data-i="${i}"`
+  const gutter = `<span class="ln" aria-hidden="true">${r.line}</span><span class="code" style="padding-left:${8 + r.depth * 18}px">`
+  if (r.end) return `<div ${attrs} role="presentation">${gutter}<span class="tw"></span><span class="p">${Array.isArray(r.v) ? ']' : '}'}</span>${comma}</span></div>`
+  const box = isBox(r.v), [a, z] = Array.isArray(r.v) ? '[]' : '{}'
+  const came = S.came?.key === k
+  const name = typeof r.key !== 'string' ? '' : came && box
+    ? `<span class="v ringed">"${marked(r.key)}"${ring(Math.round(r.key.length * 8.6 + 34))}</span><span class="p">:&nbsp;</span>`
+    : `<span class="k">"${marked(r.key)}"</span><span class="p">:&nbsp;</span>`
+  const twisty = box && size(r.v) ? `<span class="tw" data-fold>${r.closed ? '▸' : '▾'}</span>` : '<span class="tw"></span>'
+  let body
+  if (S.editing === k && !box) body = `<input id="cell"${keypad(r.path)} value="${esc(S.draft)}" aria-label="New value for ${esc(pathText(r.path))}" spellcheck="false" autocomplete="off">`
+  else if (!box) body = valueHtml(r.v, r.path) + comma
+  else if (!size(r.v)) body = `<span class="p">${a}${z}</span>${comma}`
+  else if (r.closed) body = `<span class="p">${a}</span><span class="count">${plural(size(r.v), Array.isArray(r.v) ? 'item' : 'field')}</span><span class="p">${z}</span>${comma}`
+  else body = `<span class="p">${a}</span>`
+  const problem = found.bad.get(k)
+  let margin = ''
+  if (S.editing === k) margin = `<span class="margin"><span class="note" id="savesAs">${savesAs(S.draft, r.v, r.path)}</span><button class="btn green" data-do="save">Save</button><button class="link" data-do="cancel">Cancel</button></span>`
+  else if (problem || came) margin = `<span class="margin"><span class="lead"></span><span class="note">${esc(problem ? problem.note : `“${short(S.came.words, 34)}”`)}</span></span>`
+  return `<div ${attrs} role="treeitem" aria-level="${r.depth + 1}" aria-selected="${sel}"${box && size(r.v) ? ` aria-expanded="${!r.closed}"` : ''}>${gutter}${twisty}${name}${body}</span>${margin}</div>`
+}
+function paintRows (force) {
+  const sc = view.querySelector('.scroller')
+  if (!sc) return
+  const first = Math.max(0, Math.floor(sc.scrollTop / ROW) - 6), last = Math.min(rows.length, first + Math.ceil(sc.clientHeight / ROW) + 14)
+  const layer = sc.querySelector('.rows')
+  if (force || layer.dataset.range !== `${first}:${last}`) {
+    layer.dataset.range = `${first}:${last}`
+    layer.style.transform = `translateY(${first * ROW}px)`
+    let html = ''
+    for (let i = first; i < last; i++) html += rowHtml(rows[i], i)
+    layer.innerHTML = html
+    const at = rows.findIndex(r => !r.end && keyOf(r.path) === S.sel)
+    at >= first && at < last ? sc.setAttribute('aria-activedescendant', `row-${at}`) : sc.removeAttribute('aria-activedescendant')
+    if (S.editing) focusCell()
+  }
+  placeWindow(sc)
+}
+// the thumbnail of the whole file, and the note about what is off screen
+function placeWindow (sc) {
+  const map = view.querySelector('.map'), thumb = map.firstElementChild.nextElementSibling
+  const h = map.clientHeight, step = Math.min(3, h / Math.max(rows.length, 1))
+  thumb.style.transform = `translateY(${sc.scrollTop / ROW * step}px)`
+  thumb.style.height = `${Math.max(8, Math.min(h, sc.clientHeight / ROW * step))}px`
+  const away = view.querySelector('.away')
+  const at = rows.findIndex(r => !r.end && found.bad.has(keyOf(r.path)))
+  const top = at * ROW - sc.scrollTop, hidden = at >= 0 && (top < 0 || top > sc.clientHeight - ROW)
+  away.hidden = !hidden
+  if (!hidden) return
+  const p = found.bad.get(keyOf(rows[at].path)), name = p.path[p.path.length - 1]
+  away.classList.toggle('up', top < 0)
+  away.textContent = `${top < 0 ? '↑' : '↓'} Line ${rows[at].line}${typeof name === 'string' ? ', ' + human(name) : ''}: ${p.note}`
+  away._path = p.path
+}
+function drawMap () {
+  const map = view.querySelector('.map'), canvas = map.querySelector('canvas'), dpr = Math.min(devicePixelRatio || 1, 2)
+  const w = canvas.width = 63 * dpr, h = canvas.height = map.clientHeight * dpr, c = canvas.getContext('2d')
+  const step = Math.min(3 * dpr, h / Math.max(rows.length, 1)), jump = Math.max(1, Math.floor(1 / step))
+  for (let i = 0; i < rows.length; i += jump) {
+    const r = rows[i], x = (7 + r.depth * 5) * dpr
+    const len = r.end || isBox(r.v) ? 8 : 6 + Math.min(30, String(r.v).length + String(r.key).length)
+    c.fillStyle = '#aab3c7'
+    c.fillRect(x, i * step, len * dpr, Math.max(1, step * .55))
+  }
+  rows.forEach((r, i) => {
+    if (r.end || !found.bad.has(keyOf(r.path))) return
+    c.fillStyle = '#07704a'
+    c.fillRect(0, i * step - 2 * dpr, w, 5 * dpr)
+  })
+}
+function renderTree () {
+  flatten()
+  const old = view.querySelector('.scroller'), top = old ? old.scrollTop : 0
+  view.innerHTML = `<div class="scroller" tabindex="0" role="tree" aria-label="The data, line by line"><div class="tall" style="height:${rows.length * ROW + 80}px"><div class="rows"></div></div></div><div class="map" aria-hidden="true"><canvas></canvas><i></i></div><button class="away" hidden></button>`
+  const sc = view.querySelector('.scroller')
+  sc.scrollTop = top
+  let waiting = false
+  sc.addEventListener('scroll', () => { if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; paintRows() }) } }, { passive: true })
+  drawMap(); paintRows(true); focusCell()
+}
+function focusCell () {
+  const cell = $('#cell')
+  if (!cell || document.activeElement === cell) return
+  cell.focus({ preventScroll: true })
+  S.draft === cell.defaultValue && S.fresh ? cell.select() : cell.setSelectionRange(cell.value.length, cell.value.length)
+  S.fresh = false
+}
+
+/* ---------- the data: one level at a time (phones) ---------- */
+function preview (v) {
+  if (!size(v)) return 'empty'
+  if (Array.isArray(v)) return plural(v.length, 'item')
+  const name = v.name ?? v.title ?? v.id
+  return typeof name === 'string' ? name : plural(size(v), 'field')
+}
+function itemHtml (path, label) {
+  const v = get(path), k = keyOf(path), box = isBox(v), problem = found.bad.get(k)
+  const inside = box && [...found.bad.values()].filter(p => p.path.length > path.length && starts(p.path, path)).length
+  const what = box ? `<span class="p">${esc(short(String(preview(v)), 28))}</span>${inside ? `<span class="note">${inside} to check</span>` : ''}` : `${valueHtml(v, path)}${problem ? `<span class="note">${esc(problem.note)}</span>` : ''}`
+  let html = `<button class="item${S.sel === k ? ' sel' : ''}" data-item="${spots.push(path) - 1}"${box ? '' : ` aria-expanded="${S.editing === k}"`}>${label}<span class="what">${what}</span>${box ? '<span class="go" aria-hidden="true">›</span>' : ''}</button>`
+  if (S.editing === k) html += `<div class="editor"><input id="cell"${keypad(path)} value="${esc(S.draft)}" aria-label="New value for ${esc(pathText(path))}" spellcheck="false" autocomplete="off"><p id="savesAs">${savesAs(S.draft, v, path)}</p><div><button class="btn green" data-do="save">Save</button><button class="btn" data-do="cancel">Cancel</button><button class="btn" data-do="copyPath">Copy path</button><button class="btn" data-do="remove">Remove</button></div></div>`
+  return html
+}
+function renderLevels () {
+  while (S.level.length && !isBox(get(S.level))) S.level.pop()
+  let html
+  spots = []
+  if (S.q) {
+    html = S.hits.length ? S.hits.slice(0, 60).map(p => itemHtml(p, `<span class="k">${esc(pathText(p))}</span>`)).join('') : `<p class="pane big">Nothing here says “${esc(S.q)}”.</p>`
+  } else {
+    const node = get(S.level)
+    const kids = isBox(node) ? entries(node) : []
+    const here = S.level.length ? pathText(S.level) : `top level, ${isBox(node) ? plural(size(node), Array.isArray(node) ? 'item' : 'field') : kindOf(node)}`
+    html = `<div class="where">${S.level.length ? '<button class="back" data-do="up">‹ Back</button>' : ''}<span>${esc(here)}</span><button class="link" data-do="copyLevel">Copy</button></div>`
+    html += isBox(node) ? kids.slice(0, S.shownCount).map(([k]) => itemHtml([...S.level, k], `<span class="k">${typeof k === 'number' ? k + 1 : esc(k)}</span>`)).join('') : itemHtml([], '<span class="k">value</span>')
+    if (kids.length > S.shownCount) html += `<p class="pane big"><button class="btn" data-do="more">Show ${Math.min(100, kids.length - S.shownCount)} more</button></p>`
+  }
+  view.innerHTML = `<div class="levels${S.q ? ' results' : ''}">${html}</div>`
+  focusCell()
+}
+
+/* ---------- the data: text and types ---------- */
+function renderText () {
+  const big = S.text.length > 1.5e6
+  view.innerHTML = `<div class="pane"><div class="bar"><button class="btn" data-do="format">Format</button><button class="btn" data-do="minify">Minify</button><button class="btn" data-do="copyText">Copy</button><p id="textState" role="status"${S.error ? ' class="wrong"' : ''}>${S.error ? `Stops at line ${lineAt(S.text, S.error.pos)}` : 'Reads fine'}</p></div>${big ? '<p class="big">This one is too big to edit by hand here. The tree stays quick, and you can change any value there.</p>' : '<textarea id="source" spellcheck="false" aria-label="The data as text"></textarea>'}</div>`
+  const source = $('#source')
+  if (!source) return
+  source.value = S.text
+  let timer, kept = false
+  source.addEventListener('input', () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (!kept) { remember('Edited the text.'); kept = true }
+      S.text = source.value; S.marks.clear(); parse()
+      found = S.data === undefined ? { bad: new Map(), small: [] } : inspect(S.data)
+      renderReading(); header(); save()
+      const state = $('#textState')
+      state.className = S.error ? 'wrong' : ''
+      state.textContent = S.error ? `Stops at line ${lineAt(S.text, S.error.pos)}` : S.data === undefined ? 'Empty' : 'Reads fine'
+    }, 350)
+  })
+}
+function typeWords (values) {
+  const n = {}
+  for (const v of values) if (v !== undefined) n[kindOf(v)] = (n[kindOf(v)] || 0) + 1
+  return Object.entries(n).sort((a, b) => b[1] - a[1])
+}
+function typeRows (values, name, depth, out) {
+  if (out.length > 600) return
+  const kinds = typeWords(values), there = values.filter(v => v !== undefined)
+  const lists = there.filter(Array.isArray), records = there.filter(isRecord)
+  const label = kinds.map(([k]) => k === 'list' ? (lists.length === 1 ? `list of ${lists[0].length}` : 'list') : k === 'object' ? 'record' : k === 'text' && /^\d{4}-\d\d-\d\d/.test(there.find(v => typeof v === 'string')) ? 'date' : k).join(' or ')
+  const note = kinds.length > 1 ? `${kinds[kinds.length - 1][1]} of ${there.length} ${kinds[kinds.length - 1][0] === 'empty' ? 'is empty' : 'is ' + kinds[kinds.length - 1][0]}` : there.length < values.length ? `in ${there.length} of ${values.length}` : ''
+  out.push({ name, depth, label, note })
+  const inner = [...records, ...lists.flat().filter(isRecord)]
+  for (const key of new Set(inner.flatMap(Object.keys))) typeRows(inner.map(r => r[key]), key, depth + 1, out)
+  const loose = lists.flat().filter(v => !isRecord(v))
+  if (loose.length && !records.length) out[out.length - 1].label += ` of ${typeWords(loose).map(([k]) => k).join(' or ')}`
+}
+function typeScript (values, pad) {
+  const there = values.filter(v => v !== undefined)
+  return typeWords(there).map(([kind]) => {
+    if (kind === 'list') {
+      const items = there.filter(Array.isArray).flat()
+      const inner = items.length ? typeScript(items, pad) : 'unknown'
+      return inner.includes(' | ') && !inner.startsWith('{') ? `(${inner})[]` : `${inner}[]`
+    }
+    if (kind === 'object') {
+      const records = there.filter(isRecord), keys = [...new Set(records.flatMap(Object.keys))]
+      return `{\n${keys.map(k => `${pad}  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}${records.some(r => r[k] === undefined) ? '?' : ''}: ${typeScript(records.map(r => r[k]), pad + '  ')};`).join('\n')}\n${pad}}`
+    }
+    return { text: 'string', number: 'number', 'yes/no': 'boolean', empty: 'null' }[kind]
+  }).join(' | ')
+}
+function renderTypes () {
+  const out = []
+  if (S.data !== undefined) typeRows([S.data], theOrder(S.data) ? 'the order' : 'everything', 0, out)
+  view.innerHTML = `<div class="pane"><div class="bar"><button class="btn" data-do="copyTypes">Copy as TypeScript</button></div><div class="types"><div>${out.map(t => `<div class="type" style="padding-left:${20 + t.depth * (phone.matches ? 14 : 24)}px"><span class="n">${esc(t.name)}</span><span class="t">${esc(t.label)}</span>${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</div>`).join('')}</div></div></div>`
+}
+
+/* ---------- which of those is showing ---------- */
+function renderStart () {
+  view.innerHTML = `<div class="start"><textarea id="startText" spellcheck="false" aria-label="Data to read" placeholder='{ "paste": "it here" }'></textarea><p class="why" id="startWhy" role="alert"></p><div class="choices"><button class="btn green" data-do="readStart">Read it</button><button class="btn" data-do="pickFile">Open a file</button><button class="link" data-do="sample">Use the sample order</button></div></div>`
+}
+function renderSheet () {
+  const has = S.data !== undefined
+  for (const tab of document.querySelectorAll('[data-view]')) {
+    tab.setAttribute('aria-selected', tab.dataset.view === S.view)
+    tab.tabIndex = tab.dataset.view === S.view ? 0 : -1
+    tab.disabled = !has && !S.error
+  }
+  view.setAttribute('aria-labelledby', `tab-${S.view}`)
+  $('#sheet').classList.toggle('twice', !!S.error && S.view === 'tree')
+  findBox.disabled = !has
+  findBox.parentElement.hidden = !has
+  if (S.view === 'text' && (has || S.error)) renderText()
+  else if (S.error) renderProof()
+  else if (!has) renderStart()
+  else if (S.view === 'types') renderTypes()
+  else if (phone.matches) renderLevels()
+  else renderTree()
+  renderPath()
+  showHits()
+}
+function renderPath () {
+  const bar = $('#path'), sel = S.sel && JSON.parse(S.sel)
+  bar.hidden = S.view !== 'tree' || S.data === undefined
+  if (bar.hidden) return
+  if (!sel) { bar.innerHTML = '<span class="hint">Click any value to change it. Arrow keys move, Enter changes.</span>'; return }
+  const crumbs = [['$', 0], ...sel.map((k, i) => [typeof k === 'number' ? `[${k}]` : '.' + k, i + 1])]
+  bar.innerHTML = `<div class="crumbs">${crumbs.map(([t, n]) => `<button data-do="crumb" data-n="${n}">${esc(t)}</button>`).join('')}</div><button class="link" data-do="copyPath">Copy path</button><button class="link" data-do="copyValue">Copy value</button>${isBox(get(sel)) ? '' : '<button class="link" data-do="editSel">Change</button>'}${sel.length ? '<button class="link" data-do="remove">Remove</button>' : ''}`
+}
+function select (path, scroll) {
+  S.sel = keyOf(path)
+  renderPath()
+  const sc = view.querySelector('.scroller')
+  if (!sc) return
+  if (scroll) {
+    const i = rows.findIndex(r => !r.end && keyOf(r.path) === S.sel), y = i * ROW
+    if (y < sc.scrollTop + ROW) sc.scrollTop = y - ROW
+    else if (y > sc.scrollTop + sc.clientHeight - ROW * 3) sc.scrollTop = y - sc.clientHeight + ROW * 3
+  }
+  paintRows(true)
+}
+
+/* ---------- going to a spot ---------- */
+let drawTimer
+function goTo (path, then, words) {
+  if (S.data === undefined) return
+  if (get(path) === undefined) path = path.slice(0, -1)
+  S.editing = null
+  if (S.view !== 'tree') { S.view = 'tree'; renderSheet() }
+  S.sel = keyOf(path)
+  S.came = words ? { key: S.sel, words } : null
+  clearTimeout(drawTimer)
+  if (phone.matches) {
+    S.q = ''; findBox.value = ''; showHits()
+    S.level = isBox(get(path)) ? path : path.slice(0, -1)
+    S.shownCount = Math.max(100, (Number(path[S.level.length]) || 0) + 20)
+    renderLevels()
+    const spot = view.querySelector('.item.sel') || view.querySelector('.where')
+    spot.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' })
+    spot.focus?.({ preventScroll: true })
+    drawTimer = setTimeout(() => { spot.classList.add('draw'); then?.() }, calm.matches ? 0 : 420)
+    return
+  }
+  let opened = false
+  for (let n = 0; n < path.length; n++) opened = S.closed.delete(keyOf(path.slice(0, n))) || opened
+  if (opened) renderTree()
+  const sc = view.querySelector('.scroller'), i = rows.findIndex(r => !r.end && keyOf(r.path) === S.sel)
+  const top = Math.max(0, i * ROW - sc.clientHeight * .4), far = Math.abs(top - sc.scrollTop)
+  sc.focus({ preventScroll: true })
+  sc.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' })
+  renderPath(); paintRows(true)
+  // wait for the page to arrive, then run the pencil round it
+  const arrive = tries => {
+    if (Math.abs(sc.scrollTop - Math.min(top, sc.scrollHeight - sc.clientHeight)) > 2 && tries < 60) return void (drawTimer = setTimeout(() => arrive(tries + 1), 30))
+    paintRows()
+    document.getElementById(`row-${i}`)?.classList.add('draw')
+    then?.()
+  }
+  drawTimer = setTimeout(() => arrive(0), far ? 80 : 20)
+}
+
+/* ---------- editing one value ---------- */
+function typed (text, old, path) {
+  const t = text.trim()
+  const wrong = found.bad.has(keyOf(path))
+  // ordinary text stays text, so a zip code does not turn into a number
+  if (typeof old === 'string' && !wrong && !/^["[{]/.test(t)) return text
+  if (/^(-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?|true|false|null|".*"|\[.*\]|\{.*\})$/s.test(t)) { try { return JSON.parse(t) } catch { return text } }
+  return text
+}
+const wanted = path => found.bad.get(keyOf(path))?.want
+function savesAs (text, old, path) {
+  const want = wanted(path), kind = kindOf(typed(text, old, path))
+  if (want === 'number' && !text.trim()) return 'Type a number'
+  const says = `Saves as ${{ text: 'text', number: 'a number', 'yes/no': 'yes or no', empty: 'empty', list: 'a list', object: 'a record' }[kind]}`
+  return want === 'number' && kind !== 'number' ? `${says}, not a number` : says
+}
+const keypad = path => wanted(path) === 'number' ? ' inputmode="decimal"' : ''
+function edit (path) {
+  const v = get(path)
+  if (isBox(v) || v === undefined) return
+  S.editing = S.sel = keyOf(path)
+  S.fresh = true
+  S.draft = typeof v === 'string' ? (found.bad.has(S.sel) && NULLISH.test(v) ? '' : v) : String(v)
+  phone.matches ? renderLevels() : (paintRows(true), renderPath(), focusCell())
+}
+function finishEdit (keep) {
+  if (!S.editing) return
+  const path = JSON.parse(S.editing), text = S.draft
+  S.editing = null
+  if (keep && text.trim() === '' && found.bad.has(keyOf(path))) keep = false
+  if (keep) change(path, typed(text, get(path), path))
+  if (phone.matches) renderLevels()
+  else { paintRows(true); view.querySelector('.scroller')?.focus({ preventScroll: true }) }
+}
+
+/* ---------- finding ---------- */
+function runFind (text, jump) {
+  S.q = text.trim().toLowerCase(); S.hits = []; S.at = -1
+  if (S.q && S.data !== undefined) {
+    const walk = (v, path, key) => {
+      if (S.hits.length >= 2000) return
+      const inKey = typeof key === 'string' && key.toLowerCase().includes(S.q)
+      if (inKey || (!isBox(v) && String(v).toLowerCase().includes(S.q))) S.hits.push(path)
+      if (isBox(v)) for (const [k, child] of entries(v)) walk(child, [...path, k], k)
+    }
+    walk(S.data, [], null)
+  }
+  if (!jump) return
+  if (S.view !== 'tree') { S.view = 'tree'; renderSheet() }
+  if (phone.matches) renderLevels()
+  else if (S.hits.length) step(1)
+  else paintRows(true)
+  showHits()
+}
+function step (d) {
+  if (!S.hits.length) return
+  S.at = (S.at + d + S.hits.length) % S.hits.length
+  const path = S.hits[S.at]
+  for (let n = 0; n < path.length; n++) if (S.closed.delete(keyOf(path.slice(0, n)))) renderTree()
+  if (phone.matches) { const keep = findBox.value; goTo(path); findBox.value = keep; S.q = keep.trim().toLowerCase() } else select(path, true)
+  showHits()
+}
+function showHits () {
+  $('#hits').textContent = !S.q ? '' : !S.hits.length ? 'Not found' : S.at < 0 ? `${S.hits.length} found` : `${S.at + 1} of ${S.hits.length}`
+  $('#prev').disabled = $('#next').disabled = !S.hits.length
+  $('#prev').hidden = $('#next').hidden = phone.matches || !S.hits.length
+}
+
+/* ---------- broken text: find the exact character and offer a repair ---------- */
+function scan (text) {
+  let i = 0, end = 0
+  const stack = []
+  const fail = want => { throw { want, pos: i, end, stack: [...stack] } }
+  const space = () => { while (/[ \t\r\n]/.test(text[i] || '')) i++ }
+  const string = () => {
+    for (i++; i < text.length; i++) {
+      if (text[i] === '"') { end = ++i; return }
+      if (text[i] === '\\') i++
+      else if (text[i] < ' ') fail('quote')
+    }
+    fail('quote')
+  }
+  const token = /-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?|true|false|null/y
+  const value = () => {
+    space()
+    const c = text[i]
+    if (c === '"') return string()
+    if (c === '{' || c === '[') {
+      const close = c === '{' ? '}' : ']'
+      stack.push(close); end = ++i; space()
+      if (text[i] !== close) {
+        for (;;) {
+          if (close === '}') {
+            space()
+            if (text[i] !== '"') fail('key')
+            string(); space()
+            if (text[i] !== ':') fail('colon')
+            end = ++i
+          }
+          value(); space()
+          if (text[i] === ',') { end = ++i; continue }
+          if (text[i] === close) break
+          fail('comma')
+        }
+      }
+      stack.pop(); end = ++i
+      return
+    }
+    token.lastIndex = i
+    const m = token.exec(text)
+    if (!m) fail('value')
+    end = i += m[0].length
+  }
+  try { value(); space(); if (i < text.length) fail('end') } catch (e) { if (e.want) return e; return { want: 'deep', pos: i, end, stack } }
+  return null
+}
+const lineAt = (text, pos) => text.slice(0, pos).split('\n').length
+// say what is wrong, and if it is one of the usual slips, how to put it right
+function diagnose (text) {
+  const e = scan(text)
+  if (!e) return null
+  const { pos, end, want, stack } = e, rest = text.slice(pos, pos + 40), c = text[pos], line = lineAt(text, pos)
+  const lastComma = () => { const at = text.lastIndexOf(',', pos - 1); return text.slice(at + 1, pos).trim() === '' ? at : -1 }
+  const fix = (say, label, from, to, put) => ({ pos: from, say, label, from, to, put })
+  const lead = text.search(/\S/)
+  if (c === '<' && pos === lead) {
+    const status = /<title>([^<]{1,60})|\b([45]\d\d [A-Z][\w ]{2,30})/.exec(text)
+    return { pos, say: `It’s a web page${status ? ` that says “${(status[1] || status[2]).trim()}”` : ''}. Servers send one when something has gone wrong on their side.` }
+  }
+  const open = text.search(/[{[]/)
+  if (open > lead && (pos <= open || want === 'end' && pos < open)) {
+    const close = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'))
+    if (close > open) return { pos: lead, say: 'There is other text wrapped around the data, the kind that comes along from a chat or a log.', label: 'Keep just the data', from: lead, to: open, put: '', whole: text.slice(open, close + 1) }
+  }
+  if (/[“”]/.test(c)) return { pos, say: `Line ${line} has curly quotes. A chat or a document swapped them in.`, label: 'Straighten the quotes', from: pos, to: pos + 1, put: '"', whole: text.replace(/[“”]/g, '"') }
+  const comment = /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//.exec(text.slice(pos))
+  if (comment) return fix(`Line ${line} has a comment in it. Data can’t hold comments.`, 'Take the comment out', pos, pos + comment[0].length, '')
+  const single = /^'((?:[^'\\\n]|\\.)*)'/.exec(text.slice(pos))
+  if (single && (want === 'value' || want === 'key')) return fix(`Line ${line} uses single quotes. Data needs double ones.`, 'Use double quotes', pos, pos + single[0].length, JSON.stringify(single[1].replace(/\\'/g, "'")))
+  if ((want === 'key' && c === '}' || want === 'value' && c === ']') && lastComma() >= 0) {
+    const at = lastComma()
+    return fix(`There is one comma too many on line ${lineAt(text, at)}, just before the ${c}.`, 'Take the comma out', at, at + 1, '')
+  }
+  const bare = /^[A-Za-z_$][\w$]*/.exec(rest)
+  if (want === 'key' && bare) return fix(`The name ${bare[0]} on line ${line} needs quotes around it.`, 'Add the quotes', pos, pos + bare[0].length, `"${bare[0]}"`)
+  const other = /^(True|False|None|undefined|NaN|-?Infinity)/.exec(rest)
+  if (want === 'value' && other) {
+    const put = { True: 'true', False: 'false' }[other[0]] || 'null'
+    return fix(`Line ${line} says ${other[0]}, which data doesn’t have. The nearest thing is ${put}.`, `Write ${put}`, pos, pos + other[0].length, put)
+  }
+  if ((want === 'value' || want === 'key') && c === ',') return fix(lastComma() >= 0 ? `There are two commas in a row on line ${line}.` : `Line ${line} has a comma where a value should be.`, lastComma() >= 0 ? 'Take one out' : 'Take it out', pos, pos + 1, '')
+  if (want === 'value' && bare) {
+    const near = bare[0].length > 1 && ['true', 'false', 'null'].find(w => w.startsWith(bare[0].toLowerCase()) || bare[0].toLowerCase() === w)
+    return near ? fix(`Line ${line} says ${bare[0]}. It was probably ${near}.`, `Write ${near}`, pos, pos + bare[0].length, near) : fix(`The word ${short(bare[0], 24)} on line ${line} needs quotes around it.`, 'Add the quotes', pos, pos + bare[0].length, `"${bare[0]}"`)
+  }
+  const tail = () => [...stack].reverse().join('')
+  if (pos >= text.length) {
+    if (want === 'quote' || !stack.length) {
+      const whole = ['"', '": null'].map(q => text + q + tail()).find(t => !scan(t))
+      const say = 'It stops in the middle of a word. Some of it was left behind when it was copied.'
+      return whole ? { pos: pos - 1, say, label: 'Close it where it stops', from: pos, to: pos, put: '"' + tail(), whole } : { pos: Math.max(0, pos - 1), say }
+    }
+    const cut = text.slice(0, end).replace(/[,\s]+$/, '')
+    return { pos: end, say: `It stops halfway, at line ${lineAt(text, end)}. The end is missing.`, label: 'Close it where it stops', from: end, to: end, put: tail(), whole: cut + (cut.endsWith(':') ? ' null' : '') + tail() }
+  }
+  if (want === 'quote') {
+    const stop = text.indexOf('\n', pos) < 0 ? text.length : text.indexOf('\n', pos)
+    const at = text.slice(0, stop).replace(/[,\s]+$/, '').length
+    return fix(`A piece of text on line ${line} never closes its quotes.`, 'Close the quotes', at, at, '"')
+  }
+  if (want === 'colon') return c === '=' ? fix(`Line ${line} has = where a colon should be.`, 'Make it a colon', pos, pos + 1, ':') : fix(`A colon is missing on line ${lineAt(text, end)}.`, 'Put the colon in', end, end, ':')
+  if (want === 'comma') {
+    const before = /("(?:[^"\\\n]|\\.)*"|[^\s,:{}[\]"]+|[}\]])$/.exec(text.slice(Math.max(0, end - 80), end))
+    if (/["{[\d\-tfn]/.test(c)) return fix(`A comma is missing on line ${lineAt(text, end)}, right after ${short(before ? before[0] : 'the value', 30)}.`, 'Put the comma in', end, end, ',')
+    if (c === '}' || c === ']') return fix(`Line ${line} closes with ${c} but it opened the other way.`, `Change it to ${stack[stack.length - 1]}`, pos, pos + 1, stack[stack.length - 1])
+  }
+  if (want === 'end') {
+    const parts = text.split('\n').filter(s => s.trim())
+    if (parts.length > 1 && parts.every(s => !scan(s.trim().replace(/,$/, '')))) return { pos, say: `There are ${count(parts.length)} separate records here, one per line, the way logs write them.`, label: 'Read them as one list', from: pos, to: pos, put: '', whole: `[\n${parts.map(s => s.trim().replace(/,$/, '')).join(',\n')}\n]` }
+    return fix(`The data ends on line ${lineAt(text, end)} and then more follows.`, 'Drop what comes after', pos, text.length, '')
+  }
+  return { pos, say: pos === lead ? 'It should start with { or [.' : `Line ${line} has something that doesn’t belong: ${rest.split('\n')[0].slice(0, 20)}` }
+}
+// one line of the text, with the proofreader's mark on it if it is the bad one
+function proofLine (text, a, lead) {
+  const e = S.error
+  if (a === null) return esc(short(text, 200))
+  // keep the neighbourhood of the mark in view even on a very long line
+  const lo = Math.max(0, a - lead)
+  const n = e.label ? Math.min(e.to - e.from, 40) : 1
+  const mark = e.label && !n
+    ? `<span class="add"><b>${esc(e.put.trim().slice(0, 2))}</b><svg viewBox="0 0 26 18" aria-hidden="true"><path d="M3 15 13 3l10 12"/></svg></span>`
+    : `<span class="cut"${e.label && e.put ? ` data-put="${esc(short(e.put, 20))}"` : ''}>${esc(text.slice(a, a + (n || 1)) || ' ')}</span>`
+  return esc((lo ? '…' : '') + text.slice(lo, a)) + mark + esc(short(text.slice(a + n), 120))
+}
+function around (before, after, lead, dedent) {
+  const lines = S.text.split('\n'), hit = lineAt(S.text, S.error.pos) - 1
+  const from = Math.max(0, hit - before), to = Math.min(lines.length, hit + after + 1)
+  let start = lines.slice(0, from).reduce((s, l) => s + l.length + 1, 0)
+  const cut = dedent ? Math.min(...lines.slice(from, to).filter(l => l.trim()).map(l => l.search(/\S/))) || 0 : 0
+  const out = []
+  for (let i = from; i < to; i++) {
+    out.push({ n: i + 1, here: i === hit, html: proofLine(lines[i].slice(cut), i === hit ? Math.max(0, S.error.pos - start - cut) : null, lead) })
+    start += lines[i].length + 1
+  }
+  return out
+}
+function renderTrouble () {
+  const e = S.error, line = lineAt(S.text, e.pos), col = e.pos - S.text.lastIndexOf('\n', e.pos - 1)
+  reading.innerHTML = `<h1 class="lede">This isn’t data yet. ${esc(e.say)}</h1><div class="fix">${e.label ? `<button class="btn green" data-do="repair">${esc(e.label)}</button>` : ''}<button class="${e.label ? 'link' : 'btn green'}" data-do="byHand">I’ll type it myself</button></div>${e.label || e.pos > S.text.search(/\S/) ? `<div class="loupe" aria-hidden="true">${around(1, 1, 18, true).map(l => `<div${l.here ? ' class="here"' : ''}><i>${l.n}</i><span>${l.html}</span></div>`).join('')}</div><p class="aside">Line ${line}, character ${col}.</p>` : ''}`
+  S.was = null
+}
+function renderProof () {
+  const near = around(40, 40, 120)
+  view.innerHTML = `<div class="proof" tabindex="0" aria-label="The text, with the problem marked">${near.map(l => `<div class="row${l.here ? ' here' : ''}"><span class="ln">${l.n}</span><span class="src">${l.html}</span></div>`).join('')}</div>`
+  const proof = view.firstElementChild, here = proof.querySelector('.here')
+  if (here) proof.scrollTop = here.offsetTop - proof.clientHeight * .4
+}
+function repair () {
+  const e = S.error
+  if (!e?.label) return
+  const line = lineAt(S.text, e.pos)
+  remember(`Repaired line ${line}.`)
+  S.text = e.whole ?? S.text.slice(0, e.from) + e.put + S.text.slice(e.to)
+  parse(); refresh()
+  toast(S.error ? 'Fixed that one. There is another.' : 'Fixed. It reads now.')
+  if (!S.error) { S.sel = null; view.querySelector('.scroller')?.scrollTo(0, 0) }
+}
+
+/* ---------- copying, files, messages ---------- */
+let toastTimer
+function toast (text) {
+  $('#toast').textContent = text
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { $('#toast').textContent = '' }, 2600)
+}
+async function copy (text, what) {
+  try { await navigator.clipboard.writeText(text) } catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text })
+    document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove()
+    if (!ok) return toast('The browser would not let me copy that')
+  }
+  toast(`Copied ${what}`)
+}
+function openFile (file) {
+  if (!file) return
+  if (file.size > 30e6) return toast('That file is over 30 MB, more than this page can hold')
+  toast(`Reading ${file.name}…`)
+  file.text().then(text => setTimeout(() => {
+    if (!text.trim()) return toast(`${file.name} is empty`)
+    load(text, file.name, `Opened ${file.name}.`)
+  }, 30), () => toast('I could not read that file'))
+}
+function readFrom (box, why) {
+  if (!box.value.trim()) { why.textContent = 'There’s nothing in the box yet. Paste the data first.'; box.focus(); return false }
+  load(box.value, 'pasted.json', 'Read what you pasted.')
+  return true
+}
+
+/* ---------- what the buttons do ---------- */
+const pasteBox = $('#pasteBox')
+const selPath = () => S.sel ? JSON.parse(S.sel) : []
+const actions = {
+  readPaste () { if (readFrom($('#pasteText'), $('#pasteWhy'))) pasteBox.close() },
+  readStart () { readFrom($('#startText'), $('#startWhy')) },
+  pickFile () { pasteBox.close(); $('#file').click() },
+  sample () { pasteBox.close(); load(sampleText(), 'order-10482.json', 'Loaded the sample.') },
+  broken () { pasteBox.close(); load(brokenText(), 'from-the-chat.txt', 'Loaded the broken sample.') },
+  empty () { pasteBox.close(); load('', '', 'Cleared.') },
+  closePaste () { pasteBox.close() },
+  undo,
+  repair,
+  byHand () {
+    const pos = S.error.pos
+    S.view = 'text'; renderSheet()
+    const source = $('#source')
+    if (!source) return
+    source.focus({ preventScroll: phone.matches }); source.setSelectionRange(pos, pos)
+    source.scrollTop = Math.max(0, (lineAt(S.text, pos) - 6) * 24.7)
+    if (phone.matches) source.scrollIntoView({ block: 'center' })
+  },
+  use (b) { const path = doors[b.dataset.door]; change(path, Number(b.dataset.value)); if (!phone.matches) goTo(path) },
+  type (b) { const path = doors[b.dataset.door]; goTo(path, () => edit(path)) },
+  save () { finishEdit(true) },
+  cancel () { finishEdit(false) },
+  copyPath () { copy(pathText(selPath()), pathText(selPath())) },
+  copyValue () { const v = get(selPath()); copy(typeof v === 'string' ? v : JSON.stringify(v, null, 2), 'the value') },
+  editSel () { goTo(selPath()); edit(selPath()) },
+  remove () { removeAt(selPath()) },
+  crumb (b) { goTo(selPath().slice(0, +b.dataset.n)) },
+  up () { const from = keyOf(S.level); S.level = S.level.slice(0, -1); S.editing = null; S.sel = from; renderLevels(); view.querySelector('.item.sel')?.focus() },
+  copyLevel () { copy(pathText(S.level), pathText(S.level)) },
+  more () { S.shownCount += 100; renderLevels() },
+  format () { if (S.data === undefined) return toast('Fix the marked spot first'); S.minified = false; rewrite(); renderSheet(); header(); save(); toast('Formatted') },
+  minify () { if (S.data === undefined) return toast('Fix the marked spot first'); S.minified = true; rewrite(); renderSheet(); header(); save(); toast('Minified') },
+  copyText () { copy(S.text, 'the text') },
+  copyTypes () { copy(`type Data = ${typeScript([S.data], '')};\n`, 'the types') }
+}
+
+reading.addEventListener('animationend', e => { if (e.target.tagName === 'DEL' && e.target.closest('.lede')) e.target.remove() })
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-do]')
+  if (act) return actions[act.dataset.do](act)
+  const link = e.target.closest('a[data-door], button.line[data-door]')
+  if (link) { e.preventDefault(); return goTo(doors[link.dataset.door], null, (link.querySelector('span') || link).textContent) }
+  const item = e.target.closest('[data-item]')
+  if (item) {
+    const path = spots[item.dataset.item]
+    if (isBox(get(path))) { S.level = path; S.q = ''; findBox.value = ''; S.editing = null; S.sel = null; S.shownCount = 100; renderLevels(); showHits(); view.querySelector('.where button')?.focus({ preventScroll: true }) } else if (S.editing === keyOf(path)) finishEdit(false)
+    else edit(path)
+    return
+  }
+  if (e.target.classList.contains('away')) return goTo(e.target._path)
+  const row = e.target.closest('.scroller .row')
+  if (!row || e.target.closest('input')) return
+  const r = rows[row.dataset.i]
+  if (S.editing) finishEdit(true)
+  if (S.came?.key !== keyOf(r.path)) S.came = null
+  if (r.end) return select(r.path)
+  if (e.target.closest('[data-fold]')) return fold(r.path)
+  select(r.path)
+  if (e.target.closest('[data-v]')) edit(r.path)
+})
+view.addEventListener('dblclick', e => {
+  const row = e.target.closest('.scroller .row')
+  const r = row && rows[row.dataset.i]
+  if (r && !r.end && isBox(r.v) && !e.target.closest('[data-fold]')) fold(r.path)
+})
+function fold (path) {
+  const k = keyOf(path)
+  S.closed.delete(k) || S.closed.add(k)
+  S.sel = k
+  renderTree(); renderPath()
+  view.querySelector('.scroller').focus({ preventScroll: true })
+}
+view.addEventListener('input', e => {
+  if (e.target.id !== 'cell') return
+  S.draft = e.target.value
+  const path = JSON.parse(S.editing)
+  $('#savesAs').textContent = savesAs(S.draft, get(path), path)
+})
+view.addEventListener('keydown', e => {
+  if (e.target.id === 'cell') {
+    if (e.key === 'Enter') { e.preventDefault(); finishEdit(true) }
+    if (e.key === 'Escape') { e.preventDefault(); finishEdit(false) }
+    return
+  }
+  if (e.target.id === 'startText' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return actions.readStart()
+  if (!e.target.classList.contains('scroller') || e.metaKey || e.ctrlKey) return
+  const visible = rows.filter(r => !r.end)
+  let i = visible.findIndex(r => keyOf(r.path) === S.sel)
+  const r = visible[i]
+  const moves = { ArrowDown: i + 1, ArrowUp: i < 0 ? 0 : i - 1, Home: 0, End: visible.length - 1, PageDown: i + 20, PageUp: i - 20 }
+  if (e.key in moves) { e.preventDefault(); return select(visible[Math.max(0, Math.min(visible.length - 1, moves[e.key]))].path, true) }
+  if (!r) return
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (r.closed) fold(r.path); else if (r.open) select(visible[i + 1].path, true) } else if (e.key === 'ArrowLeft') { e.preventDefault(); if (r.open) fold(r.path); else if (r.path.length) select(r.path.slice(0, -1), true) } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); isBox(r.v) ? fold(r.path) : edit(r.path) } else if (e.key === 'c') copy(pathText(r.path), pathText(r.path))
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeAt(r.path) }
+})
+// press or drag on the thumbnail to travel
+view.addEventListener('pointerdown', e => {
+  const map = e.target.closest('.map')
+  if (!map) return
+  e.preventDefault()
+  const sc = view.querySelector('.scroller'), box = map.getBoundingClientRect(), step = Math.min(3, box.height / rows.length)
+  const travel = ev => { sc.scrollTop = (ev.clientY - box.top) / step * ROW - sc.clientHeight / 2 }
+  travel(e)
+  map.setPointerCapture(e.pointerId)
+  map.onpointermove = travel
+  map.onpointerup = map.onpointercancel = () => { map.onpointermove = null }
+})
+
+for (const tab of document.querySelectorAll('[data-view]')) {
+  tab.addEventListener('click', () => { S.view = tab.dataset.view; S.editing = null; renderSheet() })
+  tab.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    const all = ['tree', 'text', 'types'], next = all[(all.indexOf(S.view) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]
+    S.view = next; renderSheet(); $(`#tab-${next}`).focus()
+  })
+}
+let findTimer
+findBox.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => runFind(findBox.value, true), 180) })
+findBox.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); if (findBox.value.trim().toLowerCase() !== S.q) runFind(findBox.value, true); else step(e.shiftKey ? -1 : 1) }
+  if (e.key === 'Escape') { findBox.value = ''; runFind('', true) }
+})
+$('#prev').addEventListener('click', () => step(-1))
+$('#next').addEventListener('click', () => step(1))
+$('#undo').addEventListener('click', undo)
+$('#paste').addEventListener('click', () => { $('#pasteText').value = ''; $('#pasteWhy').textContent = ''; pasteBox.showModal(); $('#pasteText').focus() })
+$('#pasteText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) actions.readPaste() })
+$('#open').addEventListener('click', () => $('#file').click())
+$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = '' })
+// paste anywhere that isn't a box
+document.addEventListener('paste', e => {
+  if (e.target.closest?.('input, textarea')) return
+  const text = e.clipboardData.getData('text')
+  if (text.trim()) { e.preventDefault(); load(text, 'pasted.json', 'Read what you pasted.') }
+})
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, dialog')) return
+  if (e.key === '/') { e.preventDefault(); findBox.focus() }
+  if (e.key === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo() }
+})
+let dragDepth = 0
+const dragging = d => { dragDepth = Math.max(0, d); $('#dropping').hidden = !dragDepth }
+addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) dragging(dragDepth + 1) })
+addEventListener('dragover', e => e.preventDefault())
+addEventListener('dragleave', () => dragging(dragDepth - 1))
+addEventListener('drop', e => { e.preventDefault(); dragging(0); const file = e.dataTransfer.files[0]; if (file) openFile(file) })
+let resizeTimer
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (S.view === 'tree' && S.data !== undefined && !phone.matches && view.querySelector('.scroller')) { drawMap(); paintRows(true) } }, 120) })
+phone.addEventListener('change', () => { renderSheet() })
+
+if (!restore()) load(sampleText(), 'order-10482.json')
+document.fonts.ready.then(() => { if (view.querySelector('.scroller')) paintRows(true) })
+</script>
+</body>
+</html>

@@ -1,3 +1,1 @@
-Build with warm residential confidence, not field-heavy aggression.
-
-The page should feel tailored, materially grounded, and editorially clean. Favor lighter surfaces, visible phone action, calm trust signals, and a layout that still reads premium inside a single desktop screenshot without losing warmth on mobile.
+Build a light, daylight residential page for a trade where the customer cannot picture the result. Put the picturing on the page: a real photograph of the space with the product drawn into it in correct perspective and light, changed by real choices. Then answer the worry they will not ask out loud with something they can drag through, and carry their choices into a count and a visit request. Plain sentences in the voice of the person who does the work. No ratings, stages, price cards or FAQ.

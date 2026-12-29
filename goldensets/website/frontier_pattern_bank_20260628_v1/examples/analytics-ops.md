@@ -1,6 +1,7 @@
-# SIGNALGRID · NOC Ops Console
+# SignalGrid: a wall for the night shift
 
-- archetype: `dashboard`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `measurement_table`, `service_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `glass_panel`, `data_terminal`, `stats_strip`, `market_table`, `sidebar_nav`, `specification_table`
-- SIGNALGRID · NOC Ops Console is an analytics dashboard layout. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+One word in amber from across the room, twelve lines at the desk, every request up close. Nothing is swapped as you walk in; it only grows detail.
+
+- **Take:** Design one screen for three distances. Calm is the normal state and color is saved for trouble.
+- **Pick it for:** operations rooms, status walls, on-call tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

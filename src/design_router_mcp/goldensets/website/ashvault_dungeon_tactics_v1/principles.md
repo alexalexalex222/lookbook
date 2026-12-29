@@ -1,43 +1,8 @@
-# Ashvault Dungeon Tactics - Design Principles
+# Why Ashvault works
 
-This is a native turn-based game anchor. It teaches how to make a compact
-tactics loop readable and playable without turning the board into a dashboard
-or spreadsheet.
-
-## Board-first composition
-
-- The tactical board is the primary experience in the first viewport.
-- Status, objective, and event log support the board; they do not compete with
-  it as equal cards.
-- Movement and attack ranges use distinct, accessible signals. Player, enemy,
-  obstacle, goal, selected, and reachable states must remain distinguishable
-  without relying on color alone.
-- The layout preserves the entire playable decision surface on desktop and
-  keeps controls and state readable at 360px.
-
-## Turn-system contract
-
-- Player input is accepted only during the player phase.
-- A valid player action advances the turn and triggers deterministic enemy
-  behavior.
-- Health, enemy state, objective progress, turn count, and event history update
-  from the same authoritative game state.
-- Victory, defeat, and restart are explicit states. Restart restores the exact
-  initial board without a document reload.
-- Keyboard and touch paths operate the same movement/action model.
-
-## Visual system
-
-- Use a restrained neutral field with one player color, one enemy color, one
-  objective color, and one focus/accent color.
-- Grid cells have stable dimensions and never resize when selected, damaged, or
-  highlighted.
-- Typography and state labels stay compact; the board, not oversized headings,
-  owns visual priority.
-- Use SVG or CSS icons where needed. Do not use emoji as game pieces or controls.
-
-## Adaptation rules
-
-Borrow the board hierarchy, deterministic turn state, range signaling, compact
-status rail, event log, and restart model. Rebuild the world, map, units, rules,
-palette, copy, and difficulty for the target game.
+- The enemy shows its next strike on the floor, so losing is always a wrong call, never bad luck. Draw the future where it will happen, not in a side panel.
+- Five creatures, one habit each, readable by silhouette and by the shape of its mark (chevrons, ring, claws, wind). One verb, walk, also shoves; one ember per floor makes the choice hurt.
+- Every floor is proven solvable by a solver that reads the same rule functions the page plays with. The shortest count it finds is the score to beat.
+- The board is the place: a model box lit by what burns in it, with the floor's one sentence cut into the wall. Only floor, turn, undo, ember and one fading line sit around it.
+- Undo goes all the way back, death rings the square that did it, and the save is just the list of moves, replayed.
+- Phone is its own layout: steeper camera, board edge to edge, two thumb keys, swipe, tap a neighbor, or hold a creature to read it. Frames are drawn only while something moves.

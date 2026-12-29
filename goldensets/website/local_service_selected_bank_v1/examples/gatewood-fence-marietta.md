@@ -1,5 +1,7 @@
-# Gatewood Fence Marietta
+# Fences in Marietta: both sides of the line
 
-- niche: crafted fencing and property design, built out to a full commission-style homepage — dusk hero, statement, proof with modest stats and three signed quotes, materials, expertise, process, portfolio, plat-map service area, FAQ, and a dark estimate form.
-- use when the task needs an outdoor-service page with cleaner material language, calm pacing, and less contractor clutter.
-- strongest for fence, deck, gate, and property-upgrade service lanes; every scene (hero, four materials, three commissions, wood-grain CTA) is bespoke inline SVG with zero raster dependencies.
+Stand on the line between two yards and swing to either side. Real July sun decides when the fence shades the neighbor's tomatoes, and the page writes the note to hand them.
+
+- **Take:** Serve the person next door as well as the buyer. Hand over something useful before the estimate.
+- **Pick it for:** fencing, walls, trees, any job with a neighbor.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

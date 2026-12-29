@@ -1,9 +1,9 @@
-Ship this motion system as real code, not as prose instructions.
+# Movement that shows where it went
 
-The JS provides two behaviors: (1) a scroll-aware header that hides on scroll-down and reveals on scroll-up using requestAnimationFrame with a 20px direction-change threshold, and (2) an IntersectionObserver that adds `.in-view` to `.reveal-on-scroll` elements as they enter the viewport.
+One function. Wrap any change in `moved()` and the things on the page slide from their old place to their new one, so nobody loses the row they were looking at.
 
-The CSS provides the transition tokens, header transform state, entrance animation base, and a `prefers-reduced-motion` fallback.
+**Keep:** about a quarter of a second, one curve, only `transform`. Nothing runs while the page is still, so it costs nothing. With reduced motion on, the change still happens, at once.
 
-Motion is enhancement-only. Sections marked `.reveal-on-scroll` must remain visible and readable in first render, static screenshots, full-page captures, reduced-motion mode, and no-JS conditions. Do not hide the page behind `opacity: 0` while waiting for scroll.
+**Change:** use it where something really moves: a sorted list, a card changing columns, a filter closing gaps. For the one big moment on a page, write that moment by hand from what the thing does in life: a door swings, a scale tips, a tide comes in.
 
-Adopt the JS and CSS directly. Do not rewrite them as prose instructions. Do not skip the header hide/reveal. Add `.reveal-on-scroll` to every major section below the hero, but keep those sections visible by default in static proof.
+**Leave out:** sections that fade up as you scroll, a header that hides and returns, letters that arrive one by one, and anything that loops while someone is reading.

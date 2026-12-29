@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daylight, a family week</title>
+<meta name="description" content="A family calendar that shows the time you have together, in real daylight. Ask when all four of you can eat.">
+<style>
+@font-face { font-family: Rubik; src: url(assets/rubik.woff2) format("woff2"); font-weight: 300 900; font-display: block; }
+:root {
+  --ink: #16212c; --page: #fbfaf5; --night: #1c3044; --lamp: #ffd84d;
+  --p0: #c43a1e; --p1: #1b6699; --p2: #e3a920; --p3: #1c5e47;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--page); color: var(--ink); font: 400 1rem/1.35 Rubik, sans-serif; }
+body { height: 100svh; min-height: 620px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 18px 26px 16px; gap: 12px; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; min-height: 44px; }
+:focus-visible { outline: 3px solid #0b63c9; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+svg.mark { width: 14px; height: 14px; fill: currentColor; flex: none; }
+
+/* the answer, and who and when */
+#top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; align-items: start; }
+h1 { font-size: clamp(1.7rem, 3vw, 2.7rem); line-height: 1.06; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; min-height: 1.06em; }
+#sun { font-size: 1rem; color: #4a5866; margin-top: .35rem; }
+#who { display: flex; gap: 6px; }
+#who button { display: flex; align-items: center; gap: .5rem; padding: 0 .9rem 0 .75rem; border-radius: 4px; background: var(--c); color: var(--t); font-weight: 600; }
+#who button[aria-pressed=false] { background: none; color: #4a5866; box-shadow: inset 0 0 0 2px #a9b1b8; text-decoration: line-through; }
+#seek { position: relative; margin-top: 8px; }
+#seek input { width: 100%; height: 44px; border: 2px solid var(--ink); border-radius: 4px; padding: 0 .8rem; background: #fff; }
+#seek input::placeholder { color: #56636f; }
+#hits { position: absolute; z-index: 30; right: 0; top: 48px; width: 100%; min-width: 300px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; list-style: none; padding: 4px; max-height: 340px; overflow: auto; }
+#hits:empty { display: none; }
+#hits button { width: 100%; text-align: left; padding: .35rem .6rem; border-radius: 3px; }
+#hits button:is(:hover, :focus-visible) { background: #fff1bd; }
+#hits small { display: block; font-size: .9rem; color: #4a5866; }
+#hits p { padding: .6rem; }
+
+#bar { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+#asks { display: flex; gap: 6px; align-items: center; min-width: 0; }
+#asks button { padding: 0 1rem; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 2px var(--ink); font-weight: 500; white-space: nowrap; }
+#asks button[aria-pressed=true] { background: var(--lamp); font-weight: 700; }
+#nav { display: flex; align-items: center; gap: 2px; }
+#nav button { padding: 0 .85rem; border-radius: 4px; font-weight: 600; }
+#nav button:hover { background: #e9e6da; }
+#nav .turn { font-size: 1.4rem; line-height: 1; min-width: 44px; padding: 0; }
+#nav #new { background: var(--ink); color: #fff; margin-left: 8px; padding: 0 1.1rem; }
+
+/* seven strips of sky */
+#week { display: grid; grid-template: auto minmax(0, 1fr) / 44px repeat(var(--n), minmax(0, 1fr)); column-gap: 8px; min-height: 0; }
+.date { display: flex; align-items: baseline; gap: .5rem; padding: 2px 2px 0; }
+.date b { font-size: 2.6rem; line-height: 1; font-weight: 800; letter-spacing: -.05em; }
+.date span { font-weight: 500; }
+.date.now b { color: var(--p0); }
+.date.gone { opacity: .62; }
+.heads { display: flex; margin: 5px 0 5px; }
+.heads i { flex: 1; display: grid; place-items: center; color: var(--c); }
+#hours { position: relative; grid-row: 2; font-size: .86rem; color: #4a5866; font-variant-numeric: tabular-nums; }
+#hours span { position: absolute; right: 4px; translate: 0 -50%; }
+.day { position: relative; grid-row: 2; background: var(--sky); border-radius: 5px; overflow: hidden; touch-action: pan-y; }
+.day::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(#7d8b9a4d 0 1px, #0000 1px calc(100% / 18)); pointer-events: none; }
+#week.asking .ev { opacity: .3; }
+.ev { position: absolute; padding: 0; min-height: 0; text-align: left; touch-action: none; cursor: grab; border-radius: 4px; }
+.ev.held { z-index: 20 !important; opacity: 1 !important; cursor: grabbing; filter: drop-shadow(0 6px 10px #0006); }
+.ev.faint { opacity: .16; }
+.ev i { position: absolute; top: 0; bottom: 1px; background: var(--c); color: var(--t); border-radius: 4px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 6px; overflow: hidden; }
+.ev i svg { width: 11px; height: 11px; }
+.ev i em { font: 600 .87rem/1 Rubik; writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; max-height: calc(100% - 22px); }
+.ev.over i { box-shadow: 0 0 0 2px #fff; }
+.ev i.torn { background: repeating-linear-gradient(135deg, var(--c) 0 7px, #fff 7px 11px); }
+.ev i.torn svg { background: var(--c); outline: 3px solid var(--c); }
+.tag { position: absolute; top: 3px; max-width: calc(100% - 6px); background: #fff; color: var(--ink); font-weight: 600; font-size: .93rem; line-height: 1.12; padding: 3px 6px; border-radius: 3px; overflow: hidden; }
+.tag small { display: block; font-size: .84rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.pocket { position: absolute; z-index: 10; left: 0; right: 0; background: var(--lamp); color: var(--ink); border-radius: 5px; text-align: left; padding: 5px 8px; min-height: 0; font-weight: 700; line-height: 1.12; overflow: hidden; box-shadow: 0 0 0 2px #fff, 0 0 34px 8px #ffd84daa; animation: lit .38s both; animation-delay: var(--d); }
+.pocket small { display: block; font-size: .88rem; font-weight: 500; }
+.pocket.less { background: repeating-linear-gradient(135deg, #ffd84d 0 10px, #ffeeb0 10px 20px); box-shadow: 0 0 0 2px #fff; }
+.pocket.gap { background: #fff; box-shadow: inset 0 0 0 4px var(--p0); }
+.pocket u { position: absolute; left: 0; right: 0; background: #16212c2b; pointer-events: none; }
+@keyframes lit { from { opacity: 0; scale: .92 .6; } }
+.clock { position: absolute; z-index: 9; left: 0; right: 0; height: 0; border-top: 2px solid #ff4a26; pointer-events: none; }
+.clock::before { content: ""; position: absolute; left: -1px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #ff4a26; }
+
+/* the month: every day as a small strip */
+#month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px 8px; min-height: 0; }
+#month p { font-weight: 600; align-self: end; }
+#month { grid-template-rows: auto; }
+#month button { display: flex; flex-direction: column; text-align: left; padding: 4px 0 0; min-height: 0; border-top: 3px solid var(--ink); }
+#month button.out { opacity: .5; }
+#month b { font-size: 1.7rem; line-height: 1; font-weight: 800; letter-spacing: -.04em; padding: 3px 0 5px; }
+#month .now b { color: var(--p0); }
+#month svg { flex: 1; min-height: 14px; width: 100%; border-radius: 3px; }
+
+#note { position: fixed; z-index: 40; bottom: 22px; left: 50%; translate: -50%; display: flex; align-items: center; background: var(--ink); color: #fff; padding: 2px 6px 2px 18px; border-radius: 5px; min-height: 48px; box-shadow: 0 10px 30px #0006; max-width: calc(100vw - 24px); }
+#note[hidden] { display: none; }
+#note button { color: var(--lamp); font-weight: 600; padding: 0 .8rem; white-space: nowrap; }
+
+dialog { margin: auto; border: 0; border-radius: 8px; padding: 0; width: 500px; max-width: calc(100vw - 20px); max-height: calc(100svh - 16px); color: var(--ink); background: #fff; box-shadow: 0 24px 70px #0008; overflow: auto; }
+dialog::backdrop { background: #16212c8c; }
+form.card { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; padding: 22px 24px 24px; }
+.card h2 { grid-column: 1 / -1; font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+.card label, .card fieldset { font-weight: 600; border: 0; padding: 0; min-width: 0; }
+.card .wide { grid-column: 1 / -1; }
+.card input:is([type=text], [type=date], [type=time], [type=number]) { display: block; width: 100%; min-width: 0; height: 46px; border: 2px solid #6a7683; border-radius: 4px; padding: 0 .6rem; margin-top: 3px; background: #fff; font-weight: 400; -webkit-appearance: none; appearance: none; }
+.card input:is([type=date], [type=time]) { display: flex; align-items: center; }
+.faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 3px; }
+.faces label { position: relative; }
+.faces input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.faces span { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 46px; border-radius: 4px; box-shadow: inset 0 0 0 2px #6a7683; }
+.faces :checked + span { background: var(--c); color: var(--t); box-shadow: none; }
+.faces :focus-visible + span { outline: 3px solid #0b63c9; outline-offset: 2px; }
+.tick { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.tick input { appearance: none; width: 26px; height: 26px; border: 2px solid #6a7683; border-radius: 4px; background: #fff; }
+.tick :checked { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.500l4 4 8-9' fill='none' stroke='white' stroke-width='2.500'/%3E%3C/svg%3E"); border-color: var(--ink); }
+.word { min-height: 1.35em; color: #a12b12; font-weight: 500; }
+.ends { display: flex; gap: 8px; flex-wrap: wrap; }
+.ends button { padding: 0 1.2rem; border-radius: 4px; font-weight: 600; min-height: 48px; box-shadow: inset 0 0 0 2px var(--ink); }
+.ends .go { background: var(--ink); color: #fff; }
+.ends .bin { margin-left: auto; box-shadow: none; color: #a12b12; }
+
+@media (max-width: 1180px) and (min-width: 721px) { #top { grid-template-columns: 1fr; } #seek { margin-top: 0; } .tools { display: flex; gap: 10px; } #seek { flex: 1; } #asks { overflow-x: auto; scrollbar-width: none; padding: 3px; } #bar { gap: 10px; } .date b { font-size: 2rem; } .date { flex-direction: column; gap: 0; } }
+@media (max-width: 720px) {
+  body { padding: 12px 10px max(10px, env(safe-area-inset-bottom)); gap: 8px; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 560px; }
+  #top { display: block; }
+  h1 { font-size: 1.5rem; min-height: 2.12em; }
+  #sun { display: none; }
+  .tools { display: grid; grid-template-columns: auto 1fr; gap: 6px; margin-top: 8px; }
+  #who { gap: 4px; }
+  #who button { padding: 0; width: 44px; justify-content: center; }
+  #who button span { position: absolute; clip-path: inset(50%); }
+  #seek { margin: 0; }
+  #hits { min-width: calc(100vw - 20px); }
+  #bar { order: 3; flex-direction: column-reverse; align-items: stretch; gap: 6px; min-width: 0; }
+  #nav { justify-content: space-between; }
+  #nav button { padding: 0 .7rem; }
+  #nav #new { margin: 0; min-width: 72px; }
+  #asks { overflow-x: auto; scrollbar-width: none; padding: 3px; margin: 0 -10px; padding-inline: 12px; }
+  #asks p { display: none; }
+  #week { grid-template-columns: 26px repeat(var(--n), minmax(0, 1fr)); column-gap: 5px; }
+  .date b { font-size: 2rem; }
+  .date { gap: .3rem; }
+  #hours { font-size: .8rem; }
+  .tag { font-size: .78rem; padding: 2px; max-width: none; }
+  .ev::after { content: ""; position: absolute; inset: -9px 0; z-index: -1; }
+  .heads svg.mark { width: 11px; height: 11px; }
+  #month { gap: 5px 4px; }
+  #month b { font-size: 1.2rem; }
+  form.card { grid-template-columns: 1fr 1fr; padding: 16px; gap: 10px; }
+  .card .day-in { grid-column: 1 / -1; }
+  .faces span { flex-direction: column; gap: 2px; min-height: 56px; }
+  #note { bottom: auto; top: 8px; width: calc(100vw - 20px); justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { .pocket { animation: none; } }
+</style>
+</head>
+<body>
+<header id="top">
+  <div><h1 id="says" aria-live="polite"></h1><p id="sun"></p></div>
+  <div class="tools"><div id="who" role="group" aria-label="Whose days to show"></div>
+  <div id="seek" role="search"><input id="q" type="search" placeholder="Find practice, dentist…" aria-label="Find something in the calendar" autocomplete="off"><ul id="hits"></ul></div></div>
+</header>
+<nav id="bar" aria-label="Ask and move around">
+  <div id="asks" role="group" aria-label="When can we"></div>
+  <div id="nav"><button class="turn" id="prev" aria-label="Earlier">‹</button><button id="today">Today</button><button class="turn" id="next" aria-label="Later">›</button><button id="mode">Month</button><button id="new">Add</button></div>
+</nav>
+<main id="week"></main>
+<main id="month" hidden></main>
+<div id="note" role="status" hidden><span></span></div>
+
+<dialog id="edit" aria-labelledby="edit-h"><form class="card" method="dialog" novalidate>
+  <h2 id="edit-h"></h2>
+  <label class="wide">What<input type="text" id="f-title" autocomplete="off" maxlength="40"></label>
+  <fieldset class="wide"><legend>Who’s busy</legend><div class="faces" id="f-who"></div></fieldset>
+  <label class="day-in">Day<input type="date" id="f-date"></label>
+  <label>From<input type="time" id="f-s" step="900"></label>
+  <label>Until<input type="time" id="f-e" step="900"></label>
+  <label class="tick wide"><input type="checkbox" id="f-weekly"><span id="f-every">Every week</span></label>
+  <label class="tick wide" id="f-allbox"><input type="checkbox" id="f-all"><span>Change every one from here on</span></label>
+  <p class="word wide" id="f-word" role="status"></p>
+  <div class="ends wide"><button class="go" value="ok">Save</button><button value="no">Never mind</button><button class="bin" value="bin">Remove</button></div>
+</form></dialog>
+
+<dialog id="own" aria-labelledby="own-h"><form class="card" method="dialog" novalidate>
+  <h2 id="own-h">When can we…</h2>
+  <label class="wide">Do what<input type="text" id="o-title" autocomplete="off" maxlength="40" placeholder="Haircuts"></label>
+  <fieldset class="wide"><legend>Who has to be there</legend><div class="faces" id="o-who"></div></fieldset>
+  <label>How long, in minutes<input type="number" id="o-len" min="15" max="480" step="15" value="60"></label>
+  <label>Not before<input type="time" id="o-from" value="09:00" step="900"></label>
+  <label>Done by<input type="time" id="o-to" value="18:00" step="900"></label>
+  <label class="tick wide"><input type="checkbox" id="o-light"><span>Only while it’s light</span></label>
+  <p class="word wide" id="o-word" role="status"></p>
+  <div class="ends wide"><button class="go" value="ok">Find it</button><button value="no">Never mind</button></div>
+</form></dialog>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`), clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const OPEN = 360, SHUT = 1440, SPAN = SHUT - OPEN   // the strip runs from six in the morning to midnight
+
+/* ───────── four people, each a colour and a shape ───────── */
+const SHAPES = ['<circle cx="7" cy="7" r="6.5"/>', '<path d="M1 1h12v12H1z"/>', '<path d="M7 .5l7 13H0z"/>', '<path d="M7 0l7 7-7 7-7-7z"/>']
+const PEOPLE = ['Ines', 'Marcus', 'Ada', 'Jonah'], ALL = [0, 1, 2, 3]
+const mark = i => `<svg class="mark" viewBox="0 0 14 14" aria-hidden="true">${SHAPES[i]}</svg>`, tint = i => `--c:var(--p${i});--t:${i === 2 ? '#1d1600' : '#fff'}`
+const list = a => a.length < 2 ? a[0] || '' : a.slice(0, -1).join(', ') + ' and ' + a.at(-1), names = who => list(who.map(i => PEOPLE[i]))
+
+/* ───────── days and clock ───────── */
+const D = d => new Date(d + 'T12:00Z'), iso = d => d.toISOString().slice(0, 10), add = (d, n) => { const x = D(d); x.setUTCDate(x.getUTCDate() + n); return iso(x) }
+const dow = d => (D(d).getUTCDay() + 6) % 7, monday = d => add(d, -dow(d)), say = (d, o) => D(d).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o }), dayName = d => say(d, { weekday: 'long' })
+const local = new Date(), TODAY = iso(new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate(), 12))), minuteNow = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() }
+const hm = m => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`, HM = m => hm(m).padStart(5, '0'), mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+const long = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : m === 60 ? 'an hour' : `${m / 60} hours`
+const lastSunday = (y, m) => { const x = new Date(Date.UTC(y, m + 1, 0, 12)); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); return iso(x) }
+
+/* Sunrise and sunset worked out from the date, for a town at 52 degrees north. */
+const suns = {}
+function sun (d) {
+  if (suns[d]) return suns[d]
+  const y = +d.slice(0, 4), n = Math.round((D(d) - D(`${y}-01-01`)) / 864e5), g = 2 * Math.PI / 365 * n, { sin, cos, tan, acos, PI } = Math, rad = PI / 180, lat = 52.2 * rad, lon = -.9
+  const eq = 229.18 * (.000075 + .001868 * cos(g) - .032077 * sin(g) - .014615 * cos(2 * g) - .040849 * sin(2 * g))
+  const tilt = .006918 - .399912 * cos(g) + .070257 * sin(g) - .006758 * cos(2 * g) + .000907 * sin(2 * g) - .002697 * cos(3 * g) + .00148 * sin(3 * g)
+  const summer = d >= lastSunday(y, 2) && d < lastSunday(y, 9) ? 60 : 0
+  const at = zenith => { const h = acos(clamp(cos(zenith * rad) / (cos(lat) * cos(tilt)) - tan(lat) * tan(tilt), -1, 1)) / rad; return [Math.round(720 - 4 * (lon + h) - eq + summer), Math.round(720 - 4 * (lon - h) - eq + summer)] }
+  const [up, down] = at(90.833), [dawn, dusk] = at(96)
+  return suns[d] = { up, down, dawn, dusk }
+}
+function sky (d, dir = '180deg') {
+  const s = sun(d), p = m => clamp((m - OPEN) / SPAN * 100, -30, 130).toFixed(2) + '%', mid = (a, b, k) => a + (b - a) * k
+  return `linear-gradient(${dir}, #1c3044 ${p(s.dawn - 25)}, #4d6580 ${p(mid(s.dawn, s.up, .45))}, #e9b98c ${p(s.up - 5)}, #fff3dc ${p(s.up + 14)}, #fffefa ${p(s.up + 55)}, #fffefa ${p(s.down - 60)}, #fff0d0 ${p(s.down - 14)}, #eeb07a ${p(s.down + 5)}, #56698a ${p(mid(s.down, s.dusk, .55))}, #1c3044 ${p(s.dusk + 25)})`
+}
+
+/* ───────── what is on ───────── */
+const free = d => { const k = d.slice(5); return ['12-25', '12-26', '01-01'].includes(k) }
+const hols = d => { const k = d.slice(5); return k >= '12-19' || k < '01-05' || k >= '07-20' && k < '09-03' }
+function firstWeek () {
+  const from = add(monday(TODAY), -56), e = []; let id = 0
+  const every = (title, who, days, s, end, only) => days.forEach(n => e.push({ id: ++id, title, who, date: add(from, n), s: mins(s), e: mins(end), weekly: true, skip: [], only }))
+  const once = (title, who, date, s, end) => { let a = mins(s), b = mins(end); if (b <= a) b += 1440; e.push({ id: ++id, title, who, date, s: a, e: b }) }
+  every('School', [2, 3], [0, 1, 2, 3, 4], '08:40', '15:20', 'term'); every('Holiday club', [2, 3], [0, 1, 2, 3], '10:00', '15:00', 'hols')
+  every('Work', [1], [0, 1, 2, 3, 4], '09:00', '17:30', 'open')
+  every('Swim practice', [2], [1, 3], '17:00', '18:30'); every('Team practice', [3], [2], '16:30', '18:00'); every('Cubs', [3], [0], '18:00', '19:15'); every('Drums', [2], [4], '16:30', '17:15')
+  every('Match', [1, 3], [5], '10:00', '11:45'); every('Choir', [1], [0], '19:30', '21:00'); every('Five-a-side', [1], [3], '20:00', '21:00')
+  const E = ['Early shift', '07:00', '15:00'], L = ['Late shift', '13:30', '21:30'], N = ['Night shift', '21:00', '07:00']
+  const rota = [[[0, E], [1, L], [3, L], [5, E]], [[1, E], [2, E], [4, L], [6, L]], [[0, N], [1, N], [4, E], [5, L]], [[0, L], [2, L], [3, E], [6, E]]]
+  for (let w = 0; w < 30; w++) {
+    const m = add(from, w * 7), eve = d => d.slice(5) === '12-31'
+    for (const [n, [t, s, end]] of rota[w % 4]) { const d = add(m, n); if (!eve(d)) { once(t, [0], d, s, end); if (t[0] === 'N') once('Asleep', [0], add(d, 1), '08:00', '14:00') } }
+    if (w % 2 === 0 && !rota[w % 4].some(r => r[0] === 6)) once('Lunch at Gran’s', ALL, add(m, 6), '12:30', '15:00')
+    for (let n = 0; n < 7; n++) if (eve(add(m, n))) once('New Year at the Bells’', ALL, add(m, n), '19:30', '00:30')
+  }
+  const nye = [-1, 0, 1].map(n => +TODAY.slice(0, 4) + n + '-12-31'); e.forEach(x => { if (x.weekly && x.s >= 1140) x.skip = [...nye] })
+  once('Dentist', [0, 3], add(monday(TODAY), 9), '15:45', '16:30')
+  return e
+}
+let events, undo = [], serial = 0
+try { events = JSON.parse(localStorage.getItem('daylight')) } catch { }
+if (!Array.isArray(events) || events.some(e => !e || !Array.isArray(e.who) || !(e.e > e.s) || !/^\d{4}-\d\d-\d\d$/.test(e.date))) events = firstWeek()
+const newId = () => Math.max(serial, 0, ...events.map(e => e.id)) + 1
+const keep = () => { try { localStorage.setItem('daylight', JSON.stringify(events)) } catch { } }
+const remember = () => { undo.push(JSON.stringify(events)); if (undo.length > 40) undo.shift() }
+
+const runs = (e, d) => e.weekly ? d >= e.date && (!e.until || d < e.until) && dow(d) === dow(e.date) && !e.skip?.includes(d) && (!e.only || (e.only === 'term' ? !hols(d) : e.only === 'hols' ? hols(d) && !free(d) : !free(d))) : e.date === d
+let ghost = null   // what is in your hand, while you drag it
+function on (d) {   // everything on one day, with what ran past midnight the night before
+  const out = []
+  for (const e of events) {
+    const yes = runs(e, d) && !(ghost && ghost.id === e.id && ghost.was === d), y = add(d, -1)
+    if (yes) out.push({ ...e, day: d })
+    if (e.e > 1440 && runs(e, y) && !(ghost && ghost.id === e.id && ghost.was === y)) out.push({ ...e, day: y, s: 0, e: e.e - 1440, spill: true })
+  }
+  if (ghost?.day === d) out.push({ ...ghost, held: true })
+  return out.sort((a, b) => a.s - b.s || b.e - a.e)
+}
+const meets = (a, b) => a.s < b.e && b.s < a.e
+function clashes (o) { return on(o.day).filter(x => !(x.id === o.id && !x.spill) && meets(x, o) && x.who.some(p => o.who.includes(p))) }
+
+/* ───────── asking for time ───────── */
+const ASK = {
+  dinner: { chip: 'Dinner, all four of us', title: 'Dinner', who: ALL, len: 45, from: 1020, to: 1230, fits: 'Dinner for four fits', none: 'No evening works for all four' },
+  walk: { chip: 'A walk while it’s light', title: 'A walk', who: ALL, len: 75, from: 480, to: 1290, light: true, fits: 'A walk in daylight fits', none: 'All four of you are never free in daylight' },
+  two: { chip: 'An evening for two', title: 'An evening for two', who: [0, 1], len: 120, from: 1140, to: 1410, fits: 'An evening for two fits', none: 'There’s no evening with both of you in it' },
+  kids: { chip: 'Who’s with the kids?', cover: true }
+}
+let asking = null, only = [...ALL], query = '', wide = innerWidth > 720, start = monday(dow(TODAY) === 6 ? add(TODAY, 1) : TODAY), month = false
+if (!wide) start = dow(TODAY) === 6 ? add(TODAY, 1) : TODAY
+const count = () => wide ? 7 : 3, days = () => Array.from({ length: count() }, (_, i) => add(start, i))
+function open (d, who, from, to) {   // the stretches when everyone in `who` has nothing on
+  let at = from; const out = []; if (d < TODAY) return out; if (d === TODAY) at = Math.max(at, Math.ceil(minuteNow() / 15) * 15)
+  for (const o of on(d)) if (o.who.some(p => who.includes(p)) && o.e > at) { if (o.s > at) out.push([at, Math.min(o.s, to)]); at = Math.max(at, o.e); if (at >= to) break }
+  if (at < to) out.push([at, to]); return out.filter(([a, b]) => b > a)
+}
+function pockets (d, a, who = a.who) { let { from, to } = a; if (a.light) { const s = sun(d); from = Math.max(from, Math.ceil(s.up / 15) * 15); to = Math.min(to, Math.floor(s.down / 15) * 15) } return open(d, who, from, to).filter(([x, y]) => y - x >= a.len).map(([s, e]) => ({ d, s, e })) }
+function alone (d) {   // both parents out, and a child with nothing on
+  const out = []; if (d < TODAY) return out
+  const all = on(d), busy = (p, t) => all.some(o => o.who.includes(p) && o.s <= t && o.e > t); let run = null
+  for (let t = 480; t <= 1260; t += 15) { const kids = t < 1260 && busy(0, t) && busy(1, t) ? [2, 3].filter(k => !busy(k, t)) : []; const key = kids.join(); if (run && run.key !== key) { run.e = t; if (run.e - run.s >= 30) out.push(run); run = null } if (key && !run) run = { d, s: t, key, kids } }
+  return out
+}
+const dayList = ds => { const u = [...new Set(ds)]; return u.length > 3 ? `on ${['four', 'five', 'six', 'all seven'][u.length - 4]} days` : 'on ' + list(u.map(dayName)) }
+function answer () {
+  const ds = days(); if (!asking) return { list: [] }
+  const a = asking
+  if (a.cover) { const l = ds.flatMap(alone).map(g => ({ ...g, gap: true, text: names(g.kids) })); return { list: l, text: l.length ? `Nobody’s home with ${list([...new Set(l.flatMap(g => g.kids))].sort().map(i => PEOPLE[i]))} ${dayList(l.map(g => g.d))}.` : 'The kids always have one of you.' } }
+  const l = ds.flatMap(d => pockets(d, a)); if (l.length) { const when = dayList(l.map(p => p.d)); return { list: l, text: `${a.fits} ${when}.` } }
+  const less = a.who.length > 1 ? ds.flatMap(d => a.who.flatMap(m => pockets(d, a, a.who.filter(p => p !== m)).map(p => ({ ...p, less: m })))) : [], best = less.filter((p, i) => less.findIndex(q => q.d === p.d) === i)
+  return { list: best, text: `${a.none}${best.length ? `. ${dayName(best[0].d)} works without ${PEOPLE[best[0].less]}.` : ' this week.'}` }
+}
+function rest () {   // with nothing asked: how much of the week you have together
+  const h = Math.round(days().reduce((t, d) => t + open(d, ALL, 480, 1260).reduce((n, [a, b]) => n + b - a, 0), 0) / 60), next = monday(add(TODAY, 7)), when = !wide ? 'These three days' : start === next ? 'Next week' : start === monday(TODAY) ? 'For the rest of this week' : `The week of ${say(start, { day: 'numeric', month: 'long' })}`
+  return h ? `${when}, all four of you are free for ${h} ${h === 1 ? 'hour' : 'hours'}.` : `${when}, all four of you are never free at once.`
+}
+
+/* ───────── drawing the strips ───────── */
+const pct = m => (clamp(m, OPEN, SHUT) - OPEN) / SPAN * 100
+function strip (d, laneW) {
+  const lanes = only, all = on(d).filter(o => o.e > OPEN && o.who.some(p => lanes.includes(p))), n = lanes.length, taken = lanes.map(() => [])
+  for (const o of all) o.who.forEach(p => { const k = lanes.indexOf(p); if (k >= 0) taken[k].push(o) })
+  return all.map(o => {
+    const mine = o.who.map(p => lanes.indexOf(p)).filter(k => k >= 0).sort(), a = mine[0], b = mine.at(-1), size = pct(o.e) - pct(o.s), tall = size / 100 * strip.h
+    const clear = k => k >= 0 && k < n && !taken[k].some(x => x !== o && meets(x, o)); let lo = a, hi = b
+    const need = Math.ceil(66 / laneW); if (b - a + 1 < need) { while (hi - b < need && clear(hi + 1)) hi++; if ((hi - b) * laneW < 58) while (a - lo < need && clear(lo - 1)) lo-- }
+    const right = (hi - b) * laneW >= 58, left = !right && (a - lo) * laneW >= 58, whole = b - a + 1 >= need, onto = !right && !left && !whole && (hi - lo + 1) * laneW >= 50 && (tall > 44 || hi > b), side = right || left || whole || onto; if (right) lo = a; if (left) hi = b; if (!side) { lo = a; hi = b } else for (let k = lo; k <= hi; k++) if (k < a || k > b) taken[k].push(o)
+    const w = hi - lo + 1, bad = mine.filter(k => taken[k].some(x => x !== o && x.who.includes(lanes[k]) && meets(x, o))), over = bad.length && bad.some(k => taken[k].some(x => x !== o && x.who.includes(lanes[k]) && meets(x, o) && all.indexOf(x) < all.indexOf(o)))
+    const bars = mine.map((k, i) => `<i class="${bad.includes(k) ? 'torn' : ''}" style="left:${(k - lo) / w * 100}%;width:calc(${100 / w}% - ${mine.includes(k + 1) ? 0 : 2}px);${tint(lanes[k])}">${mark(lanes[k])}${side || i || tall < 54 ? '' : `<em>${esc(o.title)}</em>`}</i>`).join('')
+    const at = right ? `left:${(b + 1 - lo) / w * 100}%;max-width:${(hi - b) / w * 100}%` : left ? `right:${(hi + 1 - a) / w * 100}%;max-width:${(a - lo) / w * 100}%` : onto && tall <= 34 ? `left:${(a - lo + .66) / w * 100}%;max-width:${(hi - a + .34) / w * 100}%` : `left:${tall < 40 ? 20 : 2}px;top:${tall < 40 ? 3 : 22}px`
+    const tag = side ? `<span class="tag" style="${at}">${esc(o.title)}${tall > 52 && !onto ? `<small>${hm(o.s)} to ${hm(o.e)}</small>` : ''}</span>` : ''
+    const faint = query && !hitting(o)
+    return `<button class="ev${over ? ' over' : ''}${o.held ? ' held' : ''}${faint ? ' faint' : ''}" data-id="${o.id}" data-day="${o.day}" ${o.spill ? 'data-spill' : ''} style="left:${lo / n * 100 + (over ? 5 : 0)}%;width:${w / n * 100 - (over ? 5 : 0)}%;top:${pct(o.s)}%;height:${size}%;z-index:${over ? 5 : 2}" aria-label="${esc(`${o.title}, ${names(o.who)}, ${dayName(o.day)} ${hm(o.s)} to ${hm(o.e)}${bad.length ? '. Clashes for ' + names(bad.map(k => lanes[k])) : ''}`)}">${bars}${tag}</button>`
+  }).join('')
+}
+const hitting = o => query.split(/\s+/).every(w => (o.title + ' ' + names(o.who) + ' ' + dayName(o.day)).toLowerCase().includes(w))
+let found = { list: [] }
+function draw () {
+  wide = innerWidth > 720; const ds = days(), W = $('#week'), M = $('#month'); W.hidden = month; M.hidden = !month; W.style.display = month ? 'none' : ''; M.style.display = month ? '' : 'none'
+  found = month ? { list: [] } : answer()
+  $('#says').textContent = month ? say(monthOf, { month: 'long', year: 'numeric' }) : found.text || rest()
+  const s = sun(ds[0]), z = sun(ds.at(-1)), gain = (z.down - z.up) - (s.down - s.up)
+  $('#sun').textContent = month ? 'Every day as a strip, six in the morning to midnight.' : `${say(ds[0], { day: 'numeric', month: 'long' })} to ${say(ds.at(-1), { day: 'numeric', month: 'long' })}. Light from ${hm(s.up)} to ${hm(s.down)}${gain ? `, and ${Math.abs(gain)} ${Math.abs(gain) === 1 ? 'minute' : 'minutes'} ${gain > 0 ? 'more' : 'less'} by ${dayName(ds.at(-1))}` : ''}.`
+  $('#who').innerHTML = PEOPLE.map((p, i) => `<button data-p="${i}" aria-pressed="${only.includes(i)}" aria-label="${p}" style="${tint(i)}">${mark(i)}<span>${p}</span></button>`).join('')
+  $('#asks').innerHTML = Object.entries(ASK).map(([k, a]) => `<button data-ask="${k}" aria-pressed="${asking === a}">${a.chip}</button>`).join('') + `<button data-ask="own" aria-pressed="${!!asking && !Object.values(ASK).includes(asking)}">${asking && !Object.values(ASK).includes(asking) ? esc(asking.title) : 'Something else'}</button>`
+  $('#mode').textContent = month ? 'Week' : 'Month'
+  if (month) return drawMonth()
+  W.style.setProperty('--n', ds.length); W.classList.toggle('asking', !!asking)
+  const focus = document.activeElement?.closest?.('.ev, .pocket'), tag = focus && [focus.className.split(' ')[0], focus.dataset.id, focus.dataset.day]
+  if (!W.querySelector('#hours')) W.innerHTML = '<div id="hours"></div>'
+  const hours = $('#hours'); hours.innerHTML = Array.from({ length: wide ? 9 : 6 }, (_, i) => { const h = 6 + (i + 1) * (wide ? 2 : 3); return h < 24 ? `<span style="top:${pct(h * 60)}%">${h}${wide ? ':00' : ''}</span>` : '' }).join('')
+  W.replaceChildren(hours); W.insertAdjacentHTML('afterbegin', '<span></span>' + ds.map(d => `<div><div class="date${d === TODAY ? ' now' : d < TODAY ? ' gone' : ''}"><b>${+d.slice(8)}</b><span>${say(d, { weekday: wide ? 'long' : 'short' })}</span></div><div class="heads">${only.map(i => `<i style="${tint(i)}">${mark(i)}</i>`).join('')}</div></div>`).join(''))
+  W.insertAdjacentHTML('beforeend', ds.map(d => `<section class="day" data-d="${d}" aria-label="${say(d, { weekday: 'long', day: 'numeric', month: 'long' })}" style="--sky:${sky(d)}"></section>`).join(''))
+  const cells = $$('.day'); strip.h = cells[0].clientHeight || 600; const lane = cells[0].clientWidth / Math.max(1, only.length)
+  cells.forEach((c, i) => {
+    const d = ds[i]; c.innerHTML = strip(d, lane) + found.list.filter(p => p.d === d).map((p, k) => { const h = (pct(p.e) - pct(p.s)) / 100 * strip.h; return `<button class="pocket${p.less != null ? ' less' : ''}${p.gap ? ' gap' : ''}" data-k="${found.list.indexOf(p)}" style="top:${pct(p.s)}%;height:${pct(p.e) - pct(p.s)}%;--d:${i * 45}ms" aria-label="${dayName(d)}, ${p.gap ? `${p.text} on ${p.kids.length > 1 ? 'their' : 'their'} own` : p.less != null ? `without ${PEOPLE[p.less]}` : 'free'}, ${hm(p.s)} to ${hm(p.e)}">${p.gap ? esc(p.text) : p.less != null ? `No ${PEOPLE[p.less]}` : hm(p.s) + (wide ? ` to ${hm(p.e)}` : '')}${h > 44 ? `<small>${p.gap || p.less != null ? `${hm(p.s)} to ${hm(p.e)}` : wide ? 'Tap to put it in' : `to ${hm(p.e)}`}</small>` : ''}</button>` }).join('') + (d === TODAY && minuteNow() > OPEN ? `<span class="clock" style="top:${pct(minuteNow())}%"></span>` : '')
+  })
+  if (tag) (tag[0] === 'ev' ? $(`.ev[data-id="${tag[1]}"]`) : null)?.focus({ preventScroll: true })
+}
+
+/* ───────── the month, small ───────── */
+let monthOf = start
+function drawMonth () {
+  const first = monthOf.slice(0, 8) + '01', from = monday(first), cells = Math.ceil((dow(first) + +say(add(add(first, 31).slice(0, 8) + '01', -1), { day: 'numeric' })) / 7) * 7
+  const M = $('#month'); M.style.gridTemplateRows = `auto repeat(${cells / 7}, minmax(0, 1fr))`
+  M.innerHTML = Array.from({ length: 7 }, (_, i) => `<p>${say(add(from, i), { weekday: wide ? 'long' : 'narrow' })}</p>`).join('') + Array.from({ length: cells }, (_, i) => {
+    const d = add(from, i), s = sun(d), n = only.length || 1, x = m => (clamp(m, OPEN, SHUT) - OPEN) / SPAN * 100
+    return `<button data-go="${d}" class="${d.slice(0, 7) !== first.slice(0, 7) ? 'out' : ''}${d === TODAY ? ' now' : ''}" aria-label="${say(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${on(d).length} things"><b>${+d.slice(8)}</b><svg viewBox="0 0 100 ${n * 10}" preserveAspectRatio="none" style="background:${sky(d, '90deg')}">${on(d).flatMap(o => o.who.map(p => only.indexOf(p)).filter(k => k >= 0 && o.e > OPEN).map(k => `<rect x="${x(o.s).toFixed(1)}" y="${k * 10 + .8}" width="${(x(o.e) - x(o.s)).toFixed(1)}" height="8.400" fill="var(--p${only[k]})"/>`)).join('')}</svg></button>`
+  }).join('')
+}
+
+/* ───────── telling you ───────── */
+let hush = 0
+function note (text, ...acts) { const n = $('#note'); n.innerHTML = `<span>${esc(text)}</span>`; for (const [t, f] of acts) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { n.hidden = true; f() }; n.append(b) } n.hidden = false; clearTimeout(hush); hush = setTimeout(() => { n.hidden = true }, 9000) }
+const back = () => { if (!undo.length) return note('Nothing to undo.'); events = JSON.parse(undo.pop()); keep(); draw(); note('Undone.') }
+const verb = who => who.length > 1 ? 'have' : 'has'
+function after (o, text) {   // say who can't come now
+  const all = clashes(o).sort((a, b) => !!b.ask - !!a.ask), c = all[0]; keep(); draw()
+  if (!c) return note(text, ['Undo', back], ...(o.series ? [[`Every ${dayName(o.day)}`, () => everyWeek(o)]] : []))
+  const who = c.who.filter(p => o.who.includes(p)), [lost, keeps] = o.ask ? [o, c] : [c, o]
+  const more = !o.ask && all.find(x => x.title !== c.title && who.some(p => x.who.includes(p)))
+  note(`${names(who)} can’t make ${lost.title}${more ? ` or ${more.title}` : ''} now. ${keeps.title} runs till ${hm(keeps.e)}.`, ...(lost.ask && ASK[lost.ask] ? [['Find another time', () => { remember(); events = events.filter(e => e.id !== lost.id); keep(); asking = ASK[lost.ask]; draw() }]] : []), ['Undo', back])
+}
+function move (o, to) {   // one day of a weekly thing moves on its own
+  remember(); const e = events.find(x => x.id === o.id); let made
+  if (e.weekly) { e.skip = [...e.skip || [], o.was]; made = { ...e, ...to, id: newId(), weekly: false, skip: undefined, only: undefined, until: undefined, date: to.day, series: e.id, lifted: o.was }; delete made.day; events.push(made) } else { Object.assign(e, { date: to.day, s: to.s, e: to.e }); made = e }
+  after({ ...made, day: to.day, series: made.series && made.lifted === o.was ? made.series : 0 }, `${made.title} is ${dayName(to.day)}, ${hm(to.s)} to ${hm(to.e)}.`)
+}
+function everyWeek (o) { const e = events.find(x => x.id === o.id), old = events.find(x => x.id === e.series); if (!old) return; old.until = e.lifted < e.date ? e.lifted : e.date; Object.assign(e, { weekly: true, skip: [], only: old.only }); keep(); draw(); note(`${e.title} is every ${dayName(e.date)} from now on.`, ['Undo', back]) }
+function put (p, at) {
+  if (p.gap) return edit(null, { title: 'Somebody with ' + p.text, who: p.kids, day: p.d, s: p.s, e: p.e })
+  const a = asking, s = clamp(at ?? p.s, p.s, p.e - a.len), who = p.less != null ? a.who.filter(i => i !== p.less) : a.who; remember(); const e = { id: newId(), title: a.title, who: [...who], date: p.d, s, e: s + a.len, ask: Object.keys(ASK).find(k => ASK[k] === a) }; events.push(e); asking = null; after({ ...e, day: p.d }, `${e.title}, ${dayName(p.d)} at ${hm(s)}. It’s in.`)
+}
+
+/* ───────── hands on the strips ───────── */
+const week = $('#week'), q15 = m => Math.round(m / 15) * 15; let grab = null
+const under = e => { const c = $$('.day'), i = c.findIndex(x => { const r = x.getBoundingClientRect(); return e.clientX < r.right + 4 }), k = i < 0 ? c.length - 1 : i, r = c[k].getBoundingClientRect(); return { d: c[k].dataset.d, m: OPEN + clamp((e.clientY - r.top) / r.height, 0, 1) * SPAN, lane: only[clamp(Math.floor((e.clientX - r.left) / r.width * only.length), 0, only.length - 1)] } }
+week.addEventListener('pointerdown', e => {
+  if (e.button) return; const b = e.target.closest('.ev'), pocket = e.target.closest('.pocket'), day = e.target.closest('.day'); if (!day) return
+  const at = under(e); grab = { x: e.clientX, y: e.clientY, at, moved: false, touch: e.pointerType === 'touch' }
+  if (pocket) grab.pocket = found.list[pocket.dataset.k]
+  else if (b) { const ev = events.find(x => x.id === +b.dataset.id), r = b.getBoundingClientRect(); grab.o = { ...ev, day: b.dataset.day, was: b.dataset.day }; grab.edge = b.dataset.spill != null ? 'none' : r.height > 34 && e.clientY > r.bottom - 10 ? 'e' : r.height > 48 && e.clientY < r.top + 7 ? 's' : 'move' }
+  week.setPointerCapture(e.pointerId)
+})
+week.addEventListener('pointermove', e => {
+  if (!grab) { const b = e.target.closest?.('.ev'); if (b) { const r = b.getBoundingClientRect(); b.style.cursor = r.height > 34 && e.clientY > r.bottom - 10 || r.height > 48 && e.clientY < r.top + 7 ? 'ns-resize' : '' } const p = e.target.closest?.('.pocket:not(.gap)'); if (p && asking) hover(p, under(e).m); return }
+  const dx = e.clientX - grab.x, dy = e.clientY - grab.y; if (!grab.moved && Math.hypot(dx, dy) < 5) return; grab.moved = true
+  if (grab.pocket || grab.edge === 'none') return
+  const at = under(e)
+  if (grab.o) {
+    const o = grab.o, shift = q15(at.m - grab.at.m), len = o.e - o.s; let s = o.s, end = o.e, day = o.day
+    if (grab.edge === 'move') { s = clamp(o.s + shift, 0, 1425); end = s + len; day = add(o.day, Math.round((D(at.d) - D(grab.at.d)) / 864e5)) } else if (grab.edge === 'e') end = Math.max(s + 15, o.e + shift); else s = Math.min(end - 15, o.s + shift)
+    if (ghost && ghost.s === s && ghost.e === end && ghost.day === day) return
+    ghost = { ...o, s, e: end, day }; draw(); const c = clashes(ghost)[0], who = c && c.who.filter(p => o.who.includes(p)); $('#says').textContent = `${o.title}, ${dayName(day)} ${hm(s)} to ${hm(end)}.${c ? ` ${names(who)} ${verb(who)} ${c.title}.` : ''}`
+  } else if (!grab.touch) { const a = q15(grab.at.m), b = q15(at.m), s = Math.min(a, b), end = Math.max(a, b); if (end - s < 15) return; ghost = { id: -1, title: 'New', who: [grab.at.lane ?? 0], day: grab.at.d, was: '', s, e: end }; draw() }
+})
+const drop = e => {
+  if (!grab) return; const g = grab, h = ghost; grab = null; ghost = null
+  if (e.type === 'pointercancel') return draw()
+  if (g.pocket) return g.moved && g.touch ? 0 : put(g.pocket, g.pocket.gap ? null : Math.floor(g.at.m / 15) * 15)
+  if (g.o && !g.moved) return edit(g.o)
+  if (g.o && h) return move(g.o, { day: h.day, s: h.s, e: h.e })
+  if (h) return edit(null, h)
+  if (g.touch && g.moved) { const dx = e.clientX - g.x; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - g.y)) return go(dx < 0 ? 1 : -1); return }
+  if (!g.moved && !g.o) { if (asking) { asking = null; return draw() } const s = Math.floor(g.at.m / 30) * 30; edit(null, { title: '', who: [g.at.lane ?? 0], day: g.at.d, s, e: Math.min(1440, s + 60) }) }
+}
+week.addEventListener('pointerup', drop); week.addEventListener('pointercancel', drop)
+week.addEventListener('click', e => { if (e.detail) return; const p = e.target.closest('.pocket'), b = e.target.closest('.ev'); if (p) put(found.list[p.dataset.k]); else if (b) edit({ ...events.find(x => x.id === +b.dataset.id), day: b.dataset.day, was: b.dataset.day }) })
+function hover (p, m) { const f = found.list[p.dataset.k], s = clamp(Math.floor(m / 15) * 15, f.s, f.e - asking.len); let u = p.querySelector('u'); if (!u) p.append(u = document.createElement('u')); u.style.top = (s - f.s) / (f.e - f.s) * 100 + '%'; u.style.height = asking.len / (f.e - f.s) * 100 + '%' }
+week.addEventListener('pointerleave', () => $$('.pocket u').forEach(u => u.remove()))
+
+/* ───────── writing one down ───────── */
+const faces = id => PEOPLE.map((p, i) => `<label style="${tint(i)}"><input type="checkbox" value="${i}"><span>${mark(i)}${p}</span></label>`).join('')
+$('#f-who').innerHTML = faces(); $('#o-who').innerHTML = faces()
+const picked = id => $$(`${id} :checked`).map(x => +x.value); let editing = null
+function edit (o, fresh) {
+  editing = o; const v = o || fresh; $('#edit-h').textContent = o ? o.title : 'New'; $('#f-title').value = fresh?.title === 'New' ? '' : v.title; $$('#f-who input').forEach(x => { x.checked = v.who.includes(+x.value) })
+  $('#f-date').value = v.day; $('#f-s').value = HM(v.s % 1440); $('#f-e').value = HM(v.e % 1440); $('#f-weekly').checked = !!o?.weekly; $('#f-all').checked = false; $('#f-allbox').hidden = !o?.weekly; $('#f-allbox').style.display = o?.weekly ? '' : 'none'; $('#edit .bin').hidden = !o
+  warn(); $('#edit').showModal(); if (!o) $('#f-title').focus(); else $('#edit .go').focus()
+}
+const read = () => { let s = mins($('#f-s').value || '09:00'), e = mins($('#f-e').value || '10:00'); if (e < s) e += 1440; return { title: $('#f-title').value.trim(), who: picked('#f-who'), day: $('#f-date').value, s, e } }
+function warn () { const v = read(); $('#f-every').textContent = v.day ? `Every ${dayName(v.day)}` : 'Every week'; const c = v.day && v.who.length && v.e > v.s ? clashes({ ...v, id: editing?.id ?? -1 })[0] : null, who = c?.who.filter(p => v.who.includes(p)); $('#f-word').textContent = c ? `${names(who)} ${verb(who)} ${c.title} till ${hm(c.e)}.` : v.e > 1440 && v.e !== v.s ? 'That runs past midnight.' : '' }
+$('#edit form').oninput = warn
+$('#edit form').onsubmit = e => {
+  const how = e.submitter?.value || 'ok'; if (how === 'no') return draw()
+  const o = editing, every = $('#f-all').checked, src = o && events.find(x => x.id === o.id)
+  if (how === 'bin') { remember(); if (src.weekly && !every) src.skip = [...src.skip || [], o.was]; else if (src.weekly) src.until = o.was; else events = events.filter(x => x !== src); keep(); draw(); return note(`${o.title} is off ${src.weekly && every ? 'for good' : dayName(o.was)}.`, ['Undo', back]) }
+  const v = read(), stop = t => { e.preventDefault(); $('#f-word').textContent = t }
+  if (!v.title) { stop('Give it a name.'); return $('#f-title').focus() } if (!v.who.length) return stop('Who is it for?'); if (!v.day) return stop('Which day?'); if (v.e === v.s) return stop('It starts and ends at the same time.')
+  const weekly = $('#f-weekly').checked, { day, ...rest } = v; remember(); let made
+  if (!o) events.push(made = { id: newId(), ...rest, date: day, weekly, skip: [] })
+  else if (src.weekly && !every && weekly) { src.skip = [...src.skip || [], o.was]; events.push(made = { id: newId(), ...rest, date: day, weekly: false }) }
+  else if (src.weekly) { src.until = o.was; events.push(made = { id: newId(), ...rest, date: day, weekly, skip: [], only: weekly ? src.only : undefined }) }
+  else { Object.assign(src, rest, { date: day, weekly, skip: [] }); made = src }
+  if (!days().includes(day)) start = wide ? monday(day) : day; if (!rest.who.some(p => only.includes(p))) only = [...ALL]
+  after({ ...made, day }, `${made.title}, ${dayName(day)} at ${hm(made.s)}. It’s in.`)
+}
+
+/* ───────── asking, moving about, finding ───────── */
+$('#asks').onclick = e => { const k = e.target.closest('[data-ask]')?.dataset.ask; if (!k) return; month = false
+  if (k === 'own') { if (asking && !Object.values(ASK).includes(asking)) asking = null; else { $$('#o-who input').forEach(x => { x.checked = true }); $('#o-word').textContent = ''; return $('#own').showModal() } } else asking = asking === ASK[k] ? null : ASK[k]
+  draw(); $(`[data-ask=${k}]`).focus() }
+$('#own form').onsubmit = e => {
+  if (e.submitter?.value === 'no') return; const who = picked('#o-who'), len = Math.round(+$('#o-len').value / 15) * 15, from = mins($('#o-from').value || '09:00'), to = mins($('#o-to').value || '18:00'), stop = t => { e.preventDefault(); $('#o-word').textContent = t }
+  if (!who.length) return stop('Pick at least one of you.'); if (!(len >= 15 && len <= 480)) return stop('Between 15 minutes and 8 hours.'); if (to - from < len) return stop(`${long(len)} won’t fit between ${hm(from)} and ${hm(to)}.`.replace(/^an/, 'An'))
+  const title = $('#o-title').value.trim() || 'Something'; asking = { title, who, len, from, to, light: $('#o-light').checked, fits: `There’s room for ${title}`, none: `There’s no room for ${title}` }; draw()
+}
+function go (n) { if (month) { const first = monthOf.slice(0, 8) + '01'; monthOf = n > 0 ? add(first, 32).slice(0, 8) + '01' : add(first, -1).slice(0, 8) + '01' } else start = add(start, n * count()); draw() }
+$('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1); $('#today').onclick = () => { month = false; start = wide ? monday(TODAY) : TODAY; draw() }
+$('#mode').onclick = () => { month = !month; asking = null; monthOf = add(start, wide ? 3 : 1); draw() }
+$('#month').onclick = e => { const d = e.target.closest('[data-go]')?.dataset.go; if (d) { month = false; start = wide ? monday(d) : d; draw() } }
+$('#new').onclick = () => { const d = days().find(d => d >= TODAY) || start; edit(null, { title: '', who: [0], day: d, s: 1080, e: 1140 }) }
+$('#who').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const p = +b.dataset.p; only = only.includes(p) ? only.filter(x => x !== p) : [...only, p].sort(); if (!only.length) only = [...ALL]; draw(); $(`#who [data-p="${p}"]`).focus() }
+let results = [], turn = -1
+function seek () {
+  query = $('#q').value.trim().toLowerCase(); results = []; turn = -1
+  if (query) for (let d = add(TODAY, -14), i = 0; i < 126 && results.length < 40; i++, d = add(d, 1)) for (const o of on(d)) if (!o.spill && hitting(o)) results.push(o)
+  results.sort((a, b) => (a.day < TODAY) - (b.day < TODAY) || a.day.localeCompare(b.day))
+  $('#hits').innerHTML = !query ? '' : results.length ? results.slice(0, 7).map((o, i) => `<li><button data-i="${i}">${esc(o.title)}<small>${say(o.day, { weekday: 'long', day: 'numeric', month: 'long' })}, ${hm(o.s)}. ${names(o.who)}</small></button></li>`).join('') : `<li><p>Nothing called “${esc($('#q').value.trim())}” in the next few months.</p></li>`; draw()
+}
+const show = i => { const o = results[i]; if (!o) return; month = false; start = wide ? monday(o.day) : o.day; draw(); $('#hits').innerHTML = ''; $(`.ev[data-id="${o.id}"][data-day="${o.day}"]`)?.focus() }
+$('#q').oninput = seek; $('#hits').onclick = e => { const b = e.target.closest('[data-i]'); if (b) show(+b.dataset.i) }
+$('#q').onkeydown = e => { if (e.key === 'Enter' && results.length) { turn = (turn + 1) % results.length; show(turn); $('#q').focus() } else if (e.key === 'Escape') { $('#q').value = ''; seek(); $('#q').blur() } }
+addEventListener('pointerdown', e => { if (!e.target.closest('#seek')) $('#hits').innerHTML = '' })
+$$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { d.close(); draw() } })); $('#edit').addEventListener('cancel', () => setTimeout(draw))
+
+addEventListener('keydown', e => {
+  if ($('dialog[open]') || e.target.matches?.('input')) return
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return back() } if (e.metaKey || e.ctrlKey) return
+  const b = e.target.closest?.('.ev'), arrow = { ArrowUp: [0, -15], ArrowDown: [0, 15], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]
+  if (b && b.dataset.spill == null) {
+    const o = { ...events.find(x => x.id === +b.dataset.id), day: b.dataset.day, was: b.dataset.day }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); editing = o; $('#f-all').checked = false; return $('#edit form').onsubmit({ submitter: { value: 'bin' }, preventDefault () { } }) }
+    if (arrow && (e.altKey || e.shiftKey)) { e.preventDefault(); const [dx, dy] = arrow, to = e.shiftKey ? { day: o.day, s: o.s, e: Math.max(o.s + 15, o.e + dy) } : { day: add(o.day, dx), s: clamp(o.s + dy, 0, 1425), e: clamp(o.s + dy, 0, 1425) + o.e - o.s }; move(o, to); const id = events.some(x => x.id === o.id && !x.weekly) ? o.id : events.at(-1).id; return $(`.ev[data-id="${id}"]`)?.focus() }
+  }
+  const k = { ArrowLeft: () => go(-1), ArrowRight: () => go(1), t: () => $('#today').click(), m: () => $('#mode').click(), n: () => $('#new').click(), d: () => $('[data-ask=dinner]').click(), '/': () => $('#q').focus(), Escape: () => { asking = null; draw() } }[e.key]
+  if (k) { e.preventDefault(); k() }
+})
+addEventListener('resize', () => { const was = wide; wide = innerWidth > 720; if (wide !== was && wide) start = monday(start); draw() })
+setInterval(() => { if (!grab && !document.hidden) { const c = $('.clock'); if (c) c.style.top = pct(minuteNow()) + '%' } }, 60000)
+
+draw(); document.fonts.ready.then(() => { draw(); document.body.dataset.ready = '' })
+</script>
+</body>
+</html>

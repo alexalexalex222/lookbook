@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignalGrid: the night wall</title>
+<link rel="preload" href="assets/sofia-sans-extra-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Sofia; font-weight: 1 1000; font-display: block; src: url(assets/sofia-sans-extra-condensed-latin-wght-normal.woff2) format('woff2'); }
+@font-face { font-family: Atkinson; font-weight: 200 800; font-display: swap; src: url(assets/atkinson-hyperlegible-next-latin-wght-normal.woff2) format('woff2'); }
+
+:root { --night: #0b0a08; --ink: #ebe0c8; --dim: #aaa18c; --rule: #2e2a22; --amber: #ef9f2c; --on-amber: #160e02; --lift: #17150f; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100dvh; background: var(--night); color: var(--ink); font: 16px/1.4 Atkinson, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+button, input, textarea { font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+button { min-height: 44px; min-width: 44px; border: 0; background: none; cursor: pointer; }
+@media (pointer: fine) { .lane { min-height: 32px; } }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#flood { position: fixed; inset: 0; background: var(--amber); pointer-events: none; opacity: 0; }
+header, footer { position: relative; z-index: 1; }
+main { position: relative; z-index: 2; }
+
+/* top bar */
+header { display: flex; align-items: center; gap: 12px; height: 60px; flex: none; padding: 0 32px; }
+.brand { font: 800 28px/1 Sofia, sans-serif; letter-spacing: .01em; }
+.clock { display: flex; align-items: baseline; gap: 10px; margin-left: auto; margin-right: 8px; }
+#clock { font: 700 34px/1 Sofia, sans-serif; }
+.clock small { font-size: 14px; color: var(--dim); }
+.act { padding: 0 16px; border: 1px solid currentColor; border-radius: 4px; font-weight: 650; white-space: nowrap; }
+.act.primary { background: var(--ink); border-color: var(--ink); color: var(--night); }
+#pinCount { margin-left: 4px; font-weight: 800; }
+
+/* the wall */
+main { flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+main { cursor: crosshair; }
+main.far { cursor: zoom-in; }
+#close, #sitebar, #range { cursor: auto; }
+#chart { position: absolute; left: 0; top: 0; display: block; }
+.sign { position: absolute; left: 0; top: 0; width: 100%; height: 0; font-family: Sofia, sans-serif; font-weight: 900; pointer-events: none; }
+.sign.bad { color: var(--amber); }
+.sign span { position: absolute; left: 0; top: 0; line-height: .86; white-space: nowrap; transform-origin: 0 0; }
+#measure { position: absolute; visibility: hidden; white-space: nowrap; font: 900 100px/1 Sofia, sans-serif; }
+
+#sub { position: absolute; font-size: 17px; line-height: 1.3; }
+#sub b { color: var(--amber); font-weight: 700; }
+#range { position: absolute; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; font-size: 15px; }
+#range label { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+#range input { width: 74px; height: 44px; padding: 0 8px; background: var(--night); border: 1px solid #6d6555; border-radius: 4px; color: var(--ink); text-align: center; font-size: 16px; user-select: text; -webkit-user-select: text; }
+#range input[aria-invalid=true] { border-color: var(--amber); border-width: 2px; }
+#rangeError { position: absolute; right: 0; top: 100%; z-index: 3; max-width: 100%; padding: 6px 10px; background: var(--amber); color: var(--on-amber); font-weight: 700; border-radius: 0 0 4px 4px; }
+#rangeError:empty { display: none; }
+.hint { width: 100%; text-align: right; font-size: 13px; color: var(--dim); }
+
+.lane { position: absolute; display: flex; align-items: center; text-align: left; white-space: nowrap; font: 600 25px/1 Sofia, sans-serif; letter-spacing: .01em; }
+.lane:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.lane.bad { color: var(--amber); font-weight: 850; }
+.stat { position: absolute; display: flex; align-items: center; justify-content: flex-end; gap: 18px; font: 600 24px/1 Sofia, sans-serif; color: var(--dim); white-space: nowrap; pointer-events: none; }
+.stat b { min-width: 62px; text-align: right; font-weight: 600; color: var(--ink); }
+.stat i { min-width: 62px; text-align: right; font-style: normal; }
+.stat.bad b, .stat.bad i { color: var(--amber); font-weight: 850; }
+.stat.heads { font: 400 13px/1 Atkinson, sans-serif; }
+.heads b { color: var(--dim); font-weight: 400; }
+
+#reading { position: absolute; width: 1px; background: var(--ink); opacity: .75; pointer-events: none; }
+#reading span { position: absolute; top: 100%; left: 0; transform: translate(-50%, 4px); padding: 1px 6px; background: var(--ink); color: var(--night); font-size: 13px; font-weight: 700; white-space: nowrap; }
+#reading.late span { transform: translate(-100%, 4px); }
+.tick, .mark { position: absolute; font-size: 13px; line-height: 16px; color: var(--dim); white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+.mark { color: var(--amber); transform: none; font-weight: 700; }
+
+/* up close */
+#sitebar { position: absolute; display: flex; align-items: center; gap: 14px; height: 44px; white-space: nowrap; }
+#sitebar h2 { font: 850 38px/1 Sofia, sans-serif; }
+#nextSite { margin-left: auto; }
+.step { padding: 0 12px; border: 1px solid #6d6555; border-radius: 4px; font-size: 15px; }
+#close { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 28px; }
+.filters { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.filters .gap { width: 14px; }
+.chip { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 11px; border: 1px solid var(--rule); border-radius: 4px; font-size: 15px; white-space: nowrap; background: var(--night); }
+.chip em { font-style: normal; color: var(--dim); min-width: 1ch; }
+.chip em.hot { color: var(--amber); font-weight: 700; }
+.chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--night); }
+.chip[aria-pressed=true] em { color: var(--night); }
+.swatch { width: 11px; height: 11px; }
+#insight { grid-column: 1; margin: 10px 0 6px; font: 600 22px/1.15 Sofia, sans-serif; letter-spacing: .01em; }
+#list { grid-column: 1; grid-row: 3; overflow: auto; overscroll-behavior: contain; list-style: none; border-top: 1px solid var(--rule); touch-action: pan-y; }
+.row { display: grid; grid-template-columns: 52px 92px 110px minmax(0, 1fr) 70px; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 8px; text-align: left; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.row:hover { background: var(--lift); }
+.row b { font: 800 22px/1 Sofia, sans-serif; }
+.row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .what { color: var(--dim); }
+.row .took { text-align: right; }
+.row[aria-current=true] { background: var(--ink); color: var(--night); }
+.row[aria-current=true] :is(b, .what) { color: var(--night); }
+.c3 { color: var(--amber); }
+.c2 { color: #d99a3d; }
+.empty { padding: 20px 8px; color: var(--dim); }
+.empty button { display: block; margin-top: 8px; color: var(--ink); }
+
+#detail { grid-column: 2; grid-row: 2 / 4; position: relative; margin-top: 10px; overflow: auto; padding: 4px 0 0 28px; border-left: 1px solid var(--rule); user-select: text; -webkit-user-select: text; }
+#detail .code { display: flex; align-items: flex-end; gap: 12px; font: 900 68px/.8 Sofia, sans-serif; padding-top: 6px; }
+#detail .code span { font: 650 24px/1 Sofia, sans-serif; color: var(--ink); }
+#detail .says { margin: 8px 0; font-size: 16px; line-height: 1.3; }
+.bar { display: flex; height: 14px; gap: 2px; }
+.bar i { min-width: 3px; background: var(--ink); }
+.bar i:first-child { background: #7d7563; }
+.steps { list-style: none; margin: 4px 0 8px; font-size: 14px; }
+.steps li { display: flex; justify-content: space-between; gap: 10px; }
+.steps li::before { content: ''; width: 9px; height: 9px; margin-top: 6px; background: var(--ink); flex: none; }
+.steps li:first-child::before { background: #7d7563; }
+.steps span { margin-right: auto; }
+.facts { font-size: 14px; line-height: 1.35; color: var(--dim); }
+#pin { position: absolute; right: 0; top: 6px; padding: 0 12px; font-size: 14px; }
+.sheet-close { display: none; }
+
+/* bottom bar */
+footer { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); align-items: center; gap: 48px; flex: none; height: 108px; padding: 6px 32px 8px; border-top: 1px solid var(--rule); }
+.track { position: relative; height: 46px; border-radius: 4px; }
+.track:focus-within { outline: 3px solid var(--ink); }
+.track input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; touch-action: none; }
+.floor { position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; background: currentColor; opacity: .45; }
+.brick { position: absolute; right: 0; bottom: 3px; width: 10px; height: 42px; background: var(--ink); }
+.brick.bad { background: var(--amber); }
+.walker { position: absolute; bottom: 4px; width: 24px; height: 40px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
+.walker circle { fill: currentColor; stroke: none; }
+.stops { display: flex; justify-content: space-between; }
+.stops button { font-size: 14px; opacity: .75; }
+.stops button[aria-pressed=true] { opacity: 1; font-weight: 800; box-shadow: inset 0 2px 0 currentColor; }
+.ends { display: none; }
+.time { display: flex; align-items: center; gap: 16px; min-width: 0; }
+#play { width: 150px; flex: none; }
+.scrub { position: relative; flex: 1; min-width: 0; }
+.scrub input { width: 100%; height: 44px; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
+.scrub input::-webkit-slider-runnable-track { height: 10px; border-radius: 2px; background: var(--trouble); }
+.scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 30px; margin-top: -10px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--night); }
+.scrub input::-moz-range-track { height: 10px; background: var(--trouble); }
+.scrub span { position: absolute; bottom: -6px; font-size: 13px; color: var(--dim); }
+.scrub span:first-of-type { left: 0; }
+.scrub span:last-of-type { right: 0; }
+
+
+/* handover and messages */
+dialog { margin: 0 0 0 auto; width: min(440px, 100%); height: 100%; max-height: 100%; padding: 16px 24px; border: 0; border-left: 1px solid #6d6555; background: var(--lift); color: var(--ink); }
+dialog::backdrop { background: rgba(0, 0, 0, .7); }
+dialog header { padding: 0; height: auto; justify-content: space-between; }
+dialog h2 { font: 850 36px/1 Sofia, sans-serif; }
+dialog h3 { margin: 22px 0 6px; font-size: 14px; font-weight: 400; color: var(--dim); }
+#pinned { list-style: none; }
+#pinned li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--rule); padding: 6px 0; font-size: 15px; }
+#pinned li b { font: 800 26px/1 Sofia, sans-serif; }
+#pinned li span { flex: 1; }
+textarea { display: block; width: 100%; min-height: 110px; padding: 10px; background: var(--night); border: 1px solid #6d6555; border-radius: 4px; resize: vertical; }
+.kept { margin-top: 6px; font-size: 13px; color: var(--dim); }
+#toast { position: fixed; left: 0; right: 0; bottom: 120px; z-index: 5; width: max-content; max-width: calc(100% - 20px); margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 16px; background: var(--ink); color: var(--night); border-radius: 4px; font-weight: 700; }
+#toast button { text-decoration: underline; font-weight: 800; }
+#toast :focus-visible { outline-color: var(--night); }
+
+@media (min-width: 701px) and (max-width: 1360px) {
+  .chip { padding: 0 7px; font-size: 14px; gap: 5px; }
+  .filters { gap: 4px; }
+  .filters .gap { width: 4px; }
+  .swatch { width: 8px; height: 8px; }
+}
+
+@media (max-width: 700px) {
+  header { height: 52px; padding: 0 14px; gap: 8px; }
+  .brand { font-size: 22px; }
+  #clock { font-size: 28px; }
+  .clock { margin-right: 0; }
+  .clock small { display: none; }
+  .act { padding: 0 10px; font-size: 14px; }
+  .lane, .stat { font-size: 20px; }
+  .stat b { min-width: 0; }
+  .stat i { display: none; }
+  #sub { font-size: 14px; }
+  .hint { display: none; }
+  #sitebar { gap: 8px; }
+  #sitebar h2 { flex: 1; text-align: center; font-size: 34px; }
+  #nextSite { margin-left: 0; }
+  #close { display: block; padding-bottom: 20px; }
+  .filters .gap { width: 100%; height: 0; }
+  .filters { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .filters .gap { display: none; }
+  .chip { padding: 0 4px; gap: 5px; font-size: 13px; }
+  .chip.svc { flex-direction: column; gap: 0; line-height: 1.15; height: 48px; }
+  #insight { font-size: 21px; margin: 14px 0 8px; }
+  #list { overflow: visible; }
+  .row { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: 'code svc took' 'code what when'; gap: 0 10px; height: 54px; }
+  .row b { grid-area: code; }
+  .row .svc { grid-area: svc; }
+  .row .what { grid-area: what; font-size: 13px; }
+  .row .took { grid-area: took; }
+  .row .when { grid-area: when; font-size: 13px; text-align: right; }
+  #detail { display: none; }
+  #pin { position: static; width: 100%; margin-top: 12px; }
+  #detail.open { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 82%; margin: 0; padding: 10px 18px 18px; background: var(--lift); border: 0; border-top: 2px solid var(--amber); }
+  .sheet-close { display: block; position: absolute; right: 10px; top: 10px; padding: 0 12px; }
+  footer { display: block; height: auto; padding: 4px 14px 10px; }
+  .stops { display: none; }
+  .ends { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 13px; opacity: .8; }
+  .time { gap: 12px; }
+  #play { width: 112px; padding: 0 6px; }
+  #toast { bottom: 140px; }
+}
+</style>
+</head>
+<body>
+<div id="flood" aria-hidden="true"></div>
+
+<header id="top">
+  <p class="brand">SignalGrid</p>
+  <p class="clock"><span id="clock">04:24</span><small>night of 28 December</small></p>
+  <button type="button" class="act primary" id="ack">I’ve got it</button>
+  <button type="button" class="act" id="openNotes">Notes<span id="pinCount"></span></button>
+</header>
+
+<main id="wall" aria-label="The wall: twelve sites">
+  <canvas id="chart" aria-hidden="true"></canvas>
+  <h1 class="sign" id="sign" aria-live="polite" aria-atomic="true"><span></span> <span></span></h1>
+  <p id="sub"></p>
+  <form id="range" novalidate>
+    <label>From <input id="from" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="rangeError"></label>
+    <label>to <input id="to" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="rangeError"></label>
+    <button type="submit" class="act">Show</button>
+    <button type="button" class="act" id="clearRange">Clear</button>
+    <p class="hint">or drag across the lines</p>
+    <p id="rangeError" role="alert"></p>
+  </form>
+  <div id="lanes"></div>
+  <div id="axis" aria-hidden="true"></div>
+  <div id="sitebar">
+    <button type="button" class="step" id="prevSite"></button>
+    <h2 id="siteName"></h2>
+    <button type="button" class="step" id="nextSite"></button>
+  </div>
+  <section id="close" aria-label="Requests up close">
+    <div class="filters" id="filters" role="group" aria-label="Show only"></div>
+    <p id="insight" aria-live="polite"></p>
+    <ol id="list" aria-label="Requests, newest first"></ol>
+    <aside id="detail" aria-label="One request"></aside>
+  </section>
+  <div id="reading" aria-hidden="true" hidden><span></span></div>
+  <span id="measure" aria-hidden="true"></span>
+</main>
+
+<footer id="foot">
+  <div class="walk">
+    <div class="track">
+      <span class="floor"></span><span class="brick" id="brick"></span>
+      <svg class="walker" id="walker" viewBox="0 0 24 40" aria-hidden="true"><circle cx="13" cy="5" r="4.6"/><path d="M12 12v13M12 15l6 7M12 15l-5 8"/><path id="legA" d="M12 25v13"/><path id="legB" d="M12 25v13"/></svg>
+      <input type="range" id="distance" min="0" max="200" value="0" aria-label="Walk toward the wall">
+    </div>
+    <div class="stops" id="stops">
+      <button type="button">Across the room · 6 m</button>
+      <button type="button">At the desk · 2 m</button>
+      <button type="button">Up close</button>
+    </div>
+    <p class="ends" aria-hidden="true"><span>6 m away</span><span>pinch or slide to walk in</span><span>up close</span></p>
+  </div>
+  <div class="time">
+    <button type="button" class="act" id="play">Replay 04:13</button>
+    <div class="scrub">
+      <input type="range" id="time" min="59" max="119" value="94" aria-label="Time shown on the wall">
+      <span>03:49</span><span>04:49</span>
+    </div>
+  </div>
+</footer>
+
+<dialog id="notes" aria-labelledby="notesTitle">
+  <header><h2 id="notesTitle">For the day shift</h2><button type="button" class="act" id="closeNotes">Close</button></header>
+  <p id="ackLine"></p>
+  <h3>Pinned requests</h3>
+  <ul id="pinned"></ul>
+  <h3><label for="note">Your note</label></h3>
+  <textarea id="note" placeholder="What you saw, what you did, what to check"></textarea>
+  <p class="kept">Saved in this browser as you type. Nothing is sent anywhere.</p>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+
+/* ---------- the recording: two hours of one night, made from a fixed seed ---------- */
+const FIRST_MINUTE = 170;                    // 02:50, where the recording starts
+const MINUTES = 120;
+const WINDOW = 60;                           // minutes on the wall at once
+const SITES = [['Amsterdam', 8], ['Rotterdam', 7], ['Antwerp', 4], ['Brussels', 4], ['London', 10], ['Paris', 8], ['Madrid', 5], ['Milan', 5], ['Zurich', 4], ['Frankfurt', 9], ['Hamburg', 5], ['Copenhagen', 3]];
+const ROTTERDAM = 1, ANTWERP = 2;
+const LINK_DROPS = 83, MOVED = 101;          // 04:13 and 04:31
+const SERVICES = [
+  { name: 'api-gateway', share: .20, ms: 38, paths: ['GET /healthz', 'GET /v1/route', 'GET /v1/resolve'] },
+  { name: 'auth-svc', share: .12, ms: 60, paths: ['POST /login', 'POST /token/refresh', 'GET /verify'] },
+  { name: 'payments', share: .09, ms: 95, paths: ['POST /v1/charge', 'POST /v1/refund', 'POST /webhook'] },
+  { name: 'search', share: .13, ms: 70, paths: ['GET /q', 'GET /suggest', 'GET /facet'] },
+  { name: 'checkout', share: .08, ms: 110, paths: ['POST /cart', 'POST /checkout', 'POST /confirm'] },
+  { name: 'inventory', share: .08, ms: 85, paths: ['GET /stock', 'POST /reserve', 'POST /release'] },
+  { name: 'cdn-edge', share: .20, ms: 22, paths: ['GET /assets', 'GET /img', 'GET /static'] },
+  { name: 'db-proxy', share: .10, ms: 140, paths: ['POST /query', 'POST /tx', 'GET /replica'] }
+];
+const CLASSES = ['2xx', '3xx', '4xx', '5xx'];
+const MEANING = { 200: 'OK', 304: 'Not modified', 400: 'Bad request', 401: 'Not signed in', 404: 'Not found', 429: 'Too many requests', 500: 'Server error', 502: 'Bad gateway', 503: 'Unavailable', 504: 'Gateway timeout' };
+
+let seed = 413;
+function random() {                           // mulberry32
+  seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+const oneOf = list => list[random() * list.length | 0];
+
+function rotterdamAt(minute) {
+  if (minute < LINK_DROPS || minute > MOVED + 1) return null;
+  if (minute === LINK_DROPS) return { load: 1.5, fail: .55 };
+  if (minute === LINK_DROPS + 1) return { load: 2.2, fail: .5 };
+  if (minute < MOVED) return { load: 2.6 + .35 * Math.sin(minute * 1.7), fail: .63 };
+  return minute === MOVED ? { load: 1.7, fail: .24 } : { load: 1.2, fail: .08 };
+}
+
+function makeRequest(site, minute, trouble, carrying) {
+  let pick = random(), service = 0;
+  while (service < SERVICES.length - 1 && pick > SERVICES[service].share) pick -= SERVICES[service++].share;
+  const roll = random(), fail = trouble ? trouble.fail : .004, refused = trouble ? .08 : .018;
+  let cls = 0, code = 200;
+  if (roll < fail) { cls = 3; code = trouble ? oneOf([504, 504, 504, 504, 504, 502, 502, 503]) : oneOf([500, 503]); }
+  else if (roll < fail + refused) { cls = 2; code = trouble ? 429 : oneOf([404, 401, 400, 429]); }
+  else if (roll < fail + refused + .02) { cls = 1; code = 304; }
+
+  let connect = 3 + random() * 14;
+  let answer = SERVICES[service].ms * Math.exp((random() + random() + random() - 1.5) * .9) * (carrying ? 1.4 : 1);
+  if (code === 504) { connect = 3000; answer = 27000; }
+  else if (code === 502) { connect = 1000; answer = 400 + random() * 2200; }
+  else if (code === 503) { answer = 2 + random() * 6; }
+  else if (trouble) connect = random() < .6 ? 1000 : 3000;
+  return { site, minute, second: minute * 60 + (random() * 60 | 0), service, cls, code, path: oneOf(SERVICES[service].paths), connect, answer, ms: connect + answer };
+}
+
+const requests = [];
+const columns = SITES.map(([, rate], site) => Array.from({ length: MINUTES }, (_, minute) => {
+  const trouble = site === ROTTERDAM ? rotterdamAt(minute) : null;
+  const carrying = site === ANTWERP && minute >= MOVED;
+  const count = Math.round(rate * (.8 + random() * .4) * (trouble ? trouble.load : 1) * (carrying ? 1.8 : 1));
+  const column = Array.from({ length: count }, () => makeRequest(site, minute, trouble, carrying));
+  column.sort((a, b) => b.cls - a.cls || a.second - b.second);   // failures sit at the bottom of the stack
+  for (const r of column) { r.id = requests.length; requests.push(r); }
+  return column;
+}));
+const TALLEST = Math.max(...columns.flatMap(site => site.map(c => c.length)));
+
+/* ---------- reading the recording ---------- */
+const clock = minute => `${String((FIRST_MINUTE + minute) / 60 | 0).padStart(2, '0')}:${String((FIRST_MINUTE + minute) % 60).padStart(2, '0')}`;
+const exact = r => `${clock(r.second / 60 | 0)}:${String(r.second % 60).padStart(2, '0')}`;
+const took = ms => ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+const percent = share => share === 0 ? '0%' : share < .1 ? `${(share * 100).toFixed(1)}%` : `${Math.round(share * 100)}%`;
+
+function between(site, a, b) { return columns[site].slice(a, b + 1).flat(); }
+function stats(site, a, b) {
+  const list = between(site, a, b);
+  const failed = list.filter(r => r.cls === 3).length;
+  const times = list.map(r => r.ms).sort((x, y) => x - y);
+  return { total: list.length, failed, share: list.length ? failed / list.length : 0, p95: times[Math.floor(times.length * .95)] || 0 };
+}
+function isLosing(site, minute) {
+  const s = stats(site, Math.max(0, minute - 2), minute);
+  return s.failed >= 4 && s.share > .15;
+}
+function losingSince(site, minute) {
+  let first = minute;
+  while (first > 0 && stats(site, first - 1, first - 1).share > .15) first--;
+  return first;
+}
+const outage = (() => {                       // first and last minute the wall says we are losing
+  const minutes = [...Array(MINUTES).keys()].filter(m => isLosing(ROTTERDAM, m));
+  return { from: losingSince(ROTTERDAM, minutes[0]), flips: minutes[0], holds: minutes.at(-1) + 1 };
+})();
+
+/* ---------- state ---------- */
+const STORE = 'signalgrid.night';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
+const state = {
+  d: 0,                                       // 0 across the room, 1 at the desk, 2 up close
+  time: 94, sel: null, focus: ROTTERDAM, classes: new Set(), services: new Set(), picked: null,
+  ackAt: saved.ackAt ?? null, pins: (saved.pins || []).filter(id => requests[id]), note: saved.note || ''
+};
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ ackAt: state.ackAt, pins: state.pins, note: state.note })); } catch { /* private window: keep going */ } }
+
+const $ = id => document.getElementById(id);
+const wall = $('wall'), canvas = $('chart'), ctx = canvas.getContext('2d');
+const flood = $('flood'), sign = $('sign');
+const stillness = matchMedia('(prefers-reduced-motion: reduce)');
+const finger = matchMedia('(pointer: coarse)');
+
+const losingSite = () => isLosing(ROTTERDAM, state.time) ? ROTTERDAM : null;
+const acknowledged = () => state.ackAt !== null && state.time >= state.ackAt;
+const flooding = () => losingSite() !== null && !acknowledged();
+const oldest = () => state.time - WINDOW + 1;
+const shownWindow = () => state.sel || [state.time - 2, state.time];
+const matches = r => (!state.classes.size || state.classes.has(r.cls)) && (!state.services.size || state.services.has(r.service));
+
+/* ---------- lane buttons and filters, built once ---------- */
+const lanes = SITES.map(([name], site) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'lane', innerHTML: `<span>${name}</span>` });
+  const stat = Object.assign(document.createElement('p'), { className: 'stat' });
+  stat.setAttribute('aria-hidden', 'true');
+  button.addEventListener('click', () => focusSite(site, true));
+  $('lanes').append(button, stat);
+  return { button, stat };
+});
+const heads = Object.assign(document.createElement('p'), { className: 'stat heads', innerHTML: '<b>failing</b><i>p95</i>' });
+$('lanes').append(heads);
+
+const swatches = ['#a9a290', '#6f6859', '#b4741c', '#ef9f2c'];
+$('filters').innerHTML = CLASSES.map((name, i) => `<button type="button" class="chip" data-cls="${i}" aria-pressed="false"><span class="swatch" style="background:${swatches[i]}"></span>${name}<em></em></button>`).join('')
+  + '<span class="gap"></span>'
+  + SERVICES.map((s, i) => `<button type="button" class="chip svc" data-svc="${i}" aria-pressed="false">${s.name}<em></em></button>`).join('');
+
+/* ---------- words ---------- */
+function describe() {
+  const t = state.time, phone = innerWidth <= 700;
+  if (state.sel) {
+    const [a, b] = state.sel, s = stats(state.focus, a, b);
+    const when = a === b ? clock(a) : `${clock(a)} to ${clock(b)}`;
+    const count = `${s.failed} of ${s.total} requests failed`;
+    return `${when}: ${s.share > .15 ? `<b>${count}</b>` : count}${phone ? '' : ` in ${SITES[state.focus][0]}`}.`;
+  }
+  if (losingSite() !== null) {
+    const s = stats(ROTTERDAM, Math.max(0, t - 2), t), since = clock(losingSince(ROTTERDAM, t));
+    if (acknowledged()) return `You’ve had it since ${clock(state.ackAt)}. <b>${percent(s.share)} failing.</b>`;
+    return `Since ${since}. <b>${percent(s.share)} of requests ${phone ? '' : 'there '}are failing.</b>`;
+  }
+  if (t >= outage.holds) return phone ? `Down ${clock(outage.from)} to ${clock(outage.holds)}. All twelve answer now.` : `Rotterdam was down from ${clock(outage.from)} to ${clock(outage.holds)}. All twelve sites are answering now.`;
+  return 'All twelve sites are answering.';
+}
+
+function update() {
+  const losing = losingSite(), [a, b] = shownWindow();
+  const words = losing === null ? ['Holding', ''] : ['Losing', SITES[losing][0]];
+  [...sign.children].forEach((span, i) => { if (span.textContent !== words[i]) span.textContent = words[i]; });
+  sign.classList.toggle('bad', losing !== null);
+  $('clock').textContent = clock(state.time);
+  $('sub').innerHTML = describe();
+  $('brick').classList.toggle('bad', losing !== null);
+
+  SITES.forEach(([name], site) => {
+    const s = stats(site, a, b), bad = s.failed >= 4 && s.share > .15;
+    const { button, stat } = lanes[site];
+    button.classList.toggle('bad', bad);
+    stat.classList.toggle('bad', bad);
+    stat.innerHTML = `<b>${percent(s.share)}</b><i>${took(s.p95)}</i>`;
+    button.setAttribute('aria-label', `${name}: ${percent(s.share)} failing, 95 in 100 done within ${took(s.p95)}. Walk up to it.`);
+  });
+
+  const ack = $('ack');
+  ack.hidden = losing === null;
+  ack.textContent = acknowledged() ? 'Hand it back' : 'I’ve got it';
+  ack.classList.toggle('primary', !acknowledged());
+  $('pinCount').textContent = state.pins.length || '';
+
+  $('time').value = state.time;
+  $('time').setAttribute('aria-valuetext', clock(state.time));
+  $('from').value = state.sel ? clock(state.sel[0]) : '';
+  $('to').value = state.sel ? clock(state.sel[1]) : '';
+  $('from').placeholder = clock(a);
+  $('to').placeholder = clock(b);
+  $('clearRange').hidden = !state.sel;
+
+  renderClose();
+  measureSign();
+  paint();
+}
+
+function renderClose() {
+  const site = state.focus, [a, b] = shownWindow(), all = between(site, a, b);
+  const shown = all.filter(matches).sort((x, y) => y.second - x.second);
+  const s = stats(site, a, b);
+  $('siteName').textContent = SITES[site][0];
+  $('prevSite').textContent = `‹ ${SITES[(site + 11) % 12][0]}`;
+  $('nextSite').textContent = `${SITES[(site + 1) % 12][0]} ›`;
+
+  for (const chip of $('filters').querySelectorAll('.chip')) {
+    const byClass = 'cls' in chip.dataset, i = +(chip.dataset.cls ?? chip.dataset.svc);
+    const count = byClass
+      ? all.filter(r => r.cls === i && (!state.services.size || state.services.has(r.service))).length
+      : all.filter(r => r.service === i && r.cls === 3).length;
+    const em = chip.querySelector('em');
+    em.textContent = count;
+    em.classList.toggle('hot', !byClass && count > 0);
+    chip.setAttribute('aria-label', byClass ? `${CLASSES[i]}: ${count} requests` : `${SERVICES[i].name}: ${count} failed`);
+    chip.setAttribute('aria-pressed', (byClass ? state.classes : state.services).has(i));
+  }
+
+  const hits = SERVICES.map((_, i) => all.filter(r => r.service === i && r.cls === 3).length);
+  const hurt = hits.filter(Boolean).length, bad = s.failed >= 4 && s.share > .15;
+  let insight;
+  if (bad && hurt >= 4) insight = `${hurt} of 8 services are failing here. Check the link before any one app.`;
+  else if (bad) insight = `Most of the failures are in ${SERVICES[hits.indexOf(Math.max(...hits))].name}.`;
+  else if (site === ANTWERP && b >= MOVED) insight = `Antwerp has carried some of Rotterdam’s traffic since ${clock(MOVED)}.`;
+  else insight = s.failed ? `${s.failed} of ${s.total} requests failed. Nothing unusual.` : `${s.total} requests, none failed.`;
+  if ($('insight').textContent !== insight) $('insight').textContent = insight;
+
+  $('list').innerHTML = shown.length
+    ? shown.map(r => `<li><button type="button" class="row" data-id="${r.id}"><b class="c${r.cls}">${r.code}</b><span class="when">${exact(r)}</span><span class="svc">${SERVICES[r.service].name}</span><span class="what">${r.path}</span><span class="took">${took(r.ms)}</span></button></li>`).join('')
+    : `<li class="empty">No requests match these filters from ${clock(a)} to ${clock(b)}.<button type="button" class="act" id="clearFilters">Clear filters</button></li>`;
+
+  // keep the picked request if it is still on screen; otherwise show the newest failure
+  if (!shown.some(r => r.id === state.picked)) { state.picked = (shown.find(r => r.cls === 3) || shown[0])?.id ?? null; closeSheet(); }
+  renderDetail();
+  const row = $('list').querySelector('[aria-current=true]'), box = row && row.closest('ul, ol');
+  if (box && box.scrollHeight > box.clientHeight + 4) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2 + 15;
+}
+
+function story(r) {
+  const slow = r.connect >= 1000;
+  if (r.code === 504) return ['Nothing came back. The gateway gave up after 30 seconds.', 'Connecting, took 3 tries', 'Waiting, then gave up'];
+  if (r.code === 502) return ['The answer broke off part way.', 'Connecting, took 2 tries', 'Answer, cut short'];
+  if (r.code === 503) return ['Turned away at once. No healthy server to send it to.', 'Connecting', 'Refused'];
+  const says = r.code === 429 ? 'Too many retries at once. Told to slow down.'
+    : r.cls === 3 ? 'The service hit an error of its own.'
+    : r.cls === 2 ? 'The request was turned down. The network was fine.'
+    : slow ? 'It got through, but only after sending again.'
+    : r.cls === 1 ? 'Nothing had changed, so nothing was sent again.' : 'Fine.';
+  return [says, slow ? 'Connecting, had to send again' : 'Connecting', 'Answer'];
+}
+
+function renderDetail() {
+  const r = requests[state.picked], box = $('detail');
+  for (const row of $('list').querySelectorAll('.row')) row.setAttribute('aria-current', +row.dataset.id === state.picked);
+  if (!r) { box.innerHTML = '<p class="empty">No request to show.</p>'; return; }
+  const [says, first, second] = story(r), pinned = state.pins.includes(r.id);
+  box.innerHTML = `<button type="button" class="act sheet-close">Close</button>
+    <p class="code c${r.cls}">${r.code}<span>${MEANING[r.code]}</span></p>
+    <p class="says">${says}</p>
+    <div class="bar" aria-hidden="true"><i style="flex:${r.connect / r.ms} 0 0"></i><i style="flex:${r.answer / r.ms} 0 0"></i></div>
+    <ul class="steps"><li><span>${first}</span>${took(r.connect)}</li><li><span>${second}</span>${took(r.answer)}</li></ul>
+    <p class="facts">${r.path}, ${SERVICES[r.service].name}<br>${SITES[r.site][0]} at ${exact(r)}, trace ${((r.id + 7) * 2654435761 >>> 0).toString(16).padStart(8, '0')}</p>
+    <button type="button" class="act" id="pin">${pinned ? 'Unpin' : 'Pin to notes'}</button>`;
+}
+
+/* ---------- where everything sits at a given distance ---------- */
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const ease = k => k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
+
+let signWidths = { one: 1, two: 0, both: 1 };
+function measureSign() {
+  const probe = $('measure'), width = text => { probe.textContent = text; return probe.offsetWidth / 100; };
+  const [one, two] = [...sign.children].map(s => s.textContent);
+  signWidths = { one: width(one), two: two ? width(two) : 0, both: width(two ? `${one} ${two}` : one), space: width(`${one} x`) - width(one) - width('x') };
+}
+
+function layout() {
+  const W = wall.clientWidth, H = wall.clientHeight, phone = W <= 700;
+  const pad = phone ? 14 : 32, wide = W - pad * 2, two = signWidths.two > 0;
+
+  // across the room: the word, and twelve small lines along the bottom
+  const perRow = phone ? 6 : 12, lampH = phone ? clamp(H * .1, 40, 68) : Math.min(62, H * .09), lampGap = phone ? 10 : 18;
+  const lampW = (wide - lampGap * (perRow - 1)) / perRow;
+  const lampTop = H - (phone ? lampH * 2 + 26 : lampH + 18);
+  const lamp = i => ({ x: pad + (i % perRow) * (lampW + lampGap), y: lampTop + (i / perRow | 0) * (lampH + 14), w: lampW, h: lampH });
+
+  const room = lampTop - 12, rows = two ? 2 : 1;
+  let sizeA, sizeB;
+  if (phone) {                                // each word as wide as the screen allows
+    sizeA = Math.min(wide / signWidths.one, room * (two ? .48 : .7));
+    sizeB = two ? Math.min(wide / signWidths.two, room * .4) : sizeA;
+  } else sizeA = sizeB = Math.min(wide / Math.max(signWidths.one, signWidths.two), room / (rows * .9));
+  const block = sizeA * .86 + (two ? sizeB * .86 : 0);
+  const top = Math.max(0, (room - block) / 2);
+  const farSign = [{ x: pad, y: top, size: sizeA }, { x: pad, y: top + sizeA * .86, size: sizeB }];
+
+  // at the desk and up close the word moves to the top
+  const headSign = (size, y) => [{ x: pad, y, size }, { x: pad + (signWidths.one + signWidths.space) * size, y, size }];
+  const fit = (most, spare) => Math.min(most, (wide - spare) / signWidths.both);
+  const midSize = fit(phone ? 66 : Math.min(108, H * .14), phone ? 0 : 430);
+  const closeSize = fit(phone ? 46 : 66, phone ? 0 : 430);
+  const headMid = phone ? 112 : midSize * .86 + 62;
+
+  const labelW = phone ? 92 : 170, statW = phone ? 50 : 190, axisH = phone ? 18 : 22;
+  const laneH = Math.max(finger.matches ? 44 : 32, (H - headMid - axisH) / 12);
+  const mid = i => ({ x: pad + labelW, y: headMid + i * laneH + 5, w: wide - labelW - statW, h: laneH - 9 });
+
+  const barY = phone ? 82 : closeSize * .86 + 50;
+  const bigH = phone ? 150 : clamp(H * .28, 130, 260);
+  const big = { x: pad, y: barY + 52, w: wide, h: bigH };
+  const upClose = i => ({ ...big, y: big.y + (i - state.focus) * (bigH + 34) });
+
+  return { W, H, phone, pad, lamp, mid, upClose, big, farSign, midSign: headSign(midSize, phone ? 8 : 6), closeSign: headSign(closeSize, 6), headMid, midSize, closeSize, laneH, labelW, statW, barY, midBottom: headMid + 12 * laneH + axisH };
+}
+
+/* ---------- drawing ---------- */
+const INK = ['rgba(235,224,200,.62)', 'rgba(150,140,118,.62)', '#b4741c', '#ef9f2c'];
+
+function drawLane(site, box, picking) {
+  const unit = box.h / (TALLEST + (box.h > 100 ? 3 : 0)), step = box.w / WINDOW, first = oldest();
+  const [from, to] = state.sel && state.d > .5 ? state.sel : [first, state.time];
+  const left = m => box.x + (m - first) * step;
+  ctx.fillStyle = '#2e2a22';
+  ctx.fillRect(box.x, box.y + box.h, box.w, 1);
+
+  if (unit < 4) {                             // too small to tell requests apart: one block per status
+    const group = Math.max(1, Math.ceil(2 / step));
+    for (let m = first; m <= state.time; m += group) {
+      const last = Math.min(state.time, m + group - 1), tally = [0, 0, 0, 0];
+      for (let n = m; n <= last; n++) for (const r of columns[site][n]) tally[r.cls]++;
+      const span = last - m + 1;
+      let y = box.y + box.h;
+      ctx.globalAlpha = last < from || m > to ? .28 : 1;
+      for (let cls = 3; cls >= 0; cls--) if (tally[cls]) {
+        const h = tally[cls] / span * unit;
+        y -= h;
+        ctx.fillStyle = INK[cls];
+        ctx.fillRect(left(m), y, span * step - (step > 3 ? .8 : 0), h);
+      }
+    }
+  } else {                                    // every request is its own tile
+    const gapX = step > 6 ? 2 : 1, gapY = unit > 6 ? 2 : 1;
+    for (let m = first; m <= state.time; m++) {
+      const outside = m < from || m > to;
+      columns[site][m].forEach((r, i) => {
+        ctx.globalAlpha = outside || (picking && !matches(r)) ? .2 : 1;
+        ctx.fillStyle = INK[r.cls];
+        const x = left(m), y = box.y + box.h - (i + 1) * unit;
+        ctx.fillRect(x, y + gapY, step - gapX, unit - gapY);
+        if (picking && r.id === state.picked) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#f6ecd5';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(x - 2, y - 1, step - gapX + 4, unit - gapY + 4);
+        }
+      });
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+let view = null;                              // the last layout, for pointers
+function paint() {
+  const L = view = layout(), d = state.d;
+  const near = clamp(d - 1, 0, 1), far = 1 - clamp(d, 0, 1);
+  const alpha = (from, to) => clamp((d - from) / (to - from), 0, 1);
+  const boxes = SITES.map((_, i) => d <= 1 ? mix(L.lamp(i), L.mid(i), ease(d)) : mix(L.mid(i), L.upClose(i), ease(near)));
+  wall.classList.toggle('far', d < .5);
+
+  const height = Math.round(d <= 1 ? Math.max(L.H, lerp(L.H, L.midBottom, d)) : L.H);
+  const ratio = Math.min(devicePixelRatio || 1, 1.5);
+  if (canvas.width !== Math.round(L.W * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(L.W * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${L.W}px`;
+    canvas.style.height = `${height}px`;
+  }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, L.W, height);
+
+  // a little warmth on the wall from across the room, gathered into Rotterdam's own line once you are closer
+  const amber = flooding(), rect = wall.getBoundingClientRect(), row = boxes[ROTTERDAM];
+  const grow = d <= 1 ? 9 * clamp(d, 0, 1) - 4 : 5 + 10 * near;
+  const band = { top: rect.top + row.y - grow - wall.scrollTop, bottom: rect.top + row.y + row.h + grow - wall.scrollTop };
+  const k = ease(clamp(d, 0, 1));
+  const inset = { top: 0, bottom: 0 };
+  if (d > .06) {
+    inset.top = Math.max(rect.top, lerp(0, band.top, k));
+    inset.bottom = Math.max(innerHeight - rect.bottom, lerp(0, innerHeight - band.bottom, k));
+  }
+  if (d > 1) {                                // never let the band run under the bars
+    inset.top = Math.max(inset.top, rect.top + lerp(0, L.barY + 46, near));
+    inset.bottom = Math.max(inset.bottom, innerHeight - (rect.top + L.big.y + L.big.h + 8));
+  }
+  const strength = amber ? d < .5 ? .06 * (1 - alpha(0, .22)) : .17 * alpha(.6, .95) - .08 * near : 0;
+  flood.style.opacity = strength;
+  flood.style.clipPath = `inset(${inset.top}px 0 ${inset.bottom}px 0)`;
+
+  // the lines themselves
+  ctx.save();
+  if (d > 1) {
+    const top = lerp(0, L.big.y - 8, ease(near)), bottom = lerp(height, L.big.y + L.big.h + 6, ease(near));
+    ctx.beginPath(); ctx.rect(0, top, L.W, bottom - top); ctx.clip();
+  }
+  boxes.forEach((box, i) => {
+    if (box.y > height || box.y + box.h < 0) return;
+    drawLane(i, box, d > 1.5 && i === state.focus);
+  });
+  ctx.restore();
+
+  placeSign(L);
+  placeFurniture(L, boxes, alpha);
+}
+
+function placeSign(L) {
+  const d = state.d, near = ease(clamp(d - 1, 0, 1));
+  const step = (from, to) => ease(clamp((d - from) / (to - from), 0, 1));
+  const shrink = step(0, .62), aside = step(.34, .7), rise = step(.62, 1);
+  const boxes = L.farSign.map((far, i) => ({
+    x: lerp(lerp(far.x, L.midSign[i].x, shrink), L.closeSign[i].x, near),
+    y: lerp(lerp(far.y, L.midSign[i].y, shrink), L.closeSign[i].y, near),
+    size: lerp(lerp(far.size, L.midSign[i].size, shrink), L.closeSign[i].size, near),
+    base: far.size
+  }));
+  if (d < 1) {                                // stays under the first word until there is room beside it
+    const [first, second] = boxes;
+    second.x = lerp(first.x, first.x + (signWidths.one + signWidths.space) * first.size, aside);
+    second.y = first.y + first.size * .86 * (1 - rise);
+  }
+  [...sign.children].forEach((span, i) => {
+    const b = boxes[i];
+    span.style.fontSize = `${b.base}px`;
+    span.style.transform = `translate(${b.x}px, ${b.y}px) scale(${b.size / b.base})`;
+  });
+}
+
+function place(node, x, y, w, h, opacity = 1) {
+  Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: w === null ? '' : `${w}px`, height: h === null ? '' : `${h}px`, opacity, visibility: opacity > .02 ? 'visible' : 'hidden' });
+}
+
+function placeFurniture(L, boxes, alpha) {
+  const d = state.d, near = clamp(d - 1, 0, 1);
+  const desk = alpha(.6, 1), leaving = desk * (1 - alpha(1.05, 1.4)), close = alpha(1.5, 1.9);
+
+  lanes.forEach(({ button, stat }, i) => {
+    const box = boxes[i];
+    place(button, L.pad, box.y - 4.5, L.labelW - 10, box.h + 9, leaving);
+    place(stat, L.W - L.pad - L.statW, box.y, L.statW, box.h, leaving);
+  });
+  place(heads, L.W - L.pad - L.statW, L.headMid - 16, L.statW, 14, leaving);
+
+  // words under the sign, and the time boxes
+  const headSize = lerp(L.midSize, L.closeSize, ease(near));
+  const subY = headSize * .86 + (L.phone ? 14 : 16);
+  const boxesUp = L.phone && state.sel && d <= 1.5;
+  place($('sub'), L.pad, subY, L.phone ? L.W - L.pad * 2 : null, null, boxesUp ? 0 : alpha(.9, 1));
+  const form = $('range');
+  if (!L.phone) place(form, L.W - L.pad - 420, lerp(30, 14, near), 420, 44, desk);
+  else if (d > 1.5) place(form, L.pad, L.big.y + L.big.h + 30, L.W - L.pad * 2, 44, close);
+  else place(form, L.pad, subY - 6, L.W - L.pad * 2, 44, state.sel ? desk : 0);
+
+  // the time axis follows the lines
+  const under = d <= 1 ? { x: boxes[0].x, w: boxes[0].w, y: boxes[11].y + boxes[11].h + 6 } : { x: boxes[state.focus].x, w: boxes[state.focus].w, y: boxes[state.focus].y + boxes[state.focus].h + 7 };
+  const every = L.phone ? 20 : 10, first = oldest();
+  const at = m => under.x + (m - first + .5) * under.w / WINDOW;
+  let html = '';
+  for (let m = first; m <= state.time; m++) {
+    if ((FIRST_MINUTE + m) % every === 0) html += `<span class="tick" style="left:${clamp(at(m), under.x + 18, under.x + under.w - 18)}px;top:${under.y}px">${clock(m)}</span>`;
+  }
+  const markY = d <= 1 ? boxes[0].y - 19 : boxes[state.focus].y + 2;
+  for (const [minute, what] of d > 1.5 && state.focus !== ROTTERDAM ? [] : [[LINK_DROPS, 'link drops'], [MOVED, 'on backup']]) {
+    if (minute >= first && minute <= state.time) html += `<span class="mark" style="left:${at(minute) - 4}px;top:${markY}px">${clock(minute)}${L.phone ? '' : ` ${what}`}</span>`;
+  }
+  $('axis').innerHTML = html;
+  $('axis').style.opacity = desk;
+  $('axis').hidden = desk <= .02;
+
+  place($('sitebar'), L.pad, L.barY + lerp(30, 0, close), L.W - L.pad * 2, 44, close);
+  const panel = $('close');
+  panel.hidden = close <= .02;
+  const panelY = L.phone ? L.big.y + L.big.h + 82 : L.big.y + L.big.h + 30;
+  place(panel, L.pad, panelY + lerp(40, 0, close), L.W - L.pad * 2, L.phone ? null : Math.max(350, L.H - panelY - 8), close);
+}
+
+/* ---------- walking ---------- */
+const DISTANCES = ['6 meters away, across the room', '2 meters away, at the desk', 'up close'];
+let walking = 0, target = 0;
+
+function setDistance(d) {
+  state.d = d;
+  $('reading').hidden = true;
+  const input = $('distance');
+  input.value = Math.round(d * 100);
+  input.setAttribute('aria-valuetext', DISTANCES[Math.round(d)]);
+  const walker = $('walker'), swing = Math.sin(d * 16) * 26;
+  walker.style.left = `calc((100% - 36px) * ${d / 2})`;
+  $('legA').setAttribute('transform', `rotate(${swing || 16} 12 25)`);
+  $('legB').setAttribute('transform', `rotate(${-swing || -16} 12 25)`);
+  [...$('stops').children].forEach((b, i) => b.setAttribute('aria-pressed', Math.round(d) === i));
+  paint();
+}
+
+function stopWalking() {                     // and forget any scroll that was about to snap
+  cancelAnimationFrame(walking);
+  clearTimeout(settle);
+  departed = null;
+}
+function walkTo(stop) {
+  stopWalking();
+  target = stop;
+  wall.scrollTop = 0;
+  if (stop < 2) closeSheet();
+  if (stillness.matches) return setDistance(stop);
+  const from = state.d, start = performance.now(), length = 380 + 420 * Math.abs(stop - from);
+  const step = now => {
+    const k = clamp((now - start) / length, 0, 1);
+    setDistance(lerp(from, stop, ease(k)));
+    if (k < 1) walking = requestAnimationFrame(step);
+  };
+  walking = requestAnimationFrame(step);
+}
+
+let settle = 0, departed = null;              // for wheel and pinch: walk freely, then rest at a stop
+function nudge(d) {
+  cancelAnimationFrame(walking);
+  departed ??= state.d;
+  setDistance(clamp(d, 0, 2));
+  clearTimeout(settle);
+  settle = setTimeout(rest, 220);
+}
+function rest() {
+  const moved = state.d - (departed ?? state.d);
+  walkTo(clamp(Math.abs(moved) < .12 ? Math.round(state.d) : moved > 0 ? Math.ceil(state.d - .2) : Math.floor(state.d + .2), 0, 2));
+}
+
+function focusSite(site, walk) {
+  state.focus = site;
+  state.picked = null;
+  update();
+  if (walk) { walkTo(2); setTimeout(() => $('nextSite').focus({ preventScroll: true }), stillness.matches ? 0 : 900); }
+}
+
+wall.addEventListener('wheel', e => {
+  if (state.d > 1.9 && !e.ctrlKey && (view.phone || e.target.closest('#close'))) return;
+  e.preventDefault();
+  nudge(state.d + clamp(e.deltaY * (e.ctrlKey ? -.014 : .0025), -.3, .3));
+}, { passive: false });
+wall.addEventListener('scroll', () => paint(), { passive: true });
+
+$('distance').addEventListener('input', e => { stopWalking(); setDistance(e.target.value / 100); });
+$('distance').addEventListener('change', e => walkTo(Math.round(e.target.value / 100)));
+$('distance').addEventListener('keydown', e => {
+  const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  walkTo(clamp(Math.round(target) + way, 0, 2));
+});
+[...$('stops').children].forEach((button, i) => button.addEventListener('click', () => walkTo(i)));
+
+/* ---------- pointer: tap to walk in, drag to pick a stretch of time, pinch to walk ---------- */
+const fingers = new Map();
+let drag = null, pinch = null;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+
+function underPointer(e) {
+  const rect = wall.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top + wall.scrollTop;
+  const L = view, d = Math.round(state.d);
+  const area = d === 2 ? L.big : { x: L.mid(0).x, y: L.headMid - 2, w: L.mid(0).w, h: L.laneH * 12 + 4 };
+  const inside = d > 0 && x >= area.x && x <= area.x + area.w && y >= area.y - 6 && y <= area.y + area.h + 6;
+  const minute = clamp(oldest() + Math.floor((x - area.x) / area.w * WINDOW), oldest(), state.time);
+  const site = d === 2 ? state.focus : clamp(Math.floor((y - L.headMid) / L.laneH), 0, 11);
+  return { x, y, inside, minute, site, area };
+}
+
+function readUnder(e) {
+  const line = $('reading'), d = Math.round(state.d);
+  const hit = e.pointerType === 'mouse' && d > 0 && Math.abs(state.d - d) < .01 && !e.target.closest('button, input, #close, #range') && underPointer(e);
+  line.hidden = !hit || !hit.inside;
+  if (line.hidden) return;
+  const x = hit.area.x + (hit.minute - oldest() + .5) * hit.area.w / WINDOW;
+  let words = clock(hit.minute);
+  if (d === 2) {
+    const r = tileAt(hit);
+    words = `${exact(r)}  ${r.code} ${SERVICES[r.service].name}`;
+  }
+  line.firstElementChild.textContent = words;
+  line.classList.toggle('late', x > hit.area.x + hit.area.w - 100);
+  Object.assign(line.style, { left: `${x}px`, top: `${hit.area.y}px`, height: `${hit.area.h}px` });
+}
+function tileAt({ y, minute, area }) {
+  const column = columns[state.focus][minute];
+  return column[clamp(Math.floor((area.y + area.h - y) / (area.h / (TALLEST + 3))), 0, column.length - 1)];
+}
+wall.addEventListener('pointerleave', () => $('reading').hidden = true);
+
+wall.addEventListener('pointerdown', e => {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { pinch = { spread: spread(), d: state.d }; drag = null; return; }
+  if (e.button || e.target.closest('button, input, #close, #range, #sitebar')) return;
+  drag = { ...underPointer(e), id: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+});
+wall.addEventListener('pointermove', e => {
+  readUnder(e);
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size === 2) return nudge(pinch.d + Math.log2(spread() / pinch.spread) * 1.3);
+  if (!drag || drag.id !== e.pointerId || !drag.inside) return;
+  if (!drag.moved && Math.abs(e.clientX - drag.startX) < 8) return;
+  if (!drag.moved) { drag.moved = true; wall.setPointerCapture(e.pointerId); }
+  const now = underPointer(e).minute;
+  const sel = [Math.min(drag.minute, now), Math.max(drag.minute, now)];
+  if (String(sel) !== String(state.sel)) { stopReplay(); state.sel = sel; state.picked = null; $('rangeError').textContent = ''; update(); }
+});
+function release(e) {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
+  if (!drag || drag.id !== e.pointerId) return;
+  const { moved, inside, startX, startY } = drag, hit = drag;
+  drag = null;
+  if (e.type !== 'pointerup' || moved || Math.hypot(e.clientX - startX, e.clientY - startY) > 8) return;
+  if (state.d < .5) walkTo(1);
+  else if (inside && state.d < 1.5) focusSite(hit.site, true);
+  else if (inside) pickTile(hit);
+}
+wall.addEventListener('pointerup', release);
+wall.addEventListener('pointercancel', release);
+
+function pickTile(hit) {
+  const { minute } = hit;
+  if (view.phone) {                           // a finger is wider than a tile: take the whole minute
+    state.sel = [minute, minute];
+    return update();
+  }
+  const r = tileAt(hit);
+  const [a, b] = shownWindow();
+  if (minute < a || minute > b) state.sel = [minute, minute];
+  if (!matches(r)) { state.classes.clear(); state.services.clear(); }
+  state.picked = r.id;
+  update();
+  $('list').querySelector(`[data-id="${r.id}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+/* ---------- time ---------- */
+const REPLAY = { from: LINK_DROPS - 4, to: outage.holds + 10 };
+{
+  const at = m => clamp((m - (WINDOW - 1)) / (MINUTES - WINDOW) * 100, 0, 100);
+  const stripe = (calm, loud) => `linear-gradient(90deg, ${calm} ${at(outage.flips)}%, ${loud} ${at(outage.flips)}% ${at(outage.holds)}%, ${calm} ${at(outage.holds)}%)`;
+  $('foot').style.setProperty('--trouble', stripe('#4a4438', 'var(--amber)'));
+}
+let playing = 0, paused = false;
+
+function setTime(minute) {
+  state.time = minute;
+  if (state.sel) {
+    const a = Math.max(state.sel[0], oldest()), b = Math.min(state.sel[1], minute);
+    state.sel = a <= b ? [a, b] : null;
+  }
+  update();
+}
+function stopReplay(pause = false) {
+  clearTimeout(playing);
+  playing = 0;
+  paused = pause && state.time < REPLAY.to;
+  $('play').textContent = paused ? 'Resume' : `Replay ${clock(LINK_DROPS)}`;
+}
+function tickReplay() {
+  setTime(state.time + 1);
+  if (state.time >= REPLAY.to) return stopReplay();
+  playing = setTimeout(tickReplay, state.time === outage.flips || state.time === outage.holds ? 1400 : 380);
+}
+$('play').addEventListener('click', () => {
+  if (playing) return stopReplay(true);
+  state.sel = null;
+  if (!paused) setTime(REPLAY.from);
+  $('play').textContent = 'Pause';
+  playing = setTimeout(tickReplay, 700);
+});
+$('time').addEventListener('input', e => { stopReplay(); setTime(+e.target.value); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) stopReplay(true); });
+
+$('range').addEventListener('submit', e => {
+  e.preventDefault();
+  const read = input => {
+    const found = /^\s*(\d{1,2})[:. ]?(\d{2})\s*$/.exec(input.value || input.placeholder);
+    return found && +found[2] < 60 ? +found[1] * 60 + +found[2] - FIRST_MINUTE : null;
+  };
+  const inputs = [$('from'), $('to')], [a, b] = inputs.map(read);
+  let bad = null, message = '';
+  inputs.forEach(i => i.removeAttribute('aria-invalid'));
+  for (const [i, value] of [a, b].entries()) {
+    if (bad) break;
+    if (value === null) { bad = inputs[i]; message = 'Write the time like 04:13.'; }
+    else if (value < oldest() || value > state.time) { bad = inputs[i]; message = `The wall is showing ${clock(oldest())} to ${clock(state.time)}.`; }
+  }
+  if (!bad && b < a) { bad = $('to'); message = 'The end has to come after the start.'; }
+  $('rangeError').textContent = message;
+  if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); return; }
+  stopReplay();
+  state.sel = [a, b];
+  update();
+});
+function clearRange() {
+  state.sel = null;
+  $('rangeError').textContent = '';
+  [$('from'), $('to')].forEach(i => i.removeAttribute('aria-invalid'));
+  update();
+}
+$('clearRange').addEventListener('click', clearRange);
+
+/* ---------- filters, rows, detail ---------- */
+$('filters').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const set = 'cls' in chip.dataset ? state.classes : state.services;
+  const value = +(chip.dataset.cls ?? chip.dataset.svc);
+  set.has(value) ? set.delete(value) : set.add(value);
+  update();
+});
+function closeSheet() { $('detail').classList.remove('open'); }
+$('list').addEventListener('click', e => {
+  if (e.target.id === 'clearFilters') { state.classes.clear(); state.services.clear(); return update(); }
+  const row = e.target.closest('.row');
+  if (!row) return;
+  state.picked = +row.dataset.id;
+  renderDetail();
+  paint();
+  if (view.phone) { $('detail').classList.add('open'); $('detail').querySelector('.sheet-close').focus({ preventScroll: true }); }
+});
+$('detail').addEventListener('click', e => {
+  if (e.target.closest('.sheet-close')) { closeSheet(); $('list').querySelector(`[data-id="${state.picked}"]`)?.focus({ preventScroll: true }); }
+  if (e.target.id !== 'pin') return;
+  const id = state.picked, was = state.pins.includes(id), before = [...state.pins];
+  state.pins = was ? state.pins.filter(p => p !== id) : [...state.pins, id];
+  save();
+  $('pinCount').textContent = state.pins.length || '';
+  renderDetail();
+  $('pin').focus({ preventScroll: true });
+  toast(was ? 'Taken off the notes.' : 'Pinned for the day shift.', () => { state.pins = before; save(); update(); });
+});
+$('prevSite').addEventListener('click', () => focusSite((state.focus + 11) % 12));
+$('nextSite').addEventListener('click', () => focusSite((state.focus + 1) % 12));
+
+/* ---------- taking the alarm, and the notes ---------- */
+let toastTimer = 0;
+function toast(message, undo) {
+  const box = $('toast');
+  box.innerHTML = `<span>${message}</span><button type="button">Undo</button>`;
+  box.hidden = false;
+  box.querySelector('button').onclick = () => { undo(); box.hidden = true; };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.hidden = true, 7000);
+}
+$('ack').addEventListener('click', () => {
+  const before = state.ackAt;
+  state.ackAt = acknowledged() ? null : state.time;
+  save();
+  update();
+  toast(state.ackAt === null ? 'Handed back. The wall is amber again.' : 'It’s yours. The wall stops shouting.', () => { state.ackAt = before; save(); update(); });
+});
+
+let removed = null;
+function renderNotes() {
+  $('ackLine').textContent = state.ackAt === null ? 'Nobody has taken the Rotterdam alarm yet.' : `Night desk took the Rotterdam alarm at ${clock(state.ackAt)}.`;
+  $('pinned').innerHTML = (state.pins.length
+    ? state.pins.map(id => { const r = requests[id]; return `<li><b class="c${r.cls}">${r.code}</b><span>${exact(r)} ${SITES[r.site][0]}<br>${SERVICES[r.service].name}, ${took(r.ms)}</span><button type="button" data-id="${id}" aria-label="Remove ${r.code} at ${exact(r)}">Remove</button></li>`; }).join('')
+    : '<li class="empty">Nothing pinned yet. Walk up close, open a request and press Pin.</li>')
+    + (removed ? '<li><span>Removed.</span><button type="button" id="putBack">Undo</button></li>' : '');
+}
+$('openNotes').addEventListener('click', () => { removed = null; $('note').value = state.note; renderNotes(); $('notes').showModal(); });
+$('closeNotes').addEventListener('click', () => $('notes').close());
+$('note').addEventListener('input', e => { state.note = e.target.value; save(); });
+$('pinned').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.id === 'putBack') { state.pins = removed; removed = null; }
+  else { removed = [...state.pins]; state.pins = state.pins.filter(p => p !== +button.dataset.id); }
+  save();
+  renderNotes();
+  update();
+  ($('putBack') || $('pinned').querySelector('button') || $('closeNotes')).focus();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea') || $('notes').open || e.metaKey || e.ctrlKey) return;
+  if (['1', '2', '3'].includes(e.key)) walkTo(e.key - 1);
+  else if (e.key === '+' || e.key === '=') walkTo(clamp(Math.round(target) + 1, 0, 2));
+  else if (e.key === '-') walkTo(clamp(Math.round(target) - 1, 0, 2));
+  else if (e.key === 'Escape') { if ($('detail').classList.contains('open')) closeSheet(); else if (state.sel) clearRange(); else walkTo(clamp(Math.round(target) - 1, 0, 2)); }
+});
+
+document.fonts.load('900 100px Sofia').finally(() => {
+  update();
+  setDistance(0);
+  new ResizeObserver(() => { measureSign(); paint(); }).observe(wall);
+});
+</script>
+</body>
+</html>

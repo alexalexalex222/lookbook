@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quick: a puddle to poke</title>
+<meta name="description" content="A drop of mercury on a wooden tray. Push it, split it, tip the tray, and watch it find itself again.">
+<meta name="theme-color" content="#160d08">
+<style>
+@font-face { font-family: Recursive; src: url(assets/recursive.woff2) format("woff2"); font-weight: 300 1000; font-display: block; }
+:root { --cream: #f3e7d0; --dark: #170d07; --brass: #d8ab5b; --front: 104px; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #120a06; }
+body { font: 600 15px/1.35 Recursive, system-ui, sans-serif; color: var(--cream); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.bench { position: fixed; inset: 0; transform-origin: 50% 46%; }
+.away { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#tray { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: 0; }
+#tray:active { cursor: grabbing; }
+.keys #tray:focus-visible { box-shadow: inset 0 0 0 4px var(--brass); }
+button, input, label { font: inherit; color: inherit; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
+
+.front { position: absolute; left: 0; right: 0; bottom: 0; height: var(--front); padding: 0 34px env(safe-area-inset-bottom); display: flex; align-items: center; gap: 12px; }
+.liquids { display: flex; gap: 4px; border: 0; padding: 0; }
+.liquids label { position: relative; display: flex; align-items: center; gap: 9px; height: 48px; padding: 0 17px 0 12px; border-radius: 24px; cursor: pointer; }
+.liquids input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.liquids label:has(:checked) { background: var(--cream); color: var(--dark); }
+.liquids label:has(:focus-visible) { outline: 3px solid var(--brass); outline-offset: 3px; }
+.liquids i { width: 24px; height: 22px; border-radius: 52% 48% 50% 50% / 56% 54% 46% 44%; flex: none; box-shadow: 0 2px 3px #0007; }
+.i-mercury { background: radial-gradient(circle at 32% 30%, #fff 0 13%, #0000 17%), linear-gradient(200deg, #3c4147, #c5ccd3 46%, #5b6168 70%, #d9dee2); }
+.i-honey { background: radial-gradient(circle at 32% 28%, #fff6d8 0 11%, #0000 16%), radial-gradient(circle at 66% 74%, #ffc04a, #c46f0c 55%, #7c3b05); }
+.i-ink { background: radial-gradient(circle at 32% 28%, #dfe7ff 0 11%, #0000 16%), radial-gradient(circle at 60% 70%, #2f3c74, #0c1230 60%); }
+.act { height: 48px; padding: 0 19px; border-radius: 24px; border: 2px solid #f3e7d059; background: #0003; cursor: pointer; white-space: nowrap; }
+.act:hover { border-color: var(--cream); }
+.act:active, .act[aria-pressed="true"], .act[aria-expanded="true"] { background: var(--cream); border-color: var(--cream); color: var(--dark); }
+#count { flex: 1; text-align: right; font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; padding-right: 10px; }
+
+.level { position: relative; width: 74px; height: 74px; flex: none; border-radius: 50%; cursor: move; touch-action: none; background: conic-gradient(from 210deg, #7c5a22, #f1d08a 12%, #a57a34 26%, #6a4a1a 44%, #dcb364 60%, #8a6428 78%, #7c5a22); box-shadow: 0 4px 9px #000a, inset 0 0 0 1px #fff3; }
+.level::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #0000 0 14px, #2d3a0b 14px 15.4px, #0000 16px), radial-gradient(circle at 38% 30%, #eef59a, #b9cb3c 46%, #6f8514 86%); box-shadow: inset 0 4px 9px #2c37088f, 0 0 0 2px #2a1a08; }
+.lean { flex: none; display: grid; justify-items: center; gap: 3px; font-size: 14px; line-height: 1; }
+.level b { position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0 12%, #f9ffd0a8 24%, #eaf59c4d 60%, #40500f73 88%, #40500f 100%); }
+
+[popover] { border: 0; color: var(--cream); background: #21130bf7; border-radius: 22px; box-shadow: 0 18px 50px #000b, inset 0 0 0 1px #f3e7d026; }
+#more { position: fixed; inset: auto 34px calc(var(--front) + 12px) auto; width: 330px; padding: 20px 22px 22px; }
+#more label { display: flex; justify-content: space-between; margin-top: 6px; }
+#more output { font-weight: 500; color: #e0cda9; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #f3e7d059; }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #f3e7d059; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #c9d0d6 30%, #6a7178 78%); box-shadow: 0 2px 5px #000a; }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #c9d0d6; }
+.pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.pair .act { flex: 1 1 130px; padding: 0 12px; }
+#told { margin-top: 12px; font-weight: 500; } #told:empty { display: none; }
+
+dialog { margin: auto; width: min(900px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 48px)); padding: 0; border: 0; border-radius: 24px; background: #1b100a; color: var(--cream); overflow: hidden; }
+dialog[open] { display: grid; grid-template-rows: auto 1fr; }
+dialog::backdrop { background: #0a0503c7; }
+.how { padding: 26px 30px 18px; display: flex; gap: 14px 24px; align-items: flex-end; flex-wrap: wrap; }
+.how h2 { font-size: 27px; line-height: 1.1; font-weight: 850; margin-bottom: 8px; }
+.how div:first-child { flex: 1 1 360px; } .how p { font-weight: 500; max-width: 60ch; color: #ead9bb; }
+pre { margin: 0; padding: 20px 30px 40px; overflow: auto; background: #110905; font: 500 13px/1.6 ui-monospace, Menlo, monospace; color: #e9dcc4; -webkit-user-select: text; user-select: text; tab-size: 2; white-space: pre; }
+pre .c { color: #e3a94c; }
+
+@media (max-width: 1080px) { #count { font-size: 16px; } .act { padding: 0 15px; } .front { gap: 8px; } }
+@media (max-width: 860px) {
+	:root { --front: calc(148px + env(safe-area-inset-bottom)); }
+	.front { padding: 0 12px env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr 1fr 1fr 80px; grid-template-rows: 50px 50px; align-content: center; gap: 10px 8px; }
+	.liquids { grid-column: 1 / 4; justify-content: space-between; gap: 0; } .liquids label { padding: 0 11px 0 8px; gap: 7px; height: 50px; }
+	.lean { grid-column: 4; grid-row: 1 / 3; align-self: center; gap: 5px; }
+	.front .act { grid-row: 2; padding: 0; height: 48px; }
+	#count { position: absolute; right: 24px; bottom: calc(100% + 12px); padding: 5px 12px; border-radius: 15px; background: #160c07c9; font-size: 15px; }
+	#more { inset: auto 12px calc(var(--front) + 8px) 12px; width: auto; }
+	.how { padding: 22px 20px 14px; } pre { padding: 16px 20px 32px; font-size: 12px; }
+}
+@media (max-width: 379px) { .liquids i { width: 18px; height: 17px; } .liquids label { padding: 0 8px 0 6px; font-size: 14px; } .front .act { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .bench { transform: none !important; } }
+</style>
+</head>
+<body>
+<main class="bench" id="bench">
+	<h1 class="away">Go on, poke it.</h1>
+	<p class="away" id="line"></p>
+	<canvas id="tray" tabindex="0" role="application" aria-label="A puddle on a wooden tray. Arrow keys move your finger, Space puts it down and lifts it."></canvas>
+	<div class="front">
+		<fieldset class="liquids"><legend class="away">What is on the tray</legend>
+			<label><input type="radio" name="liquid" value="mercury" checked><i class="i-mercury"></i>Mercury</label>
+			<label><input type="radio" name="liquid" value="honey"><i class="i-honey"></i>Honey</label>
+			<label><input type="radio" name="liquid" value="ink"><i class="i-ink"></i>Ink</label>
+		</fieldset>
+		<button class="act" id="split" type="button">Split it</button>
+		<button class="act" id="again" type="button">Pour again</button>
+		<button class="act" id="open" type="button" popovertarget="more" aria-expanded="false">More</button>
+		<p id="count"></p>
+		<div class="lean"><div class="level" id="level" tabindex="0" role="slider" aria-label="Tip the tray. Hold an arrow key to lean it that way." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Level"><b></b></div><span aria-hidden="true">Lean it</span></div>
+	</div>
+	<p class="away" role="status" id="aloud"></p>
+</main>
+<div id="more" popover>
+	<label for="tight">Holds together <output id="tightSays">as it should</output></label><input id="tight" type="range" min="40" max="190" value="100">
+	<label for="lamp">Window <output id="lampSays">on your left</output></label><input id="lamp" type="range" min="0" max="360" value="0" step="5">
+	<div class="pair"><button class="act" id="slow" type="button" aria-pressed="false">Slow motion</button><button class="act" id="hold" type="button" aria-pressed="false">Hold still</button><button class="act" id="phone" type="button" aria-pressed="false" hidden>Tip with the phone</button><button class="act" id="how" type="button">How it’s drawn</button></div>
+	<p id="told" role="status"></p>
+</div>
+<dialog id="code" aria-labelledby="codeHead">
+	<div class="how"><div><h2 id="codeHead">One flat picture, bent by a slope</h2><p>Nothing here is 3D. A few hundred beads are added up into a soft gray map, the map’s slope says which way the surface faces, and that picks a spot in one photo of a room.</p></div><div class="pair"><button class="act" id="copy" type="button">Copy the shader</button><button class="act" id="shut" type="button">Close</button></div></div>
+	<pre id="text" tabindex="0"></pre>
+</dialog>
+<script src="assets/pictures.js"></script>
+<script type="x-shader/x-fragment" id="shader">
+#version 300 es
+precision highp float;
+
+uniform sampler2D ground;   // the tray and what is painted on it
+uniform sampler2D field;    // every bead as a soft dot, added up
+uniform sampler2D wide;     // the same, blurred: which way the whole puddle bulges
+uniform sampler2D room;     // the workshop, seen straight up through a fisheye lens
+uniform vec2 size;          // the window, in points
+uniform float full;         // how much the soft dots add up to in the middle of a puddle
+uniform float edge;         // width of the round edge, in points
+uniform vec2 light;         // which way the windows are
+uniform vec2 lean;          // how far the tray is tipped
+uniform vec4 hand;          // your finger: x, y, radius, how near it is
+uniform int liquid;         // 0 mercury, 1 honey, 2 ink
+in vec2 at;
+out vec4 colour;
+
+// How thick the liquid is here: nothing outside, round at the edge, flat on top.
+float thick(vec2 p) {
+	float t = clamp((texture(field, p / size).r / full - 0.34) / 0.62, 0.0, 1.0);
+	return sqrt(1.0 - (1.0 - t) * (1.0 - t));
+}
+
+float bulge(vec2 p) { return texture(wide, p / size).r; }
+
+// Look along a direction into the room. Straight up is the middle of the picture.
+vec3 look(vec3 d) {
+	float out_ = acos(clamp(d.z, -1.0, 1.0)) / 1.5708;
+	vec2 to = normalize(d.xy + 1e-5);
+	to = vec2(to.x * light.x + to.y * light.y, to.y * light.x - to.x * light.y);
+	vec3 c = texture(room, vec2(0.47, 0.50) + to * out_ * 0.46).rgb;
+	return pow(c, vec3(0.7));
+}
+
+// Your finger comes in from your side of the tray and gets thicker towards the hand.
+float finger(vec2 p, float soft) {
+	vec2 along = normalize(vec2(0.34, 1.0)), d = p - hand.xy;
+	float t = max(0.0, dot(d, along)), r = hand.z * (0.8 + min(t / 420.0, 0.8));
+	return (1.0 - smoothstep(-soft, soft, length(d - along * t) - r)) * smoothstep(0.0, 0.3, hand.w);
+}
+
+void main() {
+	vec2 p = at * size;
+	vec3 floor_ = texture(ground, at).rgb;
+	float amount = texture(field, at).r / full;
+
+	// The shadow falls away from the window, and is darkest where the liquid touches the tray.
+	vec2 away = light * 13.0;
+	float thrown = smoothstep(0.06, 0.8, bulge(p - away * 1.3)), shadow = thrown * 0.55 + smoothstep(0.02, 0.34, amount) * 0.34;
+	shadow = max(shadow, 0.36 * finger(p - away * (3.0 - 2.0 * hand.w), 20.0));
+	vec3 bare = floor_ * (1.0 - shadow);
+	if (liquid == 1) bare = floor_ * (1.0 - shadow * vec3(0.5, 0.8, 1.0)) + vec3(0.30, 0.15, 0.02) * smoothstep(0.12, 0.7, bulge(p - away * 1.9)) * smoothstep(0.75, 0.2, bulge(p));
+
+	float soft = max(fwidth(amount), 0.004);
+	float wet = smoothstep(0.34 - soft, 0.34 + soft, amount);
+	if (wet <= 0.0) { colour = vec4(bare, 1.0); return; }
+
+	// Four looks around this point give the slope, and the slope gives the way the surface faces.
+	float h = thick(p), e = 1.6;
+	vec2 slope = vec2(thick(p + vec2(e, 0)) - thick(p - vec2(e, 0)), thick(p + vec2(0, e)) - thick(p - vec2(0, e))) / (2.0 * e) * edge;
+	float w = 9.0;
+	vec2 swell = vec2(bulge(p + vec2(w, 0)) - bulge(p - vec2(w, 0)), bulge(p + vec2(0, w)) - bulge(p - vec2(0, w))) / (2.0 * w) * edge;
+	vec3 face = normalize(vec3(-slope - swell * 3.4 + lean, 1.0));
+
+	// Your eye is above the middle of the tray. Bounce the line of sight off the surface.
+	vec3 sight = normalize(vec3(p, 0.0) - vec3(size * 0.5, max(size.x, size.y) * 1.15));
+	vec3 away_ = reflect(sight, face);
+	vec3 seen = look(away_);
+
+	// Lines that bounce downwards hit the tray, not the room.
+	vec3 near_ = texture(ground, (p + face.xy * 60.0) / size).rgb * mix(0.10, 0.95, h * h) * (0.75 - 0.35 * dot(face.xy, light));
+	seen = mix(near_, seen, smoothstep(-0.62, -0.2, away_.z));
+
+	// Your finger, seen in it from below.
+	float dark = finger(p + away_.xy / max(away_.z, 0.1) * mix(80.0, 22.0, hand.w), 5.0) * step(0.0, away_.z);
+	vec3 skin = vec3(0.17, 0.085, 0.055);
+	float facing = clamp(dot(-sight, face), 0.0, 1.0);
+
+	vec3 c;
+	if (liquid == 0) {
+		// Metal: no colour of its own, only the room.
+		c = seen * vec3(0.97, 0.985, 1.0) * 1.05 + vec3(0.085, 0.09, 0.098) * (0.2 + h);
+		c = mix(c, skin, dark * 0.9);
+	} else {
+		float shine = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+		vec3 glint = (seen + smoothstep(0.5, 0.95, seen.g) * 7.0) * (1.0 - dark * 0.85);
+		// Clear liquids bend what is under them, and drink some of its light.
+		vec3 under = texture(ground, (p + face.xy * h * 15.0) / size).rgb * (1.0 - shadow * 0.5);
+		if (liquid == 1) {
+			float lit = clamp(dot(face.xy, light), 0.0, 1.0);
+			float deep = h * (0.35 + 0.75 * smoothstep(0.3, 1.0, bulge(p)));
+			vec3 amber = mix(vec3(0.90, 0.52, 0.10), vec3(0.50, 0.20, 0.025), deep);
+			c = under * exp(-deep * vec3(0.35, 1.1, 3.2)) * 1.15 + amber * (1.0 - exp(-1.1 * deep)) * 0.62;
+			c += vec3(1.0, 0.62, 0.16) * pow(lit, 1.4) * h * 0.55;
+			c = mix(c + seen * (shine + 0.05), vec3(1.0, 0.97, 0.90), smoothstep(0.5, 0.95, seen.g) * 0.8 * (1.0 - dark));
+		} else {
+			c = under * exp(-h * vec3(7.5, 5.6, 3.6)) + vec3(0.012, 0.018, 0.045);
+			c += glint * (shine + 0.05);
+		}
+	}
+	colour = vec4(mix(bare, c, wet), 1.0);
+}
+</script>
+<script>
+"use strict";
+
+/* ---------- the liquid ----------
+   A few hundred beads. Each one pushes its neighbors away when they crowd and pulls them in when they thin out.
+   That alone makes puddles go round, drops snap together, and a merged drop shudder before it settles.          */
+const KINDS = {
+	mercury: { name: "Mercury", drag: .8, thick: .9, pull: 1.5, skin: 4.2, bounce: .2, say: "Real mercury is poison. This one isn’t." },
+	honey: { name: "Honey", drag: 7.5, thick: 3.4, pull: .7, skin: 2.6, bounce: 0, say: "It is in no hurry. Lean the tray and wait." },
+	ink: { name: "Ink", drag: 2.4, thick: .8, pull: 1, skin: 2.4, bounce: .1, say: "On waxed paper it beads up and runs." },
+};
+const MAX = 520, X = new Float32Array(MAX), Y = new Float32Array(MAX), VX = new Float32Array(MAX), VY = new Float32Array(MAX), OX = new Float32Array(MAX), OY = new Float32Array(MAX), near = new Int32Array(MAX * 48), many = new Int32Array(MAX);
+let count = 0, gapSize = 15, reach = 34, rest = 1, kind = "mercury", tight = 1, slope = [0, 0], finger = null, tray = [0, 0, 1, 1], still_ = 0;
+const DISH = .55; // the tray is a very shallow dish, so strays roll home
+function sizeUp(area, n) { gapSize = Math.sqrt(area / n / .866); reach = gapSize * 2.25; rest = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const r = Math.hypot(i + (j & 1) / 2, j * .866) * gapSize / reach; if (r > 0 && r < 1) rest += (1 - r) ** 2; } }
+let cells = new Int32Array(0), next = new Int32Array(MAX), cols = 1;
+function neighbours() {
+	const [x0, y0, x1, y1] = tray; cols = Math.ceil((x1 - x0) / reach) + 2; const lines = Math.ceil((y1 - y0) / reach) + 2; if (cells.length < cols * lines) cells = new Int32Array(cols * lines); cells.fill(-1);
+	const at = i => Math.max(0, Math.min(cols - 1, (X[i] - x0) / reach + 1 | 0)) + Math.max(0, Math.min(lines - 1, (Y[i] - y0) / reach + 1 | 0)) * cols;
+	for (let i = 0; i < count; i++) { const c = at(i); next[i] = cells[c]; cells[c] = i; }
+	const rr = reach * reach;
+	for (let i = 0; i < count; i++) { let n = 0; const c = at(i); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = c + dx + dy * cols; if (k < 0 || k >= cols * lines) continue; for (let j = cells[k]; j >= 0; j = next[j]) if (j > i && n < 48) { const x = X[j] - X[i], y = Y[j] - Y[i]; if (x * x + y * y < rr) near[i * 48 + n++] = j; } } many[i] = n; }
+}
+const crowd = new Float32Array(MAX), press = new Float32Array(MAX);
+function flow(dt) {
+	const k = KINDS[kind], [x0, y0, x1, y1] = tray, [cx, cy] = home, slow = Math.exp(-k.drag * dt), edge = gapSize * .62; let fastest = 0;
+	for (let i = 0; i < count; i++) { VX[i] = (VX[i] + (slope[0] - DISH * (X[i] - cx)) * dt) * slow; VY[i] = (VY[i] + (slope[1] - DISH * (Y[i] - cy)) * dt) * slow; }
+	// skin: every bead leans towards the rest of its own drop, which is what makes a puddle round
+	const far = gapSize * 6.5, ff = far * far, skin = k.skin * tight * gapSize * dt;
+	for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) { const x = X[j] - X[i]; if (x > far || x < -far) continue; const y = Y[j] - Y[i], d2 = x * x + y * y; if (d2 > ff) continue; const f = skin * (1 - d2 / ff) / far; VX[i] += x * f; VY[i] += y * f; VX[j] -= x * f; VY[j] -= y * f; }
+	neighbours();
+	// thick liquids drag their neighbours along
+	const share = Math.min(.45, k.thick * dt * 6); for (let i = 0; i < count; i++) for (let n = 0; n < many[i]; n++) { const j = near[i * 48 + n], q = share * Math.max(0, 1 - Math.hypot(X[j] - X[i], Y[j] - Y[i]) / reach) * .5, x = (VX[j] - VX[i]) * q, y = (VY[j] - VY[i]) * q; VX[i] += x; VY[i] += y; VX[j] -= x; VY[j] -= y; }
+	for (let i = 0; i < count; i++) { OX[i] = X[i]; OY[i] = Y[i]; X[i] += VX[i] * dt; Y[i] += VY[i] * dt; }
+	// crowding, then the push and pull that answers it
+	const S = gapSize, stiff = 900 * k.pull * tight * S * S / 225, hard = 2600 * S * S / 225, dd = dt * dt;
+	crowd.fill(0, 0, count); press.fill(0, 0, count);
+	for (let i = 0; i < count; i++) for (let n = 0; n < many[i]; n++) { const j = near[i * 48 + n], r = Math.hypot(X[j] - X[i], Y[j] - Y[i]) / reach; if (r < 1) { const q = 1 - r, a = q * q, b = a * q; crowd[i] += a; crowd[j] += a; press[i] += b; press[j] += b; } }
+	for (let i = 0; i < count; i++) for (let n = 0; n < many[i]; n++) {
+		const j = near[i * 48 + n]; let x = X[j] - X[i], y = Y[j] - Y[i], d = Math.hypot(x, y); if (d > reach) continue; if (d < .01) { x = .01; d = .01; }
+		const q = 1 - d / reach, f = dd * ((crowd[i] + crowd[j] - 2 * rest * 1.06) * stiff / rest * q + (press[i] + press[j]) * hard / rest * q * q * .5) / d * .5; X[i] -= x * f; Y[i] -= y * f; X[j] += x * f; Y[j] += y * f;
+	}
+	for (let i = 0; i < count; i++) {
+		if (finger && finger.down) { const x = X[i] - finger.x, y = Y[i] - finger.y, d = Math.hypot(x, y) || .01, r = finger.r + edge; if (d < r) { X[i] = finger.x + x / d * r; Y[i] = finger.y + y / d * r; } }
+		if (X[i] < x0 + edge) { X[i] = x0 + edge; OX[i] = X[i] + (X[i] - OX[i]) * k.bounce; } else if (X[i] > x1 - edge) { X[i] = x1 - edge; OX[i] = X[i] + (X[i] - OX[i]) * k.bounce; }
+		if (Y[i] < y0 + edge) { Y[i] = y0 + edge; OY[i] = Y[i] + (Y[i] - OY[i]) * k.bounce; } else if (Y[i] > y1 - edge) { Y[i] = y1 - edge; OY[i] = Y[i] + (Y[i] - OY[i]) * k.bounce; }
+		VX[i] = (X[i] - OX[i]) / dt; VY[i] = (Y[i] - OY[i]) / dt; const v = Math.hypot(VX[i], VY[i]), top = 2600; if (v > top) { VX[i] *= top / v; VY[i] *= top / v; }
+		if (v < 9) { const s = .8 + .2 * v / 9; VX[i] *= s; VY[i] *= s; } if (v > fastest) fastest = v;
+	}
+	still_ = fastest < 7 ? still_ + dt : 0;
+}
+function pour(x, y, n) { count = 0; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = gapSize * .53 * Math.sqrt(i); X[i] = x + Math.cos(a) * r * 1.08; Y[i] = y + Math.sin(a) * r * .93; VX[i] = VY[i] = 0; } count = n; }
+function drops() { const seen = new Uint8Array(count), far = (gapSize * 1.75) ** 2, link = Array.from({ length: count }, () => []); let n = 0; neighbours(); for (let i = 0; i < count; i++) for (let k = 0; k < many[i]; k++) { const j = near[i * 48 + k]; if ((X[j] - X[i]) ** 2 + (Y[j] - Y[i]) ** 2 < far) { link[i].push(j); link[j].push(i); } } for (let i = 0; i < count; i++) if (!seen[i]) { n++; const todo = [i]; seen[i] = 1; while (todo.length) for (const j of link[todo.pop()]) if (!seen[j]) { seen[j] = 1; todo.push(j); } } return n; }
+
+/* ---------- painting it ---------- */
+const sheet = document.getElementById("tray"), gl = !/[?&]flat/.test(location.search) && sheet.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "low-power" });
+const wetEnough = gl && gl.getExtension("EXT_color_buffer_float") ? 1 : gl && gl.getExtension("EXT_color_buffer_half_float") ? 1 : 0, flat = !gl || !wetEnough, pen = flat ? sheet.getContext("2d") : null;
+let W = 1, H = 1, ratio = 1, fine, half, broad, dots, smear, shade, beads, groundPic, roomPic, lastBox = null;
+const build = (v, f) => { const p = gl.createProgram(); for (const [kind_, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(kind_); gl.shaderSource(s, text.trim()); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); const at = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i).name; at[u] = gl.getUniformLocation(p, u); } return { p, at }; };
+const picture = (w, h, half) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.HALF_FLOAT, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+const pad = by => { const w = Math.ceil(W / by), h = Math.ceil(H / by), t = picture(w, h, true), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { w, h, t, f }; };
+function readyGL() {
+	dots = build(`#version 300 es
+in vec2 bead; uniform vec2 size; uniform float wide_;
+void main() { vec2 p = bead / size * 2.0 - 1.0; gl_Position = vec4(p, 0, 1); gl_PointSize = wide_; }`, `#version 300 es
+precision mediump float; out vec4 c;
+void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float a = max(0.0, 1.0 - dot(d, d)); c = vec4(a * a * a, 0, 0, 1); }`);
+	shade = build(`#version 300 es
+in vec2 bead; out vec2 at; void main() { at = bead * 0.5 + 0.5; gl_Position = vec4(bead.x, -bead.y, 0, 1); }`, document.getElementById("shader").textContent);
+	// a wide, soft copy of the puddle: one pass sideways, one pass down
+	smear = build(`#version 300 es
+in vec2 bead; out vec2 at; void main() { at = bead * 0.5 + 0.5; gl_Position = vec4(bead, 0, 1); }`, `#version 300 es
+precision highp float; uniform sampler2D from; uniform vec2 by; uniform float full; in vec2 at; out vec4 c;
+void main() { float s = 0.0, n = 0.0; for (int i = -18; i <= 18; i++) { float x = float(i) / 7.5, k = exp(-0.5 * x * x), v = texture(from, at + by * float(i)).r; if (full > 0.0) v = smoothstep(0.2, 1.0, v / full); s += v * k; n += k; } c = vec4(s / n, 0, 0, 1); }`);
+	beads = gl.createBuffer(); const all = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, all); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); shade.all = all;
+	gl.bindBuffer(gl.ARRAY_BUFFER, beads); gl.bufferData(gl.ARRAY_BUFFER, MAX * 8, gl.DYNAMIC_DRAW);
+	for (const x of [dots, smear, shade]) x.spot = gl.getAttribLocation(x.p, "bead");
+	groundPic = picture(); roomPic = picture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, pics.room); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); // small versions keep the rim from sparkling
+}
+const heap = k => { let s = 0; const R = k; for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const d = ((i + (j & 1) / 2) ** 2 + (j * .866) ** 2) / (R * R); if (d < 1) s += (1 - d) ** 3; } return s; };
+const FINE = 2.35, heapFine = heap(FINE), pack = new Float32Array(MAX * 2);
+function splat(to, k, top) {
+	gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, to.w, to.h); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(dots.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+	gl.bindBuffer(gl.ARRAY_BUFFER, beads); gl.enableVertexAttribArray(dots.spot); gl.vertexAttribPointer(dots.spot, 2, gl.FLOAT, false, 0, 0); gl.uniform2f(dots.at.size, W, H); gl.uniform1f(dots.at.wide_, gapSize * k * 2 * to.w / W); gl.drawArrays(gl.POINTS, 0, count); gl.disable(gl.BLEND);
+}
+function soften(src, to, x, y, full) {
+	gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, to.w, to.h); gl.useProgram(smear.p); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(smear.at.from, 0); gl.uniform2f(smear.at.by, x * gapSize * .42 / W, y * gapSize * .42 / H); gl.uniform1f(smear.at.full, full);
+	gl.bindBuffer(gl.ARRAY_BUFFER, shade.all); gl.enableVertexAttribArray(smear.spot); gl.vertexAttribPointer(smear.spot, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function paint(everything) {
+	if (flat) return paintFlat();
+	let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < count; i++) { pack[i * 2] = X[i]; pack[i * 2 + 1] = Y[i]; a = Math.min(a, X[i]); b = Math.min(b, Y[i]); c = Math.max(c, X[i]); d = Math.max(d, Y[i]); }
+	if (hand.near > .01) { a = Math.min(a, hand.x - hand.r); b = Math.min(b, hand.y - hand.r); c = Math.max(c, hand.x + hand.r); d = Math.max(d, hand.y + hand.r); }
+	const m = gapSize * 4 + 40, box = [a - m, b - m, c + m, d + m], u = lastBox && !everything ? [Math.min(box[0], lastBox[0]), Math.min(box[1], lastBox[1]), Math.max(box[2], lastBox[2]), Math.max(box[3], lastBox[3])] : [0, 0, W, H]; lastBox = box;
+	gl.bindBuffer(gl.ARRAY_BUFFER, beads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pack); splat(fine, FINE); soften(fine.t, half, 1, 0, heapFine); soften(half.t, broad, 0, 1, 0);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, sheet.width, sheet.height); gl.enable(gl.SCISSOR_TEST); const x0 = Math.max(0, Math.floor(u[0] * ratio)), y0 = Math.max(0, Math.floor((H - u[3]) * ratio)); gl.scissor(x0, y0, Math.max(0, Math.ceil(u[2] * ratio) - x0), Math.max(0, Math.ceil((H - u[1]) * ratio) - y0));
+	gl.useProgram(shade.p); const s = shade.at; [["ground", groundPic], ["field", fine.t], ["wide", broad.t], ["room", roomPic]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(s[n], i); });
+	gl.uniform2f(s.size, W, H); gl.uniform1f(s.full, heapFine); gl.uniform1f(s.edge, gapSize * 1.15); const l = lamp * Math.PI / 180; gl.uniform2f(s.light, Math.cos(l), Math.sin(l)); gl.uniform2f(s.lean, tip[0] * .12, tip[1] * .12); gl.uniform4f(s.hand, hand.x, hand.y, hand.r, hand.near); gl.uniform1i(s.liquid, ["mercury", "honey", "ink"].indexOf(kind));
+	gl.bindBuffer(gl.ARRAY_BUFFER, shade.all); gl.enableVertexAttribArray(shade.spot); gl.vertexAttribPointer(shade.spot, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+}
+// Without 3D there is still a tray and a puddle: plain round shapes, drawn in two passes.
+function paintFlat() {
+	const look = { mercury: ["#3d4146", "#b9c1c9"], honey: ["#7a3a06", "#d98a1c"], ink: ["#0b1024", "#27325c"] }[kind]; pen.setTransform(1, 0, 0, 1, 0, 0); pen.drawImage(groundCanvas, 0, 0); pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+	for (const [colour, r, dy] of [["rgba(0,0,0,.4)", .95, 6], [look[0], .95, 0], [look[1], .72, -2]]) { pen.fillStyle = colour; pen.beginPath(); for (let i = 0; i < count; i++) { pen.moveTo(X[i] + gapSize * r, Y[i] + dy); pen.arc(X[i], Y[i] + dy, gapSize * r, 0, 7); } pen.fill(); }
+	let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < count; i++) { a = Math.min(a, X[i]); b = Math.min(b, Y[i]); c = Math.max(c, X[i]); d = Math.max(d, Y[i]); }
+	pen.save(); pen.clip(); pen.globalAlpha = { mercury: 1, honey: .3, ink: .45 }[kind]; const g = gapSize, side = Math.max(c - a, d - b) * 1.1 + 2 * g; pen.drawImage(pics.room, 60, 60, 520, 520, (a + c - side) / 2, (b + d - side) / 2, side, side); pen.restore();
+}
+
+/* ---------- the tray, and your hand ---------- */
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)"), touch = matchMedia("(pointer: coarse)");
+const pics = {}, hand = { x: 0, y: 0, r: 30, near: 0, want: 0, tx: 0, ty: 0, grow: 0 }, tip = [0, 0], lean = [0, 0], STEP = 1 / 120;
+let lamp = 0, held = false, slow = false, on = false, last = 0, owed = 0, home = [0, 0], frames = 0, shown = "", wasMany = false, resting = true;
+const groundCanvas = document.createElement("canvas");
+function layTray() {
+	const c = groundCanvas.getContext("2d"), [x0, y0, x1, y1] = box, w = x1 - x0, h = y1 - y0, side = x0; groundCanvas.width = sheet.width; groundCanvas.height = sheet.height; c.setTransform(ratio, 0, 0, ratio, 0, 0);
+	const cover = (im, x, y, w, h) => { const s = Math.max(w / im.width, h / im.height); c.drawImage(im, (im.width - w / s) / 2, (im.height - h / s) / 2, w / s, h / s, x, y, w, h); }, shape = (...p) => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); };
+	// four rails with mitred corners, the grain running along each
+	for (const [k, pts] of [["top", [[0, 0], [W, 0], [x1, y0], [x0, y0]]], ["bottom", [[0, H], [W, H], [x1, y1], [x0, y1]]], ["left", [[0, 0], [x0, y0], [x0, y1], [0, H]]], ["right", [[W, 0], [x1, y0], [x1, y1], [W, H]]]]) {
+		c.save(); shape(...pts); c.clip(); const up = k === "left" || k === "right"; if (up) { c.translate(k === "left" ? 0 : W, 0); c.rotate(Math.PI / 2); c.scale(1, k === "left" ? -1 : 1); c.drawImage(pics.wood, 0, 90, 1280, 90, 0, 0, H, side); } else c.drawImage(pics.wood, 0, k === "top" ? 420 : 500, 1280, k === "top" ? 60 : 110, 0, k === "top" ? 0 : y1, W, k === "top" ? y0 : H - y1);
+		c.setTransform(ratio, 0, 0, ratio, 0, 0); c.fillStyle = { top: "rgba(16,7,2,.52)", bottom: "rgba(16,7,2,.66)", left: "rgba(16,7,2,.62)", right: "rgba(16,7,2,.4)" }[k]; c.fillRect(0, 0, W, H); c.restore();
+	}
+	c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); cover(pics.wood, x0, y0, w, h);
+	if (kind === "ink") { const m = Math.min(26, w * .03); c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = 14 * ratio; c.shadowOffsetX = 5 * ratio; c.shadowOffsetY = 6 * ratio; c.fillStyle = "#ddd2bf"; c.fillRect(x0 + m, y0 + m, w - 2 * m, h - 2 * m); c.restore(); c.save(); c.beginPath(); c.rect(x0 + m, y0 + m, w - 2 * m, h - 2 * m); c.clip(); cover(pics.paper, x0 + m, y0 + m, w - 2 * m, h - 2 * m); c.fillStyle = "rgba(196,178,146,.28)"; c.fillRect(x0, y0, w, h); c.restore(); }
+	// the words are painted on, so the liquid can cover them, mirror past them and bend them
+	const big = Math.min(h * .24, w * (W < 860 ? .205 : .108)), left = x0 + (W < 860 ? w * .06 : w * .045) + (kind === "ink" ? 8 : 0), top_ = y0 + (W < 860 ? big * .5 : h * .5 - big * 1.1), t = document.createElement("canvas"); t.width = groundCanvas.width; t.height = groundCanvas.height; const g = t.getContext("2d"); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.textBaseline = "alphabetic"; g.fillStyle = kind === "ink" ? "#3a2413" : "#f1e4cb"; g.font = `900 ${big}px Recursive`; g.letterSpacing = `${-big * .035}px`; g.fillText("Go on,", left, top_ + big * .78); g.fillText("poke it.", left, top_ + big * 1.76);
+	const small = W < 860 ? Math.max(15, w * .043) : Math.max(17, big * .155); g.letterSpacing = "0px"; g.font = `650 ${small}px Recursive`; g.fillText(KINDS[kind].say, left + big * .04, top_ + big * 1.76 + small * 2.3);
+	let seed = 7; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647; g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 230; i++) { g.globalAlpha = .25 + any() * .5; g.fillRect(left + any() * big * 4.6, top_ + any() * big * 1.9, 3 + any() * any() * big * .28, .5 + any() * 1.1); }
+	c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = .95; c.drawImage(t, 0, 0); c.globalAlpha = 1; c.setTransform(ratio, 0, 0, ratio, 0, 0);
+	const fade = (x, y, X_, Y_, a) => { const f = c.createLinearGradient(x, y, X_, Y_); f.addColorStop(0, `rgba(10,4,1,${a})`); f.addColorStop(.35, `rgba(10,4,1,${a * .4})`); f.addColorStop(1, "rgba(10,4,1,0)"); c.fillStyle = f; c.fillRect(x0, y0, w, h); }; fade(x0, 0, x0 + 60, 0, .72); fade(0, y0, 0, y0 + 46, .66); fade(x1, 0, x1 - 26, 0, .4); fade(0, y1, 0, y1 - 18, .4); const v = c.createRadialGradient(x0 + w * .42, y0 + h * .42, h * .3, x0 + w * .5, y0 + h * .5, Math.max(w, h) * .72); v.addColorStop(0, "rgba(10,4,1,0)"); v.addColorStop(1, "rgba(10,4,1,.5)"); c.fillStyle = v; c.fillRect(x0, y0, w, h); c.restore();
+	c.strokeStyle = "rgba(255,214,160,.22)"; c.lineWidth = 1.4; c.strokeRect(x0 - .7, y0 - .7, w + 1.4, h + 1.4); c.strokeStyle = "rgba(0,0,0,.5)"; for (const [a, b, d, e] of [[0, 0, x0, y0], [W, 0, x1, y0], [0, H, x0, y1], [W, H, x1, y1]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+	if (!flat) { gl.bindTexture(gl.TEXTURE_2D, groundPic); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, groundCanvas); }
+	$("line").textContent = KINDS[kind].say;
+}
+let box = [0, 0, 1, 1];
+function fit(first) {
+	const w = innerWidth, h = innerHeight; if (!first && w === W && h === H) return; const old = [...box]; W = w; H = h; ratio = Math.min(devicePixelRatio || 1, 2); sheet.width = Math.round(W * ratio); sheet.height = Math.round(H * ratio);
+	const s = W < 860 ? 12 : 34, front = document.querySelector(".front").offsetHeight; box = [s, s, W - s, H - front]; const area = (box[2] - box[0]) * (box[3] - box[1]); sizeUp(area * (W < 860 ? .14 : .118), 420); hand.r = Math.max(24, gapSize * 2.1);
+	settleHome(); bounds();
+	if (!first) for (let i = 0; i < count; i++) { X[i] = box[0] + (X[i] - old[0]) / (old[2] - old[0]) * (box[2] - box[0]); Y[i] = box[1] + (Y[i] - old[1]) / (old[3] - old[1]) * (box[3] - box[1]); }
+	if (!flat) { if (fine) for (const f of [fine, half, broad]) { gl.deleteTexture(f.t); gl.deleteFramebuffer(f.f); } fine = pad(2); half = pad(4); broad = pad(4); } layTray(); lastBox = null; still_ = 0; wake();
+}
+// on a phone the puddle rolls out from under the open panel
+function settleHome() { home = W < 860 ? [W / 2, $("more").matches(":popover-open") ? $("more").offsetTop - gapSize * 11 : box[1] + (box[3] - box[1]) * .63] : [box[0] + (box[2] - box[0]) * .7, box[1] + (box[3] - box[1]) * .5]; }
+function bounds() { const m = kind === "ink" ? Math.min(26, (box[2] - box[0]) * .03) + 6 : 0; tray = [box[0] + m, box[1] + m, box[2] - m, box[3] - m]; }
+
+/* ---------- pouring and splitting ---------- */
+function pourIn(settled) { if (settled) { pour(home[0], home[1], 420); for (let i = 0; i < 90; i++) flow(STEP); return; } count = 0; const each = [150, 96, 74, 60, 40], reachOut = Math.min(box[2] - box[0], box[3] - box[1]) * .34, quick = KINDS[kind].drag; let a = -2.2; const xs = [], ys = [], vx = [], vy = []; for (const n of each) { const far_ = (n === 150 ? .25 : 1) * reachOut, cx = home[0] + Math.cos(a) * far_, cy = home[1] + Math.sin(a) * far_; a += 1.62; pour(cx, cy, n); for (let i = 0; i < n; i++) { xs.push(X[i]); ys.push(Y[i]); vx.push((home[0] - cx) * (1 + quick * .62)); vy.push((home[1] - cy) * (1 + quick * .62)); } } count = xs.length; for (let i = 0; i < count; i++) { X[i] = xs[i]; Y[i] = ys[i]; VX[i] = vx[i]; VY[i] = vy[i]; } still_ = 0; }
+function splitIt() { let mx = 0, my = 0; for (let i = 0; i < count; i++) { mx += X[i] / count; my += Y[i] / count; } const a = Math.random() * Math.PI, c = Math.cos(a), s = Math.sin(a), hard = gapSize * 21 * (1 + KINDS[kind].drag * .5); for (let i = 0; i < count; i++) { const side = (X[i] - mx) * c + (Y[i] - my) * s > 0 ? 1 : -1; VX[i] += c * side * hard; VY[i] += s * side * hard; } still_ = 0; wasMany = true; go(.45); }
+const go = t => { if (held) hold(false); if (calm.matches) { for (let i = 0; i < t * 120; i++) flow(STEP); paint(); tell(true); resting = true; } else wake(); };
+
+/* ---------- the clock: it only runs while something moves ---------- */
+function wake() { resting = false; if (!on) { on = true; last = 0; requestAnimationFrame(frame); } }
+function frame(now) {
+	const dt = Math.min(.034, last ? (now - last) / 1000 : .016); last = now; tick(dt); paint(); if (++frames % 9 === 0) tell();
+	const busy = (still_ < .5 && !held) || hand.want === 1 || Math.abs(hand.want - hand.near) > .01 || Math.abs(tip[0] - lean[0]) + Math.abs(tip[1] - lean[1]) > .004 || (Math.hypot(...lean) > .01 && !held && still_ < .5);
+	if (busy) requestAnimationFrame(frame); else { on = false; resting = true; tell(true); }
+}
+function tick(dt) {
+	hand.near += (hand.want - hand.near) * Math.min(1, dt * 16); if (hand.want === 0 && hand.near < .012) hand.near = 0;
+	for (const i of [0, 1]) tip[i] += (lean[i] - tip[i]) * Math.min(1, dt * 11); if (!lean[0] && !lean[1] && Math.hypot(...tip) < .004) tip[0] = tip[1] = 0; showTip();
+	if (held) { hand.x = hand.tx; hand.y = hand.ty; return; }
+	owed = Math.min(owed + dt * (slow ? .22 : 1), 5 * STEP); let n = Math.floor(owed / STEP); owed -= n * STEP; if (!n) return; const push = 1050 * Math.sqrt(gapSize / 15); slope = [tip[0] * push, tip[1] * push]; const fx = (hand.tx - hand.x) / n, fy = (hand.ty - hand.y) / n;
+	for (let i = 0; i < n; i++) { hand.x += fx; hand.y += fy; hand.grow = hand.want === 1 ? Math.min(1, hand.grow + .09) : 0; finger = hand.want === 1 ? { x: hand.x, y: hand.y, r: hand.r * hand.grow, down: true } : null; flow(STEP); }
+}
+function tell(done) {
+	const n = drops(); let t = n === 1 ? wasMany ? "One again." : "One drop" : `${n} drops`; if (n > 2) wasMany = true; if (held) t = "Held still"; if (t !== shown) $("count").textContent = shown = t; if (done && n === 1) wasMany = false; if (done) $("aloud").textContent = t;
+}
+function showTip() { const x = tip[0], y = tip[1]; $("level").firstElementChild.style.transform = `translate(${-x * 21}px, ${-y * 21}px)`; $("bench").style.transform = calm.matches || (!x && !y) ? "" : `perspective(1500px) rotateY(${x * 2.6}deg) rotateX(${-y * 2.6}deg) scale(1.012)`; }
+
+/* ---------- your finger ---------- */
+const spot = e => { hand.tx = e.clientX; hand.ty = e.clientY; };
+sheet.addEventListener("pointerdown", e => { if (e.button) return; sheet.setPointerCapture(e.pointerId); document.body.classList.remove("keys"); spot(e); hand.x = hand.tx; hand.y = hand.ty; hand.want = 1; still_ = 0; wake(); });
+sheet.addEventListener("pointermove", e => { if (hand.want === 0) { hand.x = e.clientX; hand.y = e.clientY; hand.want = .45; } spot(e); if (hand.want !== 1) { hand.x = hand.tx; hand.y = hand.ty; } else still_ = 0; wake(); });
+const lift = e => { hand.want = e.pointerType === "mouse" && e.type === "pointerup" ? .45 : 0; still_ = 0; if (calm.matches) settle(); wake(); };
+sheet.addEventListener("pointerup", lift); sheet.addEventListener("pointercancel", lift); sheet.addEventListener("pointerleave", () => { if (hand.want !== 1) { hand.want = 0; wake(); } });
+const settle = () => { finger = null; for (let i = 0; i < 420 && still_ < .3; i++) flow(STEP); };
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+sheet.addEventListener("keydown", e => { document.body.classList.add("keys"); const a = ARROWS[e.key]; if (a) { e.preventDefault(); if (!hand.want) { hand.tx = hand.x = home[0]; hand.ty = hand.y = home[1] - 150; hand.want = .45; } const by = e.shiftKey ? 60 : 22; hand.tx = Math.max(box[0], Math.min(box[2], hand.tx + a[0] * by)); hand.ty = Math.max(box[1], Math.min(box[3], hand.ty + a[1] * by)); if (hand.want !== 1) { hand.x = hand.tx; hand.y = hand.ty; } still_ = 0; wake(); } else if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (e.repeat) return; if (!hand.want) { hand.tx = hand.x = home[0]; hand.ty = hand.y = home[1]; } hand.want = hand.want === 1 ? .45 : 1; still_ = 0; if (hand.want !== 1 && calm.matches) settle(); wake(); } else if (e.key === "Escape") { hand.want = 0; still_ = 0; wake(); } });
+sheet.addEventListener("blur", () => { hand.want = 0; wake(); });
+
+/* ---------- tipping the tray ---------- */
+const level = $("level"), names = (x, y) => Math.hypot(x, y) < .08 ? "Level" : `Leaning ${Math.abs(x) > Math.abs(y) ? x > 0 ? "right" : "left" : y > 0 ? "towards you" : "away from you"}`;
+function leanTo(x, y) { const d = Math.max(1, Math.hypot(x, y)); lean[0] = x / d; lean[1] = y / d; level.setAttribute("aria-valuenow", Math.round(Math.min(1, Math.hypot(x, y)) * 100)); level.setAttribute("aria-valuetext", names(x, y)); still_ = 0; if (held) hold(false); if (calm.matches && !lean[0] && !lean[1]) { slope = [0, 0]; tip[0] = tip[1] = 0; settle(); } wake(); }
+let from = null; level.addEventListener("pointerdown", e => { level.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; const b = level.getBoundingClientRect(); from = [b.left + b.width / 2, b.top + b.height / 2]; leanTo((e.clientX - from[0]) / 48, (e.clientY - from[1]) / 48); });
+level.addEventListener("pointermove", e => { if (from) leanTo((e.clientX - from[0]) / 48, (e.clientY - from[1]) / 48); }); for (const k of ["pointerup", "pointercancel"]) level.addEventListener(k, () => { from = null; leanTo(0, 0); });
+const down = new Set(), byKeys = () => { let x = 0, y = 0; for (const k of down) { x += ARROWS[k][0]; y += ARROWS[k][1]; } leanTo(x, y); }; level.addEventListener("keydown", e => { if (ARROWS[e.key]) { e.preventDefault(); if (!e.repeat) { down.add(e.key); byKeys(); } } }); level.addEventListener("keyup", e => { if (down.delete(e.key)) byKeys(); }); level.addEventListener("blur", () => { if (down.size) { down.clear(); leanTo(0, 0); } });
+
+/* ---------- the front rail ---------- */
+document.querySelectorAll("[name=liquid]").forEach(r => r.addEventListener("change", () => { kind = r.value; bounds(); layTray(); wasMany = false; pourIn(calm.matches); lastBox = null; paint(true); if (held) hold(false); wake(); }));
+$("split").onclick = splitIt; $("again").onclick = () => { wasMany = true; pourIn(calm.matches); go(0); };
+$("more").addEventListener("toggle", e => { $("open").setAttribute("aria-expanded", e.newState === "open"); if (W < 860) { settleHome(); still_ = 0; if (calm.matches) settle(); wake(); } });
+$("tight").oninput = e => { tight = e.target.value / 100; $("tightSays").textContent = tight < .7 ? "barely" : tight < .92 ? "loosely" : tight < 1.12 ? "as it should" : tight < 1.5 ? "tightly" : "for dear life"; still_ = 0; wake(); };
+$("lamp").oninput = e => { lamp = +e.target.value; $("lampSays").textContent = ["on your left", "behind the tray", "on your right", "behind you"][Math.round(lamp / 90) % 4]; lastBox = null; if (!on) paint(true); };
+const hold = v => { held = v; $("hold").setAttribute("aria-pressed", v); if (!v) still_ = 0; tell(); wake(); }; $("hold").onclick = () => hold(!held); $("slow").onclick = e => { slow = !slow; e.currentTarget.setAttribute("aria-pressed", slow); still_ = 0; wake(); };
+const words = $("shader").textContent.trim(); $("text").innerHTML = words.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\/\/.*/g, m => `<span class="c">${m}</span>`);
+$("how").onclick = () => { $("more").hidePopover(); $("code").showModal(); $("text").scrollTop = 0; }; $("shut").onclick = () => $("code").close(); $("code").addEventListener("click", e => { if (e.target === $("code")) $("code").close(); }); $("code").addEventListener("close", () => $("open").focus());
+$("copy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(words); ok = true; } catch { getSelection().selectAllChildren($("text")); try { ok = document.execCommand("copy"); } catch {} } $("copy").textContent = ok ? "Copied" : "Selected, now copy"; setTimeout(() => $("copy").textContent = "Copy the shader", 1800); };
+if (touch.matches && "DeviceOrientationEvent" in window) $("phone").hidden = false; let zero = null; const byPhone = e => { if (e.gamma == null) return; $("told").textContent = ""; zero ??= [e.gamma, e.beta]; leanTo((e.gamma - zero[0]) / 26, (e.beta - zero[1]) / 26); };
+$("phone").onclick = async e => { const b = e.currentTarget; if (b.getAttribute("aria-pressed") === "true") { removeEventListener("deviceorientation", byPhone); b.setAttribute("aria-pressed", false); leanTo(0, 0); return; } try { if (DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== "granted") throw 0; zero = null; addEventListener("deviceorientation", byPhone); b.setAttribute("aria-pressed", true); $("told").textContent = "Hold it how you like, then lean it."; } catch { $("told").textContent = "This phone won’t share its tilt here. The little level does the same."; } };
+
+(async () => {
+	await Promise.all([document.fonts.load("900 40px Recursive"), document.fonts.load("650 20px Recursive"), ...Object.entries(PICTURES).map(([k, src]) => new Promise(done => { const im = new Image(); im.onload = im.onerror = done; im.src = src; pics[k] = im; }))]);
+	if (!flat) readyGL(); let s; addEventListener("resize", () => { clearTimeout(s); s = setTimeout(fit, 120); }); fit(true); pourIn(calm.matches); wasMany = !calm.matches; paint(true); tell(); if (!calm.matches) wake();
+})();
+</script>
+</body>
+</html>

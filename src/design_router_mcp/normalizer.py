@@ -8,7 +8,7 @@ from .rules import RoutingRules, load_routing_rules
 from .schemas import ArchetypeCandidate, DesignContextRequest, NormalizedRequest
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
-INLINE_NEGATIVE_RE = re.compile(r"(?:do not|don't|avoid|without|not|no)\s+([^,.;\n]+)", re.IGNORECASE)
+INLINE_NEGATIVE_RE = re.compile(r"\b(?:do not|don't|avoid|without|not|no)\s+([^,.;\n]+)", re.IGNORECASE)
 PROOF_CONSTRAINT_RE = re.compile(
     r"\b(?:screenshot|viewport|pixel[- ]?perfect|full[- ]?page capture)\b|\b\d{3,4}\s*x\s*\d{3,4}\b",
     re.IGNORECASE,
@@ -27,6 +27,21 @@ ARCHETYPE_GENERIC_TOKENS = {
     "workspace",
 }
 LANDING_INTENT_TOKENS = {"homepage", "landing", "marketing", "hero", "campaign"}
+_PAGE = r"(?:web ?site|web ?page|home ?page|landing page|one[- ]pager?|site)"
+PAGE_FOR_RE = re.compile(rf"\b{_PAGE}\b[^.;\n]{{0,40}}?\bfor\s+(?P<who>[^.;,\n]+)", re.IGNORECASE)
+SOMEONES_PAGE_RE = re.compile(rf"\b(?:an?|the|my|our)\s+(?P<who>(?:[\w'&-]+\s+){{1,5}}?){_PAGE}\b", re.IGNORECASE)
+WHERE_OR_HOW_RE = re.compile(r"\b(?:in|near|around|at|on|of|that|which|who|where|with|and)\b", re.IGNORECASE)
+NAMES_A_TOOL_RE = re.compile(
+    r"\b(?:app|application|dashboard|tool|console|editor|playground|game|terminal|calculator|tracker|planner|simulator|docs|documentation)\b",
+    re.IGNORECASE,
+)
+# Words that say a page is wanted, or how it should look, but not whose page it is.
+NOBODY_IN_PARTICULAR = frozenset(
+    "a an the my our your their this some one new small little big local nearby family owned residential commercial professional service services "
+    "business businesses company companies client clients customer customers startup brand organization group shop store studio firm agency team "
+    "product marketing landing home web website page site homepage single full multi modern dark light clean beautiful simple premium responsive "
+    "minimal bold fast nice good great better personal portfolio people us me them it".split()
+)
 STRUCTURED_LANDING_SURFACE_PREFIXES = (
     "website.homepage",
     "website.landing",
@@ -46,6 +61,21 @@ SURFACE_KIND_ALIASES = {
     "hero": "landing",
     "unknown": "unknown",
 }
+
+
+def page_owner(request: DesignContextRequest) -> str | None:
+    """Whose website the brief asks for ("a florist"), or None if it names nobody or asks for a tool."""
+    task = " ".join(strip_inline_negative_clauses([request.task]))
+    if request.surface.lower().startswith(("app", "game", "docs", "instrument")) or NAMES_A_TOOL_RE.search(task):
+        return None
+    for pattern in (PAGE_FOR_RE, SOMEONES_PAGE_RE):
+        match = pattern.search(task)
+        if match is None:
+            continue
+        who = WHERE_OR_HOW_RE.split(match.group("who"))[0].strip()
+        if set(TOKEN_RE.findall(who.lower())) - NOBODY_IN_PARTICULAR:
+            return who
+    return None
 
 
 def tokenize(parts: Iterable[str]) -> set[str]:
@@ -92,10 +122,12 @@ def _tags_from_keyword_map(tokens: set[str], keyword_map: dict[str, list[str]]) 
     return matched
 
 
-def detect_vertical(tokens: set[str], rules: RoutingRules, source_text: str = "") -> str | None:
+def detect_vertical(tokens: set[str], rules: RoutingRules, source_text: str = "", *, page: bool = False) -> str | None:
     phrase_text = " " + " ".join(TOKEN_RE.findall(source_text.lower())) + " "
     scored: list[tuple[int, int, str]] = []
     for name, vertical in rules.verticals.items():
+        if vertical.pages_only and not page:
+            continue
         matches: set[str] = set()
         for keyword in vertical.all_keywords:
             parts = TOKEN_RE.findall(keyword)
@@ -105,7 +137,7 @@ def detect_vertical(tokens: set[str], rules: RoutingRules, source_text: str = ""
                 matches.add(keyword)
             elif len(parts) > 1 and f" {' '.join(parts)} " in phrase_text:
                 matches.add(keyword)
-        if matches:
+        if matches and not (page and matches.issubset(vertical.weak_keywords)):
             scored.append((-len(matches), vertical.priority, name))
     if not scored:
         return None
@@ -119,6 +151,8 @@ def _fuzzy_token_match(term: str, tokens: set[str]) -> str | None:
     best_token = ""
     best_ratio = 0.0
     for token in tokens:
+        if token in ARCHETYPE_GENERIC_TOKENS or token in LANDING_INTENT_TOKENS:  # "landing" is not a typo for "learning"
+            continue
         if len(token) < 4 or token[0] != term[0] or abs(len(token) - len(term)) > 3:
             continue
         ratio = SequenceMatcher(None, term, token).ratio()
@@ -225,6 +259,8 @@ def detect_surface_kind(request: DesignContextRequest, tokens: set[str], task_ar
         return SURFACE_KIND_ALIASES[explicit]
     surface = request.surface.lower()
     layout = request.layout_mode.lower()
+    if surface.startswith("landing") or page_owner(request):
+        return "landing"
     if surface in {"app", "instrument", "game", "docs", "landing"}:
         return surface
     if task_archetype in {"arcade_game", "tactics_game", "game"}:
@@ -306,6 +342,10 @@ def normalize_request(request: DesignContextRequest, rules: RoutingRules | None 
         source_text,
         explicit=request.task_archetype,
     )
+    if request.task_archetype is None and page_owner(request):
+        # "Most people call" doesn't make a piano tuner's website a contacts app.
+        task_archetype_candidates = [candidate for candidate in task_archetype_candidates if candidate.exact_phrases]
+        task_archetype_ambiguous = task_archetype_ambiguous and len(task_archetype_candidates) > 1
     task_archetype = task_archetype_candidates[0].name if task_archetype_candidates else None
     task_archetype_confidence = task_archetype_candidates[0].confidence if task_archetype_candidates else 0.0
     surface_kind = detect_surface_kind(request, effective, task_archetype)
@@ -328,7 +368,7 @@ def normalize_request(request: DesignContextRequest, rules: RoutingRules | None 
     elif surface_kind == "game" and "browser_game" in rules.verticals:
         vertical_name = "browser_game"
     else:
-        vertical_name = detect_vertical(effective, rules, source_text)
+        vertical_name = detect_vertical(effective, rules, source_text, page=surface_kind == "landing")
     vertical = rules.verticals.get(vertical_name) if vertical_name else None
     if (
         request.task_archetype is None

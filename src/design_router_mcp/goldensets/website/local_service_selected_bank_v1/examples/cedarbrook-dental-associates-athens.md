@@ -1,5 +1,7 @@
-# Cedarbrook Dental Associates Athens
+# Children's dentist in Athens: put it back or not?
 
-- niche: refined family dental care, now a complete homepage — split hero, philosophy, treatments, legacy stats, patient voices, first-visit process, service area, FAQ, and a dark appointment-form finale.
-- use when the task needs calm clinic clarity, trustworthy navigation, and a gentler hospitality-forward page without losing medical credibility.
-- strongest for dental and clinic-adjacent full-page builds that should feel warm but precise; scenes are bespoke inline SVG (zero raster dependencies) and champagne/sea-glass text inks are AA-tuned.
+A small open mouth fills the page. Slide the child's age and teeth arrive, wobble and fall out. Tap one, or say it got knocked out, and it tells you whether to put it back.
+
+- **Take:** Answer the emergency on the page, before the phone number is even needed. Age is the one control.
+- **Pick it for:** pediatric care, first aid, guides that change with age.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

@@ -1,933 +1,1254 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Radial Partition · Zoomable Sunburst</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where did the day go?</title>
+<link rel="icon" href="data:,">
 <style>
-  /* ============================================================
-     DESIGN TOKENS
-     ============================================================ */
-  :root {
-    /* Neutral ramp (deep slate, 6 steps) */
-    --n-900: #0a0e17;
-    --n-800: #0f141f;
-    --n-700: #161d2b;
-    --n-600: #1f283a;
-    --n-500: #2c3850;
-    --n-400: #455271;
-    --n-300: #6b7896;
-    --n-200: #9aa6c4;
-    --n-100: #c8d1e6;
-    --n-050: #eef1f8;
+@font-face { font-family: Bitter; src: url(assets/bitter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --paper: #e8eae3; --sheet: #f7f8f3; --ink: #1d211b; --soft: #4a5146; --rule: #c9cfc1; --moss: #2c5639; --bad: #94291a; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.45 Bitter, Georgia, serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; opacity: .38; }
+:focus-visible { outline: 3px solid #1b56bd; outline-offset: 2px; }
+.skip { position: absolute; left: 8px; top: -60px; background: var(--ink); color: var(--paper); padding: 12px 16px; z-index: 9; }
+.skip:focus { top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-    /* Semantic roles */
-    --bg: var(--n-900);
-    --surface: var(--n-800);
-    --surface-2: var(--n-700);
-    --line: #222c40;
-    --line-strong: #34415e;
-    --text: var(--n-050);
-    --text-soft: var(--n-200);
-    --text-mute: var(--n-300);
-    --accent: #7aa2ff;
-    --accent-soft: #5a7ad8;
-    --danger: #ff7a8a;
-    --focus: #ffe082;
+header { display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; padding: 14px 32px 6px; }
+h1 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.01em; margin-right: 4px; }
+.sets { display: flex; background: #dadfd2; border-radius: 10px; padding: 3px; }
+.sets button { min-height: 44px; padding: 0 16px; border-radius: 8px; font-weight: 500; font-size: 15px; white-space: nowrap; }
+.sets button[aria-pressed="true"] { background: var(--ink); color: #fbf7ec; }
+.history { margin-left: auto; display: flex; gap: 6px; }
+.quiet { min-height: 44px; min-width: 44px; padding: 0 12px; font-weight: 600; font-size: 15px; border-radius: 8px; }
+.quiet:not(:disabled):hover { background: #dadfd2; }
 
-    /* Type scale (ratio-locked, fluid) */
-    --fs-300: clamp(0.72rem, 0.68rem + 0.18vw, 0.8rem);
-    --fs-400: clamp(0.86rem, 0.82rem + 0.2vw, 0.95rem);
-    --fs-500: clamp(1rem, 0.94rem + 0.3vw, 1.1rem);   /* body >=16px */
-    --fs-600: clamp(1.18rem, 1.05rem + 0.6vw, 1.5rem);
-    --fs-700: clamp(1.55rem, 1.3rem + 1.4vw, 2.35rem);
+main { display: grid; grid-template-columns: var(--disc) minmax(0, 1fr); gap: 0 36px; padding: 0 32px 40px; --disc: clamp(420px, min(calc(100vh - 84px), 57vw), 860px); max-width: 1500px; margin: 0 auto; }
+.board { align-self: start; position: sticky; top: 0; }
+#stage { position: relative; aspect-ratio: 1; width: 100%; user-select: none; -webkit-user-select: none; }
+#face, #cuts { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cuts { overflow: visible; font-weight: 700; }
+#cuts .slice { fill: transparent; cursor: pointer; outline: none; }
+#cuts .ring { fill: none; pointer-events: none; }
+#cuts text { pointer-events: none; paint-order: stroke; stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
+#cuts.moving { opacity: 0; }
+#cuts { transition: opacity .18s; }
 
-    /* Spacing (4px scale) */
-    --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
-    --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+#pin { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; color: #251a05;
+  background: radial-gradient(circle at 36% 30%, #fbe9ad 0, #e2bd62 30%, #bd933c 68%, #8c681f 100%);
+  box-shadow: 0 0 0 2px #6c4f17, 0 0 0 4px #e8c977, 0 5px 10px 3px rgba(20, 10, 0, .45); }
+#pin b { font-weight: 800; letter-spacing: -.02em; }
+#pin span { font-weight: 600; font-size: 13px; }
+#pin:disabled { opacity: 1; }
 
-    /* Radii */
-    --r-sm: 7px;  --r-md: 11px; --r-lg: 18px; --r-pill: 999px;
+.grip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; touch-action: none; cursor: grab; display: grid; place-items: center; }
+.grip::before { content: ""; width: 27px; height: 27px; border-radius: 50%;
+  background: linear-gradient(90deg, transparent 37%, rgba(70, 45, 5, .75) 37% 43%, rgba(255, 240, 190, .8) 43% 47%, transparent 47% 53%, rgba(70, 45, 5, .75) 53% 59%, rgba(255, 240, 190, .8) 59% 63%, transparent 63%), radial-gradient(circle at 36% 30%, #fff0b8, #d3ab50 45%, #8a661d);
+  box-shadow: 0 0 0 1.5px #3d2b0a, 0 4px 6px rgba(20, 10, 0, .55); transform: rotate(var(--turn)); transition: scale .12s; }
+.grip:hover::before, .grip:focus-visible::before, .grip.held::before { scale: 1.22; }
+.grip.held { cursor: grabbing; }
 
-    /* Elevation (3 tiers) */
-    --e-1: 0 1px 2px rgba(0,0,0,.35);
-    --e-2: 0 8px 24px -8px rgba(0,0,0,.55);
-    --e-3: 0 24px 60px -20px rgba(0,0,0,.7);
+#trail { position: absolute; left: 0; top: 4px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; max-width: 62%; font-size: 15px; }
+#trail button { min-height: 44px; min-width: 44px; padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#trail span { font-weight: 800; padding: 0 4px; }
+#trail i { font-style: normal; color: var(--soft); }
+#trail em { font-style: normal; color: var(--soft); line-height: 44px; }
 
-    /* Motion */
-    --dur-fast: 160ms;
-    --dur-mid: 240ms;
-    --ease: cubic-bezier(.4, 0, .2, 1);
-    --ease-out: cubic-bezier(.16, 1, .3, 1);
+.float { position: absolute; pointer-events: none; z-index: 4; background: var(--ink); color: #fbf7ec; border-radius: 8px; padding: 8px 12px; font-size: 14px; line-height: 1.35; white-space: nowrap; box-shadow: 0 6px 18px rgba(20, 14, 6, .3); transform: translate(-50%, calc(-100% - 18px)); }
+.float b { display: block; font-size: 15px; }
 
-    --maxw: 1180px;
-  }
+.year { padding-top: 14px; min-width: 0; max-width: 620px; container-type: inline-size; }
+h2 { margin: 0; font-size: clamp(27px, 2.3vw, 34px); font-weight: 500; line-height: 1.15; letter-spacing: -.01em; min-height: 3.1em; display: flex; flex-direction: column; justify-content: flex-end; }
+h2 b { display: block; font-weight: 850; font-size: 2.15em; line-height: 1; letter-spacing: -.035em; white-space: nowrap; }
+h2.blank { font-size: clamp(30px, 3vw, 44px); font-weight: 800; }
+#under { margin: 8px 0 0; color: var(--soft); font-size: 17px; }
+#under s { text-decoration: none; font-weight: 700; color: var(--ink); }
+#moved { min-height: 76px; align-content: center; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 15px; }
+#moved p { margin: 0; flex: 1 1 100%; }
+#moved .hint { color: var(--soft); }
+.chip { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 22px; font-weight: 600; font-size: 14px; }
+.chip:hover { background: var(--ink); color: #fbf7ec; }
 
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background:
-      radial-gradient(1200px 700px at 78% -10%, rgba(122,162,255,.10), transparent 60%),
-      radial-gradient(900px 600px at 0% 110%, rgba(192,139,240,.08), transparent 55%),
-      var(--bg);
-    color: var(--text);
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    font-size: var(--fs-500);
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    min-height: 100vh;
-  }
-  h1, h2, h3 { margin: 0; line-height: 1.15; letter-spacing: -0.01em; }
+#pile { display: block; width: 100%; margin-top: 4px; cursor: pointer; }
+.pilekey { margin: 4px 0 8px; font-size: 13px; color: var(--soft); }
 
-  .skip {
-    position: absolute; left: var(--s-3); top: -100px;
-    background: var(--accent); color: #06080f; padding: var(--s-2) var(--s-4);
-    border-radius: var(--r-sm); font-weight: 600; z-index: 50;
-    transition: top var(--dur-fast) var(--ease);
-  }
-  .skip:focus { top: var(--s-3); }
+.finder { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+.finder .chip { white-space: nowrap; }
+.finder label { font-weight: 800; white-space: nowrap; }
+input, select { min-height: 44px; border: 1.5px solid #8b937f; border-radius: 7px; background: var(--sheet); padding: 0 10px; width: 100%; min-width: 0; }
+select { appearance: none; -webkit-appearance: none; padding-right: 30px; background: var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%231c231d' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center; }
+input[type=search] { -webkit-appearance: none; appearance: none; } input::-webkit-search-cancel-button { display: none; }
+.finder input { border: 0; background: transparent; border-radius: 0; flex: 1; }
+.finder input::placeholder { color: #565e50; }
 
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: clamp(var(--s-5), 3vw, var(--s-12)) clamp(var(--s-4), 3vw, var(--s-10)); }
+#rows { list-style: none; margin: 0; padding: 0; }
+#rows li { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--rule); }
+#rows li.on { background: var(--sheet); }
+.pick { flex: 1; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 76px; align-items: center; gap: 10px; min-height: 44px; text-align: left; padding: 0 4px; }
+.pick i { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, var(--heart) 0 3px, var(--sap) 3.5px 5px, var(--heart) 5.5px 7px, var(--sap) 7.5px 9px, #35251a 9.5px); }
+.pick .nm { font-weight: 600; }
+.pick .nm small { font-weight: 400; color: var(--soft); font-size: 13px; }
+.pick .t { font-weight: 800; white-space: nowrap; }
+.pick .d { font-size: 14px; color: var(--soft); text-align: right; white-space: nowrap; }
+.step { width: 44px; height: 44px; border-radius: 8px; font-size: 22px; line-height: 1; font-weight: 500; }
+.step:not(:disabled):hover { background: #dadfd2; }
 
-  /* ---------- Header ---------- */
-  header.top { display: flex; flex-wrap: wrap; gap: var(--s-6); align-items: flex-end; justify-content: space-between; }
-  .brand { max-width: 56ch; }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: var(--s-2);
-    font-size: var(--fs-300); letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--text-mute); font-weight: 600; margin-bottom: var(--s-3);
-  }
-  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(122,162,255,.18); }
-  h1 { font-size: var(--fs-700); font-weight: 700; }
-  h1 .grad { background: linear-gradient(100deg, #cdd9ff 0%, #9bb4ff 40%, #c79bff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lede { color: var(--text-soft); margin-top: var(--s-3); font-size: var(--fs-400); }
+#none { padding: 16px 0; }
+#none p { margin: 0 0 10px; }
+.main { min-height: 46px; padding: 0 20px; border-radius: 8px; background: var(--moss); color: #fbf7ec; font-weight: 700; }
+#addForm { margin: 10px 0; padding: 16px; background: var(--sheet); border-radius: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+#addForm label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+#addForm .wide { grid-column: 1 / -1; }
+#addForm .err { margin: 4px 0 0; color: var(--bad); font-size: 14px; font-weight: 600; }
+[aria-invalid="true"] { border: 2px solid var(--bad); }
+.acts { display: flex; gap: 8px; align-items: center; }
+.saved { font-size: 13px; color: var(--soft); margin: 12px 0 0; }
 
-  /* ---------- Dataset toggle (segmented) ---------- */
-  .seg {
-    display: inline-flex; background: var(--surface); border: 1px solid var(--line);
-    border-radius: var(--r-pill); padding: 4px; gap: 2px; box-shadow: var(--e-1);
-  }
-  .seg button {
-    appearance: none; border: 0; background: transparent; color: var(--text-soft);
-    font: inherit; font-size: var(--fs-400); font-weight: 600; cursor: pointer;
-    padding: var(--s-2) var(--s-4); border-radius: var(--r-pill); min-height: 40px;
-    display: inline-flex; align-items: center; gap: var(--s-2);
-    transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-  }
-  .seg button .ico { width: 16px; height: 16px; }
-  .seg button:hover { color: var(--text); }
-  .seg button[aria-pressed="true"] { background: linear-gradient(180deg, var(--n-500), var(--n-600)); color: var(--text); box-shadow: var(--e-1); }
-  .seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-  /* ---------- Layout ---------- */
-  .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(var(--s-5), 2.6vw, var(--s-10)); margin-top: clamp(var(--s-6), 3vw, var(--s-10)); align-items: start; }
-  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
-
-  /* ---------- Breadcrumb ---------- */
-  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin-bottom: var(--s-4); min-height: 32px; }
-  .crumbs .crumb {
-    appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-soft);
-    font: inherit; font-size: var(--fs-400); cursor: pointer; padding: 6px var(--s-3); border-radius: var(--r-pill);
-    display: inline-flex; align-items: center; gap: var(--s-2); max-width: 16ch; min-height: 34px;
-    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-  }
-  .crumbs .crumb .swatch { width: 9px; height: 9px; border-radius: 3px; flex: none; }
-  .crumbs .crumb .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crumbs .crumb:hover { background: var(--surface-2); color: var(--text); }
-  .crumbs .crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .crumbs .crumb[aria-current="true"] { color: var(--text); font-weight: 600; cursor: default; background: var(--surface); border-color: var(--line); }
-  .crumbs .sep { color: var(--text-mute); user-select: none; opacity: .6; }
-  .crumbs .sep svg { width: 13px; height: 13px; display: block; }
-
-  /* ---------- Chart panel ---------- */
-  .chart-card {
-    position: relative; background: linear-gradient(180deg, rgba(31,40,58,.35), rgba(15,20,31,.2));
-    border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(var(--s-3), 1.6vw, var(--s-6));
-    box-shadow: var(--e-2);
-  }
-  .chart-stage { position: relative; width: 100%; max-width: 620px; margin: 0 auto; aspect-ratio: 1 / 1; }
-  svg.sun { width: 100%; height: 100%; display: block; overflow: visible; touch-action: manipulation; border-radius: var(--r-md); }
-  svg.sun:focus { outline: none; }
-  svg.sun:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; }
-  svg.sun text { pointer-events: none; -webkit-user-select: none; user-select: none; }
-  .arc { cursor: pointer; }
-  .center-hit { cursor: pointer; }
-  .center-hit.at-root { cursor: default; }
-
-  /* ---------- Tooltip ---------- */
-  .tip {
-    position: fixed; z-index: 40; pointer-events: none; opacity: 0;
-    transform: translateY(4px);
-    background: rgba(13,18,28,.96); border: 1px solid var(--line-strong);
-    border-radius: var(--r-md); padding: var(--s-3) var(--s-4); box-shadow: var(--e-3);
-    max-width: min(78vw, 340px); transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-    backdrop-filter: blur(8px);
-  }
-  .tip.show { opacity: 1; transform: translateY(0); }
-  .tip .tip-path { font-size: var(--fs-300); color: var(--text-mute); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: var(--s-2); }
-  .tip .tip-path .pcrumb { color: var(--text-soft); }
-  .tip .tip-path .pcrumb:last-child { color: var(--text); font-weight: 600; }
-  .tip .tip-path .arr { opacity: .45; }
-  .tip .tip-name { display: flex; align-items: center; gap: var(--s-2); font-weight: 600; font-size: var(--fs-500); margin-bottom: 2px; }
-  .tip .tip-name .swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; }
-  .tip .tip-val { color: var(--text-soft); font-size: var(--fs-400); }
-  .tip .tip-val b { color: var(--text); font-variant-numeric: tabular-nums; }
-
-  /* ---------- Side / inspector ---------- */
-  .aside { display: flex; flex-direction: column; gap: var(--s-5); }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(var(--s-4), 1.6vw, var(--s-6)); box-shadow: var(--e-1); }
-  .panel h2 { font-size: var(--fs-300); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; margin-bottom: var(--s-3); }
-
-  .read-head { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
-  .read-head .swatch { width: 16px; height: 16px; border-radius: 5px; flex: none; box-shadow: var(--e-1); }
-  .read-head .nm { font-size: var(--fs-600); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-  .stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); }
-  .stat .k { font-size: var(--fs-300); color: var(--text-mute); margin-bottom: 2px; }
-  .stat .v { font-size: var(--fs-500); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat.span2 { grid-column: 1 / -1; }
-  .bar { height: 6px; border-radius: var(--r-pill); background: var(--n-600); overflow: hidden; margin-top: var(--s-2); }
-  .bar > i { display: block; height: 100%; border-radius: var(--r-pill); transition: width var(--dur-mid) var(--ease-out); }
-
-  /* ---------- Legend ---------- */
-  .legend { display: flex; flex-direction: column; gap: 2px; }
-  .legend button {
-    appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-soft);
-    font: inherit; font-size: var(--fs-400); cursor: pointer; text-align: left;
-    display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--r-sm);
-    min-height: 40px; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-  }
-  .legend button .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; }
-  .legend button .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .legend button .lval { font-size: var(--fs-300); color: var(--text-mute); font-variant-numeric: tabular-nums; }
-  .legend button:hover { background: var(--surface-2); color: var(--text); }
-  .legend button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-  .legend button.active { background: var(--surface-2); color: var(--text); }
-  .legend button.active .lname { font-weight: 600; }
-
-  .hint { font-size: var(--fs-300); color: var(--text-mute); line-height: 1.6; }
-  .hint kbd {
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85em;
-    background: var(--surface-2); border: 1px solid var(--line-strong); border-bottom-width: 2px;
-    border-radius: 5px; padding: 1px 6px; color: var(--text-soft); white-space: nowrap;
-  }
-  .sample-note {
-    display: inline-flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2);
-    font-size: var(--fs-300); color: var(--text-mute);
-  }
-  .sample-note .tag { background: rgba(122,162,255,.14); color: #aebfff; border: 1px solid rgba(122,162,255,.3); border-radius: var(--r-pill); padding: 2px 9px; font-weight: 600; letter-spacing: .02em; }
-
-  /* ---------- Error state ---------- */
-  .errbox { display: none; }
-  .errbox.show { display: block; }
-  .errbox { background: rgba(255,122,138,.08); border: 1px solid rgba(255,122,138,.35); border-radius: var(--r-lg); padding: var(--s-6); color: var(--text); }
-  .errbox h2 { color: var(--danger); text-transform: none; letter-spacing: 0; font-size: var(--fs-500); margin-bottom: var(--s-2); }
-
-  footer.foot { margin-top: clamp(var(--s-8), 4vw, var(--s-12)); color: var(--text-mute); font-size: var(--fs-300); border-top: 1px solid var(--line); padding-top: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-3); justify-content: space-between; }
-
-  @media (prefers-reduced-motion: reduce) {
-    * { transition-duration: 1ms !important; }
-  }
+@media (max-width: 899px) {
+  header { padding: 12px 12px 4px; gap: 8px; }
+  h1 { font-size: 20px; flex: 1; }
+  .history { gap: 0; }
+  .quiet { padding: 0 8px; font-size: 14px; }
+  .sets { order: 3; width: 100%; }
+  .sets button { flex: 1; padding: 0 4px; font-size: 14px; }
+  main { display: block; padding: 0 0 36px; }
+  .board { position: relative; }
+  #trail { position: static; max-width: none; padding: 0 12px; min-height: 44px; }
+  .year { padding: 4px 14px 0; max-width: 640px; margin: 0 auto; }
+  h2 { font-size: 24px; min-height: 0; }
+  h2 b { font-size: 2.3em; }
+  h2.blank { font-size: 30px; }
+  #stage { max-width: 640px; margin: 0 auto; }
+}
+@media (max-width: 519px) {
+  .grip::before { width: 22px; height: 22px; }
+}
+@container (max-width: 420px) {
+  .pick { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; }
+  .pick i { grid-row: 1 / span 2; }
+  .pick .nm { grid-row: 1; }
+  .pick .d { grid-column: 2; grid-row: 2; text-align: left; margin-top: -2px; padding-bottom: 4px; font-size: 13px; }
+  .pick .t { grid-column: 3; grid-row: 1 / span 2; font-size: 14px; text-align: right; }
+  #addForm { grid-template-columns: 1fr; }
+}
+@media (max-width: 379px) {
+  h1 { font-size: 17px; }
+  .quiet { padding: 0 4px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-  <a class="skip" href="#chart">Skip to the sunburst</a>
-  <div class="wrap">
-    <header class="top">
-      <div class="brand">
-        <span class="eyebrow"><span class="dot"></span> Radial hierarchy · D3 partition</span>
-        <h1><span class="grad">Zoomable Sunburst</span></h1>
-        <p class="lede">Every arc is sized by value. Click a segment and the whole figure unrolls &mdash; that arc sweeps to fill the circle while its contents flow into the next ring. Click the center to surface one level.</p>
+<a class="skip" href="#year">Skip to the year</a>
+<header>
+  <h1 id="title">Where did the day go?</h1>
+  <div class="sets" role="group" aria-label="What to cut up">
+    <button data-set="work">Work day</button>
+    <button data-set="off">Day off</button>
+    <button data-set="own">My own</button>
+    <button data-set="disk">My disk</button>
+  </div>
+  <div class="history">
+    <button class="quiet" id="undo">Undo</button>
+    <button class="quiet" id="reset">Start over</button>
+  </div>
+</header>
+
+<main>
+  <div class="board">
+    <nav id="trail" aria-label="Where you are"></nav>
+    <div id="stage">
+      <canvas id="face" aria-hidden="true"></canvas>
+      <svg id="cuts" role="tree" aria-label="The log, cut into slices. Arrow keys move between slices, Enter looks inside, Escape comes back out."></svg>
+      <div id="grips"></div>
+      <button id="pin"></button>
+      <div id="tip" class="float" role="tooltip" hidden></div>
+    </div>
+  </div>
+
+  <section class="year" id="year" aria-label="What this adds up to">
+    <h2 id="headline"></h2>
+    <p id="under"></p>
+    <div id="moved"></div>
+    <canvas id="pile" aria-hidden="true"></canvas>
+    <p class="pilekey" id="pilekey"></p>
+    <div class="finder">
+      <label for="find">Find</label>
+      <input id="find" type="search" autocomplete="off">
+      <button class="chip" id="addOpen">Add your own</button>
+    </div>
+    <form id="addForm" novalidate hidden>
+      <div class="wide">
+        <label for="newName">What is it?</label>
+        <input id="newName" maxlength="24" autocomplete="off" aria-describedby="errName">
+        <p class="err" id="errName" hidden></p>
       </div>
-      <div role="group" aria-label="Choose dataset" class="seg" id="seg"></div>
-    </header>
+      <div>
+        <label for="newSize" id="sizeLabel">Minutes a day</label>
+        <input id="newSize" inputmode="numeric" autocomplete="off" aria-describedby="errSize">
+        <p class="err" id="errSize" hidden></p>
+      </div>
+      <div>
+        <label for="newFrom">Take it from</label>
+        <select id="newFrom"></select>
+      </div>
+      <div class="wide acts">
+        <button class="main" type="submit">Cut it in</button>
+        <button class="quiet" type="button" id="addCancel">Not now</button>
+      </div>
+    </form>
+    <ul id="rows"></ul>
+    <div id="none" hidden></div>
+    <p class="saved">Your changes stay in this browser. The starting numbers are a made-up example.</p>
+  </section>
+</main>
+<p class="sr" id="said" aria-live="polite"></p>
 
-    <main class="layout" id="chart">
-      <section class="chart-card" aria-label="Sunburst chart">
-        <nav class="crumbs" id="crumbs" aria-label="Breadcrumb — current path in the hierarchy"></nav>
-        <div class="chart-stage">
-          <svg class="sun" id="svg" role="application"
-               aria-label="Zoomable sunburst. Use arrow keys to move between segments, Enter to zoom in, Backspace to zoom out."
-               tabindex="0"></svg>
-        </div>
-        <div class="errbox" id="err" role="alert">
-          <h2>The visualization library failed to load</h2>
-          <p>This page renders with D3 from a CDN. Check your network connection and reload. No data was lost.</p>
-        </div>
-      </section>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-      <aside class="aside">
-        <div class="panel" id="readout-panel">
-          <h2>Selected node</h2>
-          <div class="read-head">
-            <span class="swatch" id="ro-swatch"></span>
-            <span class="nm" id="ro-name">&mdash;</span>
-          </div>
-          <div class="stats">
-            <div class="stat">
-              <div class="k">Value</div>
-              <div class="v" id="ro-value">&mdash;</div>
-            </div>
-            <div class="stat">
-              <div class="k">Children</div>
-              <div class="v" id="ro-children">&mdash;</div>
-            </div>
-            <div class="stat span2">
-              <div class="k">Share of parent</div>
-              <div class="v" id="ro-parent">&mdash;</div>
-              <div class="bar"><i id="ro-parent-bar" style="width:0%"></i></div>
-            </div>
-            <div class="stat span2">
-              <div class="k">Share of whole</div>
-              <div class="v" id="ro-root">&mdash;</div>
-              <div class="bar"><i id="ro-root-bar" style="width:0%"></i></div>
-            </div>
-          </div>
-        </div>
+// Each wood: heart, sap, and whether it is open-pored
+const WOOD = {
+  walnut: ["#482c1f", "#6e4c36"], oak: ["#b2844d", "#d0ab76", true], cherry: ["#92392a", "#b45e3b"],
+  maple: ["#d9b886", "#e9d2a8"], yew: ["#8c4d1d", "#d19e68", true], pear: ["#8e4e48", "#cb9383"],
+  ash: ["#bfa881", "#d9c9a6", true], olive: ["#655621", "#ad9a4e", true], elm: ["#75472e", "#aa7a54", true],
+  birch: ["#ddc8a2", "#ede0bf"], plum: ["#673340", "#8d4d5c"], pine: ["#cb914b", "#e3ba7a"], spruce: ["#dccdaa", "#ebe1c6"]
+};
+const NEW_WOODS = ["elm", "plum", "pine", "birch"];
+const PLURAL = new Set("Errands,Teeth,Meetings,Catch-ups,Dishes,Short videos,Messages,Group chats,Headlines,Comments,Maps,Friends,Games,Videos,Screenshots,Browsers,Caches,Projects,Archives,Exports,Installers,Zip files,PDFs".split(","));
 
-        <div class="panel">
-          <h2 id="legend-title">Top-level color key</h2>
-          <div class="legend" id="legend" role="list" aria-labelledby="legend-title"></div>
-        </div>
+// Top level: [id, name, how the sentence starts, wood, size, parts]. Parts: [name, size, parts].
+const SAMPLES = {
+  work: { unit: "min", lead: "phone", kids: [
+    ["sleep", "Sleep", "Sleep is", "walnut", 430, [["Asleep", 405], ["Lying awake", 25]]],
+    ["wash", "Washing", "Washing is", "ash", 45, [["Shower", 15], ["Dressing", 15], ["Teeth", 5], ["Finding keys", 10]]],
+    ["travel", "Travel", "Travel is", "yew", 70, [["The drive", 50], ["Errands", 20]]],
+    ["work", "Work", "Work is", "oak", 480, [["Real work", 225], ["Meetings", 135, [["Planning", 70], ["Catch-ups", 40], ["Could be email", 25]]], ["Email", 90], ["Coffee", 30]]],
+    ["meals", "Meals", "Meals are", "pear", 60, [["Breakfast", 10], ["Lunch", 20], ["Dinner", 30]]],
+    ["chores", "Chores", "Chores are", "maple", 90, [["Cooking", 40], ["Dishes", 20], ["Tidying", 15], ["Laundry", 15]]],
+    ["phone", "Phone", "The phone is", "cherry", 180, [["Short videos", 75, [["In bed", 35], ["On the sofa", 25], ["Bathroom", 15]]], ["Messages", 45, [["Group chats", 30], ["Family", 15]]], ["News", 35, [["Headlines", 20], ["Comments", 15]]], ["Maps", 25]]],
+    ["mine", "Your time", "Your own time is", "olive", 85, [["TV", 45], ["A walk", 25], ["Reading", 15]]]
+  ] },
+  off: { unit: "min", lead: "phone", kids: [
+    ["sleep", "Sleep", "Sleep is", "walnut", 510, [["Asleep", 460], ["Lie-in", 50]]],
+    ["wash", "Washing", "Washing is", "ash", 40, [["Shower", 20], ["Dressing", 20]]],
+    ["travel", "Travel", "Travel is", "yew", 50, [["Drive", 30], ["Walk to shops", 20]]],
+    ["work", "Work", "Work is", "oak", 30, [["Just checking", 30]]],
+    ["meals", "Meals", "Meals are", "pear", 105, [["Brunch", 45], ["Dinner", 60]]],
+    ["chores", "Chores", "Chores are", "maple", 165, [["Cooking", 60], ["Shopping", 45], ["Laundry", 30], ["Cleaning", 30]]],
+    ["phone", "Phone", "The phone is", "cherry", 240, [["Short videos", 110, [["In bed", 60], ["On the sofa", 50]]], ["Messages", 50], ["News", 40], ["Games", 40]]],
+    ["mine", "Your time", "Your own time is", "olive", 300, [["Friends", 150], ["TV", 75], ["Garden", 45], ["Reading", 30]]]
+  ] },
+  own: { unit: "min", lead: "free", kids: [["free", "Not marked", "Not marked is", "spruce", 1440, []]] },
+  disk: { unit: "GB", lead: "photos", kids: [
+    ["photos", "Photos", "Photos and video are", "cherry", 180, [["Photos", 96, [["This year", 31], ["Last year", 40], ["Older", 25]]], ["Videos", 72], ["Screenshots", 12]]],
+    ["apps", "Apps", "Apps are", "oak", 92, [["Video editor", 38], ["Games", 31], ["Browsers", 9], ["The rest", 14]]],
+    ["system", "System", "The system is", "walnut", 48, [["Operating system", 31], ["Caches", 17]]],
+    ["work", "Work files", "Work files are", "yew", 74, [["Projects", 52, [["Raw footage", 33], ["Exports", 19]]], ["Archives", 22]]],
+    ["music", "Music", "Music is", "pear", 21, []],
+    ["downloads", "Downloads", "Downloads are", "elm", 37, [["Installers", 19], ["Zip files", 11], ["PDFs", 7]]],
+    ["free", "Free", "Free space is", "spruce", 48, []]
+  ] }
+};
 
-        <div class="panel">
-          <h2>Navigate</h2>
-          <p class="hint">
-            <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move between siblings &middot;
-            <kbd>&darr;</kbd> / <kbd>Enter</kbd> drill in &middot;
-            <kbd>&uarr;</kbd> to parent &middot;
-            <kbd>Backspace</kbd> / <kbd>Esc</kbd> zoom out.
-            Click any arc to zoom; click the center to step up.
-          </p>
-          <span class="sample-note"><span class="tag">Sample data</span> illustrative figures for demonstration &mdash; not authoritative.</span>
-        </div>
-      </aside>
-    </main>
+const grow = (base, parts = []) => parts.map(([name, w, sub]) => ({ id: base + "/" + name, name, say: name + (PLURAL.has(name) ? " are" : " is"), w, kids: grow(base + "/" + name, sub) }));
+const fresh = key => ({ start: 0, kids: SAMPLES[key].kids.map(([id, name, say, wood, v, parts]) => ({ id, name, say, wood, v, kids: grow(id, parts) })) });
 
-    <footer class="foot">
-      <span>D3 radial partition &middot; <code>partition().size([2&pi;, depth])</code> &middot; sqrt-free linear rings</span>
-      <span id="ds-meta">&mdash;</span>
-    </footer>
-  </div>
+// ---------- what is kept ----------
+const STORE = "lookbook.daylog.v2";
+let store = { set: "work", sets: {} };
+try { const saved = JSON.parse(localStorage.getItem(STORE)); if (saved && SAMPLES[saved.set] && saved.sets) store = saved; } catch {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch {} };
 
-  <div class="tip" id="tip" role="tooltip" aria-hidden="true">
-    <div class="tip-path" id="tip-path"></div>
-    <div class="tip-name"><span class="swatch" id="tip-swatch"></span><span id="tip-name"></span></div>
-    <div class="tip-val" id="tip-val"></div>
-  </div>
+let key, data, unit, total, step, tree, focus = null, subject, query = "", moved = null;
+const past = {};
 
-  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-  <script>
-  "use strict";
-  (function () {
-    if (typeof d3 === "undefined") {
-      document.getElementById("err").classList.add("show");
-      document.getElementById("svg").style.display = "none";
-      return;
-    }
+const fmt = v => {
+  if (unit === "GB") return v + " GB";
+  const h = Math.floor(v / 60), m = v % 60;
+  return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
+};
+const inMid = e => { const s = e.node.say.replace(/ (is|are)$/, ""); return /^.[A-Z]/.test(s) ? s : s[0].toLowerCase() + s.slice(1); };
+const list = words => words.length < 3 ? words.join(" and ") : words.slice(0, -1).join(", ") + " and " + words.at(-1);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-    /* =========================================================
-       SAMPLE DATASETS — clearly illustrative, structurally real.
-       No figure here is an authoritative real-world statistic.
-       ========================================================= */
-    const DATASETS = {
-      bundle: {
-        label: "App bundle",
-        unit: "bytes",
-        icon: '<path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-        format: formatBytes,
-        data: {
-          name: "app", children: [
-            { name: "node_modules", children: [
-              { name: "typescript", children: [
-                { name: "lib/typescript.js", value: 980000 },
-                { name: "lib/tsc.js", value: 520000 } ] },
-              { name: "react-dom", children: [
-                { name: "cjs/react-dom.development.js", value: 360000 },
-                { name: "cjs/react-dom.production.js", value: 132000 },
-                { name: "client.js", value: 24000 } ] },
-              { name: "d3", children: [
-                { name: "dist/d3.js", value: 540000 },
-                { name: "dist/d3.min.js", value: 277000 } ] },
-              { name: "lodash", children: [
-                { name: "lodash.js", value: 320000 },
-                { name: "fp.js", value: 210000 } ] },
-              { name: "rxjs", value: 240000 },
-              { name: "react", value: 88000 } ] },
-            { name: "build", children: [
-              { name: "vendor.[hash].js", value: 820000 },
-              { name: "main.[hash].js", value: 412000 },
-              { name: "main.[hash].css", value: 92000 },
-              { name: "runtime.[hash].js", value: 36000 } ] },
-            { name: "public", children: [
-              { name: "assets", children: [
-                { name: "hero.webp", value: 184000 },
-                { name: "og-card.png", value: 142000 },
-                { name: "screenshot.png", value: 96000 },
-                { name: "sprite.svg", value: 23000 },
-                { name: "logo.svg", value: 7400 } ] },
-              { name: "fonts", children: [
-                { name: "Inter-var.woff2", value: 96000 },
-                { name: "Mono.woff2", value: 41000 } ] },
-              { name: "favicon.ico", value: 15000 } ] },
-            { name: "src", children: [
-              { name: "components", children: [
-                { name: "Sunburst.tsx", value: 62000 },
-                { name: "Chart.tsx", value: 41000 },
-                { name: "DataTable.tsx", value: 33000 },
-                { name: "Sidebar.tsx", value: 18500 },
-                { name: "Modal.tsx", value: 12000 },
-                { name: "Button.tsx", value: 6400 } ] },
-              { name: "lib", children: [
-                { name: "sunburst.ts", value: 26000 },
-                { name: "store.ts", value: 21000 },
-                { name: "api.ts", value: 14500 },
-                { name: "format.ts", value: 5200 } ] },
-              { name: "routes", children: [
-                { name: "Dashboard.tsx", value: 28000 },
-                { name: "Settings.tsx", value: 16000 },
-                { name: "Login.tsx", value: 11000 } ] },
-              { name: "styles", children: [
-                { name: "global.css", value: 12800 },
-                { name: "tokens.css", value: 9000 } ] } ] } ]
-        }
-      },
-      media: {
-        label: "Media library",
-        unit: "files",
-        icon: '<path d="M2.5 4.2h11v7.6h-11z" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 9.4l3-2.6 2.4 2 2.6-2.4 2.5 2.2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/>',
-        format: formatCount,
-        data: {
-          name: "library", children: [
-            { name: "Photos", children: [
-              { name: "2025", children: [
-                { name: "Travel", value: 1240 },
-                { name: "Family", value: 980 },
-                { name: "Screenshots", value: 640 } ] },
-              { name: "2024", children: [
-                { name: "Travel", value: 1480 },
-                { name: "Events", value: 1080 },
-                { name: "Screenshots", value: 760 } ] },
-              { name: "2023", children: [
-                { name: "Archive", value: 1820 },
-                { name: "Events", value: 540 } ] } ] },
-            { name: "Audio", children: [
-              { name: "Music", children: [
-                { name: "Electronic", value: 1120 },
-                { name: "Hip-hop", value: 880 },
-                { name: "Classical", value: 720 },
-                { name: "Jazz", value: 640 } ] },
-              { name: "Podcasts", value: 760 },
-              { name: "Voice memos", value: 318 } ] },
-            { name: "Documents", children: [
-              { name: "Archive", value: 1340 },
-              { name: "Personal", children: [
-                { name: "Notes", value: 690 },
-                { name: "Receipts", value: 520 } ] },
-              { name: "Work", children: [
-                { name: "Invoices", value: 410 },
-                { name: "Reports", value: 240 },
-                { name: "Slides", value: 168 } ] } ] },
-            { name: "Videos", children: [
-              { name: "Clips", value: 980 },
-              { name: "Screen recordings", value: 610 },
-              { name: "Tutorials", value: 380 },
-              { name: "Films", children: [
-                { name: "Raw", value: 240 },
-                { name: "Edited", value: 120 } ] } ] } ]
-        }
-      }
-    };
+// Whole numbers that add up to `sum`, in proportion to `weights`
+function share(sum, weights) {
+  const all = weights.reduce((a, b) => a + b, 0) || 1, raw = weights.map(w => w / all * sum), out = raw.map(Math.floor);
+  const left = sum - out.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => out[i]++);
+  return out;
+}
 
-    const PALETTE = ["#6ea8fe", "#f6a96b", "#65d6a3", "#c08bf0", "#ffd166", "#54c7d6", "#ef7c9c", "#93b4ff"];
-
-    /* ---------- formatting ---------- */
-    function formatBytes(n) {
-      if (n < 1024) return n + " B";
-      const u = ["KB", "MB", "GB", "TB"]; let i = -1; let v = n;
-      do { v /= 1024; i++; } while (v >= 1024 && i < u.length - 1);
-      return (v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + " " + u[i];
-    }
-    const commaFmt = d3.format(",");
-    function formatCount(n) { return commaFmt(Math.round(n)) + " files"; }
-    const pctFmt = function (x) { return (x >= 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(2)) + "%"; };
-
-    /* ---------- geometry ---------- */
-    const SIZE = 600;                 // internal user-unit size (viewBox)
-    const VISIBLE_RINGS = 3;          // data rings shown beyond the center hole
-    const radius = SIZE / (2 * (VISIBLE_RINGS + 1)); // ring width => fits exactly
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const DUR = prefersReduced ? 0 : 720;
-
-    const svg = d3.select("#svg")
-      .attr("viewBox", [-SIZE / 2, -SIZE / 2, SIZE, SIZE])
-      .style("font", "10px Inter, sans-serif");
-
-    const arc = d3.arc()
-      .startAngle(function (d) { return d.x0; })
-      .endAngle(function (d) { return d.x1; })
-      .padAngle(function (d) { return Math.min((d.x1 - d.x0) / 2, 0.0042); })
-      .padRadius(radius * 1.5)
-      .innerRadius(function (d) { return d.y0 * radius; })
-      .outerRadius(function (d) { return Math.max(d.y0 * radius, d.y1 * radius - 1.4); });
-
-    function arcVisible(d) { return d.y0 >= 1 && d.y1 <= VISIBLE_RINGS + 1 && d.x1 > d.x0; }
-    function labelVisible(d) {
-      return d.y0 >= 1 && d.y1 <= VISIBLE_RINGS + 1 &&
-        (d.x1 - d.x0) > 0.085 &&                      // angular floor: never label a thin sliver
-        (d.y1 - d.y0) * (d.x1 - d.x0) > 0.03;
-    }
-    function labelTransform(d) {
-      const x = (d.x0 + d.x1) / 2 * 180 / Math.PI;
-      const y = (d.y0 + d.y1) / 2 * radius;
-      return "rotate(" + (x - 90) + ") translate(" + y + ",0) rotate(" + (x < 180 ? 0 : 180) + ")";
-    }
-    function baseOpacity(d) {
-      if (!arcVisible(d)) return 0;
-      const o = 0.96 - (d.y0 - 1) * 0.13;        // elevation cue: outer rings recede
-      return d.children ? Math.max(0.5, o) : Math.max(0.42, o - 0.12);
-    }
-
-    /* ---------- runtime state ---------- */
-    let DS, root, color, path, label, focusG, parentHit, parentChevron, focusRing;
-    let focus, kbNode = null, kbActive = false, hovered = null;
-
-    const tip = document.getElementById("tip");
-    const tipPath = document.getElementById("tip-path");
-    const tipName = document.getElementById("tip-name");
-    const tipSwatch = document.getElementById("tip-swatch");
-    const tipVal = document.getElementById("tip-val");
-
-    /* color = top-level ancestor's hue (consistent across every zoom level) */
-    function topAncestor(d) { let a = d; while (a.depth > 1) a = a.parent; return a; }
-    function fillFor(d) {
-      if (d.depth === 0) return "#2a3550";
-      return color(topAncestor(d).data.name);
-    }
-
-    function build(key) {
-      DS = DATASETS[key];
-      svg.selectAll("*").remove();
-      hideTip();
-
-      root = d3.hierarchy(DS.data)
-        .sum(function (d) { return d.value || 0; })
-        .sort(function (a, b) { return b.value - a.value; });
-
-      d3.partition().size([2 * Math.PI, root.height + 1])(root);
-      root.each(function (d) { d.current = d; d.target = d; });
-
-      const tops = root.children ? root.children.map(function (d) { return d.data.name; }) : [];
-      color = d3.scaleOrdinal().domain(tops).range(PALETTE);
-
-      focus = root;
-      kbNode = root.children ? root.children[0] : root;
-
-      /* arcs */
-      path = svg.append("g")
-        .attr("fill-rule", "evenodd")
-        .selectAll("path")
-        .data(root.descendants().slice(1))
-        .join("path")
-        .attr("class", "arc")
-        .attr("fill", fillFor)
-        .attr("fill-opacity", function (d) { return baseOpacity(d.current); })
-        .attr("stroke", "#0b0f18")
-        .attr("stroke-width", 0.9)
-        .attr("pointer-events", function (d) { return arcVisible(d.current) ? "auto" : "none"; })
-        .attr("d", function (d) { return arc(d.current); });
-
-      path.append("title").text(titleText);
-
-      path.on("click", function (event, d) { onArcClick(d); })
-        .on("pointerenter", function (event, d) { onHover(d); moveTip(event); })
-        .on("pointermove", moveTip)
-        .on("pointerleave", function () { onHover(null); hideTip(); });
-
-      /* labels */
-      label = svg.append("g")
-        .attr("pointer-events", "none")
-        .attr("text-anchor", "middle")
-        .style("user-select", "none")
-        .selectAll("text")
-        .data(root.descendants().slice(1))
-        .join("text")
-        .attr("dy", "0.32em")
-        .attr("fill", "#fff")
-        .attr("fill-opacity", function (d) { return +labelVisible(d.current); })
-        .attr("transform", function (d) { return labelTransform(d.current); })
-        .attr("font-size", 9.5)
-        .attr("font-weight", 500)
-        .style("paint-order", "stroke")
-        .style("stroke", "rgba(8,11,18,.55)")
-        .style("stroke-width", "2.4px")
-        .text(function (d) { return d.data.name; });
-
-      /* focus ring for keyboard nav (drawn above arcs, below center) */
-      focusRing = svg.append("path")
-        .attr("class", "focus-ring")
-        .attr("fill", "none")
-        .attr("stroke", "var(--focus)")
-        .attr("stroke", "#ffe082")
-        .attr("stroke-width", 3)
-        .attr("stroke-linejoin", "round")
-        .attr("pointer-events", "none")
-        .attr("opacity", 0);
-
-      /* center: up-affordance + invisible hit area */
-      focusG = svg.append("g");
-      parentHit = focusG.append("circle")
-        .attr("class", "center-hit at-root")
-        .attr("r", radius)
-        .attr("fill", "transparent")
-        .on("click", function () { onCenterClick(); })
-        .on("pointerenter", function (event) { onHover(focus); moveTip(event); })
-        .on("pointermove", moveTip)
-        .on("pointerleave", function () { onHover(null); hideTip(); });
-
-      parentChevron = focusG.append("path")
-        .attr("d", "M -7 4 L 0 -4 L 7 4")
-        .attr("fill", "none")
-        .attr("stroke", "#cdd9ff")
-        .attr("stroke-width", 2.4)
-        .attr("stroke-linecap", "round")
-        .attr("stroke-linejoin", "round")
-        .attr("transform", "translate(0," + (-radius * 0.52) + ")")
-        .attr("opacity", 0)
-        .attr("pointer-events", "none");
-
-      buildSeg(key);
-      buildLegend();
-      renderCenter();
-      renderCrumbs();
-      renderReadout(root);
-      updateFocusRing();
-      document.getElementById("ds-meta").textContent =
-        DS.label + " · " + root.descendants().length + " nodes · depth " + root.height + " · values in " + DS.unit;
-    }
-
-    function titleText(d) {
-      return d.ancestors().map(function (n) { return n.data.name; }).reverse().join(" / ") +
-        "\n" + DS.format(d.value);
-    }
-
-    /* ---------- ZOOM ---------- */
-    function onArcClick(p) {
-      // Clicking a leaf zooms to its parent (so there is always something to reveal).
-      const target = (p.children && p.children.length) ? p : (p.parent || root);
-      zoomTo(target);
-    }
-    function onCenterClick() {
-      if (focus === root || !focus.parent) return;
-      zoomTo(focus.parent);
-    }
-
-    function zoomTo(p) {
-      focus = p;
-
-      root.each(function (d) {
-        d.target = {
-          x0: Math.max(0, Math.min(1, (d.x0 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
-          x1: Math.max(0, Math.min(1, (d.x1 - p.x0) / (p.x1 - p.x0))) * 2 * Math.PI,
-          y0: Math.max(0, d.y0 - p.depth),
-          y1: Math.max(0, d.y1 - p.depth)
-        };
-      });
-
-      const t = svg.transition().duration(DUR).ease(d3.easeCubicInOut);
-
-      path.transition(t)
-        .tween("data", function (d) {
-          const i = d3.interpolate(d.current, d.target);
-          return function (tt) { d.current = i(tt); };
-        })
-        .filter(function (d) {
-          return +this.getAttribute("fill-opacity") > 0 || arcVisible(d.target);
-        })
-        .attr("fill-opacity", function (d) { return baseOpacity(d.target); })
-        .attr("pointer-events", function (d) { return arcVisible(d.target) ? "auto" : "none"; })
-        .attrTween("d", function (d) { return function () { return arc(d.current); }; });
-
-      label.filter(function (d) {
-          return +this.getAttribute("fill-opacity") || labelVisible(d.target);
-        })
-        .transition(t)
-        .attr("fill-opacity", function (d) { return +labelVisible(d.target); })
-        .attrTween("transform", function (d) { return function () { return labelTransform(d.current); }; });
-
-      // keep keyboard cursor inside the new focus
-      if (!isInSubtree(kbNode, focus)) {
-        kbNode = focus.children ? focus.children[0] : focus;
-      }
-
-      // ride the same clock for chrome that should move in lockstep
-      t.tween("chrome", function () {
-        return function () { updateFocusRing(); };
-      });
-      t.on("end", function () { updateFocusRing(); });
-
-      renderCenter();
-      renderCrumbs();
-      renderReadout(focus);
-      setActiveLegend();
-    }
-
-    function isInSubtree(node, ancestor) {
-      let a = node;
-      while (a) { if (a === ancestor) return true; a = a.parent; }
-      return false;
-    }
-
-    /* ---------- center readout (in-SVG, scales with chart) ---------- */
-    function renderCenter() {
-      focusG.selectAll("text.ctr").remove();
-      const atRoot = (focus === root);
-      parentHit.classed("at-root", atRoot)
-        .attr("aria-hidden", atRoot ? "true" : "false");
-      parentChevron.transition().duration(prefersReduced ? 0 : 200).attr("opacity", atRoot ? 0 : 0.9);
-
-      const valStr = DS.format(focus.value);
-      const ofRoot = focus.value / root.value;
-      const name = focus === root ? DS.data.name + " · all" : focus.data.name;
-
-      const g = focusG.append("text").attr("class", "ctr").attr("text-anchor", "middle");
-      g.append("tspan")
-        .attr("x", 0).attr("y", atRoot ? -8 : -2)
-        .attr("font-size", 17).attr("font-weight", 700).attr("fill", "#f3f6ff")
-        .text(truncate(name, 16));
-      g.append("tspan")
-        .attr("x", 0).attr("dy", "1.5em")
-        .attr("font-size", 13).attr("font-weight", 600).attr("fill", "#aeb9d6")
-        .style("font-variant-numeric", "tabular-nums")
-        .text(valStr);
-      g.append("tspan")
-        .attr("x", 0).attr("dy", "1.45em")
-        .attr("font-size", 10.5).attr("fill", "#6b7896")
-        .text(focus === root ? "whole hierarchy" : pctFmt(ofRoot) + " of whole");
-      if (!atRoot) {
-        g.append("tspan")
-          .attr("x", 0).attr("dy", "1.5em")
-          .attr("font-size", 9.5).attr("fill", "#8c97b6").attr("letter-spacing", "0.04em")
-          .text("▲ click to zoom out");
-      }
-    }
-
-    function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
-
-    /* ---------- breadcrumb ---------- */
-    function renderCrumbs() {
-      const el = document.getElementById("crumbs");
-      el.innerHTML = "";
-      const chain = focus.ancestors().reverse(); // root..focus
-      chain.forEach(function (n, idx) {
-        const btn = document.createElement("button");
-        btn.className = "crumb";
-        const isCur = (n === focus);
-        if (isCur) btn.setAttribute("aria-current", "true");
-        const col = n === root ? "#2a3550" : color(topAncestor(n).data.name);
-        const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = col;
-        const lbl = document.createElement("span"); lbl.className = "lbl";
-        lbl.textContent = n === root ? "All" : n.data.name;
-        btn.appendChild(sw); btn.appendChild(lbl);
-        btn.title = n === root ? "All" : n.data.name;
-        if (!isCur) btn.addEventListener("click", function () { zoomTo(n); });
-        else btn.disabled = false;
-        el.appendChild(btn);
-        if (idx < chain.length - 1) {
-          const sep = document.createElement("span"); sep.className = "sep";
-          sep.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-          el.appendChild(sep);
-        }
-      });
-    }
-
-    /* ---------- readout panel ---------- */
-    function renderReadout(d) {
-      document.getElementById("ro-swatch").style.background = d === root ? "#2a3550" : color(topAncestor(d).data.name);
-      document.getElementById("ro-name").textContent = d === root ? (DS.data.name + " · all") : d.data.name;
-      document.getElementById("ro-name").title = d === root ? "all" : d.data.name;
-      document.getElementById("ro-value").textContent = DS.format(d.value);
-      document.getElementById("ro-children").textContent = d.children ? d.children.length : "leaf";
-      const ofParent = d.parent ? d.value / d.parent.value : 1;
-      const ofRoot = d.value / root.value;
-      document.getElementById("ro-parent").textContent = d.parent ? pctFmt(ofParent) : "—";
-      document.getElementById("ro-root").textContent = pctFmt(ofRoot);
-      const pcol = d === root ? "#6ea8fe" : color(topAncestor(d).data.name);
-      const pbar = document.getElementById("ro-parent-bar");
-      pbar.style.width = (ofParent * 100) + "%"; pbar.style.background = pcol;
-      const rbar = document.getElementById("ro-root-bar");
-      rbar.style.width = (ofRoot * 100) + "%"; rbar.style.background = pcol;
-    }
-
-    /* ---------- hover: dim unrelated branches + highlight path ---------- */
-    function onHover(d) {
-      hovered = d;
-      if (!d || d === root) {
-        path.attr("fill-opacity", function (n) { return baseOpacity(n.current); });
-        if (d === root) showTipFor(root);
-        return;
-      }
-      const lit = new Set();
-      d.ancestors().forEach(function (n) { lit.add(n); });
-      d.descendants().forEach(function (n) { lit.add(n); });
-      path.attr("fill-opacity", function (n) {
-        const b = baseOpacity(n.current);
-        if (b === 0) return 0;
-        return lit.has(n) ? Math.min(1, b + 0.12) : b * 0.22;
-      });
-      showTipFor(d);
-    }
-
-    /* ---------- tooltip ---------- */
-    function showTipFor(d) {
-      tipPath.innerHTML = "";
-      const chain = d.ancestors().reverse();
-      chain.forEach(function (n, i) {
-        const c = document.createElement("span"); c.className = "pcrumb";
-        c.textContent = n === root ? "all" : n.data.name; tipPath.appendChild(c);
-        if (i < chain.length - 1) { const a = document.createElement("span"); a.className = "arr"; a.textContent = "›"; tipPath.appendChild(a); }
-      });
-      tipSwatch.style.background = d === root ? "#2a3550" : color(topAncestor(d).data.name);
-      tipName.textContent = d === root ? (DS.data.name + " · all") : d.data.name;
-      const ofRoot = d.value / root.value;
-      const ofParent = d.parent ? d.value / d.parent.value : 1;
-      tipVal.innerHTML = "<b>" + DS.format(d.value) + "</b> · " + pctFmt(ofRoot) + " of whole" +
-        (d.parent ? " · " + pctFmt(ofParent) + " of parent" : "");
-      tip.classList.add("show"); tip.setAttribute("aria-hidden", "false");
-    }
-    function moveTip(event) {
-      const pad = 16; const w = tip.offsetWidth || 280; const h = tip.offsetHeight || 90;
-      let x = event.clientX + pad, y = event.clientY + pad;
-      if (x + w > window.innerWidth - 8) x = event.clientX - w - pad;
-      if (y + h > window.innerHeight - 8) y = event.clientY - h - pad;
-      tip.style.left = Math.max(8, x) + "px";
-      tip.style.top = Math.max(8, y) + "px";
-    }
-    function hideTip() { tip.classList.remove("show"); tip.setAttribute("aria-hidden", "true"); }
-
-    /* ---------- legend (top-level key, click to zoom) ---------- */
-    function buildLegend() {
-      const el = document.getElementById("legend");
-      el.innerHTML = "";
-      (root.children || []).forEach(function (n) {
-        const b = document.createElement("button");
-        b.setAttribute("role", "listitem");
-        b.dataset.name = n.data.name;
-        const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = color(n.data.name);
-        const nm = document.createElement("span"); nm.className = "lname"; nm.textContent = n.data.name;
-        const vl = document.createElement("span"); vl.className = "lval"; vl.textContent = pctFmt(n.value / root.value);
-        b.appendChild(sw); b.appendChild(nm); b.appendChild(vl);
-        b.addEventListener("click", function () { zoomTo(n); });
-        b.addEventListener("pointerenter", function () { onHover(n); });
-        b.addEventListener("pointerleave", function () { onHover(null); hideTip(); });
-        el.appendChild(b);
-      });
-      setActiveLegend();
-    }
-    function setActiveLegend() {
-      const top = focus === root ? null : topAncestor(focus).data.name;
-      document.querySelectorAll("#legend button").forEach(function (b) {
-        b.classList.toggle("active", b.dataset.name === top);
-      });
-    }
-
-    /* ---------- dataset segmented control ---------- */
-    function buildSeg(active) {
-      const el = document.getElementById("seg");
-      el.innerHTML = "";
-      Object.keys(DATASETS).forEach(function (k) {
-        const d = DATASETS[k];
-        const b = document.createElement("button");
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(k === active));
-        b.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true">' + d.icon + '</svg>' + d.label;
-        b.addEventListener("click", function () {
-          if (k === currentKey) return;
-          currentKey = k; build(k);
-        });
-        el.appendChild(b);
-      });
-    }
-
-    /* ---------- keyboard navigation ---------- */
-    function updateFocusRing() {
-      if (!focusRing) return;
-      if (!kbActive || !kbNode || kbNode === root || !arcVisible(kbNode.current)) {
-        focusRing.attr("opacity", 0);
-        return;
-      }
-      focusRing.attr("opacity", 1).attr("d", arc(kbNode.current));
-    }
-
-    const svgEl = document.getElementById("svg");
-    svgEl.addEventListener("focus", function () { kbActive = true; if (!kbNode || kbNode === root) kbNode = focus.children ? focus.children[0] : focus; updateFocusRing(); syncKbReadout(); });
-    svgEl.addEventListener("blur", function () { kbActive = false; updateFocusRing(); });
-
-    function syncKbReadout() {
-      if (kbActive && kbNode && kbNode !== root) { renderReadout(kbNode); onHover(kbNode); }
-    }
-
-    svgEl.addEventListener("keydown", function (e) {
-      if (!kbNode) kbNode = focus.children ? focus.children[0] : focus;
-      let handled = true;
-      switch (e.key) {
-        case "ArrowRight": case "ArrowLeft": {
-          const sibs = (kbNode.parent ? kbNode.parent.children : [kbNode]);
-          let i = sibs.indexOf(kbNode);
-          i = (i + (e.key === "ArrowRight" ? 1 : sibs.length - 1)) % sibs.length;
-          kbNode = sibs[i];
-          break;
-        }
-        case "ArrowDown":
-          if (kbNode.children && kbNode.children.length) kbNode = kbNode.children[0];
-          break;
-        case "ArrowUp":
-          if (kbNode.parent && kbNode.parent !== root) kbNode = kbNode.parent;
-          else if (kbNode.parent === root) kbNode = root.children[0];
-          break;
-        case "Enter": case " ":
-          if (kbNode.children && kbNode.children.length) zoomTo(kbNode);
-          else if (kbNode.parent) zoomTo(kbNode.parent);
-          break;
-        case "Backspace": case "Escape":
-          onCenterClick();
-          break;
-        default: handled = false;
-      }
-      if (handled) {
-        e.preventDefault();
-        updateFocusRing();
-        syncKbReadout();
-      }
+// Flatten the tree and give every slice its size and place on the circle (0 to 1)
+function measure() {
+  const all = [], byId = {};
+  const walk = (nodes, up, sizes) => {
+    let at = up ? up.p0 : 0;
+    nodes.forEach((node, i) => {
+      const e = { id: node.id, node, up, val: sizes[i], i, n: nodes.length, p0: at, depth: up ? up.depth + 1 : 1, wood: up ? up.wood : node.wood };
+      e.p1 = at += sizes[i] / total;
+      all.push(e); byId[e.id] = e;
+      if (node.kids.length) walk(node.kids, e, share(e.val / step, node.kids.map(k => k.w)).map(x => x * step));
     });
+  };
+  walk(data.kids, null, data.kids.map(k => k.v));
+  return { all, byId, tops: all.filter(e => !e.up) };
+}
+const inside = id => tree.all.filter(e => (e.up ? e.up.id : null) === id);
+const topOf = e => { while (e.up) e = e.up; return e; };
+const yearDays = e => {
+  if (e.up) return Math.round(e.val * 365 / 1440);
+  return share(365, tree.tops.map(t => t.val))[e.i];
+};
+const amount = e => unit === "GB" ? e.val + " GB" : yearDays(e) + (yearDays(e) === 1 ? " day" : " days");
 
-    /* hide tooltip on scroll/resize to avoid stale placement */
-    window.addEventListener("scroll", hideTip, { passive: true });
-    window.addEventListener("resize", function () { hideTip(); updateFocusRing(); });
+// ---------- geometry ----------
+const stage = $("#stage"), face = $("#face"), ctx = face.getContext("2d");
+let S = 0, k = 1, cx, cy, F, PIN, SPLIT, layers;
+const wob = t => .024 * Math.sin(2 * t + 1.3) + .016 * Math.sin(3 * t + 4.1) + .007 * Math.sin(5 * t + .7);
+const turn = p => p * TAU - Math.PI / 2;
+const reach = (u, t) => u * F * (1 + wob(t) * u * u);
+const point = (u, t) => [cx + reach(u, t) * Math.cos(t), cy + reach(u, t) * Math.sin(t)];
+const bandAt = x => x <= 0 ? PIN : x <= 1 ? PIN + (SPLIT - PIN) * x : x <= 2 ? SPLIT + (1 - SPLIT) * (x - 1) : 1;
+const seedOf = id => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 37;
+const jag = (seed, u) => (Math.sin(u * 19 + seed) + .55 * Math.sin(u * 47 + seed * 3) + .3 * Math.sin(u * 113 + seed * 5)) * F / 210;
+const edgeAt = (u, t, seed) => point(u, t + jag(seed, u) / (u * F));
 
-    /* ---------- boot ---------- */
-    let currentKey = "bundle";
-    build(currentKey);
+function trace(c, pts) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.closePath();
+}
 
-    // expose for verification harness
-    window.__SUN__ = {
-      get root() { return root; },
-      get focus() { return focus; },
-      get DS() { return DS; },
-      arcVisible: arcVisible, labelVisible: labelVisible,
-      fillFor: fillFor, topAncestor: topAncestor,
-      zoomTo: function (pred) {
-        // pred: function(node)->bool ; zoom to first matching descendant
-        let target = null;
-        root.each(function (d) { if (!target && pred(d)) target = d; });
-        if (target) zoomTo(target);
-        return target;
-      },
-      color: function (name) { return color(name); }
-    };
-  })();
-  </script>
+// The outline of one slice between two turns of the circle, from radius u0 out to u1
+function slicePoints(a, b, u0, u1, sa, sb) {
+  const ta = turn(a), tb = turn(b), steps = Math.max(2, Math.ceil((tb - ta) / .045)), pts = [];
+  for (let i = 0; i <= 10; i++) pts.push(edgeAt(u0 + (u1 - u0) * i / 10, ta, sa));
+  for (let i = 1; i < steps; i++) pts.push(point(u1, ta + (tb - ta) * i / steps));
+  for (let i = 10; i >= 0; i--) pts.push(edgeAt(u0 + (u1 - u0) * i / 10, tb, sb));
+  for (let i = steps - 1; i > 0; i--) pts.push(point(u0, ta + (tb - ta) * i / steps));
+  return pts;
+}
+function ringPath(c, u, wiggle = 0, phase = 0, back = false) {
+  for (let i = 0; i <= 200; i++) {
+    const t = (back ? 200 - i : i) / 200 * TAU;
+    const r = reach(u, t) + wiggle * (Math.sin(7 * t + phase) + .6 * Math.sin(13 * t + phase * 2) + .35 * Math.sin(29 * t + phase * 3));
+    const x = cx + r * Math.cos(t), y = cy + r * Math.sin(t);
+    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  }
+}
+
+function random(seed) {
+  return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function layer(paint) {
+  const c = document.createElement("canvas");
+  c.width = c.height = Math.round(S * k);
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.scale(k, k);
+  paint(g);
+  return c;
+}
+
+// Growth rings, pores and rays: drawn once, then laid over every wood
+function paintGrain(c, open) {
+  const rnd = random(5), dot = random(11);
+  for (let u = .06; u < .99; u += .012 + rnd() * .027) {
+    const phase = rnd() * 7, wiggle = (.5 + rnd() * 1.2) * F / 300, dark = .15 + rnd() * .27;
+    c.beginPath(); ringPath(c, u, wiggle, phase);
+    c.strokeStyle = `rgba(42,17,3,${dark})`; c.lineWidth = (.8 + rnd() * 2) * F / 330; c.stroke();
+    c.beginPath(); ringPath(c, u - .006, wiggle, phase);
+    c.strokeStyle = `rgba(42,17,3,${dark * .35})`; c.lineWidth = 3.5 * F / 330; c.stroke();
+    c.beginPath(); ringPath(c, u + .007, wiggle, phase);
+    c.strokeStyle = "rgba(255,237,207,.15)"; c.lineWidth = 1.2; c.stroke();
+    if (!open) continue;
+    c.beginPath();
+    for (let i = 0, n = u * F * TAU / 4.6; i < n; i++) {
+      const t = (i + dot()) / n * TAU, r = reach(u + .009 + dot() * .006, t), size = .4 + dot() * .9;
+      const x = cx + r * Math.cos(t), y = cy + r * Math.sin(t);
+      c.moveTo(x + size, y); c.arc(x, y, size, 0, TAU);
+    }
+    c.fillStyle = "rgba(40,16,2,.3)"; c.fill();
+  }
+  for (let i = 0; i < 300; i++) {
+    const t = rnd() * TAU, u = .08 + rnd() * .85, len = .03 + rnd() * .19;
+    c.beginPath(); c.moveTo(...point(u, t)); c.lineTo(...point(Math.min(1, u + len), t + (rnd() - .5) * .025));
+    c.strokeStyle = `rgba(255,231,188,${open ? .12 + rnd() * .22 : .05 + rnd() * .11})`; c.lineWidth = .5 + rnd() * .9; c.stroke();
+  }
+  c.fillStyle = "rgba(35,14,0,.17)";
+  for (let i = 0; i < 2600; i++) {
+    const [x, y] = point(Math.sqrt(dot()), dot() * TAU);
+    c.fillRect(x, y, 1.1, 1.1);
+  }
+}
+
+const barkEdge = t => {
+  let r = F * 1.105 * (1 + wob(t)) + F * .0055 * (Math.sin(t * 23 + 1) + .7 * Math.sin(t * 41 + 2) + .5 * Math.sin(t * 71));
+  for (let i = 0; i < 17; i++) { const d = Math.atan2(Math.sin(t - i * 2.4), Math.cos(t - i * 2.4)); r -= F * .02 * Math.exp(-d * d * 3500); }
+  return r;
+};
+const barkPoints = () => Array.from({ length: 540 }, (_, i) => { const t = i / 540 * TAU, r = barkEdge(t); return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; });
+
+// Shadow and the side of the log
+function paintUnder(c) {
+  const glow = c.createRadialGradient(cx + 3, cy + 11, F * .98, cx + 3, cy + 11, F * 1.135);
+  glow.addColorStop(0, "rgba(36,28,12,.45)"); glow.addColorStop(1, "rgba(36,28,12,0)");
+  c.fillStyle = glow; c.fillRect(0, 0, S, S);
+  const rim = barkPoints(), deep = Math.round(F * .042);
+  for (let d = deep; d > 0; d -= 1) {
+    trace(c, rim.map(([x, y]) => [x, y + d]));
+    c.fillStyle = d > deep - 2 ? "#140d08" : "#2b1d12"; c.fill();
+  }
+  const rnd = random(23);
+  for (let i = 0; i < 230; i++) {
+    const t = .08 + rnd() * (Math.PI - .16), r = barkEdge(t) - 1, x = cx + r * Math.cos(t), y = cy + r * Math.sin(t);
+    c.strokeStyle = rnd() < .5 ? "#4a3626" : "#150e09"; c.lineWidth = .8 + rnd() * 2.4;
+    c.beginPath(); c.moveTo(x, y + rnd() * 3); c.lineTo(x + (rnd() - .5) * 4, y + 4 + rnd() * (deep - 3)); c.stroke();
+  }
+}
+
+// Saw marks, light and bark, over the top of the wood
+function paintOver(c) {
+  const rnd = random(31);
+  c.save();
+  c.beginPath(); ringPath(c, 1); c.clip();
+  for (let r = S * .7; r < S * 2.1; r += 5 + rnd() * 11) {
+    c.beginPath(); c.arc(cx - S * 1.1, cy + S * .55, r, -1.2, .5);
+    c.strokeStyle = rnd() < .5 ? "rgba(255,241,214,.085)" : "rgba(40,18,0,.075)"; c.lineWidth = .8 + rnd() * 1.8; c.stroke();
+  }
+  const sun = c.createLinearGradient(cx - F, cy - F, cx + F, cy + F);
+  sun.addColorStop(0, "rgba(255,240,205,.14)"); sun.addColorStop(.5, "rgba(255,240,205,0)"); sun.addColorStop(1, "rgba(24,9,0,.19)");
+  c.fillStyle = sun; c.fillRect(0, 0, S, S);
+  c.beginPath(); ringPath(c, 1); c.strokeStyle = "rgba(52,22,0,.24)"; c.lineWidth = F * .06; c.stroke();
+  c.restore();
+
+  const bark = () => { trace(c, barkPoints()); ringPath(c, 1, 0, 0, true); c.closePath(); };
+  bark(); c.fillStyle = "#1c120b"; c.fill();
+  c.save(); bark(); c.clip();
+  const tones = ["#4d3827", "#5c4531", "#3f2d1f", "#6a533d", "#48362a", "#55402c"];
+  for (const [low, high, width] of [[.022, .062, .075], [.058, .14, .11]]) {
+    for (let t = rnd(); t < TAU + .9; ) {
+      const span = width * (.45 + rnd() * 1.1), lean = (rnd() - .5) * .05, inner = [], outer = [];
+      for (let i = 0; i <= 5; i++) {
+        const a = t + span * i / 5, x = reach(1, a) + F * (low + rnd() * .012), y = reach(1, a) + F * (high + rnd() * .022);
+        inner.push([cx + x * Math.cos(a), cy + x * Math.sin(a)]);
+        outer.push([cx + y * Math.cos(a + lean), cy + y * Math.sin(a + lean)]);
+      }
+      trace(c, inner.concat(outer.reverse()));
+      c.fillStyle = tones[Math.floor(rnd() * tones.length)]; c.fill();
+      c.beginPath(); inner.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+      c.strokeStyle = "rgba(190,160,126,.34)"; c.lineWidth = 1.1; c.stroke();
+      t += span + .012 + rnd() * .016;
+    }
+  }
+  for (let i = 0; i < 1100; i++) {
+    const t = rnd() * TAU, r = reach(1, t) + 4 + rnd() * F * .11;
+    c.beginPath(); c.arc(cx, cy, r, t, t + (2 + rnd() * 7) / r);
+    c.strokeStyle = rnd() < .55 ? "rgba(15,9,4,.75)" : "rgba(186,160,132,.3)"; c.lineWidth = .6 + rnd() * 1.4; c.stroke();
+  }
+  const side = c.createLinearGradient(cx - F, cy - F, cx + F, cy + F);
+  side.addColorStop(0, "rgba(255,232,190,.16)"); side.addColorStop(.55, "rgba(255,232,190,0)"); side.addColorStop(1, "rgba(0,0,0,.34)");
+  c.fillStyle = side; c.fillRect(0, 0, S, S);
+  c.restore();
+  c.beginPath(); ringPath(c, 1.001); c.strokeStyle = "#dcb680"; c.lineWidth = 2; c.stroke();
+  c.beginPath(); ringPath(c, 1.014); c.strokeStyle = "#1d120a"; c.lineWidth = 2.6; c.stroke();
+}
+
+// ---------- colour ----------
+function blend(hex, t) {
+  const from = parseInt(hex.slice(1), 16), to = t > 0 ? [247, 228, 192] : [26, 12, 4], a = Math.abs(t);
+  return "#" + [from >> 16, from >> 8 & 255, from & 255].map((v, i) => Math.round(v + (to[i] - v) * a).toString(16).padStart(2, "0")).join("");
+}
+const SHADE = [0, .17, -.15, .09, -.07, .22];
+const tone = e => !e.up ? 0 : tone(e.up) * .6 + SHADE[(e.i + (e.depth > 2 ? 1 : 0)) % SHADE.length];
+const heartOf = e => blend(WOOD[e.wood][0], tone(e)), sapOf = e => blend(WOOD[e.wood][1], tone(e));
+const lum = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(v => (v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); };
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+function labelColours(wood) {
+  const ink = contrast("#fff6e4", wood) > contrast("#1a1006", wood) ? "#fff6e4" : "#1a1006";
+  let back = wood;
+  for (let i = 0; i < 8 && contrast(ink, back) < 5.3; i++) back = blend(back, ink === "#1a1006" ? .1 : -.1);
+  return [ink, back];
+}
+
+// ---------- drawing the log ----------
+let shown = { at: new Map(), spin: 0 }, moving = false, tween = 0, hover = null;
+
+// Where every slice should sit when we are looking inside `focus`
+function goal() {
+  const f = focus && tree.byId[focus], at = new Map();
+  for (const e of tree.all) {
+    let a = e.p0, b = e.p1, d = e.depth;
+    if (f) { const w = f.p1 - f.p0; a = clamp((e.p0 - f.p0) / w); b = clamp((e.p1 - f.p0) / w); d -= f.depth; }
+    at.set(e.id, { a, b, d });
+  }
+  return { at, spin: f ? 0 : data.start / total };
+}
+
+const onShow = () => tree.all.map(e => [e, shown.at.get(e.id)]).filter(([, s]) => s && s.b - s.a > 1e-5 && s.d > -1.5 && s.d < 2.999).sort((x, y) => x[1].d - y[1].d);
+const nextSeed = e => { const sibs = inside(e.up ? e.up.id : null); return seedOf(sibs[(e.i + 1) % sibs.length].id); };
+const matches = e => query && e.node.name.toLowerCase().includes(query);
+const matchesUp = e => !!e && (matches(e) || matchesUp(e.up));
+
+function crack(u0, t, seed, strength) {
+  const left = [], right = [];
+  for (let i = 0; i <= 26; i++) {
+    const f = i / 26, u = u0 + (1.104 - u0) * f, wide = (.45 + 3.3 * f * f * f) * F / 340 * strength / (u * F), a = t + jag(seed, u) / (u * F);
+    left.push(point(u, a - wide)); right.push(point(u, a + wide));
+  }
+  trace(ctx, left.concat([...right].reverse()));
+  ctx.fillStyle = "#1c1008"; ctx.fill();
+  ctx.beginPath();
+  right.forEach(([x, y], i) => i ? ctx.lineTo(x + .8, y + .8) : ctx.moveTo(x + .8, y + .8));
+  ctx.strokeStyle = "rgba(255,230,190,.42)"; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function draw() {
+  if (!layers) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, face.width, face.height);
+  ctx.drawImage(layers.under, 0, 0);
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const view = onShow(), spin = shown.spin;
+  let split = false;
+  for (const [e, s] of view) {
+    const u0 = bandAt(s.d - 1), full = s.b - s.a > .9999;
+    const sa = full ? 0 : seedOf(e.id), sb = full ? 0 : nextSeed(e);
+    const pts = slicePoints(s.a + spin, s.b + spin, u0, 1, sa, sb);
+    if (full) { ctx.beginPath(); ringPath(ctx, 1); ringPath(ctx, u0, 0, 0, true); ctx.closePath(); } else trace(ctx, pts);
+    const paint = ctx.createRadialGradient(cx, cy, 0, cx, cy, F), heart = heartOf(e), sap = sapOf(e);
+    paint.addColorStop(0, blend(heart, -.16)); paint.addColorStop(SPLIT - .02, heart);
+    paint.addColorStop(SPLIT + .015, sap); paint.addColorStop(1, blend(sap, -.08));
+    ctx.save();
+    ctx.fillStyle = paint; ctx.fill(); ctx.clip();
+    // only the patch of grain this slice needs
+    const xs = full ? [0, S] : pts.map(p => p[0]), ys = full ? [0, S] : pts.map(p => p[1]);
+    const x = Math.max(0, Math.floor(Math.min(...xs) * k)), y = Math.max(0, Math.floor(Math.min(...ys) * k));
+    const w = Math.min(face.width - x, Math.ceil(Math.max(...xs) * k) - x), h = Math.min(face.height - y, Math.ceil(Math.max(...ys) * k) - y);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (w > 0 && h > 0) ctx.drawImage(layers.grain[WOOD[e.wood][2] ? 1 : 0], x, y, w, h, x, y, w, h);
+    const wash = query && !matchesUp(e) ? "rgba(232,234,227,.74)" : hover === e.id ? "rgba(255,236,190,.2)" : "";
+    if (wash) { ctx.fillStyle = wash; ctx.fillRect(x, y, w, h); }
+    ctx.restore();
+    if (s.d > 1.4) split = true;
+  }
+  if (split) {
+    ctx.beginPath(); ringPath(ctx, SPLIT, F / 260, 2);
+    ctx.strokeStyle = "rgba(38,17,4,.58)"; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.beginPath(); ringPath(ctx, SPLIT + .008, F / 260, 2);
+    ctx.strokeStyle = "rgba(255,233,196,.36)"; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  for (const [e, s] of view) {
+    if (s.d <= 1.4 || !e.i || s.b - s.a > .999) continue;
+    crack(bandAt(s.d - 1), turn(s.a + spin), seedOf(e.id), .42);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(layers.over, 0, 0);
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  for (const [e, s] of view) {
+    if (s.d > .5 && s.d <= 1.4 && s.b - s.a < .999) crack(PIN * .9, turn(s.a + spin), seedOf(e.id), 1);
+  }
+  const chosen = !moving && !query && view.find(([e]) => e.id === subject);
+  if (chosen && chosen[1].d > .5 && chosen[1].b - chosen[1].a < .999) {
+    const [e, s] = chosen, gap = 5.5 / (F * TAU), u0 = bandAt(s.d - 1) + .014;
+    if (s.b - s.a > gap * 3) {
+      trace(ctx, slicePoints(s.a + spin + gap * 1.6, s.b + spin - gap * 1.6, u0, .978, seedOf(e.id), nextSeed(e)));
+      ctx.strokeStyle = "rgba(30,14,0,.55)"; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = "#ffe7a6"; ctx.lineWidth = 2.2; ctx.stroke();
+    }
+  }
+  drawChalk();
+}
+
+// White chalk where an edge used to be
+function drawChalk() {
+  if (moving || focus || key === "own") return;
+  let was = 0;
+  const base = SAMPLES[key].kids;
+  ctx.setLineDash([6, 4]); ctx.lineCap = "round";
+  for (const [id, , , , v] of base) {
+    const e = tree.byId[id], at = was / total;
+    was += v;
+    if (!e) continue;
+    const now = e.p0 + data.start / total, off = Math.abs(((now - at) % 1 + 1.5) % 1 - .5);
+    if (off < .002) continue;
+    ctx.beginPath(); ctx.moveTo(...point(.88, turn(at))); ctx.lineTo(...point(1.13, turn(at)));
+    ctx.strokeStyle = "rgba(30,16,4,.5)"; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = "#fbfaf2"; ctx.lineWidth = 2.4; ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+// Slide every slice from where it is to where it belongs
+function go(animate = true) {
+  cancelAnimationFrame(tween);
+  const to = goal();
+  if (!animate || still.matches) { shown = to; moving = false; render(); return; }
+  const from = shown, t0 = performance.now(), spun = ((to.spin - from.spin) % 1 + 1.5) % 1 - .5;
+  moving = true;
+  render();
+  const frame = now => {
+    const t = clamp((now - t0) / 640), e = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+    const at = new Map();
+    for (const [id, g] of to.at) {
+      const f = from.at.get(id) || { a: g.a, b: g.a, d: g.d };
+      at.set(id, { a: f.a + (g.a - f.a) * e, b: f.b + (g.b - f.b) * e, d: f.d + (g.d - f.d) * e });
+    }
+    shown = { at, spin: from.spin + spun * e };
+    if (t < 1) { draw(); tween = requestAnimationFrame(frame); return; }
+    shown = to; moving = false; render();
+  };
+  tween = requestAnimationFrame(frame);
+}
+
+// ---------- slices, labels, pegs ----------
+const svg = $("#cuts"), NS = "http://www.w3.org/2000/svg", slices = new Map();
+const make = (tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const a in attrs) el.setAttribute(a, attrs[a]); return el; };
+const focusRings = [make("path", { class: "ring", stroke: "#10203f", "stroke-width": 7 }), make("path", { class: "ring", stroke: "#fff", "stroke-width": 3 })];
+const gauge = document.createElement("canvas").getContext("2d");
+let current = null;
+
+const pathData = pts => "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z";
+const viewable = () => onShow().filter(([, s]) => s.d > .5 && s.d < 2.4 && s.b - s.a > .001);
+
+function syncCuts() {
+  svg.classList.toggle("moving", moving);
+  if (moving) return;
+  svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
+  const view = viewable(), keep = new Set(view.map(([e]) => e.id)), spin = shown.spin;
+  for (const [id, g] of slices) if (!keep.has(id)) { g.remove(); slices.delete(id); }
+  const level = view.filter(([, s]) => s.d < 1.5);
+  if (!level.some(([e]) => e.id === current)) current = level.some(([e]) => e.id === subject) ? subject : level[0]?.[0].id;
+  for (const [e, s] of view) {
+    let g = slices.get(e.id);
+    if (!g) {
+      g = make("g");
+      g.append(make("path", { class: "slice", role: "treeitem", "data-id": e.id }), make("text"));
+      slices.set(e.id, g); svg.append(g);
+    }
+    const roomy = s.d < 1.5 || S >= 520 && (s.b - s.a) * TAU * (SPLIT + 1) / 2 * F > 44;
+    const [shape, text] = g.children, deeper = s.d < 1.5 && view.some(([x, at]) => x.up === e && S >= 520 && (at.b - at.a) * TAU * (SPLIT + 1) / 2 * F > 44);
+    text.style.display = query && !matchesUp(e) ? "none" : "";
+    const full = s.b - s.a > .999;
+    const outline = (u0, u1, a = s.a, b = s.b) => pathData(slicePoints(a + spin, b + spin - (full ? .0005 : 0), u0, u1, 0, 0));
+    // a branch reaches the bark except where one of its own parts is big enough to be picked there
+    let d = outline(bandAt(s.d - 1), deeper ? SPLIT : 1);
+    if (deeper) for (const [x, at] of view) if (x.up === e && (at.b - at.a) * TAU * (SPLIT + 1) / 2 * F <= 44) d += outline(SPLIT, 1, at.a, at.b);
+    shape.setAttribute("d", roomy ? d : "");
+    shape.dataset.ring = outline(bandAt(s.d - 1), 1);
+    shape.setAttribute("tabindex", e.id === current ? 0 : -1);
+    shape.setAttribute("aria-level", e.depth);
+    shape.setAttribute("aria-label", `${e.node.name}, ${fmt(e.val)}${unit === "GB" ? "" : ", " + amount(e) + " a year"}${e.node.kids.length ? ". Press Enter to look inside" : ""}`);
+    writeLabel(text, e, s, spin, deeper);
+  }
+  svg.append(...focusRings);
+  showRing();
+}
+
+// Put the name where it fits: level across the slice, or along it, or not at all
+function writeLabel(text, e, s, spin, deeper) {
+  const first = s.d < 1.5, inner = first ? bandAt(s.d - 1) : SPLIT, outer = first ? (deeper ? SPLIT : .93) : .97;
+  const small = S < 520, size = first ? (small ? 13 : 16) : (small ? 11 : 13);
+  const span = (s.b - s.a) * TAU, mid = turn((s.a + s.b) / 2 + spin), full = s.b - s.a > .999;
+  const [ink, bg] = labelColours((first ? heartOf : sapOf)(e)), name = e.node.name, value = fmt(e.val);
+  const width = (str, px) => { gauge.font = `700 ${px}px Bitter`; return gauge.measureText(str).width; };
+  const u = full ? (inner + outer) / 2 : first ? inner + (outer - inner) * .54 : (inner + outer) / 2;
+  const at = full ? [cx, cy - reach(u, -Math.PI / 2)] : point(u, mid);
+  const sin = Math.abs(Math.sin(mid)), cos = Math.abs(Math.cos(mid));
+  const room = 2 * u * F * Math.sin(Math.min(span, Math.PI) / 2), band = (outer - inner) * F;
+  const fits = (w, h) => full ? h < band && w < S * .6 : cos * w + sin * h < band - 4 && sin * w + cos * h < room - 8;
+  text.textContent = "";
+  text.removeAttribute("transform");
+  text.setAttribute("font-size", size);
+  text.setAttribute("fill", ink);
+  text.setAttribute("stroke", bg);
+  if (!first && u * F * span < size * 1.8) return;
+  const line = (str, dy, px = size, weight = 700) => { const t = make("tspan", { x: at[0], y: at[1] + dy, "font-size": px, "font-weight": weight }); t.textContent = str; text.append(t); };
+  const two = Math.max(width(name, size), width(value, size - 2));
+  if (first && fits(two, size * 2.3)) { line(name, -2); line(value, size, size - 2, 500); }
+  else if (fits(width(name, size), size * 1.2)) line(name, size * .36);
+  else {
+    let px = size - 1;
+    while (px > 10 && (width(name, px) > band - 14 || px * 1.15 > u * F * span - 3)) px--;
+    if (width(name, px) > band - 12 || px * 1.1 > u * F * span - 2) return;
+    let deg = mid * 180 / Math.PI;
+    if (Math.cos(mid) < 0) deg += 180;
+    text.setAttribute("transform", `rotate(${deg} ${at[0]} ${at[1]})`);
+    line(name, px * .36, px);
+  }
+}
+
+function showRing() {
+  const el = document.activeElement, on = el && el.classList.contains("slice") && el.matches(":focus-visible");
+  focusRings.forEach(r => r.setAttribute("d", on ? el.dataset.ring : ""));
+}
+
+const gripBox = $("#grips"), grips = new Map();
+function syncGrips() {
+  const level = inside(focus), keep = new Set(), span = focus ? tree.byId[focus].val : total;
+  let inset = false;
+  if (!moving && !query && level.length > 1) level.forEach((e, i) => {
+    if (focus && !i) return;
+    keep.add(e.id);
+    let g = grips.get(e.id);
+    if (!g) {
+      g = document.createElement("div");
+      g.className = "grip"; g.tabIndex = 0; g.dataset.id = e.id; g.setAttribute("role", "slider");
+      grips.set(e.id, g); gripBox.append(g);
+    }
+    const prev = level[(i || level.length) - 1], t = turn(shown.at.get(e.id).a + shown.spin);
+    // where a slice is narrower than a peg, its two pegs sit at different depths
+    inset = !inset && prev.val / span * TAU * F < 28;
+    const [x, y] = point(inset ? .92 : 1.055, t);
+    g.style.left = x + "px"; g.style.top = y + "px"; g.style.setProperty("--turn", t * 180 / Math.PI + "deg");
+    g.setAttribute("aria-label", `Peg between ${prev.node.name} and ${e.node.name}`);
+    g.setAttribute("aria-valuemin", step);
+    g.setAttribute("aria-valuemax", prev.val + e.val - step);
+    g.setAttribute("aria-valuenow", prev.val);
+    g.setAttribute("aria-valuetext", `${prev.node.name} ${fmt(prev.val)}, ${e.node.name} ${fmt(e.val)}`);
+  });
+  for (const [id, g] of grips) if (!keep.has(id)) { g.remove(); grips.delete(id); }
+}
+
+const pin = $("#pin");
+function syncPin() {
+  const size = Math.max(64, PIN * F * 2 * .98), f = focus && tree.byId[focus];
+  Object.assign(pin.style, { width: size + "px", height: size + "px", left: cx + "px", top: cy + "px" });
+  const sum = tree.tops.reduce((a, e) => a + e.val, 0);
+  const figure = unit === "GB" ? String(f ? f.val : sum) : f ? fmt(f.val) : (sum / 60).toFixed(1);
+  const word = f ? "↩ back" : unit === "GB" ? "GB" : "hours";
+  const px = Math.min(size * .3, size * 1.5 / Math.max(4, figure.length));
+  pin.innerHTML = `<b style="font-size:${Math.max(13, px)}px">${figure}</b><span>${word}</span>`;
+  pin.disabled = !f;
+  pin.setAttribute("aria-label", f ? `Back out of ${f.node.name}, ${fmt(f.val)}` : `The whole log: ${figure} ${word}`);
+}
+
+function syncTrail() {
+  const path = [];
+  for (let e = focus && tree.byId[focus]; e; e = e.up) path.unshift(e);
+  const home = { work: "Work day", off: "Day off", own: "My day", disk: "Whole disk" }[key];
+  $("#trail").innerHTML = !path.length ? !tree.tops.some(e => e.node.kids.length) ? "" : `<em>${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} a slice to look inside it.</em>` : `<button data-to="">${home}</button>` + path.map((e, i) =>
+    `<i aria-hidden="true">›</i>` + (i < path.length - 1 ? `<button data-to="${esc(e.id)}">${esc(e.node.name)}</button>` : `<span aria-current="page">${esc(e.node.name)}</span>`)).join("");
+}
+
+// ---------- the year ----------
+function syncWords() {
+  const h = $("#headline"), under = $("#under"), e = tree.byId[subject];
+  const blank = key === "own" && data.kids.length === 1 && !data.kids[0].kids.length;
+  h.classList.toggle("blank", blank);
+  if (blank) {
+    h.textContent = "Twenty-four hours, nothing marked yet.";
+    under.textContent = "Cut in the big things first.";
+  } else if (unit === "GB") {
+    h.innerHTML = `${esc(e.node.say)} <b>${e.val} GB.</b>`;
+    const was = baseValue(e);
+    under.innerHTML = `of the 500 on this disk.` + (was !== null && was !== e.val ? ` It was <s>${was} GB</s>.` : "");
+  } else {
+    h.innerHTML = `${esc(e.node.say)} <b>${amount(e)}.</b>`;
+    const was = baseValue(e), wasDays = was === null ? null : Math.round(was * 365 / 1440);
+    under.innerHTML = `of a year made of days like this one.` + (was !== null && was !== e.val ? ` It was <s>${wasDays}</s>.` : "");
+  }
+  const box = $("#moved"), spare = key === "own" && tree.byId.free ? tree.byId.free.val : 0;
+  const quick = [["Sleep", 480], ["Work", 480], ["Phone", 180]].filter(([n, m]) => m < spare && !data.kids.some(k => k.name === n))
+    .map(([n, m]) => `<button class="chip" data-do="quick" data-name="${n}" data-size="${m}">${n}, ${m / 60} h</button>`).join("");
+  const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.do : null;
+  if (blank) {
+    box.innerHTML = quick;
+  } else if (moved) {
+    const other = moved.other && tree.byId[moved.other];
+    box.innerHTML = `<p>${esc(moved.text)}</p>` + (other ? `<button class="chip" data-do="redirect">${unit === "GB" ? "Leave it free instead" : "Give it to " + inMid(other) + " instead"}</button>` : "") + quick + `<button class="chip" data-do="undo">Undo</button>`;
+  } else if (quick || e.node.own) {
+    box.innerHTML = quick + (e.node.own ? `<button class="chip" data-do="remove">Take ${esc(e.node.name)} out again</button>` : "");
+  } else {
+    const f = focus && tree.byId[focus];
+    const hint = f ? `In here the pegs only share out the ${fmt(f.val)} of ${inMid(f)}.`
+      : unit === "GB" ? "Pull a brass peg to try a tidy-up. The disk stays 500 GB." : "Pull a brass peg to move time. The day stays 24 hours.";
+    box.innerHTML = `<p class="hint">${esc(hint)}</p>`;
+  }
+  if (focused) box.querySelector(`[data-do="${focused}"]`)?.focus({ preventScroll: true });
+  $("#title").textContent = unit === "GB" ? "Where did the disk go?" : "Where did the day go?";
+}
+function baseValue(e) {
+  if (e.up || key === "own") return null;
+  const found = SAMPLES[key].kids.find(row => row[0] === e.id);
+  return found ? found[4] : null;
+}
+
+function syncRows() {
+  const found = query ? tree.all.filter(matches) : inside(focus);
+  const rows = $("#rows"), none = $("#none"), nudge = unit === "GB" ? 5 : 15;
+  const held = document.activeElement && rows.contains(document.activeElement) ? [document.activeElement.closest("li").dataset.id, document.activeElement.dataset.act] : null;
+  rows.innerHTML = found.map(e => {
+    const name = esc(e.node.name), where = query && e.up ? ` <small>in ${esc(e.up.node.name)}</small>` : "";
+    const can = !query && e.n > 1;
+    return `<li data-id="${esc(e.id)}" class="${e.id === subject ? "on" : ""}" style="--heart:${heartOf(e)};--sap:${sapOf(e)}">
+      <button class="pick" data-act="pick" aria-current="${e.id === subject}"><i></i><span class="nm">${name}${where}</span><span class="t">${fmt(e.val)}</span><span class="d">${unit === "GB" ? Math.round(e.val / 5) + "%" : amount(e)}</span></button>
+      ${can ? `<button class="step" data-act="less" aria-label="${fmt(nudge)} less for ${name}">−</button><button class="step" data-act="more" aria-label="${fmt(nudge)} more for ${name}">+</button>` : ""}
+    </li>`;
+  }).join("");
+  if (held) rows.querySelector(`li[data-id="${CSS.escape(held[0])}"] [data-act="${held[1]}"]`)?.focus({ preventScroll: true });
+  none.hidden = !query || found.length > 0;
+  if (!none.hidden) none.innerHTML = `<p>Nothing ${unit === "GB" ? "on this disk" : "in this day"} is called “${esc(query)}”.</p><button class="main" data-do="addNamed">Add “${esc(query)}” to it</button>`;
+}
+
+// The year as a woodpile: one round a day (or one a gigabyte)
+const pile = $("#pile"), rounds = new Map();
+let stack = [];
+function drawPile() {
+  const width = pile.clientWidth;
+  if (!width) return;
+  const count = unit === "GB" ? 500 : 365, deep = unit === "GB" ? 13 : 10;
+  const cols = Math.ceil(count / deep), dia = Math.min(18, (width - 22) / (cols + .5));
+  const height = Math.ceil((deep - 1) * dia * .88 + dia + 14), ratio = Math.min(devicePixelRatio || 1, 2);
+  if (pile.width !== Math.round(width * ratio) || pile.height !== Math.round(height * ratio)) {
+    pile.width = Math.round(width * ratio); pile.height = Math.round(height * ratio);
+    pile.style.height = height + "px";
+    rounds.clear();
+  }
+  const g = pile.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pile.width, pile.height);
+  const across = (cols + .5) * dia * ratio, left = (pile.width - across) / 2, foot = 8 * ratio;
+  g.fillStyle = "#4a3626";
+  g.fillRect(left - 10 * ratio, pile.height - foot, across + 20 * ratio, 5 * ratio);
+  for (const x of [left - 9 * ratio, left + across + 3 * ratio]) g.fillRect(x, 4 * ratio, 6 * ratio, pile.height - 4 * ratio);
+  const chosen = tree.byId[subject], top = topOf(chosen), counts = share(count, tree.tops.map(e => e.val));
+  const part = !chosen.up ? Infinity : Math.round(chosen.val * count / total);
+  stack = [];
+  let from = Infinity, to = 0;
+  tree.tops.forEach((e, j) => {
+    for (let m = 0; m < counts[j]; m++) {
+      const i = stack.push(e) - 1, col = Math.floor(i / deep), row = i % deep, on = e === top && m < part;
+      const wobble = (i * 37 % 7 - 3) * .03 * dia, grown = 1 + (i * 53 % 5 - 2) * .025;
+      const size = dia * ratio * grown, x = left + (col + (row % 2) * .5) * dia * ratio, y = pile.height - foot - (dia + row * dia * .88 - wobble * .5) * ratio;
+      g.globalAlpha = on ? 1 : .64;
+      if (on) { from = Math.min(from, x); to = Math.max(to, x + size); }
+      g.drawImage(round(e.wood, dia * ratio, i % 4), x, y - (on ? 3 * ratio : 0), size, size);
+    }
+  });
+  g.globalAlpha = 1;
+  if (to) { g.fillStyle = "#c8962c"; g.fillRect(from, pile.height - foot, to - from, 6 * ratio); }
+  pile.dataset.deep = deep; pile.dataset.dia = dia; pile.dataset.left = left / ratio;
+  $("#pilekey").textContent = unit === "GB" ? "500 rounds, one for each gigabyte." : "365 rounds, one for each day of the year.";
+}
+function round(wood, size, turned) {
+  const id = wood + turned;
+  if (!rounds.has(id)) {
+    const c = document.createElement("canvas"); c.width = c.height = Math.ceil(size);
+    const g = c.getContext("2d"), m = size / 2, way = turned * 1.7 + .4;
+    const disc = (r, fill, dx = 0) => { g.beginPath(); g.arc(m + dx, m + dx, r, 0, TAU); g.fillStyle = fill; g.fill(); };
+    disc(m * .99, "#2e1f13"); disc(m * .79, WOOD[wood][1]); disc(m * .47, WOOD[wood][0], -m * .05);
+    g.strokeStyle = "rgba(40,16,2,.5)"; g.lineWidth = size / 20;
+    g.beginPath(); g.arc(m, m, m * .62, 0, TAU); g.stroke();
+    g.beginPath(); g.moveTo(m, m); g.lineTo(m + m * .75 * Math.cos(way), m + m * .75 * Math.sin(way)); g.stroke();
+    rounds.set(id, c);
+  }
+  return rounds.get(id);
+}
+const roundAt = ev => {
+  const box = pile.getBoundingClientRect(), dia = +pile.dataset.dia, deep = +pile.dataset.deep;
+  const col = Math.floor((ev.clientX - box.left - pile.dataset.left) / dia), row = clamp(Math.floor((box.bottom - 8 - ev.clientY) / (dia * .88)), 0, deep - 1);
+  return stack[col * deep + row];
+};
+
+function render() {
+  if (!tree.byId[subject]) subject = tree.byId[SAMPLES[key].lead] ? SAMPLES[key].lead : tree.tops[0].id;
+  draw(); syncCuts(); syncGrips(); syncPin(); syncTrail(); syncWords(); syncRows(); drawPile();
+  $("#undo").disabled = !past[key].length;
+  document.querySelectorAll("[data-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.set === key));
+}
+
+// ---------- changing the day ----------
+const say = text => { $("#said").textContent = text; };
+const remember = before => { past[key].push(before); if (past[key].length > 60) past[key].shift(); };
+const snapshot = () => JSON.stringify(data);
+
+function rebuild() {
+  tree = measure();
+  if (focus && !tree.byId[focus]) focus = null;
+}
+
+// Move the edge before slice i clockwise by d steps. The slices beyond it give way, one after another.
+function push(sizes, i, d, ring) {
+  const out = [...sizes], n = out.length, dir = d > 0 ? 1 : -1;
+  i = (i + n) % n;
+  const grows = d > 0 ? (i - 1 + n) % n : i;
+  let need = Math.abs(d), took = 0;
+  for (let c = 0, j = d > 0 ? i : i - 1; c < n - 1 && need > 0; c++, j += dir) {
+    if (!ring && (j < 0 || j >= n)) break;
+    const at = (j + n) % n, give = Math.min(need, out[at] - 1);
+    if (give > 0) { out[at] -= give; need -= give; took += give; }
+  }
+  out[grows] += took;
+  // how far the edge at twelve o'clock was carried round
+  let spin = 0;
+  if (ring && took) {
+    const before = d > 0 ? (i ? sizes.slice(i).reduce((s, v, m) => s + v - out[i + m], 0) : 0) : sizes.slice(0, i).reduce((s, v, m) => s + v - out[m], 0);
+    spin = dir * Math.max(0, took - before);
+  }
+  return { sizes: out, spin, took: dir * took };
+}
+
+function begin(i) {
+  const level = inside(focus);
+  return { i, before: snapshot(), start: data.start, ids: level.map(e => e.id), was: level.map(e => e.val), sizes: level.map(e => e.val / step), span: focus ? tree.byId[focus].val : total, d: 0 };
+}
+
+function setSizes(sizes) {
+  if (focus) tree.byId[focus].node.kids.forEach((kid, j) => { kid.w = sizes[j]; });
+  else data.kids.forEach((kid, j) => { kid.v = sizes[j] * step; });
+}
+
+function apply(move, d) {
+  if (d === move.d) return;
+  move.d = d;
+  const { sizes, spin, took } = push(move.sizes, move.i, d, !focus);
+  move.took = took;
+  setSizes(sizes);
+  data.start = move.start + spin * step;
+  rebuild();
+  const level = inside(focus);
+  const lost = level.filter((e, j) => e.val < move.was[j]);
+  if (lost.length && !lost.some(e => e.id === subject) && !level.some((e, j) => e.id === subject && e.val !== move.was[j])) subject = lost[0].id;
+  moved = null;
+  shown = goal();
+  render();
+}
+
+// Say where the time went
+function report(move) {
+  const level = inside(focus), diff = level.map((e, j) => [e, e.val - move.was[j]]);
+  const from = diff.filter(x => x[1] < 0), to = diff.filter(x => x[1] > 0);
+  if (!to.length) { moved = null; return; }
+  const sum = to.reduce((a, x) => a + x[1], 0);
+  const rest = key === "disk" ? "free" : "sleep";
+  moved = {
+    text: `${fmt(sum)} moved from ${list(from.map(x => inMid(x[0])))} to ${list(to.map(x => inMid(x[0])))}.`,
+    other: !focus && tree.byId[rest] && !to.some(x => x[0].id === rest) && !from.some(x => x[0].id === rest) ? rest : null,
+    gains: to.map(x => [x[0].id, x[1]])
+  };
+  const e = tree.byId[subject];
+  say(`${moved.text} ${e.node.say} now ${amount(e)}.`);
+}
+
+function finish(move) {
+  if (snapshot() === move.before) { render(); return; }
+  remember(move.before);
+  report(move);
+  save();
+  render();
+}
+
+function redirect() {
+  remember(snapshot());
+  const gains = moved.gains, sum = gains.reduce((a, g) => a + g[1], 0), other = tree.byId[moved.other];
+  const edges = () => data.kids.reduce((all, n) => [...all, all.at(-1) + n.v], [data.start]).slice(0, -1);
+  const was = edges();
+  gains.forEach(([id, amt]) => { data.kids.find(n => n.id === id).v -= amt; });
+  other.node.v += sum;
+  // turn the whole log back by the middle amount, so the untouched edges stay put
+  data.start -= edges().map((at, i) => at - was[i]).sort((a, b) => a - b)[Math.floor(was.length / 2)];
+  rebuild();
+  moved = { text: `${fmt(sum)} went to ${inMid(tree.byId[other.id])} instead.` };
+  say(moved.text);
+  save(); go();
+}
+
+function undo() {
+  if (!past[key].length) return;
+  data = store.sets[key] = JSON.parse(past[key].pop());
+  moved = null;
+  rebuild(); save(); go();
+  say("Undone.");
+}
+
+function nudge(id, more) {
+  const level = inside(focus), j = level.findIndex(e => e.id === id);
+  if (j < 0 || level.length < 2) return;
+  const n = unit === "GB" ? 5 : 3, ring = !focus, last = !ring && j === level.length - 1;
+  const move = begin(last ? j : j + 1);
+  subject = id;
+  const d = (more ? n : -n) * (last ? -1 : 1);
+  apply(move, d);
+  finish(move);
+}
+
+function addOwn(name, size, fromId) {
+  remember(snapshot());
+  const plural = /[^siu]s$/i.test(name), from = tree.byId[fromId];
+  const own = { id: "own-" + Date.now().toString(36), name, say: name + (plural ? " are" : " is"), kids: [], own: true, from: fromId };
+  const home = from.up ? from.up.node.kids : data.kids;
+  if (from.up) {
+    inside(from.up.id).forEach((e, j) => { home[j].w = e.val / step; });
+    from.node.w -= size / step; own.w = size / step;
+  } else {
+    const used = data.kids.filter(n => n.own).length;
+    own.wood = { Sleep: "walnut", Work: "oak", Phone: "cherry" }[name] || NEW_WOODS[used % NEW_WOODS.length];
+    from.node.v -= size; own.v = size;
+  }
+  home.splice(home.indexOf(from.node) + (fromId === "free" ? 0 : 1), 0, own);
+  focus = from.up ? from.up.id : null;
+  subject = own.id;
+  rebuild();
+  moved = { text: fromId === "free" && key === "own" ? `${name}: ${fmt(size)} marked off, ${fmt(tree.byId.free.val)} to go.` : `${name} took ${fmt(size)} from ${inMid(tree.byId[fromId])}.` };
+  say(moved.text + " Saved in this browser.");
+  save(); go();
+}
+
+function removeOwn() {
+  const e = tree.byId[subject], home = e.up ? e.up.node.kids : data.kids;
+  remember(snapshot());
+  if (e.up) inside(e.up.id).forEach((x, j) => { home[j].w = x.val / step; });
+  const back = home.find(n => n.id === e.node.from) || home[(e.i || home.length) - 1];
+  if (e.up) back.w += e.node.w; else back.v += e.val;
+  home.splice(home.indexOf(e.node), 1);
+  subject = back.id;
+  rebuild();
+  moved = { text: `${fmt(e.val)} went back to ${inMid(tree.byId[back.id])}.` };
+  say(moved.text);
+  save(); go();
+}
+
+// ---------- looking around ----------
+function pick(id) {
+  const e = tree.byId[id];
+  if (!e) return;
+  subject = id; moved = null;
+  if (query) { query = ""; $("#find").value = ""; }
+  const to = e.node.kids.length ? e.id : e.up ? e.up.id : null;
+  if (to !== focus) { focus = to; current = e.node.kids.length ? null : id; hideTip(); go(); }
+  else render();
+}
+function back(to = tree.byId[focus]?.up?.id || null) {
+  if (!focus) return;
+  let e = tree.byId[focus];
+  while (e.up && e.up.id !== to) e = e.up;
+  focus = to; subject = current = e.id; moved = null;
+  hideTip(); go();
+}
+
+function open(name) {
+  key = store.set = name;
+  data = store.sets[name] ||= fresh(name);
+  unit = SAMPLES[name].unit;
+  total = unit === "GB" ? 500 : 1440;
+  step = unit === "GB" ? 1 : 5;
+  past[name] ||= [];
+  focus = null; moved = null; query = ""; current = null;
+  subject = SAMPLES[name].lead;
+  $("#find").value = "";
+  $("#find").placeholder = unit === "GB" ? "games, PDFs" : "email, TV";
+  closeForm();
+  rebuild();
+  if (name === "own" && data.kids.length > 1) subject = (data.kids.find(n => n.id !== "free") || data.kids[0]).id;
+  save();
+}
+
+// ---------- adding something ----------
+const form = $("#addForm"), nameBox = $("#newName"), sizeBox = $("#newSize"), fromBox = $("#newFrom");
+function openForm(name = "") {
+  const level = inside(focus), most = [...level].sort((a, b) => b.val - a.val)[0];
+  const wanted = level.find(e => e.id === "free") || level.find(e => e.id === "phone") || most;
+  fromBox.innerHTML = level.map(e => `<option value="${esc(e.id)}">${esc(e.node.name)} (${fmt(e.val)})</option>`).join("");
+  fromBox.value = wanted.id;
+  $("#sizeLabel").textContent = unit === "GB" ? "Size in GB" : "Minutes a day";
+  form.reset(); fromBox.value = wanted.id; nameBox.value = name;
+  [nameBox, sizeBox].forEach(el => flag(el, ""));
+  form.hidden = false; $("#addOpen").setAttribute("aria-expanded", true);
+  (name ? sizeBox : nameBox).focus();
+}
+function closeForm() { form.hidden = true; $("#addOpen").setAttribute("aria-expanded", false); }
+function flag(el, problem) {
+  const out = $(el === nameBox ? "#errName" : "#errSize");
+  out.textContent = problem; out.hidden = !problem;
+  el.setAttribute("aria-invalid", !!problem);
+}
+
+form.addEventListener("submit", ev => {
+  ev.preventDefault();
+  const name = nameBox.value.trim(), from = tree.byId[fromBox.value], raw = sizeBox.value.trim(), typed = Number(raw);
+  const size = Math.round(typed / step) * step, spare = from.val - step;
+  flag(nameBox, !name ? "Give it a name, like Guitar."
+    : inside(focus).some(e => e.node.name.toLowerCase() === name.toLowerCase()) ? `There is already a slice called ${name}.` : "");
+  flag(sizeBox, !raw || !Number.isFinite(typed) || size < step ? (unit === "GB" ? "How many GB? A number, 1 or more." : "How many minutes a day? A number, 5 or more.")
+    : size > spare ? `${from.node.name} only has ${fmt(from.val)}. Take ${unit === "GB" ? spare + " GB" : spare + " minutes"} at most.` : "");
+  const bad = form.querySelector('[aria-invalid="true"]');
+  if (bad) { bad.focus(); return; }
+  closeForm();
+  addOwn(name, size, from.id);
+  $(`#rows li[data-id="${CSS.escape(subject)}"] .pick`)?.focus({ preventScroll: true });
+});
+$("#addOpen").addEventListener("click", () => form.hidden ? openForm() : closeForm());
+$("#addCancel").addEventListener("click", () => { closeForm(); $("#addOpen").focus(); });
+
+// ---------- hands ----------
+const tip = $("#tip");
+const hideTip = () => { tip.hidden = true; if (hover) { hover = null; draw(); } };
+function float(x, y, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const half = tip.offsetWidth / 2;
+  tip.style.left = clamp(x, half + 4, S - half - 4) + "px";
+  tip.style.top = Math.max(y, tip.offsetHeight + 20) + "px";
+}
+
+svg.addEventListener("click", ev => { const id = ev.target.dataset.id; if (id) { current = id; pick(id); } });
+svg.addEventListener("pointermove", ev => {
+  const id = ev.target.dataset.id;
+  if (!id || ev.pointerType !== "mouse" || moving) return hideTip();
+  const e = tree.byId[id], box = stage.getBoundingClientRect();
+  if (hover !== id) { hover = id; draw(); }
+  float(ev.clientX - box.left, ev.clientY - box.top, `<b>${esc(e.node.name)}: ${fmt(e.val)}</b>${Math.round(e.val / total * 100)}% of the ${unit === "GB" ? "disk" : "day"}${unit === "GB" ? "" : ", " + amount(e) + " a year"}`);
+});
+svg.addEventListener("pointerleave", hideTip);
+svg.addEventListener("focusin", showRing);
+svg.addEventListener("focusout", () => focusRings.forEach(r => r.setAttribute("d", "")));
+svg.addEventListener("keydown", ev => {
+  const e = tree.byId[ev.target.dataset.id];
+  if (!e) return;
+  const sibs = inside(e.up ? e.up.id : null), shownKids = inside(e.id).filter(x => slices.has(x.id));
+  const moveTo = x => { if (!x || !slices.has(x.id)) return; if (!x.up || x.up.id === focus) current = x.id; const el = slices.get(x.id).firstChild; ev.target.tabIndex = -1; el.tabIndex = 0; el.focus(); showRing(); };
+  if (ev.key === "ArrowRight") moveTo(sibs[(e.i + 1) % sibs.length]);
+  else if (ev.key === "ArrowLeft") moveTo(sibs[(e.i + sibs.length - 1) % sibs.length]);
+  else if (ev.key === "ArrowDown") moveTo(shownKids[0]);
+  else if (ev.key === "ArrowUp") moveTo(e.up);
+  else if (ev.key === "Enter" || ev.key === " ") { pick(e.id); setTimeout(() => (slices.get(current)?.firstChild || pin).focus(), still.matches ? 0 : 700); }
+  else if ((ev.key === "Escape" || ev.key === "Backspace") && focus) { back(); setTimeout(() => slices.get(current)?.firstChild.focus(), still.matches ? 0 : 700); }
+  else return;
+  ev.preventDefault();
+});
+
+pin.addEventListener("click", () => back());
+$("#trail").addEventListener("click", ev => { const b = ev.target.closest("[data-to]"); if (b) back(b.dataset.to || null); });
+
+let drag = null, keyed = null;
+const angleAt = ev => { const box = stage.getBoundingClientRect(); return Math.atan2(ev.clientY - box.top - cy, ev.clientX - box.left - cx); };
+const bubble = () => {
+  const level = inside(focus), e = level[drag.i], prev = level[(drag.i || level.length) - 1], g = grips.get(e.id);
+  float(parseFloat(g.style.left), parseFloat(g.style.top), `<b>${esc(prev.node.name)} ${fmt(prev.val)}</b><b>${esc(e.node.name)} ${fmt(e.val)}</b>`);
+};
+gripBox.addEventListener("pointerdown", ev => {
+  const g = ev.target.closest(".grip");
+  if (!g || drag) return;
+  ev.preventDefault();
+  g.setPointerCapture(ev.pointerId);
+  g.classList.add("held");
+  drag = { ...begin(inside(focus).findIndex(e => e.id === g.dataset.id)), grip: g, last: angleAt(ev), swept: 0 };
+  hover = null;
+  bubble();
+});
+gripBox.addEventListener("pointermove", ev => {
+  if (!drag) return;
+  const a = angleAt(ev);
+  drag.swept += Math.atan2(Math.sin(a - drag.last), Math.cos(a - drag.last));
+  drag.last = a;
+  apply(drag, Math.round(drag.swept / TAU * drag.span / step));
+  bubble();
+});
+const drop = () => {
+  if (!drag) return;
+  drag.grip.classList.remove("held");
+  const move = drag;
+  drag = null;
+  tip.hidden = true;
+  finish(move);
+};
+gripBox.addEventListener("pointerup", drop);
+gripBox.addEventListener("pointercancel", drop);
+gripBox.addEventListener("lostpointercapture", drop);
+gripBox.addEventListener("keydown", ev => {
+  const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 6, PageDown: -6 }[ev.key];
+  if (!way) return;
+  ev.preventDefault();
+  const id = ev.target.dataset.id;
+  // a run of key presses on one peg counts as one move
+  const again = keyed && keyed.id === id && performance.now() - keyed.at < 1500 && snapshot() === keyed.after;
+  if (!again) keyed = { id, move: begin(inside(focus).findIndex(e => e.id === id)) };
+  else if (keyed.after !== keyed.move.before) past[key].pop();
+  apply(keyed.move, (keyed.move.took || 0) + way * (ev.shiftKey ? 3 : 1));
+  finish(keyed.move);
+  keyed.at = performance.now();
+  keyed.after = snapshot();
+});
+
+$("#rows").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]");
+  if (!b) return;
+  const id = b.closest("li").dataset.id;
+  if (b.dataset.act === "pick") pick(id);
+  else nudge(id, b.dataset.act === "more");
+});
+$("#year").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-do]");
+  if (!b) return;
+  if (b.dataset.do === "undo") undo();
+  if (b.dataset.do === "redirect") redirect();
+  if (b.dataset.do === "remove") removeOwn();
+  if (b.dataset.do === "quick") addOwn(b.dataset.name, +b.dataset.size, "free");
+  if (b.dataset.do === "addNamed") { const word = $("#find").value.trim(); query = ""; $("#find").value = ""; render(); openForm(word[0].toUpperCase() + word.slice(1)); }
+});
+
+$("#find").addEventListener("input", ev => { query = ev.target.value.trim().toLowerCase(); hideTip(); render(); });
+$("#find").addEventListener("keydown", ev => {
+  if (ev.key === "Escape") { ev.target.value = query = ""; render(); }
+  const first = ev.key === "Enter" && tree.all.find(matches);
+  if (first) pick(first.id);
+});
+
+pile.addEventListener("click", ev => { const e = roundAt(ev); if (e) { subject = e.id; moved = null; if (focus) { focus = null; go(); } else render(); } });
+pile.addEventListener("pointermove", ev => { const e = roundAt(ev); pile.title = e ? `${e.node.name}: ${amount(e)}` : ""; });
+
+document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.set === key) return;
+  open(b.dataset.set);
+  // the new log fills in clockwise
+  shown = goal();
+  for (const s of shown.at.values()) s.a = s.b = 0;
+  go();
+}));
+$("#undo").addEventListener("click", undo);
+$("#reset").addEventListener("click", () => {
+  remember(snapshot());
+  data = store.sets[key] = fresh(key);
+  focus = null; subject = SAMPLES[key].lead;
+  rebuild(); save();
+  moved = { text: "Back to the starting numbers." };
+  say(moved.text);
+  go();
+});
+document.addEventListener("keydown", ev => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "z" && !ev.target.matches("input")) { ev.preventDefault(); undo(); }
+  if (ev.key === "Escape" && focus && !ev.defaultPrevented && !ev.target.closest("input, dialog, svg") && !document.querySelector("dialog[open]")) back();
+});
+
+// ---------- size ----------
+function fit() {
+  const size = Math.round(stage.clientWidth);
+  if (!size || size === S && layers) return;
+  S = size;
+  k = Math.min(devicePixelRatio || 1, 1.5);
+  face.width = face.height = Math.round(S * k);
+  cx = S / 2; cy = S / 2 - 5;
+  F = (S / 2 - 6) / 1.15; // face radius, leaving room for bark and pegs
+  PIN = Math.max(.165, 34 / F);
+  SPLIT = S < 520 ? .74 : .67;
+  layers = { under: layer(paintUnder), grain: [layer(c => paintGrain(c)), layer(c => paintGrain(c, true))], over: layer(paintOver) };
+  if (tree) { shown = goal(); moving = false; render(); }
+}
+
+open(store.set);
+let sizing = 0;
+new ResizeObserver(() => { clearTimeout(sizing); sizing = setTimeout(() => { fit(); drawPile(); }, 90); }).observe(stage);
+fit();
+document.fonts.load("700 16px Bitter").then(() => render());
+</script>
 </body>
 </html>

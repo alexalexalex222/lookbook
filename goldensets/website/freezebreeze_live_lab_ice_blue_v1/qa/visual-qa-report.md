@@ -1,40 +1,15 @@
-# Visual QA — freezebreeze_live_lab_ice_blue_v1
+# FreezeBreeze CORE, a small fan for the person in front of it: how it was looked at
 
-## Verdict
-pass — static + visual
+Opened in WebKit on December 29, 2026. The pictures in `screenshots/` come from this run.
 
-## Evidence
-- Render engine: playwright/chromium 147.0.7727.15 (headless), 7 viewports
-- Screenshots: `screenshots/*.png` (one per viewport)
-- Machine-readable proof: `qa/browser-proof.json`
-- Source URL rendered: `source_snapshot/index.html` (file://, fully offline)
+| Size | Picture | Sideways scroll | Errors | Outside requests |
+| --- | --- | --- | --- | --- |
+| 390 by 844 | whole page | none | 0 | 0 |
+| 1512 by 812 | whole page | none | 0 | 0 |
+| 768 by 1024 | whole page | none | 0 | 0 |
+| 1440 by 900 | whole page | none | 0 | 0 |
+| 1280 by 800 | whole page | none | 0 | 0 |
+| 1024 by 768 | whole page | none | 0 | 0 |
+| 360 by 780 | whole page | none | 0 | 0 |
 
-## Per-viewport render results
-| Viewport | Horizontal overflow | Console errors | External requests | Status |
-|---|---|---|---|---|
-| desktop-1512 (1512×900) | no overflow | 0 | 0 | pass |
-| desktop-1440 (1440×900) | no overflow | 0 | 0 | pass |
-| desktop-1280 (1280×800) | no overflow | 0 | 0 | pass |
-| tablet-1024 (1024×768) | no overflow | 0 | 0 | pass |
-| tablet-768 (768×1024) | no overflow | 0 | 0 | pass |
-| mobile-390 (390×844) | no overflow | 0 | 0 | pass |
-| mobile-360 (360×780) | no overflow | 0 | 0 | pass |
-
-## Source hygiene + policy (deterministic)
-| Check | Result |
-|---|---|
-| `<img>` tags | 0 |
-| external src/href URLs | 0 |
-| CSS raster url() | 0 |
-| emoji glyphs | 0 |
-| lorem ipsum | 0 |
-| `<h1>` count | 1 |
-| fabricated-claim hits | none |
-| a11y structure present | True |
-| external browser requests | 0 |
-| request failures | 0 |
-| blank render viewports | 0 |
-| tiny screenshots | 0 |
-
-## Open issues
-- None.
+Contrast and the size of buttons and links were measured separately at desktop and phone widths, and the page was used by hand. It has not been tried on a real phone or with a screen reader.

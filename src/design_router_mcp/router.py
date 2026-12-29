@@ -13,9 +13,9 @@ from .hybrid_retrieval import HybridRetriever
 from .index_store import PackIndexRecord, RepositoryIndex, build_repository_index
 from .lazy_loader import PackStore, load_shared_atoms
 from .local_reranker import rerank_candidates
-from .normalizer import normalize_request, request_tokens
+from .normalizer import normalize_request, page_owner, request_tokens
 from .rules import RoutingRules, load_routing_rules
-from .sanitizer import scan_source_hygiene
+from .sanitizer import leave_out_embedded_data, scan_source_hygiene
 from .schemas import (
     AtomSnippet,
     CodeFile,
@@ -493,7 +493,14 @@ def route_confidence(
         value = min(value, 0.44)
         forced_clarify = True
         reasons.append("brief names a broad workflow but not a distinguishing variant")
-    if not getattr(normalized, "task_archetype", None) and not getattr(normalized, "specialty_service_class", None):
+    trade = getattr(normalized, "specialty_service_class", None)
+    owner = page_owner(request) if request is not None else None
+    if owner and not forced_clarify:
+        # The brief is clear about whose page it is. That the library has no page for them is no reason to ask.
+        value = max(value, 0.56) if trade else min(max(value, 0.56), 0.71)
+        if not trade:
+            reasons.append(f"no design here is for {owner}, so the example sets the standard and not the subject")
+    elif not getattr(normalized, "task_archetype", None) and not trade:
         if request is not None and (
             request.surface == "website.local_service"
             or {"local", "service"}.issubset(informative_tokens)
@@ -1107,7 +1114,7 @@ class DesignRouter:
         elif (
             normalized.specialty_service_class in _DOMAIN_TOKEN_GROUPS
             and normalized.specialty_service_class != "browser_game"
-        ):
+        ) or getattr(self.rules.verticals.get(normalized.specialty_service_class or ""), "pages_only", False):
             compatible = [
                 bank
                 for bank in banks
@@ -1572,7 +1579,7 @@ class DesignRouter:
 
     @staticmethod
     def _pattern_responsive_behavior(roles: set[str]) -> list[str]:
-        rules = ["Preserve the anchor container and spacing tokens; this card does not define page-wide geometry."]
+        rules = ["Uses the page's own spacing. It sets nothing outside itself."]
         if roles.intersection({"data_table", "schedule_grid"}):
             rules.append("At narrow widths, stack or horizontally scroll the dense grid with a visible affordance; never squeeze it to illegibility.")
         if roles.intersection({"hud_cluster", "responsive_control_dock", "gameplay_stage"}):
@@ -1585,7 +1592,7 @@ class DesignRouter:
 
     @staticmethod
     def _pattern_invariants(roles: set[str]) -> list[str]:
-        invariants = ["One pattern card solves one named job and never replaces the primary anchor."]
+        invariants = ["One piece, one job. It never becomes the page's idea."]
         if "proof_rail" in roles or "trust_rail" in roles:
             invariants.append("Every proof value must come from the brief; omit unsupported claims instead of fabricating them.")
         if "form_intake" in roles:
@@ -1601,16 +1608,16 @@ class DesignRouter:
     @staticmethod
     def _pattern_integration_hint(roles: set[str]) -> str:
         if roles.intersection({"hud_cluster", "overlay_state", "responsive_control_dock", "gameplay_stage"}):
-            return "Integrate inside the anchor's authoritative game stage; do not create a second page shell."
+            return "Lives inside the game's own screen."
         if roles.intersection({"navigation_shell", "header_sticky"}):
-            return "Adapt inside the anchor's existing header/navigation slot."
+            return "Goes in the page's own header."
         if roles.intersection({"form_intake", "consultation_flow"}):
-            return "Place at the anchor's conversion point after enough context and proof have been established."
+            return "Goes where someone is ready to act, and not before."
         if roles.intersection({"proof_rail", "trust_rail", "stats_strip"}):
-            return "Place where the anchor transitions from promise to evidence."
+            return "Goes beside the claim it backs up."
         if roles.intersection({"schedule_grid", "service_lane_set", "process_steps"}):
-            return "Use as one interior section while preserving the anchor's surrounding rhythm and section order."
-        return "Use only inside an existing anchor slot that already serves the same job."
+            return "One part of the page, shaped differently from the parts beside it."
+        return "Use it only where the page already has this job to do."
 
     def _pattern_dependencies(self, roles: set[str], shared_atoms: list[AtomSnippet]) -> list[str]:
         dependencies: list[str] = []
@@ -1636,8 +1643,8 @@ class DesignRouter:
         job = _PATTERN_JOB_BY_ROLE.get(primary_role, "Provide one bounded interaction or section mechanic.")
         return {
             "job_statement": job,
-            "when_to_use": f"Use when the brief needs `{primary_role or 'this exact mechanic'}` and the primary anchor does not already solve it clearly.",
-            "when_not_to_use": "Do not use when it duplicates an anchor section, adds a second identity, or introduces copy/claims not supplied by the brief.",
+            "when_to_use": f"The brief needs {(primary_role or 'exactly this').replace('_', ' ')} and nothing on the page does it yet.",
+            "when_not_to_use": "It repeats something the page already does, brings another business's look with it, or needs facts the brief doesn't have.",
             "states": self._pattern_states(role_set),
             "responsive_behavior": self._pattern_responsive_behavior(role_set),
             "invariants": self._pattern_invariants(role_set),
@@ -2393,7 +2400,7 @@ class DesignRouter:
                 fp = pack_dir / rel
                 if fp.is_file():
                     try:
-                        texts[rel] = fp.read_text(encoding="utf-8", errors="replace")
+                        texts[rel] = leave_out_embedded_data(fp.read_text(encoding="utf-8", errors="replace"))
                     except OSError:
                         continue
             html_rels = [rel for rel in texts if rel.endswith(".html")]

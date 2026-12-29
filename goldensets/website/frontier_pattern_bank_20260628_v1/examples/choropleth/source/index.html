@@ -2,1428 +2,1357 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f7f3ec">
-<link rel="icon" href="data:,">
-<title>CHOROS · County Atlas — A Choropleth Explorer (synthetic sample data)</title>
-<meta name="description" content="CHOROS — clean data-journalism cartography. Real US county geometry (public-domain Census atlas) shaded by three SAMPLE indicators generated from a seeded model. Hover for exact values, switch metrics, search, pin a county, and read a ranked list. All metric values are synthetic and clearly labeled.">
-
-<!-- Type: Newsreader (display serif) + Inter (data sans, tabular figures). font-display:swap; system fallbacks if offline. -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-
+<meta name="theme-color" content="#f0f1ea">
+<title>Shaded: the same county numbers, three different maps</title>
+<meta name="description" content="Drag the color breaks and watch a county map of Georgia change its story while the numbers stay put. Figures are invented.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath fill='%23b7bff0' d='M0 0h1v5H0z'/%3E%3Cpath fill='%237f8ce0' d='M1 0h1v5H1z'/%3E%3Cpath fill='%233d4fc0' d='M2 0h2v5H2z'/%3E%3Cpath fill='%23151d66' d='M4 0h1v5H4z'/%3E%3C/svg%3E">
 <style>
-/* ============================================================================
-   DESIGN TOKENS — build only from these
-   ========================================================================== */
+@font-face{font-family:Epilogue;src:url(assets/epilogue-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Epilogue;src:url(assets/epilogue-latin-wght-italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
 :root{
-  /* Warm paper neutral ramp — 11 steps, ink→paper */
-  --p0:#1c1813; --p1:#2a2419; --p2:#43392b; --p3:#5d5240; --p4:#786b56;
-  --p5:#988a72; --p6:#b6a98f; --p7:#d3c8b0; --p8:#e7ddc8; --p9:#f1ead9; --p10:#faf6ec;
-
-  --bg:#f4efe4;            /* page paper */
-  --canvas:#faf7ef;        /* map canvas — slightly lighter paper */
-  --panel:#fffdf7;         /* cards */
-  --ink:var(--p0);
-  --ink-2:var(--p2);
-  --muted:var(--p4);
-  --faint:var(--p5);
-  --line:color-mix(in srgb, var(--p3) 22%, transparent);
-  --line-2:color-mix(in srgb, var(--p3) 13%, transparent);
-
-  --accent:#0f6e64;        /* deep teal — editorial accent */
-  --accent-2:#0b524a;
-  --accent-soft:color-mix(in srgb, var(--accent) 12%, transparent);
-  --accent-ink:#ffffff;
-  --danger:#b3401f;
-  --warn:#9a6a12;
-
-  /* Geometry strokes */
-  --hairline:#fffdf7;      /* white-ish county hairline */
-  --mesh:color-mix(in srgb, var(--p1) 62%, transparent); /* state mesh ink */
-  --nodata:#ddd4c2;        /* no-data base */
-
-  /* Spacing — 4px scale */
-  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
-  /* Radii */
-  --r1:6px; --r2:10px; --r3:14px; --r4:20px; --rp:999px;
-  /* Fluid type — ratio-locked, body >=16px */
-  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-base:clamp(15px,.4vw + 14px,16px);
-  --fs-md:clamp(16px,.6vw + 15px,18px);
-  --fs-lg:clamp(20px,1.4vw + 16px,26px);
-  --fs-xl:clamp(26px,3.4vw + 14px,44px);
-  --fs-num:clamp(30px,4vw + 16px,52px);
-  /* Elevation — 3 tiers */
-  --e1:0 1px 2px rgba(40,30,15,.07), 0 1px 1px rgba(40,30,15,.05);
-  --e2:0 6px 22px rgba(50,38,20,.10), 0 2px 6px rgba(50,38,20,.06);
-  --e3:0 20px 56px rgba(46,34,17,.18), 0 6px 18px rgba(46,34,17,.10);
-  /* Motion */
-  --dur:.16s; --dur-2:.22s; --ease:cubic-bezier(.4,0,.2,1); --ease-out:cubic-bezier(.16,1,.3,1);
-
-  --serif:'Newsreader',Georgia,'Times New Roman',serif;
-  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --paper:#eff0e9; --plate:#fbfbf7; --ink:#12163a; --soft:#474c6c; --rule:#c6c9bc; --spot:#b83309;
+  --k0:#dce0f6; --k1:#a9b3ec; --k2:#6f7fda; --k3:#3849b6; --k4:#141b62;
 }
-
 *{box-sizing:border-box}
-html,body{height:100%}
 html{-webkit-text-size-adjust:100%}
-body{
-  margin:0; background:var(--bg); color:var(--ink);
-  font-family:var(--sans); font-size:var(--fs-base); line-height:1.5;
-  font-feature-settings:"tnum" 0;
-  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
-  overflow-x:hidden; overscroll-behavior-y:none;
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.4 Epilogue,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--spot);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--ink);font-weight:600;font-size:14px;background:var(--plate)}
+.link{min-height:44px;min-width:44px;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+
+.app{display:grid;height:100vh;min-height:850px;padding:0 20px 16px;gap:12px 18px;
+  grid-template:"top top top" 62px "ways plate index" minmax(0,1fr) "line line index" auto / 268px minmax(0,1fr) 300px}
+
+/* top bar */
+.top{grid-area:top;display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--ink);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:800;letter-spacing:-.02em}
+.brand i{width:30px;height:18px;background:linear-gradient(90deg,var(--k0) 20%,var(--k1) 0 40%,var(--k2) 0 60%,var(--k3) 0 80%,var(--k4) 0);outline:1px solid var(--ink)}
+.measures{display:flex;border:0;padding:0;margin:0;align-self:stretch}
+.measures label{position:relative;display:flex;align-items:center;padding:0 14px;font-weight:500;font-size:14px;color:var(--soft);cursor:pointer;white-space:nowrap}
+.measures input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.measures label:has(:checked){color:var(--ink);font-weight:700;box-shadow:inset 0 -4px var(--ink)}
+.measures label:has(:focus-visible){outline:3px solid var(--spot);outline-offset:-4px}
+.pick{display:none}
+.find{margin-left:auto;position:relative;width:240px}
+.find input{width:100%;height:44px;padding:0 12px;border:1px solid var(--ink);border-radius:0;background:var(--plate);-webkit-appearance:none;appearance:none}
+.find input::placeholder{color:var(--soft)}
+.found{position:absolute;top:48px;right:0;width:100%;min-width:260px;background:var(--plate);border:1px solid var(--ink);box-shadow:0 14px 30px rgba(18,22,58,.18);max-height:360px;overflow:auto}
+.found button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;padding:0 12px;text-align:left}
+.found [aria-selected=true],.found button:hover{background:var(--k0)}
+.found p{padding:12px 12px 6px;font-size:14px}
+
+/* three ways to cut */
+.ways{grid-area:ways;min-height:0;display:flex;flex-direction:column}
+.ways h2,.index h2{font-size:15px;font-weight:700;line-height:1.25}
+.ways h2{padding:2px 0 8px}
+.way-list{display:flex;flex-direction:column;flex:1;min-height:0}
+.way{display:flex;gap:12px;align-items:center;flex:1;max-height:132px;min-height:84px;padding:6px 8px 6px 0;text-align:left;border-top:1px solid var(--rule)}
+.way canvas{width:92px;height:106px;flex:none;margin-left:6px}
+.way b{display:block;font-size:15px;font-weight:700}
+.way small{display:block;font-size:12.5px;line-height:1.35;color:var(--soft);margin-top:2px}
+.way[aria-pressed=true]{background:var(--plate);box-shadow:inset 4px 0 var(--ink)}
+.way-note{display:none}
+
+/* the plate */
+.plate{grid-area:plate;position:relative;min-height:0;background:var(--plate);border:1px solid var(--ink);outline:1px solid var(--ink);outline-offset:-6px;overflow:hidden}
+.map-wrap{position:absolute;inset:0}
+.map-box{position:absolute;inset:7px;overflow:hidden;touch-action:pan-y}
+.map-box.zoomed{touch-action:none;cursor:grab}
+#map{display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+#map:focus-visible{outline-offset:-3px}
+#land path{stroke:#fff;stroke-width:.9;vector-effect:non-scaling-stroke;transition:fill .25s;cursor:pointer}
+:is(#land,#dots,.bubbles) .c0{fill:var(--k0)}
+:is(#land,#dots,.bubbles) .c1{fill:var(--k1)}
+:is(#land,#dots,.bubbles) .c2{fill:var(--k2)}
+:is(#land,#dots,.bubbles) .c3{fill:var(--k3)}
+:is(#land,#dots,.bubbles) .c4{fill:var(--k4)}
+.bubbles{display:none}
+.bubbles circle{stroke:var(--ink);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s}
+.by-people .bubbles{display:inline}
+.by-people #land path{fill:#f2f3ed;stroke:var(--rule)}
+.shore path{fill:none;stroke:var(--ink);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.water use{fill:none;stroke-linejoin:round}
+#land[data-only="0"] path:not(.c0),#land[data-only="1"] path:not(.c1),#land[data-only="2"] path:not(.c2),#land[data-only="3"] path:not(.c3),#land[data-only="4"] path:not(.c4){fill:#f1f2ec!important;stroke:var(--rule)!important}
+:is(#dots,.bubbles)[data-only="0"] circle:not(.c0),:is(#dots,.bubbles)[data-only="1"] circle:not(.c1),:is(#dots,.bubbles)[data-only="2"] circle:not(.c2),:is(#dots,.bubbles)[data-only="3"] circle:not(.c3),:is(#dots,.bubbles)[data-only="4"] circle:not(.c4){opacity:.1}
+.mark{fill:none;pointer-events:none;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.mark.halo{stroke:#fff;stroke-width:6}
+.mark.pinned{stroke:var(--spot);stroke-width:3}
+.mark.over{stroke:var(--ink);stroke-width:2.5}
+#map text{pointer-events:none;fill:var(--ink)}
+#map .land-name{font-weight:500;letter-spacing:.26em;text-anchor:middle;fill:var(--soft)}
+#map .sea-name{font-style:italic;letter-spacing:.2em;text-anchor:middle;fill:#3f4f9c}
+.county-name,.pin-name{text-anchor:middle;paint-order:stroke;stroke:var(--plate);stroke-linejoin:round}
+.county-name{font-weight:500}
+#map .pin-name{font-weight:800;fill:var(--spot)}
+
+.cartouche{position:absolute;top:18px;right:18px;width:min(326px,44%);pointer-events:none;z-index:2}
+.cartouche>*{pointer-events:auto}
+.cartouche.over-map{width:min(250px,44%);background:rgba(251,251,247,.95);padding:10px 12px;border:1px solid var(--ink)}
+.over-map h2,.over-map .unit,.over-map .detail,.over-map .caption,.over-map .count-warning{display:none}
+.over-map .verdict{margin:0;font-size:18px}
+.over-map .verdict span{font-size:13px;margin-bottom:2px}
+.cartouche h2{font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;line-height:1.45;border-top:3px double var(--ink);padding-top:10px}
+.unit{font-size:13px;color:var(--soft);margin-top:4px}
+.verdict{margin-top:18px;font-size:clamp(25px,2.3vw,34px);font-weight:800;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+.verdict span{display:block;font-size:15px;font-weight:600;letter-spacing:0;color:var(--spot);margin-bottom:6px}
+.detail{margin-top:12px;font-size:14px}
+.count-warning{margin-top:12px;border-left:3px solid var(--spot);padding-left:10px;font-size:13.5px}
+.count-warning .link{display:block;text-align:left}
+.caption{margin-top:14px;font-size:12.5px;color:var(--soft);border-top:1px solid var(--rule);padding-top:8px}
+.plate-foot{position:absolute;right:14px;bottom:14px;display:flex;align-items:flex-end;gap:16px;pointer-events:none}
+.scale{font-size:11px;text-align:center;border:1px solid var(--ink);border-top:0;height:16px;line-height:11px;margin-bottom:2px;white-space:nowrap}
+.zoom{display:flex;pointer-events:auto}
+.zoom button{min-width:44px;height:44px;border:1px solid var(--ink);background:var(--plate);font-weight:600;font-size:18px;margin-left:-1px}
+.zoom button:last-child{font-size:13px;padding:0 10px}
+.zoom #by-people{font-size:13px;padding:0 12px;margin-right:10px}
+.zoom #by-people[aria-pressed=true]{background:var(--ink);color:#fff}
+.tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:#fff;padding:8px 11px;font-size:12.5px;line-height:1.35;white-space:nowrap;z-index:3}
+.tip b{display:block;font-size:14px}
+.chips{display:none}
+
+/* the line of numbers */
+.line{grid-area:line;border-top:3px double var(--ink);padding-top:4px;min-width:0}
+.line-head{display:flex;align-items:center;gap:14px;min-height:44px}
+.line-head h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.line-head p{font-size:14px;color:var(--soft)}
+.line-head .btn{margin-left:auto}
+.plot{position:relative;height:174px;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+#dots{display:block;width:100%;height:100%;overflow:visible}
+#dots circle{stroke:var(--ink);stroke-width:var(--edge,.8);cursor:pointer;transition:fill .15s}
+#dots circle.pinned{stroke:var(--spot);stroke-width:3}
+#dots circle.over{stroke:var(--spot);stroke-width:2.5}
+#dots text{font-size:11px;fill:var(--soft)}
+#dots .dot-name{font-size:12px;font-weight:800;fill:var(--spot);text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:4px;pointer-events:none}
+.leader{stroke:var(--spot);stroke-width:1}
+.cut-line{stroke:var(--spot);stroke-width:1.5;fill:none}
+.cut-line.active{stroke-width:3}
+.grip{position:absolute;bottom:0;width:48px;height:44px;margin-left:-24px;background:var(--spot);color:#fff;font-weight:700;font-size:13px;cursor:ew-resize;touch-action:none;padding-bottom:4px}
+.grip::before{content:"";position:absolute;left:50%;top:-6px;border:6px solid transparent;border-bottom-color:var(--spot);border-top:0;margin-left:-6px}
+.grip::after{content:"‹ ›";position:absolute;left:0;right:0;bottom:0;font-size:11px;line-height:13px;letter-spacing:.2em}
+.grip:focus-visible{outline-color:var(--ink)}
+.key{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-top:8px}
+.key button{display:block;width:100%;min-height:56px;text-align:left;padding:0 2px 2px}
+.key i{display:block;height:12px;outline:1px solid var(--ink);outline-offset:-1px}
+.key b{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+.key span{font-size:13px;color:var(--soft);margin-left:6px;white-space:nowrap}
+.key small{display:block;font-size:12.5px;line-height:1.2}
+.key button[aria-pressed=true]{background:var(--plate);box-shadow:0 0 0 2px var(--ink)}
+.nudge{display:none}
+
+/* pinned counties and the full list */
+.index{grid-area:index;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--ink);padding:2px 0 0 18px}
+.pins{margin-top:8px}
+.pin{display:grid;grid-template-columns:1fr auto;gap:0 8px;border-top:1px solid var(--rule);padding:8px 0}
+.pin h3{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.pin p{grid-column:1/-1;font-size:13px;color:var(--soft)}
+.pin .big{color:var(--ink);font-size:14px}
+.pin .big b{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-right:5px}
+.pin .unpin{grid-row:1;grid-column:2;width:44px;height:44px;margin:-8px -8px -8px 0;font-size:22px;line-height:1}
+.inks{grid-column:1/-1;display:flex;gap:14px;margin-top:5px;font-size:12px}
+.inks span{display:flex;align-items:center;gap:5px}
+.inks i,.list i{width:13px;height:13px;flex:none;outline:1px solid var(--ink);outline-offset:-1px}
+.empty{font-size:13.5px;color:var(--soft);border-top:1px solid var(--rule);padding:10px 0}
+.compare{font-size:13.5px;border-top:1px solid var(--ink);padding:8px 0;font-weight:600}
+.list-head{display:flex;align-items:center;justify-content:space-between;border-top:3px double var(--ink);margin-top:6px;padding-top:4px}
+.sorts{display:flex}
+.sorts button{min-width:44px;height:44px;padding:0 7px;font-size:13px;color:var(--soft)}
+.sorts [aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}
+.list{overflow:auto;flex:1;min-height:132px;overscroll-behavior:contain}
+.list button{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;border-top:1px solid var(--rule);text-align:left;font-size:14px;padding-right:6px}
+.list button[aria-pressed=true]{font-weight:800;color:var(--spot)}
+.list em{width:26px;font-style:normal;font-size:12px;color:var(--soft);text-align:right;flex:none}
+.list b{margin-left:auto;font-weight:600}
+.more{display:none}
+.source{font-size:11.5px;color:var(--soft);border-top:1px solid var(--ink);padding-top:8px}
+.toast{position:fixed;left:50%;top:68px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:16px;background:var(--ink);color:#fff;padding:6px 8px 6px 16px;font-size:14px;width:max-content;max-width:calc(100vw - 24px)}
+.toast p{min-height:44px;display:flex;align-items:center;user-select:text;-webkit-user-select:text}
+.toast button{color:#fff}
+
+@media (hover:hover){
+  .btn:hover:not(:disabled){background:var(--ink);color:#fff}
+  .way:hover{background:#e8e9e0}
+  .zoom button:hover:not(:disabled){background:var(--k0)}
+  .list button:hover{background:var(--plate)}
 }
-.tnum{font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1}
-h1,h2,h3,h4,p{margin:0}
-button{font:inherit; color:inherit; cursor:pointer; background:none; border:none; padding:0}
-input{font:inherit}
-a{color:var(--accent)}
-:focus{outline:none}
-:focus-visible{outline:2.5px solid var(--accent); outline-offset:2px; border-radius:var(--r1)}
-::selection{background:color-mix(in srgb,var(--accent) 22%, transparent)}
-svg{display:block}
+@media (min-width:981px) and (max-width:1300px){
+  .scale{display:none}
+}
+@media (min-width:981px) and (max-height:870px){
+  .app{min-height:690px;grid-template-rows:56px minmax(0,1fr) auto;gap:10px 18px;padding-bottom:10px}
+  .plot{height:146px}
+  .key{margin-top:4px}
+  .key button{min-height:48px}
+  .key b{font-size:21px}
+  .cartouche{top:14px}
+  .cartouche h2{padding-top:6px}
+  .unit{margin-top:2px}
+  .verdict{margin-top:10px;font-size:26px}
+  .detail,.count-warning{margin-top:8px;font-size:13px}
+  .caption{margin-top:8px;padding-top:6px}
+  .way{min-height:72px}
+  .way canvas{width:62px;height:72px}
+  .way small{font-size:12px}
+}
+@media (min-width:981px) and (max-width:1180px){
+  .app{height:auto;min-height:0;column-gap:14px;grid-template:"top top" 62px "ways plate" 430px "line line" auto "index index" auto / 230px minmax(0,1fr)}
+  .measures label{padding:0 8px;white-space:normal;line-height:1.15;text-align:center}
+  .find{width:170px}
+  .cartouche{width:min(300px,44%)}
+  .index{border-left:0;border-top:3px double var(--ink);padding:10px 0 0}
+  .list{max-height:360px}
+}
 
-.skip{position:fixed; left:var(--s4); top:-100px; z-index:300; background:var(--accent);
-  color:var(--accent-ink); padding:12px 18px; border-radius:var(--r2); font-weight:600;
-  box-shadow:var(--e2); transition:top var(--dur) var(--ease)}
-.skip:focus-visible{top:var(--s4)}
-.vh{position:absolute!important; width:1px;height:1px; padding:0;margin:-1px; overflow:hidden;
-  clip:rect(0 0 0 0); white-space:nowrap; border:0}
-
-/* ============================================================================
-   APP SHELL
-   ========================================================================== */
-.app{max-width:1320px; margin:0 auto; padding:clamp(16px,3vw,40px) clamp(14px,3vw,40px) 80px;
-  display:flex; flex-direction:column; gap:var(--s5)}
-
-/* ---- Masthead ---- */
-.mast{display:flex; flex-wrap:wrap; gap:var(--s5) var(--s6); align-items:flex-end;
-  justify-content:space-between; padding-bottom:var(--s4);
-  border-bottom:1.5px solid var(--line)}
-.mast__brand{display:flex; flex-direction:column; gap:6px; max-width:62ch}
-.kicker{display:inline-flex; align-items:center; gap:8px; font-family:var(--sans);
-  font-size:var(--fs-2xs); font-weight:600; letter-spacing:.16em; text-transform:uppercase;
-  color:var(--accent-2)}
-.kicker .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
-.mast h1{font-family:var(--serif); font-weight:500; font-size:var(--fs-xl);
-  line-height:1.03; letter-spacing:-.01em; color:var(--ink)}
-.mast h1 em{font-style:italic; color:var(--accent-2)}
-.mast .dek{font-family:var(--serif); font-size:var(--fs-md); color:var(--ink-2);
-  line-height:1.4; max-width:54ch}
-.mast__meta{display:flex; flex-direction:column; gap:8px; align-items:flex-end; text-align:right}
-.sample-badge{display:inline-flex; align-items:center; gap:8px; padding:7px 12px;
-  border:1px solid color-mix(in srgb,var(--warn) 40%, var(--line)); border-radius:var(--rp);
-  background:color-mix(in srgb,var(--warn) 9%, var(--panel)); color:var(--warn);
-  font-size:var(--fs-xs); font-weight:600; letter-spacing:.02em; white-space:nowrap}
-.sample-badge svg{flex:none}
-.mast__meta .src{font-size:var(--fs-2xs); color:var(--muted); max-width:30ch; line-height:1.45}
-
-/* ---- Toolbar ---- */
-.toolbar{display:flex; flex-wrap:wrap; gap:var(--s4); align-items:center; justify-content:space-between}
-.metricwrap{display:flex; flex-direction:column; gap:8px}
-.toollabel{font-size:var(--fs-2xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase;
-  color:var(--muted)}
-.segmented{display:inline-flex; background:var(--panel); border:1px solid var(--line);
-  border-radius:var(--rp); padding:4px; box-shadow:var(--e1); position:relative}
-.seg{position:relative; z-index:1; display:inline-flex; align-items:center; gap:8px;
-  min-height:40px; padding:0 16px; border-radius:var(--rp); font-size:var(--fs-sm); font-weight:600;
-  color:var(--muted); transition:color var(--dur) var(--ease); white-space:nowrap}
-.seg svg{width:15px;height:15px; flex:none; opacity:.85}
-.seg[aria-pressed="true"]{color:var(--accent-ink)}
-.seg:hover:not([aria-pressed="true"]){color:var(--ink-2)}
-.seg__pill{position:absolute; top:4px; left:4px; height:calc(100% - 8px); border-radius:var(--rp);
-  background:var(--accent); box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 40%, transparent);
-  transition:transform var(--dur-2) var(--ease-out), width var(--dur-2) var(--ease-out); z-index:0}
-
-.searchwrap{display:flex; flex-direction:column; gap:8px; min-width:min(280px,100%)}
-.searchbox{position:relative; display:flex; align-items:center}
-.searchbox svg.mag{position:absolute; left:14px; width:16px;height:16px; color:var(--faint);
-  pointer-events:none}
-#search{width:100%; min-height:44px; padding:0 40px 0 40px; border:1px solid var(--line);
-  border-radius:var(--rp); background:var(--panel); color:var(--ink); box-shadow:var(--e1);
-  transition:border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease)}
-#search::placeholder{color:var(--faint)}
-#search:focus-visible{border-color:var(--accent); outline:none;
-  box-shadow:0 0 0 3px var(--accent-soft)}
-.searchbox .clear{position:absolute; right:8px; width:30px;height:30px; border-radius:50%;
-  display:none; align-items:center; justify-content:center; color:var(--muted)}
-.searchbox .clear:hover{background:var(--line-2); color:var(--ink)}
-.searchbox.has-val .clear{display:inline-flex}
-
-/* ============================================================================
-   LAYOUT — map (focal) + side rail
-   ========================================================================== */
-.stage{display:grid; grid-template-columns:minmax(0,1fr) 348px; gap:var(--s5); align-items:start}
-
-/* ---- Map card ---- */
-.mapcard{position:relative; background:var(--canvas); border:1px solid var(--line);
-  border-radius:var(--r4); box-shadow:var(--e2); overflow:hidden; isolation:isolate}
-.mapcard__head{display:flex; align-items:center; justify-content:space-between; gap:var(--s4);
-  padding:var(--s4) var(--s5); border-bottom:1px solid var(--line-2);
-  background:linear-gradient(var(--panel),color-mix(in srgb,var(--panel) 0%,transparent))}
-.mapcard__title{display:flex; flex-direction:column; gap:2px; min-width:0}
-.mapcard__title .t{font-family:var(--serif); font-size:var(--fs-md); font-weight:600; color:var(--ink)}
-.mapcard__title .s{font-size:var(--fs-xs); color:var(--muted)}
-.zoomctl{display:inline-flex; gap:6px; flex:none}
-.zbtn{width:40px;height:40px; min-width:40px; display:inline-flex; align-items:center; justify-content:center;
-  border:1px solid var(--line); border-radius:var(--r1); background:var(--panel); color:var(--ink-2);
-  box-shadow:var(--e1); transition:background var(--dur) var(--ease), color var(--dur) var(--ease),
-  transform var(--dur) var(--ease)}
-.zbtn:hover{background:var(--accent-soft); color:var(--accent-2)}
-.zbtn:active{transform:translateY(1px)}
-.zbtn svg{width:18px;height:18px}
-
-.mapview{position:relative; width:100%; aspect-ratio:975 / 610; background:var(--canvas);
-  touch-action:none; cursor:grab}
-.mapview.dragging{cursor:grabbing}
-.mapview svg.map{position:absolute; inset:0; width:100%; height:100%}
-#geo path{stroke-linejoin:round; stroke-linecap:round}
-.county{stroke:var(--hairline); stroke-width:.3px; vector-effect:non-scaling-stroke;
-  transition:opacity var(--dur) var(--ease); cursor:pointer}
-.statemesh{fill:none; stroke:var(--mesh); stroke-width:1px; vector-effect:non-scaling-stroke;
-  pointer-events:none}
-.nationmesh{fill:none; stroke:color-mix(in srgb,var(--p0) 70%,transparent); stroke-width:1.1px;
-  vector-effect:non-scaling-stroke; pointer-events:none}
-/* outline layer drawn above all fills so it never gets covered */
-#hl path{fill:none; stroke:var(--ink); stroke-width:2px; vector-effect:non-scaling-stroke;
-  pointer-events:none; stroke-linejoin:round}
-#pin path{fill:none; stroke:var(--accent); stroke-width:2.4px; vector-effect:non-scaling-stroke;
-  pointer-events:none; stroke-linejoin:round}
-
-/* dim states for search + legend filter — pure CSS via data-attrs on the layer */
-#geo[data-dim="search"] .county:not(.match){opacity:.16}
-#geo[data-bandlock] .county{opacity:.14}
-#geo[data-bandlock="0"] .county[data-bin="0"],
-#geo[data-bandlock="1"] .county[data-bin="1"],
-#geo[data-bandlock="2"] .county[data-bin="2"],
-#geo[data-bandlock="3"] .county[data-bin="3"],
-#geo[data-bandlock="4"] .county[data-bin="4"],
-#geo[data-bandlock="5"] .county[data-bin="5"],
-#geo[data-bandlock="6"] .county[data-bin="6"],
-#geo[data-bandlock="nd"] .county[data-bin="nd"]{opacity:1}
-
-/* loading / error / overlays */
-.mapstate{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
-  justify-content:center; gap:var(--s4); text-align:center; padding:var(--s5);
-  background:var(--canvas); z-index:6}
-.mapstate[hidden]{display:none}
-.spinner{width:38px;height:38px}
-.spinner circle{fill:none; stroke:var(--line); stroke-width:3}
-.spinner .arc{stroke:var(--accent); stroke-linecap:round; stroke-dasharray:60 200;
-  transform-origin:center; animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.mapstate .msg{font-family:var(--serif); font-size:var(--fs-md); color:var(--ink-2)}
-.mapstate .sub{font-size:var(--fs-sm); color:var(--muted); max-width:36ch}
-.skel-shimmer{position:absolute; inset:0; background:
-  linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--p7) 22%,transparent) 50%,transparent 70%);
-  background-size:220% 100%; animation:shim 1.4s var(--ease) infinite; opacity:.5}
-@keyframes shim{to{background-position:-120% 0}}
-.btn{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px;
-  border-radius:var(--rp); font-weight:600; font-size:var(--fs-sm); border:1px solid transparent}
-.btn--primary{background:var(--accent); color:var(--accent-ink); box-shadow:var(--e1)}
-.btn--primary:hover{background:var(--accent-2)}
-.btn--primary:active{transform:translateY(1px)}
-
-/* ---- Tooltip ---- */
-.tip{position:absolute; z-index:20; pointer-events:none; min-width:180px; max-width:260px;
-  background:var(--p0); color:var(--p10); border-radius:var(--r2); padding:12px 14px;
-  box-shadow:var(--e3); font-size:var(--fs-xs); line-height:1.5; opacity:0;
-  transform:translateY(4px) scale(.98); transition:opacity .12s var(--ease), transform .12s var(--ease)}
-.tip.show{opacity:1; transform:translateY(0) scale(1)}
-.tip .name{font-family:var(--serif); font-size:var(--fs-sm); font-weight:600; color:#fff;
-  line-height:1.2; margin-bottom:1px}
-.tip .state{color:var(--p7); font-size:var(--fs-2xs); margin-bottom:8px}
-.tip .row{display:flex; align-items:baseline; justify-content:space-between; gap:14px}
-.tip .row .lbl{color:var(--p7)}
-.tip .val{font-weight:700; font-variant-numeric:tabular-nums; color:#fff}
-.tip .swatch{display:inline-block; width:9px;height:9px; border-radius:2px; margin-right:6px;
-  vertical-align:baseline; border:1px solid rgba(255,255,255,.25)}
-.tip .rank{margin-top:6px; padding-top:7px; border-top:1px solid rgba(255,255,255,.14);
-  color:var(--p8); font-size:var(--fs-2xs)}
-.tip .nd{color:var(--warn); font-weight:600}
-
-/* ---- Legend (within map card foot) ---- */
-.legend{padding:var(--s4) var(--s5) var(--s5); border-top:1px solid var(--line-2); background:var(--panel)}
-.legend__head{display:flex; align-items:baseline; justify-content:space-between; gap:var(--s4);
-  margin-bottom:10px}
-.legend__t{font-size:var(--fs-2xs); font-weight:600; letter-spacing:.1em; text-transform:uppercase;
-  color:var(--muted)}
-.legend__unit{font-size:var(--fs-xs); color:var(--faint)}
-.ramp{display:flex; gap:0; height:16px; border-radius:5px; overflow:hidden;
-  border:1px solid var(--line); width:100%}
-.ramp button{flex:1; height:100%; border:none; position:relative; cursor:pointer;
-  transition:filter var(--dur) var(--ease)}
-.ramp button:hover,.ramp button[aria-pressed="true"]{filter:brightness(.92) saturate(1.1)}
-.ramp button[aria-pressed="true"]::after{content:""; position:absolute; inset:0;
-  box-shadow:inset 0 0 0 2px var(--ink)}
-.ramp .nd-swatch{flex:0 0 30px; margin-left:8px; border-left:1px solid var(--line)}
-.ticks{display:flex; justify-content:space-between; margin-top:6px; padding:0 1px}
-.ticks span{font-size:var(--fs-2xs); color:var(--muted); font-variant-numeric:tabular-nums}
-.legend__foot{display:flex; align-items:center; justify-content:space-between; gap:var(--s4);
-  margin-top:10px; flex-wrap:wrap}
-.legend__hint{font-size:var(--fs-2xs); color:var(--faint)}
-.legend__lock{display:none; align-items:center; gap:6px; font-size:var(--fs-2xs); font-weight:600;
-  color:var(--accent-2); background:var(--accent-soft); border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);
-  border-radius:var(--rp); padding:4px 10px; min-height:28px}
-.legend__lock.show{display:inline-flex}
-.legend__lock svg{width:12px;height:12px}
-
-/* ============================================================================
-   SIDE RAIL — detail panel + ranked list
-   ========================================================================== */
-.rail{display:flex; flex-direction:column; gap:var(--s5); position:sticky; top:var(--s4)}
-
-/* ---- Detail panel ---- */
-.detail{background:var(--panel); border:1px solid var(--line); border-radius:var(--r3);
-  box-shadow:var(--e1); overflow:hidden}
-.detail__empty{padding:var(--s5); display:flex; flex-direction:column; gap:10px; align-items:flex-start}
-.detail__empty .ic{width:34px;height:34px; color:var(--p6)}
-.detail__empty h3{font-family:var(--serif); font-size:var(--fs-md); font-weight:600; color:var(--ink-2)}
-.detail__empty p{font-size:var(--fs-sm); color:var(--muted); line-height:1.5}
-.detail__body{display:none; flex-direction:column}
-.detail.is-pinned .detail__empty{display:none}
-.detail.is-pinned .detail__body{display:flex}
-.detail__top{padding:var(--s4) var(--s5) var(--s4); display:flex; align-items:flex-start;
-  justify-content:space-between; gap:var(--s3); border-bottom:1px solid var(--line-2)}
-.detail__top h3{font-family:var(--serif); font-size:var(--fs-lg); font-weight:600; line-height:1.05;
-  letter-spacing:-.01em}
-.detail__top .st{font-size:var(--fs-xs); color:var(--muted); margin-top:3px}
-.unpin{width:34px;height:34px; min-width:34px; border-radius:50%; display:inline-flex;
-  align-items:center; justify-content:center; color:var(--muted); border:1px solid var(--line)}
-.unpin:hover{background:var(--line-2); color:var(--ink)}
-.detail__hero{padding:var(--s4) var(--s5); display:flex; align-items:flex-end; gap:var(--s4);
-  justify-content:space-between}
-.detail__hero .big{font-family:var(--serif); font-size:var(--fs-num); font-weight:600;
-  line-height:.9; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
-.detail__hero .big.nd{font-size:var(--fs-lg); color:var(--warn)}
-.detail__hero .unit{font-size:var(--fs-xs); color:var(--muted); margin-top:6px; display:block}
-.detail__hero .rankchip{text-align:right; flex:none}
-.rankchip .num{font-size:var(--fs-md); font-weight:700; font-variant-numeric:tabular-nums; color:var(--accent-2)}
-.rankchip .of{font-size:var(--fs-2xs); color:var(--muted)}
-/* percentile strip */
-.pctile{padding:0 var(--s5) var(--s4)}
-.pctile__bar{position:relative; height:8px; border-radius:var(--rp); overflow:hidden}
-.pctile__mark{position:absolute; top:-3px; width:3px; height:14px; border-radius:2px;
-  background:var(--ink); box-shadow:0 0 0 2px var(--panel); transition:left var(--dur-2) var(--ease-out)}
-.pctile__lbl{display:flex; justify-content:space-between; margin-top:6px; font-size:var(--fs-2xs); color:var(--muted)}
-/* small multiples */
-.sm{padding:var(--s4) var(--s5) var(--s5); border-top:1px solid var(--line-2)}
-.sm__h{font-size:var(--fs-2xs); font-weight:600; letter-spacing:.1em; text-transform:uppercase;
-  color:var(--muted); margin-bottom:12px}
-.sm__row{display:grid; grid-template-columns:96px 1fr auto; align-items:center; gap:10px; margin-bottom:11px}
-.sm__row:last-child{margin-bottom:0}
-.sm__name{font-size:var(--fs-xs); color:var(--ink-2); display:flex; align-items:center; gap:7px}
-.sm__name .sw{width:9px;height:9px;border-radius:2px;flex:none}
-.sm__track{height:7px; border-radius:var(--rp); background:var(--line-2); position:relative; overflow:hidden}
-.sm__fill{position:absolute; inset:0; transform-origin:left; border-radius:var(--rp);
-  transition:transform var(--dur-2) var(--ease-out)}
-.sm__val{font-size:var(--fs-xs); font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink);
-  min-width:42px; text-align:right}
-.sm__val.nd{color:var(--warn); font-weight:500}
-
-/* ---- Ranked list ---- */
-.ranked{background:var(--panel); border:1px solid var(--line); border-radius:var(--r3);
-  box-shadow:var(--e1); display:flex; flex-direction:column; min-height:0}
-.ranked__head{padding:var(--s4) var(--s5) var(--s3); border-bottom:1px solid var(--line-2);
-  display:flex; flex-direction:column; gap:8px}
-.ranked__title{display:flex; align-items:center; justify-content:space-between; gap:var(--s3)}
-.ranked__title h3{font-family:var(--serif); font-size:var(--fs-md); font-weight:600}
-.ranked__count{font-size:var(--fs-2xs); color:var(--muted); font-variant-numeric:tabular-nums}
-.sortrow{display:flex; gap:6px}
-.sortbtn{display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 11px;
-  border:1px solid var(--line); border-radius:var(--rp); font-size:var(--fs-2xs); font-weight:600;
-  color:var(--muted); background:var(--canvas); transition:all var(--dur) var(--ease)}
-.sortbtn:hover{color:var(--ink-2); border-color:var(--p6)}
-.sortbtn[aria-pressed="true"]{background:var(--accent-soft); color:var(--accent-2);
-  border-color:color-mix(in srgb,var(--accent) 32%,transparent)}
-.sortbtn svg{width:12px;height:12px; transition:transform var(--dur) var(--ease)}
-.sortbtn.desc svg{transform:rotate(180deg)}
-.ranklist{list-style:none; margin:0; padding:6px; overflow-y:auto; overflow-x:hidden;
-  max-height:520px; scrollbar-width:thin; scrollbar-color:var(--p6) transparent}
-.ranklist::-webkit-scrollbar{width:8px}
-.ranklist::-webkit-scrollbar-thumb{background:var(--p7); border-radius:8px; border:2px solid var(--panel)}
-.rrow{width:100%; display:grid; grid-template-columns:30px 12px 1fr auto; align-items:center;
-  gap:10px; padding:9px 10px; border-radius:var(--r1); text-align:left;
-  transition:background var(--dur) var(--ease)}
-.rrow:hover,.rrow.hot{background:var(--accent-soft)}
-.rrow.pinned{background:color-mix(in srgb,var(--accent) 16%,transparent);
-  box-shadow:inset 2px 0 0 var(--accent)}
-.rrow .rk{font-size:var(--fs-2xs); font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums;
-  text-align:right}
-.rrow .sw{width:12px;height:12px;border-radius:3px; border:1px solid color-mix(in srgb,var(--p0) 10%,transparent)}
-.rrow .nm{min-width:0; overflow:hidden}
-.rrow .nm .c{font-size:var(--fs-sm); font-weight:500; color:var(--ink); white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis; line-height:1.2}
-.rrow .nm .s{font-size:var(--fs-2xs); color:var(--muted); white-space:nowrap; overflow:hidden;
-  text-overflow:ellipsis}
-.rrow .v{font-size:var(--fs-sm); font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
-.rrow .v.nd{color:var(--warn); font-weight:500; font-size:var(--fs-2xs)}
-.ranklist__empty{padding:var(--s6) var(--s5); text-align:center; color:var(--muted); font-size:var(--fs-sm)}
-.ranklist__empty svg{width:30px;height:30px;color:var(--p6); margin-bottom:10px}
-.ranklist__empty button{margin-top:12px; color:var(--accent-2); font-weight:600; text-decoration:underline;
-  text-underline-offset:3px}
-
-/* ---- Footer / methodology ---- */
-.foot{margin-top:var(--s4); padding-top:var(--s5); border-top:1.5px solid var(--line);
-  display:flex; flex-wrap:wrap; gap:var(--s5) var(--s7); align-items:flex-start;
-  justify-content:space-between; font-size:var(--fs-xs); color:var(--muted); line-height:1.55}
-.foot p{max-width:64ch}
-.foot strong{color:var(--ink-2); font-weight:600}
-.foot .legend-key{display:flex; gap:var(--s5); flex-wrap:wrap}
-.foot .keyitem{display:flex; align-items:center; gap:8px}
-.foot .keyitem svg{width:26px;height:14px; flex:none}
-
-/* ============================================================================
-   RESPONSIVE — tablet then mobile (mobile-first verified at 360)
-   ========================================================================== */
+/* one column: map on top, the line under the thumb */
 @media (max-width:980px){
-  .stage{grid-template-columns:1fr}
-  .rail{position:static}
-  .ranklist{max-height:420px}
+  .app{height:auto;min-height:0;padding:0 12px 24px;grid-template:"top" auto "plate" auto "ways" auto "line" auto "index" auto / minmax(0,1fr);gap:8px}
+  .top{flex-wrap:wrap;gap:4px 10px;padding:4px 0}
+  .brand{font-size:21px;gap:8px}
+  .brand i{width:22px;height:16px}
+  .measures{display:none}
+  .find{flex:1;width:auto;min-width:0}
+  .find input{font-size:16px}
+  #reset{font-size:13px}
+  .pick{display:block;order:5;width:100%}
+  .pick select{width:100%;height:44px;border:1px solid var(--ink);border-radius:0;padding:0 36px 0 12px;font-size:16px;font-weight:700;background:var(--plate) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath fill='none' stroke='%2312163a' stroke-width='2' d='M1 1l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;-webkit-appearance:none;appearance:none}
+  .plate{display:flex;flex-direction:column;border:0;outline:0;background:none;overflow:visible}
+  .map-wrap{position:relative;inset:auto;margin-top:6px}
+  .cartouche,.cartouche.over-map{position:static;width:auto;order:-1;background:none;padding:0;border:0}
+  .cartouche h2,.unit,.caption{display:none}
+  .over-map .detail{display:block}
+  .verdict,.over-map .verdict{margin-top:0;font-size:22px}
+  .verdict span,.over-map .verdict span{display:inline;font-size:inherit;letter-spacing:inherit;margin-right:6px}
+  .detail{margin-top:5px;font-size:13px}
+  .count-warning:not([hidden]){display:flex;align-items:center;gap:12px;margin-top:6px;font-size:12.5px}
+  .count-warning .link{flex:none;font-size:12.5px}
+  .cartouche:has(.count-warning:not([hidden])) .detail{display:none}
+  .map-box{position:relative;inset:auto;height:clamp(220px,30vh,460px);background:var(--plate);border:1px solid var(--ink)}
+  .scale{display:none}
+  .plate-foot{right:5px;top:5px;bottom:auto}
+  .zoom{flex-direction:column}
+  .zoom button{margin:-1px 0 0}
+  .zoom button:last-child{font-size:11px;padding:0 3px}
+  .zoom #by-people{font-size:11px;padding:0 2px;margin:0 0 8px}
+  #by-people span{display:none}
+  .zoom #by-people{text-transform:capitalize}
+  .chips{display:flex;flex-direction:column;align-items:flex-start;gap:3px;position:absolute;left:5px;bottom:5px}
+  .chips button{min-height:44px;padding:0 8px;background:var(--plate);border:1px solid var(--spot);font-size:13px;font-weight:600}
+  .ways h2,.way small{display:none}
+  .way-list{flex-direction:row;gap:4px}
+  .way{flex:1;min-height:52px;gap:5px;padding:4px 4px 4px 2px;border:1px solid var(--rule);min-width:0}
+  .way canvas{width:28px;height:32px;margin-left:2px}
+  .way b{font-size:12px;line-height:1.2}
+  .way[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink);border-color:var(--ink)}
+  .way-note{display:block;font-size:13px;color:var(--soft);margin-top:10px}
+  .line{padding-top:2px}
+  .line-head{gap:8px}
+  .line-head h2{font-size:15px}
+  .line-head p{font-size:12.5px;line-height:1.25}
+  .line-head p span{display:none}
+  .line-head .btn{font-size:13px;padding:0 12px}
+  .plot{height:146px}
+  .key{gap:2px}
+  .key b{font-size:21px;display:block}
+  .key span{display:none}
+  .key small{font-size:11.5px}
+  .nudge{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin-top:8px}
+  .nudge .btn{font-size:13px;padding:0 6px}
+  .nudge p{font-size:12px;text-align:center;line-height:1.3}
+  .nudge p b{display:block;font-size:15px}
+  .index{border-left:0;border-top:3px double var(--ink);padding:10px 0 0}
+  .list{overflow:visible;flex:none}
+  .list.short li:nth-child(n+9){display:none}
+  .more{display:block;margin:4px 0 14px}
 }
-@media (max-width:620px){
-  .app{padding:18px 14px 88px; gap:var(--s4)}
-  .mast{align-items:flex-start; gap:var(--s4)}
-  .mast__meta{align-items:flex-start; text-align:left}
-  .toolbar{flex-direction:column; align-items:stretch}
-  .segmented{width:100%; justify-content:stretch}
-  .seg{flex:1; justify-content:center; padding:0 8px}
-  .searchwrap{min-width:0}
-  .mapcard__head{padding:var(--s3) var(--s4)}
-  .legend{padding:var(--s4)}
-
-  /* Detail becomes a bottom SHEET on mobile */
-  .detail.is-pinned{position:fixed; left:0; right:0; bottom:0; z-index:120; border-radius:var(--r4) var(--r4) 0 0;
-    box-shadow:var(--e3); max-height:82vh; overflow-y:auto;
-    animation:sheetIn var(--dur-2) var(--ease-out)}
-  .detail.is-pinned::before{content:""; position:absolute; top:8px; left:50%; transform:translateX(-50%);
-    width:38px; height:4px; border-radius:var(--rp); background:var(--p6)}
-  .detail.is-pinned .detail__top{padding-top:22px}
-  .sheet-scrim{display:none; position:fixed; inset:0; background:rgba(28,24,19,.32); z-index:110;
-    animation:fade var(--dur) var(--ease)}
-  .sheet-scrim.show{display:block}
+@media (max-width:980px) and (max-height:760px){
+  .plot{height:136px}
+  .way{min-height:48px}
+  .detail{font-size:12.5px}
+  .line-head{min-height:44px}
 }
-@keyframes sheetIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-
+@media (max-width:374px){
+  .brand i{display:none}
+  .way b{font-size:11.5px}
+  .way canvas{width:22px;height:26px}
+  .way{gap:3px}
+}
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.001ms!important; animation-iteration-count:1!important;
-    transition-duration:.001ms!important; scroll-behavior:auto!important}
+  *{transition:none!important}
 }
 </style>
 </head>
 <body>
-<a class="skip" href="#ranked">Skip to ranked county list</a>
-
 <main class="app">
-  <!-- ============ MASTHEAD ============ -->
-  <header class="mast">
-    <div class="mast__brand">
-      <span class="kicker"><span class="dot"></span>CHOROS · County Atlas</span>
-      <h1>The shape of a <em>made-up</em> America</h1>
-      <p class="dek">Real US county geography, shaded by three <strong>sample indicators</strong> built from a seeded model. Hover a county for its exact value, switch the metric to repaint the map, or search and pin a county to read its rank.</p>
+  <header class="top">
+    <h1 class="brand"><i aria-hidden="true"></i>Shaded</h1>
+    <fieldset class="measures" id="tabs"><legend class="vh">What the map shows</legend></fieldset>
+    <div class="find">
+      <label class="vh" for="q">Find a county</label>
+      <input id="q" type="search" placeholder="Find a county" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list">
+      <div class="found" id="found" role="listbox" aria-label="Matching counties" hidden></div>
     </div>
-    <div class="mast__meta">
-      <span class="sample-badge" title="All metric values on this map are synthetic.">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.5 14.5 13H1.5L8 1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.2v3.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.2" r=".95" fill="currentColor"/></svg>
-        SAMPLE DATA — values are synthetic
-      </span>
-      <span class="src">Geometry: US Census via the public-domain <em>us-atlas</em> TopoJSON. Metrics: seeded model, not real statistics.</span>
-    </div>
+    <button class="link" id="reset" type="button">Start over</button>
+    <label class="pick"><span class="vh">What the map shows</span><select id="pick"></select></label>
   </header>
 
-  <!-- ============ TOOLBAR ============ -->
-  <section class="toolbar" aria-label="Map controls">
-    <div class="metricwrap">
-      <span class="toollabel" id="metric-label">Indicator (sample)</span>
-      <div class="segmented" role="group" aria-labelledby="metric-label" id="segmented">
-        <span class="seg__pill" id="segpill" aria-hidden="true"></span>
-        <!-- buttons injected -->
+  <section class="ways" aria-labelledby="ways-title">
+    <h2 id="ways-title">Same numbers, three maps</h2>
+    <div class="way-list" id="ways"></div>
+  </section>
+
+  <section class="plate" aria-label="The map">
+    <div class="map-wrap">
+    <div class="map-box" id="map-box">
+      <svg id="map" tabindex="0" role="application" aria-label="Map of Georgia’s 159 counties. Arrow keys move from county to county, Enter pins one, plus and minus zoom."></svg>
+    </div>
+    <div class="plate-foot">
+      <div class="scale" id="scale">50 miles</div>
+      <div class="zoom" role="group" aria-label="How the map is drawn">
+        <button type="button" id="by-people" aria-pressed="false"><span>Size by </span>people</button>
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-fit">Fit</button>
       </div>
     </div>
-    <div class="searchwrap">
-      <label class="toollabel" for="search">Find a county</label>
-      <div class="searchbox" id="searchbox">
-        <svg class="mag" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m11 11 3.2 3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <input id="search" type="search" placeholder="e.g. Los Angeles, Cook, Harris…" autocomplete="off"
-               role="combobox" aria-expanded="false" aria-controls="ranklist" aria-describedby="search-help">
-        <button class="clear" id="clearSearch" type="button" aria-label="Clear search">
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-      <span id="search-help" class="vh">Type a county name; press Enter to frame the top match on the map.</span>
+    <div class="chips" id="chips"></div>
+    <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="cartouche" id="cartouche">
+      <h2 id="title"></h2>
+      <p class="unit" id="unit"></p>
+      <p class="verdict" id="verdict"></p>
+      <p class="detail" id="detail"></p>
+      <div class="count-warning" id="warning" hidden><p>A raw count mostly shows where people live.</p><button class="link" type="button" id="to-rate">Show it per 10,000</button></div>
+      <div class="caption"><p id="caption"></p><button class="link" type="button" id="copy">Copy this caption</button></div>
     </div>
   </section>
 
-  <!-- ============ STAGE ============ -->
-  <div class="stage">
-    <!-- ---- MAP ---- -->
-    <section class="mapcard" aria-label="Choropleth map">
-      <div class="mapcard__head">
-        <div class="mapcard__title">
-          <span class="t" id="map-metric-title">Sample Indicator</span>
-          <span class="s" id="map-metric-sub">3,142 US counties · synthetic values</span>
-        </div>
-        <div class="zoomctl" role="group" aria-label="Zoom controls">
-          <button class="zbtn" id="zoomIn" type="button" aria-label="Zoom in">
-            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 4v10M4 9h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </button>
-          <button class="zbtn" id="zoomOut" type="button" aria-label="Zoom out">
-            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </button>
-          <button class="zbtn" id="zoomReset" type="button" aria-label="Reset zoom and pan">
-            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 8a5 5 0 1 1 .7 3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M3 4.4V8h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-      </div>
+  <section class="line" aria-labelledby="line-title">
+    <div class="line-head">
+      <h2 id="line-title">Each dot is a county.</h2>
+      <p>Drag a <span>red </span>handle<span> to move where the next ink starts</span>.</p>
+      <button class="btn" type="button" id="undo">Undo</button>
+    </div>
+    <div class="plot" id="plot">
+      <svg id="dots" aria-hidden="true"></svg>
+      <div id="grips"></div>
+    </div>
+    <ol class="key" id="key"></ol>
+    <div class="nudge">
+      <button class="btn" type="button" data-nudge="-1">← One county</button>
+      <p>Handle <span id="nudge-which"></span> of 4<b id="nudge-value"></b></p>
+      <button class="btn" type="button" data-nudge="1">One county →</button>
+    </div>
+    <p class="way-note" id="way-note"></p>
+  </section>
 
-      <div class="mapview" id="mapview">
-        <svg class="map" id="mapsvg" viewBox="0 0 975 610" preserveAspectRatio="xMidYMid meet"
-             role="img" aria-labelledby="map-aria-title" aria-describedby="map-aria-desc">
-          <title id="map-aria-title">Choropleth of US counties shaded by a synthetic sample indicator</title>
-          <desc id="map-aria-desc">A map view. A keyboard-navigable ranked list of the same data is provided to the right under "Ranked counties".</desc>
-          <g id="vp">
-            <g id="geo"></g>
-            <path id="statemesh" class="statemesh"></path>
-            <path id="nationmesh" class="nationmesh"></path>
-            <g id="hl"></g>
-            <g id="pin"></g>
-          </g>
-        </svg>
-
-        <!-- live a11y summary -->
-        <p class="vh" id="data-summary" aria-live="polite"></p>
-
-        <!-- loading -->
-        <div class="mapstate" id="state-loading">
-          <div class="skel-shimmer" aria-hidden="true"></div>
-          <svg class="spinner" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18"/></svg>
-          <p class="msg">Loading county geometry…</p>
-          <p class="sub">Fetching the public-domain us-atlas TopoJSON (≈0.8&nbsp;MB).</p>
-        </div>
-        <!-- error -->
-        <div class="mapstate" id="state-error" hidden>
-          <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M20 4 37 34H3L20 4Z" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linejoin="round"/><path d="M20 15v9" stroke="var(--danger)" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="28.5" r="1.4" fill="var(--danger)"/></svg>
-          <p class="msg">Couldn’t load the map geometry</p>
-          <p class="sub" id="error-detail">The TopoJSON atlas failed to fetch. Check your connection and retry.</p>
-          <button class="btn btn--primary" id="retryBtn" type="button">
-            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 8a5 5 0 1 1 .7 3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2.6 4.6V8h3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Retry
-          </button>
-        </div>
-
-        <div class="tip" id="tip" role="status" aria-hidden="true"></div>
-      </div>
-
-      <!-- ---- LEGEND ---- -->
-      <div class="legend">
-        <div class="legend__head">
-          <span class="legend__t" id="legend-title">Sample Indicator</span>
-          <span class="legend__unit" id="legend-unit"></span>
-        </div>
-        <div class="ramp" id="ramp" role="group" aria-label="Color legend — hover a band to isolate those counties, click to lock"></div>
-        <div class="ticks" id="ticks" aria-hidden="true"></div>
-        <div class="legend__foot">
-          <span class="legend__hint">Hover a band to isolate it · click to lock</span>
-          <button class="legend__lock" id="legendLock" type="button">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="7" width="10" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-            Band locked — clear
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ---- SIDE RAIL ---- -->
-    <aside class="rail">
-      <!-- detail panel -->
-      <section class="detail" id="detail" aria-label="Pinned county detail">
-        <div class="detail__empty">
-          <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3c-5 0-9 3.8-9 9 0 6.3 9 19 9 19s9-12.7 9-19c0-5.2-4-9-9-9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="17" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-          <h3>Pin a county</h3>
-          <p>Click any county on the map, or any row in the ranked list, to see its value, rank and percentile across all three sample indicators.</p>
-        </div>
-        <div class="detail__body">
-          <div class="detail__top">
-            <div>
-              <h3 id="d-name">—</h3>
-              <p class="st" id="d-state">—</p>
-            </div>
-            <button class="unpin" id="unpin" type="button" aria-label="Unpin county">
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            </button>
-          </div>
-          <div class="detail__hero">
-            <div>
-              <span class="big tnum" id="d-value">—</span>
-              <span class="unit" id="d-unit"></span>
-            </div>
-            <div class="rankchip">
-              <div class="num tnum" id="d-rank">—</div>
-              <div class="of" id="d-rank-of">of —</div>
-            </div>
-          </div>
-          <div class="pctile">
-            <div class="pctile__bar" id="d-pctbar"><span class="pctile__mark" id="d-pctmark"></span></div>
-            <div class="pctile__lbl"><span>lowest</span><span id="d-pcttext">—</span><span>highest</span></div>
-          </div>
-          <div class="sm">
-            <div class="sm__h">All three sample indicators</div>
-            <div id="d-sm"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ranked list -->
-      <section class="ranked" id="ranked" aria-label="Ranked counties">
-        <div class="ranked__head">
-          <div class="ranked__title">
-            <h3>Ranked counties</h3>
-            <span class="ranked__count tnum" id="rankcount">—</span>
-          </div>
-          <div class="sortrow" role="group" aria-label="Sort order">
-            <button class="sortbtn desc" id="sortValue" type="button" aria-pressed="true">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Value
-            </button>
-            <button class="sortbtn" id="sortName" type="button" aria-pressed="false">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Name
-            </button>
-          </div>
-        </div>
-        <ul class="ranklist" id="ranklist" role="listbox" aria-label="Counties ranked by the selected sample indicator" tabindex="-1"></ul>
-      </section>
-    </aside>
-  </div>
-
-  <!-- ============ FOOTER / METHODOLOGY ============ -->
-  <footer class="foot">
-    <p><strong>Methodology.</strong> County and state boundaries are real, drawn from the public-domain
-      <em>us-atlas</em> TopoJSON (US Census cartographic boundaries), pre-projected with <em>Albers USA</em> so Alaska and Hawaii sit as insets. The three indicators are <strong>synthetic</strong>: each county's value is generated by a deterministic seeded model (a smooth spatial gradient plus seeded per-county noise), normalised 0–100. <strong>These are not real statistics</strong> — they exist only to demonstrate the encoding. Color ramps use a 7-bin quantile scale; counties with no sample value render as a neutral hatch.</p>
-    <div class="legend-key">
-      <div class="keyitem">
-        <svg viewBox="0 0 26 14" aria-hidden="true"><rect width="26" height="14" rx="2" fill="var(--nodata)"/><defs><pattern id="hatchKey" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#fff" stroke-width="1.4"/></pattern></defs><rect width="26" height="14" rx="2" fill="url(#hatchKey)"/></svg>
-        <span>No sample data</span>
-      </div>
-      <div class="keyitem">
-        <svg viewBox="0 0 26 14" aria-hidden="true"><rect x="2" y="6" width="22" height="2" fill="var(--mesh)"/></svg>
-        <span>State boundary (1px mesh)</span>
+  <aside class="index" aria-label="Pinned counties and the full list">
+    <h2>Pinned</h2>
+    <div class="pins" id="pins"></div>
+    <div class="list-head">
+      <h2>All 159</h2>
+      <div class="sorts" role="group" aria-label="Order of the list">
+        <button type="button" data-sort="high">Highest</button>
+        <button type="button" data-sort="low">Lowest</button>
+        <button type="button" data-sort="name">A to Z</button>
       </div>
     </div>
-  </footer>
+    <ol class="list short" id="list"></ol>
+    <button class="btn more" type="button" id="more" aria-expanded="false">Show all 159 counties</button>
+    <p class="source">The health, internet and rent figures are invented for this example. County shapes and populations are from the US Census (2023 estimate).</p>
+  </aside>
 </main>
+<p class="vh" role="status" id="say"></p>
+<div class="toast" id="toast" role="status" hidden><p id="toast-text"></p><button class="link" type="button" id="toast-act"></button></div>
 
-<div class="sheet-scrim" id="sheetScrim" aria-hidden="true"></div>
+<script type="application/json" id="counties">[["Appling",18457,602,701,4900,29.6,98,51.7,"M576 654l10 5 11 2 4-2 12 6 19 6 2 5 11 8-11 6 4 5-8 0 0 65-4 0-13-12-3-6-14-8-5-6-19-9-8-10-4 0 0-28 16 0z"],["Atkinson",8293,495,798,3299,18.8,95,48.7,"M447 771l33 1 0 3 22 0 4 9 34 0 0 19-13-1 0 12 5 8-54 0-14 0-1-10 4-9-5-12-10-8z"],["Bacon",11124,572,743,2778,23.3,63,44.5,"M540 717l20 0 0-8 4 0 8 10 19 9 5 6 14 8 3 6-8 8-6 0 0 5-7 8-14 3-11 0-3-11-19 0 1-19-6 0z"],["Baker",2743,211,792,3360,32.9,109,32.6,"M176 768l26 2 8-6 3 4 40 0 13-1-2 6-8 4-1 8-21 7-9 18-26 25 0 10-6 0 1-38-19-1z"],["Baldwin",43396,427,416,2580,23.2,92,41.0,"M423 391l14 2 18 5-4 15 3 7 9-6-3 11 4 9-5 8-13-13-38 18-10-39-3-17 12 1z"],["Banks",19789,382,139,2311,13.7,82,40.7,"M361 122l15-12 13 2 11 4 4 7-2 23 9 13-3 8-8 6-15-14-14 2-11-9-5-6-4-9 3-8z"],["Barrow",92792,344,217,1626,16.9,48,43.5,"M324 188l10 14 27 3 9 4 6 14-21 13-5-3-16 5-6-7-7-12-6-4z"],["Bartow",115041,139,164,4667,20.6,68,43.9,"M102 195l0-25 3 0 1-29 3 0 0-10 9 2 0-3 40 0 0-3 15 0 0 40-1 5 0 27-14-1-34 0-22 0z"],["Ben Hill",17128,432,698,2452,21.6,88,44.1,"M385 679l50 1 6-1 7 7 10 1 9 7 6 0 0 23-32-1 0 6-17-1 0-5-10-1 0-16-24 0z"],["Berrien",18570,431,802,4388,17.1,91,34.8,"M394 786l11-10 0-14 6-3 35 1 1 11 5 12 10 8 5 12-4 9 1 10 2 8-24 0 0 18-5 1 0 7-18 0 3-8-8-12 3-10-5-5 0-12-9-3-10-12z"],["Bibb",156512,346,473,2466,17.2,46,48.2,"M311 464l33-23 2 8 7 6 11 0 15 9 5 5-16 19-5-1-1 11 2 5-12-2-6-4-7 0-13-8-15-19z"],["Bleckley",12465,413,553,2126,19.6,75,43.7,"M383 549l48-28 17 34-7-6-24 24 4 3-11 12-27-28z"],["Brantley",18401,657,819,4312,18.5,73,43.2,"M603 814l16 3 8-4 0-5 6-4 20-2 2-6-5-5-4-10 22 6 22-3 13 7-7 27 0 8-10 6-3 9-14 0-3 11-23-6-4 14-9 0-14-16 0-19-13-5z"],["Brooks",16245,367,896,4765,23.7,44,41.2,"M339 854l29 1 0-10 5 5 13 5 9 18-2 9 12 5 4 9-13 6-5-1-1 11-5 3 8 14 14 6 1 5-46-3-24-1z"],["Bryan",49739,755,644,4378,13.3,69,47.2,"M694 614l28-8 34-12 8 32 4 10 12 11 7 19 11-3 12 15-7 8 1 11 3 9-8 0-11-6-3-9-6 1-4-11-3 3-5-5-5-19-11-3-2-5-9 3-12-2 0-5-9-12-10-9-4 0-7-3z"],["Bulloch",84327,701,561,6609,16.2,68,37.9,"M654 516l29-9 7 1 5 8 15 13 26 12 4 9-3 6 6 13 3 2 10 16 0 7-34 12-28 8-7-19-13-8-15 2 3-4 7-28-11-13 1-8-11-6z"],["Burke",24438,654,418,8183,17.8,64,38.4,"M597 466l7-22-3-26 5-20 6-17-7-7 17-7 14 14 7-2 15 3 8-6 9-1 6 3 8 8 5-3 4 5-3 4 5 8 18 11 6 0 13 10-41 29-3-4-13-5-18 7-23 1-8 7-4 15-12 2z"],["Butts",26887,299,369,1858,13.9,52,54.3,"M273 367l7-3 6-11 12-3-2-7 9-8 2 6 9 11 4 8 5 19-2 13-6-4-33-1-15 0 0-10 6-8z"],["Calhoun",5457,178,748,2739,30.7,99,51.4,"M142 754l1-26 29 0 2-5 11 5 7 0 18 0-2 8 9 28-4 4-3-4-8 6-26-2-28 0-1-14z"],["Camden",58118,714,877,6488,20.1,52,36.0,"M696 826l15 10 9 3 14-3-3 5 16 13 8 4-9 9 8 4 7-4 1 15-10 30 3 12-9-3-9 3-11-4-21-3-5-5-12-5-11-1-5-5 2-20-4 0 4-11-4-3 1-14-5-1 3-11 14 0 3-9z"],["Candler",11059,641,560,2442,24.1,68,36.1,"M648 530l11 6-1 8 11 13-7 28-3 4-10-3-37-8-4-7 12-18 1-9 6-10 13-8z"],["Carroll",127098,95,306,4919,13.7,82,48.4,"M49 290l8 1 28-11 5 1 11-4 0-21 2 0 25 7-1 44 17 0-3 7 2 5-6 2-1 4-10 5-5 7-8-4-6 6-50 0-2-12z"],["Catoosa",68910,85,21,1648,11.8,63,44.9,"M62 3l52 0-8 25-7 1 0 10-13 0-2 11-10-1 0-17-12 0z"],["Charlton",12934,629,909,7466,16.3,59,42.5,"M630 860l9 0 4-14 23 6 5 1-1 14 4 3-4 11 4 0-2 20-9-2-6 11-8-1 3 4-5 3 1 9-3 11 8 17-2 22-4 9 1 10-3 5-10-1-12 2-7-14 2-13-5-5-1-11 3-2 12-47-5-1-44-1 0-47z"],["Chatham",303655,811,646,4760,8.8,37,53.5,"M764 626l36-31 9 3 5 8-2 5 3 11 13 6 8-3 14 13 6 1 8 2-4 12-9 5-6-2-4 9 6 1-10 11-14-4-2 10 7 2-6 11-10 10-5 0-3-9-1-11 7-8-12-15-11 3-7-19-12-11z"],["Chattahoochee",8661,149,572,2406,21.0,68,40.1,"M113 565l7 0 12-7 20-2 8-19 5-2 11-4-4 9 0 56-48 1 6-7-8-8-12-5z"],["Chattooga",25222,47,114,3146,22.8,73,50.3,"M14 89l76 0-13 33-27 14-10 18-14 0-9-51z"],["Cherokee",286602,205,163,4325,12.1,45,51.8,"M173 127l13 0 0 6 59 0 0 10 0 33-18 2-1 11-11 3 0 8-43-1 0-27 1-5z"],["Clarke",129933,406,226,1197,20.0,39,52.4,"M376 223l6-5 25-11 19 9-3 12 6 8-7 12-8-1-18-16-15-1z"],["Clay",2853,113,727,2031,27.5,50,45.3,"M87 694l9 2 22-2-1 14 3 21 23-1-1 26-21 0-16 3-3-7-2-22-13-16 0-14z"],["Clayton",298300,226,314,1414,8.2,37,54.6,"M228 292l12 0 7 12-7 9-2 24-11 0 0 18-6 0 1-11-3-5 3-8-7-6-3-13-4 0 0-21z"],["Clinch",6746,526,880,7862,21.5,44,34.1,"M478 822l54 0 15 36 7 4 6 8 5 0-1 31 11 0 1 44 2 7-7 0-23-2 1-23-4-3-18-5-17-1-7-9-3-11-22-8z"],["Cobb",776743,187,228,3385,11.7,76,48.9,"M158 198l14 1 43 1 4 12 4 6-5 10-8 7 2 4-6 14-19 18-9-13-18-1 0-30-2 0z"],["Coffee",43317,500,743,5817,14.5,100,53.5,"M446 760l6-1 10-19 0-10 8-5 3-8 0-23 3-3 20 2 6-7 0 31 38 0 0 25 6 0-1 19-5 0 0 23-34 0-4-9-22 0 0-3-33-1z"],["Colquitt",46167,333,821,5314,20.7,90,45.1,"M292 790l62 1 25 0 1 27-5 5-7 22 0 10-29-1-48-1 0-8z"],["Columbia",165162,606,314,2999,16.4,46,40.2,"M577 291l2-4 19-7 6 4 10-1 4 12 9 7 6 0 16 12-48 41-9-11 1-3-9-11-3-10 3-3-9-4 4-9-5-10z"],["Cook",17714,394,829,2261,22.9,66,39.4,"M379 791l10 1 5-6-1 8 10 12 9 3 0 12 5 5-3 10 8 12-3 8-33-1-13-5-5-5 7-22 5-5z"],["Coweta",155892,153,355,4412,14.8,74,55.6,"M137 321l42 0 2 2-3 13 7 18 10 5 6 17-1 7-63 0-2 7 0-7-14 0-14-44 6-6 8 4 5-7 10-5z"],["Crawford",12277,294,493,3155,17.4,147,49.1,"M254 498l10-24 5 0 0-11 42 1 0 6 15 19 13 8 7 0 0 1-12-1-43 35-9-8-4-6 3-9-9-8z"],["Crisp",19631,334,663,2707,23.0,147,44.3,"M298 640l64 0 0 38 0 11-35 0-7-6-17-4 2-13 0-8z"],["Dade",16165,19,31,1720,17.0,37,38.5,"M0 4l24 0 20 0-10 18-5 14 0 16-8 13 0 6-8 10-8-51z"],["Dawson",31732,260,120,2125,24.3,53,48.7,"M228 94l2-4 15 3 0-6 11-5 1 4-1 13 16 16 23 11 0 12 4 6-54-1 0-10 0-18-11 0z"],["Decatur",29087,186,888,5958,26.5,35,36.4,"M133 921l4-10 11-6 6-21 1-31 4-6 15 0 0-2 19 0 6 0 24 0 0 84-88-5z"],["DeKalb",762992,250,265,2684,11.3,56,55.4,"M241 225l3 8 10 10 9 4 15 17 9 5-6 5-11 24-12-6-11 3-7-3-12 0 0-68z"],["Dodge",19776,442,609,4879,27.5,70,45.6,"M410 588l11-12-4-3 24-24 7 6 26 60 19-11 3 3-10 10-51 51-4-8-6-3-8-21 2-6-8-6 6-6-3-4 6-6-15-15z"],["Dooly",10981,328,613,3840,26.6,121,44.0,"M286 610l11-17 13-7 9-2 42 0 1 0 0 37 0 19-64 0-5-14-8-12z"],["Dougherty",82645,252,747,3196,25.7,67,48.2,"M210 728l28 0 46 0 4-6 4 5 0 39-26 1-13 1-40 0 4-4-9-28z"],["Douglas",149160,152,280,1979,8.6,75,52.4,"M128 263l4 1 28-3 0-4 18 1 9 13-14 13-1 4-17 7-11 12-17 0z"],["Early",10563,127,792,4936,22.6,48,38.0,"M94 796l-1-12 5-15-1-8 5-11 3 7 16-3 21 0 5 0 1 14 28 0-1 38-50 1-1 39-19 0-1-7-14-17 2-10-3-10z"],["Echols",3709,492,924,4015,22.9,45,41.8,"M469 894l9-4 22 8 3 11 7 9 17 1 18 5 4 3-1 23-19-2-81-5 0-36 6-3 3-10z"],["Effingham",71541,773,567,4679,13.7,63,47.1,"M765 518l12 8 7 1 1 4 15 15-3 6 10 20 3-1 3 14-6 9 2 4-9-3-36 31-8-32 0-7-10-16-3-2-6-13 3-6-4-9 1-4z"],["Elbert",20013,501,191,3721,16.9,66,37.3,"M459 167l10-2 7 5 12-8 25-9 6 8 0 10 5 12 8 5 5 12 9 9 0 4 6 12-7-5-8-1-2-1-22 4-16-3-14-7-6-6-11-12-6-12-6-4z"],["Emanuel",23119,600,520,6633,17.0,56,38.2,"M575 482l7-3-4-7 10-1 9-5 18 7 12-2 12 33 15 12-6 14-8-4-13 8-6 10-1 9-12 18 4 7-9 5-13 1 0-5-10-9 4-18-18-12-30-4 16-4-6-10 24-15-6-8 8-7z"],["Evans",10754,674,613,1803,18.8,48,41.2,"M659 589l15-2 13 8 7 19 4 10 7 3-8 9-23 0-17-7-8-43z"],["Fannin",25955,234,30,3906,13.9,41,44.8,"M179 3l54 0 35 0-9 7 13 14-6 8 0 10 9 1-2 16-10 17-6 10-1-4 0-4-11-6 0-11-11-19-19-11-36 0z"],["Fayette",123351,202,342,1945,20.6,61,46.8,"M181 323l7-5 20-6 4 0 3 13 7 6-3 8 3 5-1 11-1 9-7 12-12 0-6-17-10-5-7-18z"],["Floyd",100113,71,159,5084,15.7,33,31.7,"M26 154l14 0 10-18 27-14 13-33 8 0 0 10-4 0 0 17-4 0 4 13 15 2 0 10-3 0-1 29-3 0 0 25-39-1 0 5-29-1z"],["Forsyth",272887,269,167,2447,15.3,56,50.7,"M245 176l0-33 54 1 4 10-2 10-7 9-8 0-6 6-7 10-3 12 3 4-7-1-9-7-12-5z"],["Franklin",24782,431,135,2648,19.5,75,33.6,"M400 116l5-2 36-1 13-13 9 9-7 17-3 15 3 0-4 16-11 7-18-2-5-3-10 8 3-8-9-13 2-23z"],["Fulton",1079105,206,261,5277,6.8,53,61.5,"M144 307l11-12 17-7 1-4 14-13 19-18 6-14-2-4 8-7 5-10-4-6-4-12 0-8 11-3 1-11 18-2 0 16 12 5 9 7 7 1-12 5-3 6-6-1-9 3-2 7-13-1 0 68-20-1 0 21-20 6-7 5-2-2-42 0 6-2-2-5z"],["Gilmer",32860,208,67,4331,20.3,36,34.1,"M179 31l36 0 19 11 11 19 0 11 11 6 0 4-11 5 0 6-15-3-2 4-4 3-52 0 0-7 0-32 4-9 10-11z"],["Glascock",2954,543,382,1417,26.1,48,33.7,"M517 376l14-4 6-6 15-6 24 12-28 22 1 11-15-1-14-11 1-7-3-6z"],["Glynn",86172,738,812,4537,13.7,49,48.5,"M703 791l7-15 4 0 8-12 13 17 21 13 10 0 20 4-4 20-8 4-6 10-5 1 0 13-3 10-5 2-8-4-16-13 3-5-14 3-9-3-15-10 0-8z"],["Gordon",59757,132,107,3586,15.2,44,44.2,"M98 89l3-8 23 2 2-4 1 4 19 2 15-4 2 6 9 3 0 7 1 30-15 0 0 3-40 0 0 3-9-2-15-2-4-13 4 0 0-17 4 0z"],["Grady",26066,249,889,4382,16.8,64,41.7,"M223 845l47 0 0 23 7 14-1 50-36-2-17-1z"],["Greene",20722,442,306,3971,16.5,43,45.7,"M399 281l21-8 2-6 29 13 13-3 9 5 9 6-12 18 5 13-5 11-27 25-6-9-9-1 1-4-7-14 2-11-14-14-5-12z"],["Gwinnett",983526,287,224,4338,11.7,56,44.4,"M241 225l2-7 9-3 6 1 3-6 12-5-3-4 3-12 7-10 35 15 9-6-9 27 6 4 7 12-33 31-8 7-9-5-15-17-9-4-10-10z"],["Habersham",48757,376,80,2783,13.0,66,37.9,"M355 38l11 1 7 15 13 6 8-5 15 6 2 7-4 2-18 42-13-2-15 12-9-15 9-11-4-5 0-10-4-7 7-16-1-7-10-8z"],["Hall",217267,324,147,4225,10.2,30,48.0,"M299 144l-4-6 0-12 25-19 32 0 9 15-7 7-3 8 4 9 5 6-36 36-9 6-35-15 6-6 8 0 7-9 2-10z"],["Hancock",8676,472,373,4651,27.9,207,49.2,"M423 391l4-16 19-11-3-9 27-25 6 5 15 1 9 0 4 3 1 11 3 2 4 21 5 3 1 4-5 0-14 9-8 14-13 5-7 6-8 0-9 6-3-7 4-15-18-5z"],["Haralson",32038,72,260,2789,17.4,55,49.3,"M40 237l32 0 0-1 29 0 3 0-1 20-2 0 0 21-11 4-5-1-28 11-8-1z"],["Harris",36654,127,488,4625,26.2,48,43.1,"M76 459l59 0 0-1 20 1 9 6 2 3-1 53-38 0 0-5-32 0-4-8-5-24 2-4-9-8 3-7z"],["Hart",27556,479,140,2559,13.4,42,43.4,"M452 157l4-16-3 0 3-15 7-17 11 3 16-1 5 2 5 12 2 12 8 5 3 11-25 9-12 8-7-5-10 2z"],["Heard",12034,87,367,2951,26.9,63,43.4,"M57 339l50 0 14 44-27 11-4-5-2 7-21 7z"],["Henry",254613,264,334,3198,14.6,59,48.3,"M240 292l7 3 11-3 11 18 13 4 1 4 3 6 15 3 4 8-9 8 2 7-12 3-6 11-7 3-9-3 0-5-17 0-1-4-19 0 0-18 11 0 2-24 7-9z"],["Houston",171974,352,547,3657,14.8,55,44.7,"M319 545l9 5 0-10 9-2 0-7 5 1 0-22 4-12 0-1 6 4 12 2 8 3 4 14-2 3 5 16 5 3-1 7 0 11-6 0-16 24-42 0 2-20z"],["Irwin",9120,423,732,3477,36.1,120,37.6,"M382 734l2-22 6-3 0-10 24 0 0 16 10 1 0 5 17 1 0-6 32 1-3 8-8 5 0 10-10 19-6 1-35-1-7-1-3-11-5-4-14-4z"],["Jackson",88615,370,187,3397,15.5,58,44.6,"M324 188l36-36 11 9 14-2 15 14 7 7 1 10-5 15 4 2-25 11-6 5-6-14-9-4-27-3z"],["Jasper",16455,348,363,3618,24.0,39,52.1,"M316 352l6-6 1-9 9-3 7-7 11-1-1-8 27 19-1 9-1 48-49 9-2-11 2-13-5-19z"],["Jeff Davis",14906,539,688,3252,22.3,69,44.4,"M502 686l22-15 6-7 7 0 18-9 10 3 1-5 10 1 0 27-16 0 0 28 0 8-20 0-38 0z"],["Jefferson",15183,578,419,5170,22.3,95,52.8,"M534 404l15 1-1-11 28-22 8-8 6 0 15 10 7 7-6 17-5 20 3 26-7 22-9 5-10 1 4 7-7 3-4-1-11-12-2-2 4-18-6-7-2-15-9-3z"],["Jenkins",8627,661,476,3447,20.7,95,46.4,"M696 450l-19 51 6 6-29 9-15-12-12-33 4-15 8-7 23-1 18-7 13 5z"],["Johnson",9282,535,496,3037,23.7,88,48.2,"M482 483l26-11 7 9 15-6 3 3 19-8 8-1 11 12 4 1-3 10-8 7 6 8-24 15 6 10-16 4-4-2 1-20-23-10 2-5-15-7-17 2z"],["Jones",28969,371,426,3866,20.0,103,49.2,"M325 403l49-9 21-3 3 17 10 39-9 6-20 11-15-9-11 0-7-6-2-8-7-24z"],["Lamar",20401,266,414,1789,25.2,61,54.7,"M247 390l3 2 19 1 0-6 15 0 0 38-2 21-13 0 0-13-27 0 4-11z"],["Lanier",10452,461,854,1880,18.7,68,45.5,"M464 822l14 0 0 68-9 4-1-11-3-10-25 0 0-17-3 0 0-7 5-1 0-18 24 0z"],["Laurens",49941,487,547,7915,23.8,62,41.5,"M431 521l49-27 17-2 15 7-2 5 23 10-1 20 4 2 1 9-7 2-2 9-10 20 5 4-25 25-5-1-19 11-26-60z"],["Lee",33872,266,694,3485,23.3,120,39.2,"M305 666l-2 13-8 10-5 0 4 8-8 11 2 14-4 6-46 0 0-16 2-20 4 0 0-8-6-8-8-2 0-10z"],["Liberty",69210,745,684,5257,11.6,48,44.3,"M697 636l8-9 4 0 10 9 9 12 0 5 12 2 9-3 2 5 11 3 5 19 5 5 3-3 4 11 6-1 3 9 11 6 3 5 10 1-1 16-7 14-4-2 0-9-12-9-19-1-12 3-11-13-27-14-1-4-7-5-15-14 4-14 0-7-9-2-5-8z"],["Lincoln",7879,572,260,2574,28.9,62,43.6,"M537 219l8 1 7 5 7 3 12 13 19 10 19 18 5 14-10 1-6-4-19 7-2 4-10 2-17-31-4-10 3-9-5 3z"],["Long",19594,700,700,3884,20.9,81,37.2,"M686 643l5 8 9 2 0 7-4 14 15 14 7 5 1 4 27 14-13 27-18 8-6-3 0-6-17-12-4-6-7-1-11-18-11-8 11-21 6-7 0-11z"],["Lowndes",120712,424,898,4867,16.1,48,43.6,"M386 855l33 1 18 0 3 0 0 17 25 0 3 10 1 11-12 0-3 10-6 3 0 36-25-2-15-1-1-5-14-6-8-14 5-3 1-11 5 1 13-6-4-9-12-5 2-9z"],["Lumpkin",35258,291,92,2806,17.5,52,46.7,"M257 86l6-10 6-4 15 5 8-8 2-8 9-5 15 4-4 10 2 27 6 4-2 6-25 19-23-11-16-16z"],["McDuffie",21799,567,327,2608,17.0,65,44.5,"M567 293l10-2-3 3 5 10-4 9 9 4-3 3 3 10 9 11-1 3 9 11-11 9-6 0-12-6-10-1-7-7-1-8-6-8-12-34 6-1 6-8 7 2 7-4z"],["McIntosh",11501,761,755,4636,19.5,39,44.0,"M715 746l18-8 13-27 11 13 12-3 19 1 12 9 0 9-12 4 0 4 11-2 4 4-15 25-4 17 2 6-20-4-10 0-21-13-13-17 2-3-8-9z"],["Macon",11817,284,570,3943,29.2,144,49.9,"M291 532l-1 2-8 0zM245 566l0-5 11-1 13-22 13-4 6 3 15 1 16 7 2 19-2 20-9 2-13 7-11 17-10-5-9 1 0-9-9 0-7 0 1-14-7 0z"],["Madison",32191,435,188,2828,16.2,42,40.3,"M400 173l8-6 10-8 5 3 18 2 11-7 7 10-5 11 6 4 6 12 11 12-13 6-14-7-17 10-7 1-19-9-4-2 5-15-1-10z"],["Marion",7440,196,570,3559,20.8,119,46.0,"M176 531l10 3 3-4 11 0 2-5 9 0-2 6 4 9 4 2 3 15 1 25-4 0 0 14-4 0 0 15 0 7-17-1-7-11-7-1-3-9-5 0-2 0 0-56z"],["Meriwether",20931,166,422,4887,18.0,67,46.1,"M135 390l2-7 63 0 1 8-4 14-3 24 2 8 0 13 3 6-11 8-24 1-9-6-20-1 0-20z"],["Miller",5747,159,826,2732,28.5,44,38.0,"M175 806l19 1-1 38-19 0 0 2-15 0-35-1 1-39z"],["Mitchell",21114,256,814,4900,24.5,58,42.7,"M266 767l26-1 0 24-1 55-21 0-47 0-24 0 0-10 26-25 9-18 21-7 1-8 8-4z"],["Monroe",30625,306,428,3894,18.0,76,48.9,"M269 446l13 0 2-21 0-38 33 1 6 4 2 11 12 14 7 24-33 23-42-1z"],["Montgomery",8761,557,609,2397,21.9,71,42.9,"M580 570l-5 13-1 17-8 53-1 5-10-3-1-5-9-6-2-17-3-9 1-16-5-8-1-12 1-2z"],["Morgan",21460,384,304,3492,11.1,29,44.0,"M349 302l32-47 5 3 6 17 7 6 6 9 5 12 14 14-2 11-46 10-27-19z"],["Murray",41035,156,45,3437,16.6,58,40.4,"M144 3l6 0 29 0 0 28 7 7-10 11-4 9 0 32-9-3-2-6-15 4-19-2-1-4-6-10 10 0-6-8 11 2 2-9-2-14 4-10 4-3-4-9z"],["Muscogee",201877,133,537,2150,16.3,60,41.1,"M165 521l5 4-5 10-5 2-8 19-20 2-12 7-7 0 3-10-5-6-2-12-3-7-11-14 32 0 0 5z"],["Newton",120135,319,312,2745,14.5,110,61.5,"M283 318l21-27 3-13-1-7 29 21 5 0 9 10 0 16 1 8-11 1-7 7-9 3-1 9-6 6-9-11-2-6-4-8-15-3z"],["Oconee",44182,393,251,1825,15.8,72,45.3,"M355 236l21-13 5 7 15 1 18 16 8 1-5 8 5 11-2 6-21 8-7-6-6-17-5-3-13-7-1-7-8-1z"],["Oglethorpe",15754,458,242,4305,18.2,35,45.7,"M422 248l7-12-6-8 3-12 7-1 17-10 14 7 13-6 6 6 14 7 16 3-3 4-15 6-8 14-4 2-8 15 7 10-9 9-9-5-13 3-29-13-5-11z"],["Paulding",183164,134,233,3108,14.7,50,46.8,"M124 198l34 0 0 29 2 0 0 30 0 4-28 3-4-1-25-7 1-20-3 0 0-10 13 0z"],["Peach",28805,323,524,1476,17.0,63,55.3,"M290 534l1-2 43-35 12 1-4 12 0 22-5-1 0 7-9 2 0 10-9-5-16-7-15-1z"],["Pickens",35969,207,116,2278,14.4,58,51.1,"M172 97l52 0 4-3 6 21 11 0 0 18-59 0 0-6-13 0z"],["Pierce",20425,616,785,3251,15.5,49,38.9,"M578 772l14-3 7-8 0-5 6 0 8-8 13 12 4 0 8-2 6 6 0 10 2 7 4 10 5 5-2 6-20 2-6 4 0 5-8 4-16-3-6-1-8-8-6-10 0-12z"],["Pike",20461,221,411,2161,23.6,62,42.4,"M201 391l9-5 10 0 4 4 23 0-1 32-4 11-40-1-6 5-2-8 3-24z"],["Polk",44223,76,215,3108,16.7,64,48.3,"M34 198l29 1 0-5 39 1 0 3 22 0-10 28-13 0 0 10-29 0 0 1-32 0-2-14z"],["Pulaski",10095,386,596,2436,21.4,70,49.1,"M361 584l16-24 6 0 27 28-5 5 15 15-6 6 3 4-6 6-4-4-10-2-3 3-32 0 0-37z"],["Putnam",23129,405,362,3506,21.3,59,47.3,"M376 337l46-10 7 14-1 4 9 1 6 9 3 9-19 11-4 16-16 1-12-1-21 3 1-48z"],["Quitman",2280,107,675,1538,29.7,79,37.0,"M99 648l3 4 16 0 0 5 9 6-1 32-8-1-22 2-9-2-2-13 1-8 10-14z"],["Rabun",17442,400,26,3735,18.2,65,42.4,"M373 2l12 0 68-2-2 13-20 13-17 19 0 7-5 9-15-6-8 5-13-6-7-15-11-1-2-12 11-7 0-6 10-1z"],["Randolph",6078,154,698,4179,33.1,162,47.1,"M118 694l8 1 1-32 45 1 11 0-1 32 6 2 6 18-2 12-7 0-11-5-2 5-29 0-23 1-3-21z"],["Richmond",205414,640,354,3188,18.8,55,50.9,"M590 364l11-9 48-41 2 2 6 11 10 5 3 4-5 8 3 7-3 6 18 15-2 6-6-3-9 1-8 6-15-3-7 2-14-14-17 7z"],["Rockdale",95987,287,290,1286,17.8,52,49.2,"M258 292l12 6 11-24 6-5 8-7 11 9 1 7-3 13-21 27-1-4-13-4z"],["Schley",4526,234,590,1649,26.3,75,44.4,"M220 557l6-3-1 7 8 0-1 5 13 0 0 17 7 0-1 14 7 0 0 15-45-1 0-15 4 0 0-14 4 0z"],["Screven",14174,724,485,6405,19.8,48,43.8,"M696 450l41-29 9 8-3 13 8 12 1 8 6 3 0 16 3 5-3 9 3 2 3 9-5 5 6 7-28 19-1 4-26-12-15-13-5-8-7-1-6-6z"],["Seminole",9092,134,875,2493,27.1,73,47.5,"M105 846l19 0 35 1-4 6-1 31-6 21-11 6-4 10-7-6-4-14-2-15-7-10-4-14z"],["Spalding",69946,240,375,1947,12.8,40,58.8,"M201 376l12 0 7-12 1-9 6 0 19 0 1 4 17 0 0 5 9 3 2 2-6 8 0 10 0 6-19-1-3-2-23 0-4-4-10 0-9 5-1-8z"],["Stephens",27228,420,96,1825,18.1,61,35.6,"M389 112l18-42 4-2 20 16 11 1 12 15-13 13-36 1-5 2z"],["Stewart",4674,140,629,4492,23.5,67,48.4,"M101 633l-1-16 8-9 9-4-1-5 8-2 48-1 2 0 3 11-2 5-1 28-2 0 0 24-45-1-9-6 0-5-16 0-3-4z"],["Sumter",28890,256,638,4747,22.9,95,42.8,"M213 618l0-7 45 1 0-15 9 0 0 9 9-1 10 5-1 4 8 12 5 14 7 18 0 8-75-2 0 10-19-20z"],["Talbot",5718,194,496,3790,29.5,53,33.9,"M164 465l24-1 11-8 9 12 7-2 6 11 19 9-10 5 0 9-5 0-2 10-6 5 0 10-6 0-9 0-2 5-11 0-3 4-10-3-11 4 5-10-5-4 1-53z"],["Taliaferro",1609,494,309,1956,21.8,68,40.4,"M473 282l9-9 13 24 1-4 10-3 13 9 9-2 2 5-4 2-3 11-5 6-12-2-10 12 4 5-9 0-15-1-6-5 5-11-5-13 12-18z"],["Tattnall",24296,643,636,4694,16.9,94,44.8,"M612 578l37 8 8 43 17 7 23 0-11 7-10 10 0 11-6 7-11 21-8-7-6-1-11-8-2-5-19-6 6-47 2-7-6-14z"],["Taylor",7758,246,527,3711,26.9,95,44.8,"M282 534l8 0-2 3zM211 525l6 0 0-10 6-5 2-10 5 0 0-9 10-5 5 5 4-4 5 11 18 3 9 8-3 9 4 6 9 8-9 2-13 4-13 22-11 1 0 5-13 0 1-5-8 0 1-7-6 3-3-15-4-2-4-9z"],["Telfair",10920,484,662,4259,25.1,149,35.9,"M435 668l51-51 7 12 16 8 3 5 10 3 6 11 9 8-7 0-6 7-22 15-6 7-20-2-3 3-6 0-9-7-10-1-7-7z"],["Terrell",8718,212,694,3271,38.8,183,41.3,"M183 664l26 0 2-10 19 20 8 2 6 8 0 8-4 0-2 20 0 16-28 0-18 0 2-12-6-18-6-2z"],["Thomas",45649,306,891,5269,23.0,35,47.8,"M270 845l21 0 0 8 48 1-1 82-48-3-14-1 1-50-7-14z"],["Tift",41554,377,763,2565,18.7,46,53.6,"M355 740l0-6 27 0 0 5 14 4 5 4 3 11 7 1-6 3 0 14-11 10-5 6-10-1-25 0z"],["Toombs",27040,594,620,3590,24.1,90,57.0,"M566 653l8-53 1-17 5-13 10 9 0 5 13-1 9-5 3 19 6 14-2 7-6 47-12-6-4 2-11-2-10-5z"],["Towns",13035,339,18,1743,17.2,51,45.4,"M303 3l57 0 13-1 1 10-10 1 0 6-11 7 2 12-6 5-18 2 0-6-6-11-1-9-6 3-12-6-5-10z"],["Treutlen",6341,551,559,1963,22.5,81,45.7,"M536 536l30 4 18 12-4 18-44 10-1 2-12-2-5-4 10-20 2-9 7-2z"],["Troup",70742,105,424,4370,19.9,37,38.0,"M67 403l21-7 2-7 4 5 27-11 14 0 0 7 0 48 0 20 0 1-59 0-8-51z"],["Turner",8909,359,708,2796,20.6,62,45.5,"M327 689l35 0 0-11 23 1 5 20 0 10-6 3-2 22-27 0 0 6-13-12-14 0z"],["Twiggs",7691,395,502,3562,19.8,114,41.5,"M379 464l20-11 32 68-48 28 1-7-5-3-5-16 2-3-4-14-8-3-2-5 1-11 5 1 16-19z"],["Union",27124,293,36,3255,15.8,65,45.0,"M268 3l22 0 13 0-2 3 5 10 12 6 6-3 1 9 6 11 0 6-8 3-1 10-4 2-15-4-9 5-2 8-8 8-15-5-6 4 10-17 2-16-9-1 0-10 6-8-13-14z"],["Upson",28263,236,457,3247,26.1,69,51.9,"M196 437l6-5 40 1 27 0 0 13 0 17 0 11-5 0-10 24-5-11-4 4-5-5-19-9-6-11-7 2-9-12-3-6z"],["Walker",69489,55,57,4464,14.8,96,55.4,"M13 81l8-10 0-6 8-13 0-16 5-14 10-18 18-1 0 29 12 0 0 17 10 1-5 10 22 0 0 21-3 8-8 0-76 0z"],["Walton",106702,340,263,3271,14.5,54,38.7,"M295 262l33-31 6 7 16-5 5 3 4 4 8 1 1 7 13 7-32 47-9-10-5 0-29-21z"],["Ware",36243,577,851,8690,24.0,50,49.2,"M540 784l0-23 5 0 19 0 3 11 11 0 5 11 0 12 6 10 8 8 6 1 0 6 13 5 0 19 14 16-52-1 0 47 44 1 5 1-12 47-37-3-2-7-1-44-11 0 1-31-5 0-6-8-7-4-15-36-5-8 0-12 13 1z"],["Warren",5106,531,343,2857,23.4,70,44.2,"M530 302l6-2 12 34 6 8 1 8 7 7 10 1 12 6-8 8-24-12-15 6-6 6-14 4-5-3-4-21-3-2-1-11-4-3-4-5 10-12 12 2 5-6 3-11z"],["Washington",19820,510,437,6710,22.9,42,43.6,"M463 414l8 0 7-6 13-5 8-14 14-9 5 0 3 6-1 7 14 11 11 20 9 3 2 15 6 7-4 18 2 2-8 1-19 8-3-3-15 6-7-9-26 11-4-16-10-5-9-20 5-8-4-9z"],["Wayne",31373,669,743,6217,20.2,66,43.7,"M645 684l6 1 8 7 11 8 11 18 7 1 4 6 17 12 0 6 6 3 1 6 8 9-2 3-8 12-4 0-7 15-13-7-22 3-22-6-2-7 0-10-6-6-8 2 0-65 8 0-4-5z"],["Webster",2337,191,637,2012,31.2,140,44.3,"M174 596l5 0 3 9 7 1 7 11 17 1-2 36-2 10-26 0-11 0 0-24 2 0 1-28 2-5z"],["Wheeler",7081,523,621,2881,31.6,73,38.7,"M486 617l10-10-3-3 5 1 25-25 12 2 1 12 5 8-1 16 3 9 2 17 9 6 1 5-18 9-9-8-6-11-10-3-3-5-16-8z"],["White",29026,337,76,2423,14.9,55,47.9,"M318 60l4-2 1-10 8-3 18-2 10 8 1 7-7 16 4 7 0 10 4 5-9 11-32 0 2-6-6-4-2-27z"],["Whitfield",103687,116,42,2869,14.2,50,44.0,"M84 50l2-11 13 0 0-10 7-1 8-25 30 0-5 15 4 9-4 3-4 10 2 14-2 9-11-2 6 8-10 0 6 10-2 4-23-2 0-21-22 0z"],["Wilcox",8779,394,652,3710,23.7,99,37.9,"M362 640l0-19 32 0 3-3 10 2 4 4 8 6-2 6 8 21 6 3 4 8 6 11-6 1-50-1-23-1z"],["Wilkes",9518,519,262,4636,18.8,61,46.7,"M513 222l22-4 2 1 7 27 5-3-3 9 4 10 17 31-5-4-7 4-7-2-6 8-6 1-6 2-2-5-9 2-13-9-10 3-1 4-13-24-7-10 8-15 4-2 8-14 15-6z"],["Wilkinson",8725,442,473,4439,22.0,132,43.9,"M408 447l38-18 13 13 9 20 10 5 4 16-2 11-49 27-32-68z"],["Worth",20273,318,743,5526,29.1,76,44.5,"M303 679l17 4 7 6 1 39 14 0 13 12-1 51-62-1 0-24 0-39-4-5-2-14 8-11-4-8 5 0z"]]</script>
+<script>
+const $ = id => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 980px)');
+const STORE = 'shaded-georgia-v1';
+const INKS = [0, 1, 2, 3, 4].map(i => getComputedStyle(document.documentElement).getPropertyValue('--k' + i).trim());
+const INK_NAMES = ['palest', 'second', 'middle', 'fourth', 'darkest'];
 
-<script type="importmap">
-{
-  "imports": {
-    "d3-geo": "https://cdn.jsdelivr.net/npm/d3-geo@3/+esm",
-    "topojson-client": "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm"
-  }
-}
-</script>
-
-<script type="module">
-import { geoPath, geoIdentity } from 'd3-geo';
-import { feature, mesh } from 'topojson-client';
-
-/* ===========================================================================
-   CONFIG
-   =========================================================================== */
-const ATLAS_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json';
-const VIEW_W = 975, VIEW_H = 610;           // counties-albers-10m native frame
-const BINS = 7;
-
-/* Three SAMPLE indicators — distinct hue ramp + seeded spatial pattern.
-   Ramps are perceptually-ordered, lightest bin is a visible tint (not paper). */
-const METRICS = [
-  {
-    id:'vitality', name:'Civic Vitality', short:'Vitality',
-    unit:'index · 0–100 (sample)', titleUnit:'sample index, 0–100',
-    icon:'<path d="M2 9h2.5l2-5 3 9 2.5-6 1.5 2H14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
-    // teal sequential
-    ramp:['#e3eeec','#c3ddd8','#9bc8c0','#6fb0a6','#43938b','#236f69','#0b4f4a'],
-    seed:1337, fx:1.0, fy:0.55, rot:0.0
-  },
-  {
-    id:'flux', name:'Migration Flux', short:'Flux',
-    unit:'net per 1k · 0–100 (sample)', titleUnit:'sample index, 0–100',
-    icon:'<path d="M2 5h8M7 2l3 3-3 3M14 11H6M9 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-    // amber/copper sequential
-    ramp:['#f4ead2','#ecd3a3','#e3b86f','#d69842','#bd7521','#974f13','#6b330c'],
-    seed:8675, fx:0.6, fy:1.0, rot:0.9
-  },
-  {
-    id:'canopy', name:'Tree Canopy', short:'Canopy',
-    unit:'% cover · 0–100 (sample)', titleUnit:'sample percent cover',
-    icon:'<path d="M8 14V8M8 8 5 5M8 9l3-2.5M8 2a3 3 0 0 1 2.4 4.8A2.6 2.6 0 0 1 8 11a2.6 2.6 0 0 1-2.4-4.2A3 3 0 0 1 8 2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-    // green sequential
-    ramp:['#e9efd9','#d0e0b0','#aecd82','#86b557','#5e9836','#3f7521','#274f12'],
-    seed:4242, fx:0.85, fy:0.85, rot:2.1
-  }
-];
-const METRIC_BY_ID = Object.fromEntries(METRICS.map(m=>[m.id,m]));
-
-/* deterministic hash → [0,1) (mulberry-ish on a string) */
-function hashUnit(str, salt){
-  let h = 2166136261 ^ salt;
-  for(let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 16777619); }
-  h += salt*2654435761;
-  h ^= h>>>15; h = Math.imul(h, 2246822507); h ^= h>>>13;
-  return ((h>>>0) % 100000) / 100000;
-}
-
-/* ===========================================================================
-   STATE
-   =========================================================================== */
-const state = {
-  metric: METRICS[0].id,
-  counties: [],            // {id, name, stateName, stateFips, cx, cy, vals:{metricId:value|null}, d, bin:{}}
-  byId: new Map(),
-  sortKey: 'value',        // 'value' | 'name'
-  sortDir: 'desc',         // for value
-  nameDir: 'asc',
-  pinId: null,
-  hoverId: null,
-  bandLock: null,          // bin index or 'nd' or null
-  query: '',
-  thresholds: {},          // metricId -> [t1..t6] quantile breakpoints
-  ranked: [],              // current filtered+sorted list of county objs
+const MEASURES = {
+  visits: { tab: 'Asthma, per 10,000', title: 'Asthma emergency visits', unit: 'Visits in a year per 10,000 residents', after: ' per 10,000', step: 1, format: v => String(v) },
+  total: { tab: 'Asthma, total visits', title: 'Asthma visits, raw total', unit: 'Visits in a year, not adjusted for people', after: ' visits', step: 1, format: v => v.toLocaleString('en-US') },
+  net: { tab: 'No internet', title: 'Homes with no internet', unit: 'Share of households', after: ' of homes', step: .1, format: v => v.toFixed(1) + '%' },
+  rent: { tab: 'Rent burden', title: 'Renters stretched by rent', unit: 'Share of renters paying over 30% of income', after: ' of renters', step: .1, format: v => v.toFixed(1) + '%' },
 };
-const path = geoPath(geoIdentity());   // counties-albers-10m is pre-projected; identity path
-
-/* ===========================================================================
-   STATE NAMES (FIPS prefix → name) — for labels
-   =========================================================================== */
-const STATE_NAMES = {
- '01':'Alabama','02':'Alaska','04':'Arizona','05':'Arkansas','06':'California','08':'Colorado',
- '09':'Connecticut','10':'Delaware','11':'District of Columbia','12':'Florida','13':'Georgia',
- '15':'Hawaii','16':'Idaho','17':'Illinois','18':'Indiana','19':'Iowa','20':'Kansas','21':'Kentucky',
- '22':'Louisiana','23':'Maine','24':'Maryland','25':'Massachusetts','26':'Michigan','27':'Minnesota',
- '28':'Mississippi','29':'Missouri','30':'Montana','31':'Nebraska','32':'Nevada','33':'New Hampshire',
- '34':'New Jersey','35':'New Mexico','36':'New York','37':'North Carolina','38':'North Dakota',
- '39':'Ohio','40':'Oklahoma','41':'Oregon','42':'Pennsylvania','44':'Rhode Island','45':'South Carolina',
- '46':'South Dakota','47':'Tennessee','48':'Texas','49':'Utah','50':'Vermont','51':'Virginia',
- '53':'Washington','54':'West Virginia','55':'Wisconsin','56':'Wyoming','72':'Puerto Rico'
+const WAYS = {
+  steps: { name: 'Equal steps', how: 'equal steps' },
+  counts: { name: 'Equal counts', how: 'equal counts' },
+  gaps: { name: 'Natural gaps', how: 'natural gaps' },
+  own: { name: 'Your cuts', how: 'hand' },
 };
 
-/* ===========================================================================
-   DOM refs
-   =========================================================================== */
-const $ = s => document.querySelector(s);
-const geoG = $('#geo'), hlG = $('#hl'), pinG = $('#pin');
-const stateMeshEl = $('#statemesh'), nationMeshEl = $('#nationmesh');
-const tip = $('#tip'), mapview = $('#mapview'), mapsvg = $('#mapsvg'), vp = $('#vp');
-const elLoading = $('#state-loading'), elError = $('#state-error');
-const segmented = $('#segmented'), segpill = $('#segpill');
-const ramp = $('#ramp'), ticks = $('#ticks');
-const ranklist = $('#ranklist'), rankcount = $('#rankcount');
-const detail = $('#detail');
+/* ---------- the counties ---------- */
 
-/* ===========================================================================
-   FORMAT
-   =========================================================================== */
-const fmt = v => v==null ? '—' : (Math.round(v*10)/10).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
-const fmt0 = v => v==null ? '—' : Math.round(v).toLocaleString('en-US');
-const ordinal = n => { const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); };
+const counties = JSON.parse($('counties').textContent).map(([name, people, x, y, area, net, visits, rent, d], i) =>
+  ({ i, name, people, x, y, d, area, values: { visits, total: Math.round(visits * people / 10000), net, rent } }));
+const byName = new Map(counties.map(c => [c.name, c]));
+const everyone = counties.reduce((sum, c) => sum + c.people, 0);
 
-/* ===========================================================================
-   BOOT
-   =========================================================================== */
-init();
-async function init(){
-  buildSegmented();
-  wireGlobalEvents();
-  try{
-    const topo = await loadAtlas();
-    buildCounties(topo);
-    computeThresholds();
-    drawGeometry();
-    elLoading.hidden = true;
-    setMetric(state.metric, {animate:false});
-    announce();
-  }catch(err){
-    console.warn('[CHOROS] geometry load failed:', err && err.message);
-    showError(err);
-  }
-}
+/* ---------- the three ways of cutting ---------- */
 
-function loadAtlas(){
-  return fetch(ATLAS_URL).then(r=>{
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    return r.json();
-  });
-}
+const tidy = v => Math.round(v * 10) / 10;
+const roundUp = (v, step) => tidy(Math.ceil(v / step - 1e-6) * step);
 
-function showError(err){
-  elLoading.hidden = true;
-  elError.hidden = false;
-  $('#error-detail').textContent =
-    (err && /HTTP/.test(err.message))
-      ? `The atlas server responded with ${err.message}. Retry, or check the CDN is reachable.`
-      : 'The TopoJSON atlas failed to fetch — likely an offline or network issue. Retry when connected.';
-}
-
-/* ===========================================================================
-   BUILD COUNTY MODEL (real geometry + synthetic metrics)
-   =========================================================================== */
-function buildCounties(topo){
-  const fc = feature(topo, topo.objects.counties);
-  for(const f of fc.features){
-    const id = String(f.id);
-    if(id.length < 4) continue;                 // skip malformed
-    const stFips = id.slice(0, id.length-3);    // works for 4 or 5 digit ids
-    const stPad = stFips.padStart(2,'0');
-    const stateName = STATE_NAMES[stPad] || 'United States';
-    const name = (f.properties && f.properties.name) || ('County '+id);
-    const [cx, cy] = path.centroid(f);
-    const d = path(f);
-    if(!d) continue;
-    const obj = {
-      id, name, stateName, stateFips:stPad,
-      cx, cy, d, feature:f,
-      vals:{}, bin:{},
-      searchKey:(name+' '+stateName).toLowerCase()
-    };
-    // synthetic metric values
-    for(const m of METRICS){ obj.vals[m.id] = syntheticValue(m, cx, cy, id); }
-    state.counties.push(obj);
-    state.byId.set(id, obj);
-  }
-  // A small, deterministic slice (~1.4%) marked as no-data to exercise that path honestly.
-  for(const c of state.counties){
-    if(hashUnit(c.id, 99991) < 0.014){ for(const m of METRICS) c.vals[m.id] = null; c.noData = true; }
-  }
-  // state + nation mesh (real boundaries between differing states)
-  try{
-    const sm = mesh(topo, topo.objects.states, (a,b)=>a!==b);
-    state._stateMeshD = path(sm);
-    const nm = mesh(topo, topo.objects.nation);
-    state._nationMeshD = path(nm);
-  }catch(err){ console.warn('[CHOROS] mesh build skipped:', err && err.message); }
-}
-
-/* seeded synthetic model: smooth spatial gradient (rotated) + seeded per-county noise,
-   squashed to 0..100. Distinct per metric via seed/freq/rotation. */
-function syntheticValue(m, cx, cy, id){
-  const nx = (cx - VIEW_W/2) / VIEW_W;   // ~ -0.5..0.5
-  const ny = (cy - VIEW_H/2) / VIEW_H;
-  const a = m.rot;
-  const rx = nx*Math.cos(a) - ny*Math.sin(a);
-  const ry = nx*Math.sin(a) + ny*Math.cos(a);
-  // smooth multi-lobe field
-  let field =
-      Math.sin((rx*m.fx)*6.0 + m.seed*0.001) * 0.5 +
-      Math.cos((ry*m.fy)*5.0 - m.seed*0.0013) * 0.4 +
-      Math.sin((rx+ry)*3.2) * 0.25;
-  field = field*0.5 + 0.5;                       // 0..1-ish
-  const noise = hashUnit(id, m.seed) - 0.5;      // -0.5..0.5
-  let v = field*0.78 + (noise*0.5+0.5)*0.22;     // mix
-  v = Math.max(0, Math.min(1, v));
-  // gentle contrast curve so bins populate
-  v = Math.pow(v, 0.92);
-  return Math.round(v*1000)/10;                  // 0..100, 1dp
-}
-
-/* quantile thresholds per metric (7 bins → 6 cut points) over non-null values */
-function computeThresholds(){
-  for(const m of METRICS){
-    const vals = state.counties.map(c=>c.vals[m.id]).filter(v=>v!=null).sort((a,b)=>a-b);
-    const t=[];
-    for(let i=1;i<BINS;i++){ t.push(quantile(vals, i/BINS)); }
-    state.thresholds[m.id] = t;
-    // assign bin per county for this metric
-    for(const c of state.counties){
-      c.bin[m.id] = c.vals[m.id]==null ? 'nd' : binOf(c.vals[m.id], t);
+// Jenks: the four cuts that leave the least spread inside each of five groups
+function naturalGaps(sorted) {
+  const n = sorted.length, sum = [0], squares = [0];
+  sorted.forEach(v => { sum.push(sum.at(-1) + v); squares.push(squares.at(-1) + v * v); });
+  const spread = (i, j) => squares[j] - squares[i] - (sum[j] - sum[i]) ** 2 / (j - i);
+  let best = sorted.map((_, j) => spread(0, j + 1));
+  best.unshift(0);
+  const from = [];
+  for (let group = 2; group <= 5; group++) {
+    const next = [], back = [];
+    for (let j = group; j <= n; j++) {
+      next[j] = Infinity;
+      for (let i = group - 1; i < j; i++) {
+        const total = best[i] + spread(i, j);
+        if (total < next[j]) { next[j] = total; back[j] = i; }
+      }
     }
+    best = next;
+    from.push(back);
   }
+  const cuts = [];
+  for (let group = 3, j = n; group >= 0; group--) { j = from[group][j]; cuts.unshift(sorted[j]); }
+  return cuts;
 }
-function quantile(sorted, q){
-  const pos = (sorted.length-1)*q, base = Math.floor(pos), rest = pos-base;
-  return sorted[base+1]!==undefined ? sorted[base]+rest*(sorted[base+1]-sorted[base]) : sorted[base];
+
+const known = {};
+function facts(key) {
+  if (known[key]) return known[key];
+  const sorted = counties.map(c => c.values[key]).sort((a, b) => a - b);
+  const min = sorted[0], max = sorted.at(-1), step = MEASURES[key].step;
+  return known[key] = {
+    sorted, min, max, step,
+    cuts: {
+      steps: [1, 2, 3, 4].map(i => roundUp(min + (max - min) * i / 5, step)),
+      counts: [1, 2, 3, 4].map(i => sorted[Math.round(sorted.length * i / 5)]),
+      gaps: naturalGaps(sorted),
+    },
+  };
 }
-function binOf(v, t){ let b=0; while(b<t.length && v>=t[b]) b++; return b; }   // 0..BINS-1
+const inkOf = (value, cuts) => cuts.filter(cut => value >= cut).length;
+const tally = (key, cuts) => counties.reduce((n, c) => (n[inkOf(c.values[key], cuts)]++, n), [0, 0, 0, 0, 0]);
+const ranges = (key, cuts) => {
+  const { min, max, step } = facts(key);
+  return [0, 1, 2, 3, 4].map(i => [i ? cuts[i - 1] : min, i < 4 ? tidy(cuts[i] - step) : max]);
+};
 
-/* ===========================================================================
-   DRAW GEOMETRY (once) — county paths + state/nation mesh + hatch def
-   =========================================================================== */
-function drawGeometry(){
-  // hatch pattern for no-data
-  const NS='http://www.w3.org/2000/svg';
-  const defs=document.createElementNS(NS,'defs');
-  defs.innerHTML =
-    `<pattern id="ndhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-       <rect width="6" height="6" fill="${getCss('--nodata')}"/>
-       <line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="1.5"/>
-     </pattern>`;
-  mapsvg.insertBefore(defs, mapsvg.firstChild);
+/* ---------- what is saved ---------- */
 
-  // county paths (single string build for perf, then assign)
-  const frag = document.createDocumentFragment();
-  for(const c of state.counties){
-    const p = document.createElementNS(NS,'path');
-    p.setAttribute('d', c.d);
-    p.setAttribute('class','county');
-    p.dataset.id = c.id;
-    c.el = p;
-    frag.appendChild(p);
+const fresh = () => ({ measure: 'visits', cuts: {}, pins: [], sort: 'high', by: 'land' });
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    if (saved && MEASURES[saved.measure]) return { ...fresh(), ...saved, pins: saved.pins.filter(n => byName.has(n)) };
+  } catch { /* nothing usable saved */ }
+  return fresh();
+}
+let state = load();
+let history = [];
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private window */ } };
+const cutsNow = () => state.cuts[state.measure] || facts(state.measure).cuts.gaps;
+const wayOf = cuts => ['gaps', 'steps', 'counts'].find(w => facts(state.measure).cuts[w].join() === cuts.join()) || 'own';
+
+let shown = cutsNow();      // the cuts on screen, which glide towards cutsNow()
+let active = 2;             // the handle the phone buttons move
+let locked = null, peeked = null; // colour shown on its own
+let hovered = null;
+
+const fmt = v => MEASURES[state.measure].format(v);
+const bare = v => fmt(v).replace('%', '');
+const valueOf = c => c.values[state.measure];
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+const rankOf = c => 1 + counties.filter(o => valueOf(o) > valueOf(c)).length;
+const rankText = c => { const r = rankOf(c); return r === 1 ? 'highest of 159' : `${ordinal(r)} highest of 159`; };
+const el = (tag, attrs = {}, parent) => {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  parent?.append(node);
+  return node;
+};
+const h = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+
+/* ---------- the map ---------- */
+
+const map = $('map'), mapBox = $('map-box');
+const view = { k: 1, x: 432, y: 500, scale: 1 };
+
+const defs = el('defs', {}, map);
+el('rect', { x: 735, y: 612, width: 230, height: 292 }, el('clipPath', { id: 'sea' }, defs));
+const coast = el('g', { id: 'coast' }, defs);
+['Chatham', 'Bryan', 'Liberty', 'McIntosh', 'Glynn', 'Camden'].forEach(n => el('path', { d: byName.get(n).d }, coast));
+// engraved water lines: each pair of strokes leaves one thin ring offshore
+const water = el('g', { class: 'water', 'clip-path': 'url(#sea)' }, map);
+[34, 24, 15, 7].forEach(offset => {
+  el('use', { href: '#coast', style: `stroke:#97a1cf;stroke-width:${offset * 2 + 1.8}` }, water);
+  el('use', { href: '#coast', style: `stroke:var(--plate);stroke-width:${offset * 2 - 1.8}` }, water);
+});
+const shore = el('g', { class: 'shore' }, map);
+const land = el('g', { id: 'land' }, map);
+const bubbles = el('g', { class: 'bubbles' }, map);
+const marks = el('g', {}, map);
+const names = el('g', {}, map);
+counties.forEach(c => {
+  el('path', { d: c.d }, shore);
+  c.path = el('path', { d: c.d, 'data-i': c.i }, land);
+  c.label = el('text', { x: c.x, y: c.y, class: 'county-name' }, names);
+  c.label.textContent = c.name;
+});
+// one circle per county, its area following the people; big ones go underneath
+[...counties].sort((a, b) => b.people - a.people).forEach(c => {
+  c.radius = Math.max(3.5, Math.sqrt(c.people) * .052); // the floor only lifts the six smallest
+  c.bubble = el('circle', { cx: c.x, cy: c.y, r: c.radius, 'data-i': c.i }, bubbles);
+});
+const places = [
+  ['TENNESSEE', 'TENN.', 92, -8, 0, '-.45em'], ['NORTH CAROLINA', 'N. CAR.', 430, -8, 0, '-.45em'],
+  ['SOUTH CAROLINA', 'S. CAR.', 660, 240, 55], ['ALABAMA', 'ALA.', 30, 470, 80],
+  ['FLORIDA', 'FLA.', 350, 966, 4, '1.5em'], ['Atlantic Ocean', 'Atlantic', 868, 838, -66],
+].map(([full, short, x, y, turn, hang = 0]) => {
+  const node = el('text', { class: full === 'Atlantic Ocean' ? 'sea-name' : 'land-name', x, y, dy: hang, transform: `rotate(${turn} ${x} ${y})` }, map);
+  return { node, full, short };
+});
+const pinNames = el('g', {}, map);
+
+function frame() {
+  const { width, height } = mapBox.getBoundingClientRect();
+  if (!width) return;
+  // on a phone the names round the state need more headroom, in map units
+  const [tall, middle] = narrow.matches ? [1156, 484] : [1084, 493];
+  const whole = Math.min(width / 960, height / tall);
+  view.scale = whole * view.k;
+  const w = width / view.scale, ht = height / view.scale;
+  let x, y;
+  if (view.k === 1) {
+    x = narrow.matches ? 436 - w / 2 : -44;
+    y = middle - ht / 2;
+    view.x = x + w / 2; view.y = y + ht / 2;
+  } else {
+    // keep the window on the state rather than on the empty paper round it
+    const within = (at, size, low, high) => size > high - low ? (low + high) / 2 : Math.min(high - size / 2, Math.max(low + size / 2, at));
+    view.x = within(view.x, w, -44, 904);
+    view.y = within(view.y, ht, -50, 1032);
+    x = view.x - w / 2; y = view.y - ht / 2;
   }
-  geoG.appendChild(frag);
-
-  // state mesh (interior + exterior borders between different states)
-  // use the topo we still have via closures — store it:
-  stateMeshEl.setAttribute('d', state._stateMeshD || '');
-  nationMeshEl.setAttribute('d', state._nationMeshD || '');
-
-  // pointer wiring (event delegation)
-  geoG.addEventListener('pointerover', onCountyOver);
-  geoG.addEventListener('pointermove', onCountyMove);
-  geoG.addEventListener('pointerout', onCountyOut);
-  geoG.addEventListener('click', onCountyClick);
-}
-
-function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
-
-/* ===========================================================================
-   COLOR / METRIC APPLICATION
-   =========================================================================== */
-function colorFor(c, m){
-  if(c.vals[m.id]==null) return 'url(#ndhatch)';
-  return m.ramp[c.bin[m.id]];
-}
-
-function setMetric(id, {animate=true}={}){
-  state.metric = id;
-  const m = METRIC_BY_ID[id];
-  // segmented control
-  [...segmented.querySelectorAll('.seg')].forEach(b=>{
-    const on = b.dataset.id===id;
-    b.setAttribute('aria-pressed', on?'true':'false');
+  map.setAttribute('viewBox', `${x} ${y} ${w} ${ht}`);
+  const unit = 1 / view.scale; // map units in one screen pixel
+  const near = view.scale > 1.05;
+  names.style.display = near ? '' : 'none';
+  if (near) counties.forEach(c => { c.label.style.fontSize = 11 * unit + 'px'; c.label.style.strokeWidth = 3 * unit + 'px'; });
+  places.forEach(({ node, full, short }) => {
+    node.textContent = narrow.matches ? short : full;
+    node.style.fontSize = Math.max(10.5, Math.min(12.5, view.scale * 24)) * unit + 'px';
   });
-  positionSegPill();
+  pinNames.querySelectorAll('text').forEach(t => {
+    t.style.fontSize = 14 * unit + 'px';
+    t.style.strokeWidth = 4.5 * unit + 'px';
+  });
+  mapBox.classList.toggle('zoomed', view.k > 1);
+  $('cartouche').classList.toggle('over-map', view.k > 1);
+  $('zoom-out').disabled = $('zoom-fit').disabled = view.k === 1;
+  $('zoom-in').disabled = view.k >= 8;
+  $('scale').style.width = 155 * view.scale + 'px';
+}
 
-  // recolor every path (200ms tween via CSS on fill is unreliable across UAs → manual rAF tween of brightness)
-  for(const c of state.counties){
-    c.el.setAttribute('fill', colorFor(c, m));
-    c.el.dataset.bin = c.bin[id];
+function zoom(factor, clientX, clientY) {
+  const k = Math.min(8, Math.max(1, view.k * factor));
+  if (k === view.k) return;
+  if (clientX !== undefined) {
+    const box = mapBox.getBoundingClientRect(), move = 1 - view.k / k;
+    view.x += (clientX - box.left - box.width / 2) / view.scale * move;
+    view.y += (clientY - box.top - box.height / 2) / view.scale * move;
   }
-  if(animate && !prefersReduced()){
-    geoG.animate([{opacity:.25},{opacity:1}], {duration:200, easing:'cubic-bezier(.16,1,.3,1)'});
+  view.k = k;
+  hideTip();
+  frame();
+}
+
+function drawMarks() {
+  marks.replaceChildren();
+  pinNames.replaceChildren();
+  const outline = (c, kind) => ['halo', kind].forEach(look => state.by === 'people'
+    ? el('circle', { cx: c.x, cy: c.y, r: c.radius, class: 'mark ' + look }, marks)
+    : el('path', { d: c.d, class: 'mark ' + look }, marks));
+  if (hovered && !state.pins.includes(hovered.name)) outline(hovered, 'over');
+  counties.forEach(c => c.label.style.display = state.pins.includes(c.name) ? 'none' : '');
+  state.pins.forEach(name => {
+    const c = byName.get(name);
+    outline(c, 'pinned');
+    const above = state.by === 'people';
+    el('text', { x: c.x, y: above ? c.y - c.radius - 6 : c.y, class: 'pin-name', dy: above ? 0 : '.35em' }, pinNames).textContent = name;
+  });
+  frame();
+}
+
+/* ---------- the line of dots ---------- */
+
+const dots = $('dots'), plot = $('plot');
+let line; // geometry and nodes of the current plot
+
+function drawLine() {
+  const width = plot.clientWidth;
+  if (!width) return;
+  const { sorted, min, max } = facts(state.measure);
+  const base = plot.clientHeight - 66, room = base - 22, pad = 10;
+  const sx = v => pad + (v - min) / (max - min) * (width - pad * 2);
+  const order = [...counties].sort((a, b) => valueOf(a) - valueOf(b));
+  // stack the dots upwards, shrinking them until the tallest pile fits
+  let r = width > 700 ? 5.4 : 4.4, spots, top;
+  for (; ; r -= .2) {
+    const reach = 2 * r + 1;
+    top = 0;
+    spots = [];
+    for (const c of order) {
+      const x = sx(valueOf(c));
+      const near = spots.filter(s => Math.abs(s.x - x) < reach);
+      const y = [r + 2, ...near.map(s => s.y + Math.sqrt(reach ** 2 - (s.x - x) ** 2))]
+        .sort((a, b) => a - b)
+        .find(y => near.every(s => (s.x - x) ** 2 + (s.y - y) ** 2 >= reach ** 2 - .01));
+      spots.push({ c, x, y });
+      top = Math.max(top, y + r);
+    }
+    if (top <= room || r <= 2.7) break;
   }
-
-  // titles
-  $('#map-metric-title').textContent = m.name + ' (sample)';
-  $('#map-metric-sub').textContent = `${state.counties.length.toLocaleString()} US counties · ${m.titleUnit}`;
-  $('#legend-title').textContent = m.name;
-  $('#legend-unit').textContent = m.unit;
-
-  buildLegend(m);
-  clearBandLock();
-  buildRanked();
-  if(state.pinId) renderDetail(state.byId.get(state.pinId));
-  if(state.hoverId) outlineHover(state.hoverId);
-  announce();
-}
-
-/* ===========================================================================
-   SEGMENTED CONTROL
-   =========================================================================== */
-function buildSegmented(){
-  for(const m of METRICS){
-    const b=document.createElement('button');
-    b.className='seg'; b.type='button'; b.dataset.id=m.id;
-    b.setAttribute('aria-pressed', m.id===state.metric?'true':'false');
-    b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${m.icon}</svg><span>${m.short}</span>`;
-    b.addEventListener('click', ()=>{ if(state.metric!==m.id) setMetric(m.id); });
-    segmented.appendChild(b);
+  const press = Math.min(1, room / top);
+  dots.style.setProperty('--edge', press < 1 ? '.4px' : '.8px');
+  dots.replaceChildren();
+  dots.setAttribute('viewBox', `0 0 ${width} ${plot.clientHeight}`);
+  const tickStep = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(s => (max - min) / s <= (width > 700 ? 10 : 5));
+  for (let v = Math.ceil(min / tickStep) * tickStep; v <= max; v += tickStep) {
+    el('text', { x: sx(v), y: 10, 'text-anchor': 'middle' }, dots).textContent = v.toLocaleString('en-US');
+    el('path', { d: `M${sx(v)} 14v6`, stroke: 'var(--rule)' }, dots);
   }
-  requestAnimationFrame(positionSegPill);
-  window.addEventListener('resize', debounce(positionSegPill, 80));
-}
-function positionSegPill(){
-  const active = segmented.querySelector('.seg[aria-pressed="true"]');
-  if(!active) return;
-  const pr = segmented.getBoundingClientRect(), ar = active.getBoundingClientRect();
-  segpill.style.width = ar.width+'px';
-  segpill.style.transform = `translateX(${ar.left-pr.left-4}px)`;
+  const strip = [0, 1, 2, 3, 4].map(i => el('rect', { y: base, height: 10, fill: INKS[i] }, dots));
+  el('rect', { x: pad - .5, y: base, width: width - pad * 2 + 1, height: 10, fill: 'none', stroke: 'var(--ink)' }, dots);
+  const cutLines = [0, 1, 2, 3].map(() => el('path', { class: 'cut-line' }, dots));
+  const circles = [];
+  spots.forEach(s => {
+    circles[s.c.i] = el('circle', { cx: s.x, cy: base - s.y * press, r, 'data-i': s.c.i }, dots);
+    s.c.spot = { x: s.x, y: base - s.y * press - r };
+  });
+  line = { width, base, pad, sx, strip, cutLines, circles, labels: el('g', {}, dots), perUnit: (width - pad * 2) / (max - min) };
 }
 
-/* ===========================================================================
-   LEGEND
-   =========================================================================== */
-function buildLegend(m){
-  const t = state.thresholds[m.id];
-  const lo = Math.min(...state.counties.map(c=>c.vals[m.id]).filter(v=>v!=null));
-  const hi = Math.max(...state.counties.map(c=>c.vals[m.id]).filter(v=>v!=null));
-  const edges = [lo, ...t, hi];
+function drawDotMarks() {
+  if (!line) return;
+  line.labels.replaceChildren();
+  line.circles.forEach((dot, i) => {
+    dot.classList.toggle('pinned', state.pins.includes(counties[i].name));
+    dot.classList.toggle('over', hovered === counties[i]);
+  });
+  const named = state.pins.map(n => byName.get(n));
+  if (hovered && !named.includes(hovered)) named.push(hovered);
+  const placed = [];
+  named.forEach(c => {
+    line.circles[c.i].parentNode.insertBefore(line.circles[c.i], line.labels);
+    const text = el('text', { class: 'dot-name' }, line.labels);
+    text.textContent = c.name;
+    const half = text.getComputedTextLength() / 2 + 3;
+    const inside = at => Math.min(line.width - half, Math.max(half, at));
+    const y = Math.max(32, c.spot.y - 7);
+    let x = inside(c.spot.x);
+    for (const other of placed) {
+      if (Math.abs(other.x - x) >= other.half + half || Math.abs(other.y - y) >= 14) continue;
+      const apart = other.half + half;
+      x = x < other.x && other.x - apart >= half ? other.x - apart : inside(other.x + apart);
+    }
+    placed.push({ x, y, half });
+    text.setAttribute('x', x);
+    text.setAttribute('y', y);
+    if (Math.abs(x - c.spot.x) > 8 || c.spot.y - y > 10) el('path', { d: `M${c.spot.x} ${c.spot.y}L${x} ${y + 3}`, class: 'leader' }, line.labels);
+  });
+}
 
-  ramp.innerHTML='';
-  for(let i=0;i<BINS;i++){
-    const btn=document.createElement('button');
-    btn.type='button'; btn.style.background=m.ramp[i];
-    btn.dataset.bin=String(i);
-    const a=fmt0(edges[i]), b=fmt0(edges[i+1]);
-    btn.setAttribute('aria-label', `Band ${i+1}: ${a} to ${b}. Hover to isolate, click to lock.`);
-    btn.addEventListener('pointerenter', ()=>{ if(state.bandLock==null) applyBand(i); });
-    btn.addEventListener('pointerleave', ()=>{ if(state.bandLock==null) clearBand(); });
-    btn.addEventListener('click', ()=> toggleBandLock(i));
-    btn.addEventListener('focus', ()=>{ if(state.bandLock==null) applyBand(i); });
-    btn.addEventListener('blur', ()=>{ if(state.bandLock==null) clearBand(); });
-    ramp.appendChild(btn);
+// keep the four handles from sitting on top of each other
+function spaceOut(wanted, gap, low, high) {
+  const groups = [];
+  const start = g => Math.min(Math.max(g.sum / g.n, low), high - (g.n - 1) * gap);
+  wanted.forEach(x => {
+    groups.push({ n: 1, sum: x });
+    while (groups.length > 1) {
+      const [a, b] = groups.slice(-2);
+      if (start(a) + a.n * gap <= start(b)) break;
+      groups.splice(-2, 2, { n: a.n + b.n, sum: a.sum + b.sum - a.n * b.n * gap });
+    }
+  });
+  return groups.flatMap(g => Array.from({ length: g.n }, (_, i) => start(g) + i * gap));
+}
+
+const grips = [0, 1, 2, 3].map(i => {
+  const grip = h('button', { type: 'button', className: 'grip' });
+  grip.setAttribute('role', 'slider');
+  grip.setAttribute('aria-label', `Handle ${i + 1}: where the ${INK_NAMES[i + 1]} ink starts`);
+  $('grips').append(grip);
+  return grip;
+});
+
+function drawCuts() {
+  const { min, max } = facts(state.measure);
+  if (!line) return;
+  const { base, sx, width, pad } = line;
+  const edges = [min, ...shown, max].map(sx);
+  line.strip.forEach((rect, i) => {
+    rect.setAttribute('x', edges[i]);
+    rect.setAttribute('width', Math.max(0, edges[i + 1] - edges[i]));
+  });
+  const gripX = spaceOut(shown.map(sx), 52, pad + 16, width - pad - 16);
+  shown.forEach((cut, i) => {
+    const x = sx(cut) - 1;
+    line.cutLines[i].setAttribute('d', `M${x} 24V${base + 10}L${gripX[i]} ${base + 18}V${base + 24}`);
+    line.cutLines[i].classList.toggle('active', narrow.matches && i === active);
+    grips[i].style.left = gripX[i] + 'px';
+    grips[i].textContent = bare(Math.round(cut / MEASURES[state.measure].step) * MEASURES[state.measure].step);
+    const [low, high] = limits(i);
+    grips[i].setAttribute('aria-valuemin', low);
+    grips[i].setAttribute('aria-valuemax', high);
+    grips[i].setAttribute('aria-valuenow', cut);
+    grips[i].setAttribute('aria-valuetext', `${fmt(cut)}, ${counties.filter(c => valueOf(c) >= cut).length} counties at or above`);
+  });
+}
+
+/* ---------- everything that follows the cuts ---------- */
+
+function verdictFor(dark) {
+  const share = dark / 159;
+  if (share >= .66) return 'most of the state looks like a problem.';
+  if (share >= .47) return 'half the state looks like a problem.';
+  if (share >= .37) return 'two counties in five look like a problem.';
+  if (share >= .3) return 'a third of the state looks like a problem.';
+  if (share >= .22) return 'a quarter of the state looks like a problem.';
+  if (dark === 1) return 'only one county looks like a problem.';
+  return `${share < .1 ? 'only ' : ''}${dark} counties look like a problem.`;
+}
+
+function hides(way, cuts) {
+  const count = tally(state.measure, cuts), spans = ranges(state.measure, cuts);
+  const big = count.indexOf(Math.max(...count));
+  if (way === 'steps') return `Every ink is the same width, so ${count[big]} counties end up sharing one.`;
+  if (way === 'counts') {
+    const wide = spans.map(([a, b]) => b - a), w = wide.indexOf(Math.max(...wide));
+    return `Hides distance: one ink runs from ${fmt(spans[w][0])} to ${fmt(spans[w][1])}.`;
   }
-  // no-data swatch in legend
-  const nd=document.createElement('button');
-  nd.type='button'; nd.className='nd-swatch'; nd.dataset.bin='nd';
-  nd.style.background='url(#ndhatch)'; nd.style.backgroundColor=getCss('--nodata');
-  nd.setAttribute('aria-label','No sample data. Hover to isolate, click to lock.');
-  nd.addEventListener('pointerenter', ()=>{ if(state.bandLock==null) applyBand('nd'); });
-  nd.addEventListener('pointerleave', ()=>{ if(state.bandLock==null) clearBand(); });
-  nd.addEventListener('click', ()=> toggleBandLock('nd'));
-  ramp.appendChild(nd);
+  if (way === 'gaps') return 'Cuts fall where the numbers thin out. New data moves them, so two years won’t compare.';
+  return 'A reader can’t tell where you put these unless you print them.';
+}
 
-  // ticks: show lo, the 6 breakpoints (sparse), hi
-  ticks.innerHTML='';
-  const tickVals=[lo, t[1], t[3], t[5], hi];
-  for(const tv of tickVals){
-    const s=document.createElement('span'); s.textContent=fmt0(tv); ticks.appendChild(s);
+function caption() {
+  const count = tally(state.measure, shown), m = MEASURES[state.measure];
+  const parts = ranges(state.measure, shown).map(([a, b], i) => `${fmt(a)} to ${fmt(b)} (${count[i]})`);
+  return `${m.title}, Georgia counties. ${m.unit}. Invented figures. Five classes by ${WAYS[wayOf(shown)].how}: ${parts.join(', ')}.`;
+}
+
+function paintMini(canvas, cuts) {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = 92 * dpr; canvas.height = 106 * dpr;
+  const ctx = canvas.getContext('2d'), s = canvas.width / 866;
+  ctx.setTransform(s, 0, 0, s, s, (canvas.height - 1000 * s) / 2);
+  ctx.strokeStyle = 'rgba(255,255,255,.75)';
+  ctx.lineWidth = 2.5;
+  counties.forEach(c => {
+    c.shape ||= new Path2D(c.d);
+    ctx.fillStyle = INKS[inkOf(valueOf(c), cuts)];
+    ctx.fill(c.shape);
+    ctx.stroke(c.shape);
+  });
+}
+
+const wayButtons = {};
+['gaps', 'steps', 'counts', 'own'].forEach(way => {
+  const canvas = h('canvas', { ariaHidden: 'true' }), note = h('small');
+  const button = h('button', { type: 'button', className: 'way' }, canvas, h('span', {}, h('b', { textContent: WAYS[way].name }), note));
+  button.dataset.way = way;
+  $('ways').append(button);
+  wayButtons[way] = { button, canvas, note };
+});
+
+function drawWays() {
+  const current = wayOf(cutsNow());
+  for (const [way, { button, canvas, note }] of Object.entries(wayButtons)) {
+    button.setAttribute('aria-pressed', way === current);
+    if (way === 'own') {
+      button.hidden = current !== 'own';
+      if (button.hidden) continue;
+    }
+    const cuts = way === 'own' ? shown : facts(state.measure).cuts[way];
+    paintMini(canvas, cuts);
+    note.textContent = hides(way, cuts);
+  }
+  $('way-note').textContent = `${WAYS[current].name}. ${hides(current, cutsNow())}`;
+}
+
+function drawInks(blink = false) {
+  counties.forEach(c => {
+    const ink = 'c' + inkOf(valueOf(c), shown);
+    if (c.ink === ink) return;
+    c.ink = ink;
+    if (blink && !calm.matches) c.path.animate([{ stroke: 'var(--spot)', strokeWidth: 4 }, { stroke: '#fff', strokeWidth: .9 }], 700);
+    c.path.setAttribute('class', ink);
+    c.bubble.setAttribute('class', ink);
+    if (c.swatch) c.swatch.style.background = INKS[ink[1]];
+  });
+  line?.circles.forEach((dot, i) => {
+    dot.classList.remove('c0', 'c1', 'c2', 'c3', 'c4');
+    dot.classList.add(counties[i].ink);
+  });
+}
+
+function drawKey() {
+  const count = tally(state.measure, shown);
+  ranges(state.measure, shown).forEach(([a, b], i) => {
+    const { button, total, noun, range } = keys[i];
+    total.textContent = count[i];
+    noun.textContent = count[i] === 1 ? 'county' : 'counties';
+    range.textContent = count[i] ? `${bare(a)} to ${bare(b)}` : 'none';
+    button.setAttribute('aria-label', `${INK_NAMES[i]} ink: ${count[i]} ${noun.textContent}, ${fmt(a)} to ${fmt(b)}. Show only these.`);
+    button.setAttribute('aria-pressed', locked === i);
+  });
+}
+
+function drawVerdict() {
+  const dark = counties.filter(c => inkOf(valueOf(c), shown) >= 3);
+  const share = Math.round(dark.reduce((sum, c) => sum + c.people, 0) / everyone * 100);
+  const changed = shown.join() !== facts(state.measure).cuts.gaps.join();
+  const words = verdictFor(dark.length);
+  const sentence = changed ? 'Now ' + words : words[0].toUpperCase() + words.slice(1);
+  $('verdict').replaceChildren(...(changed ? [h('span', { textContent: 'Same numbers.' }), ' '] : []), sentence);
+  const first = counties.filter(c => inkOf(valueOf(c), facts(state.measure).cuts.gaps) >= 3).length;
+  const moved = dark.length === first ? '' : `, ${dark.length > first ? 'up' : 'down'} from ${first}`;
+  $('detail').textContent = `${dark.length} of 159 are in the two darkest inks${moved}. They hold ${share < 1 ? 'under 1%' : share + '%'} of the people.`;
+  $('caption').textContent = `Cut by ${WAYS[wayOf(shown)].how} at ${shown.map(bare).join(', ')}.`;
+}
+
+function drawPins() {
+  const box = $('pins');
+  box.replaceChildren();
+  $('chips').replaceChildren();
+  const pinned = state.pins.map(n => byName.get(n));
+  pinned.forEach(c => {
+    const unpin = h('button', { type: 'button', className: 'unpin', textContent: '×', ariaLabel: 'Unpin ' + c.name });
+    unpin.onclick = () => { togglePin(c); ($('pins').querySelector('.unpin') || c.row).focus({ preventScroll: true }); };
+    const inks = ['gaps', 'steps', 'counts'].map(way => h('span', {},
+      h('i', { style: `background:${INKS[inkOf(valueOf(c), facts(state.measure).cuts[way])]}` }),
+      { gaps: 'Gaps', steps: 'Steps', counts: 'Counts' }[way]));
+    box.append(h('div', { className: 'pin' },
+      h('h3', { textContent: c.name }), unpin,
+      h('p', { className: 'big' }, h('b', { textContent: fmt(valueOf(c)) }), MEASURES[state.measure].after.trim()),
+      h('p', { textContent: `${rankText(c)}, ${c.people.toLocaleString('en-US')} people` }),
+      h('div', { className: 'inks', title: 'Its ink under each way of cutting' }, ...inks)));
+    const chip = h('button', { type: 'button', textContent: `${c.name} ${fmt(valueOf(c))}  ×`, ariaLabel: `${c.name}, ${fmt(valueOf(c))}. Unpin.` });
+    chip.onclick = () => togglePin(c);
+    $('chips').append(chip);
+  });
+  if (pinned.length === 0) box.append(h('p', { className: 'empty', textContent: 'Nothing pinned. Click a county, a dot or a name. Pin two to set them side by side.' }));
+  if (pinned.length === 1) box.append(h('p', { className: 'empty', textContent: 'Pin one more to compare.' }));
+  if (pinned.length === 2) {
+    const [big, small] = [...pinned].sort((a, b) => b.people - a.people);
+    const times = v => v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1);
+    const land = big.area >= small.area ? `${times(big.area / small.area)} times the land` : 'less land';
+    box.append(h('p', { className: 'compare', textContent: `${big.name} has ${times(big.people / small.people)} times the people of ${small.name}, on ${land}.` }));
   }
 }
 
-function applyBand(bin){ geoG.setAttribute('data-bandlock', String(bin)); }
-function clearBand(){ if(state.bandLock==null) geoG.removeAttribute('data-bandlock'); }
-function toggleBandLock(bin){
-  if(state.bandLock===bin){ clearBandLock(); return; }
-  state.bandLock=bin; geoG.setAttribute('data-bandlock', String(bin));
-  [...ramp.children].forEach(b=> b.setAttribute('aria-pressed', b.dataset.bin===String(bin)?'true':'false'));
-  $('#legendLock').classList.add('show');
+function togglePin(c) {
+  const had = state.pins.includes(c.name);
+  state.pins = had ? state.pins.filter(n => n !== c.name) : [...state.pins, c.name].slice(-2);
+  save();
+  drawPins(); drawMarks(); drawDotMarks(); markList();
+  $('say').textContent = had ? `${c.name} unpinned.` : `${c.name} pinned: ${fmt(valueOf(c))}${MEASURES[state.measure].after}, ${rankText(c)}.`;
 }
-function clearBandLock(){
-  state.bandLock=null; geoG.removeAttribute('data-bandlock');
-  [...ramp.children].forEach(b=> b.removeAttribute('aria-pressed'));
-  $('#legendLock').classList.remove('show');
-}
-$('#legendLock').addEventListener('click', clearBandLock);
 
-/* ===========================================================================
-   HOVER / TOOLTIP / OUTLINE
-   =========================================================================== */
-function countyFromEvent(e){
-  const el = e.target.closest('.county'); if(!el) return null;
-  return state.byId.get(el.dataset.id);
-}
-function onCountyOver(e){ const c=countyFromEvent(e); if(c){ state.hoverId=c.id; outlineHover(c.id); showTip(c, e); syncRowHot(c.id); } }
-function onCountyMove(e){ const c=countyFromEvent(e); if(c) showTip(c, e); }
-function onCountyOut(e){
-  const c=countyFromEvent(e); const to=e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.county');
-  if(!to){ state.hoverId=null; hlG.innerHTML=''; hideTip(); syncRowHot(null); }
-}
-function outlineHover(id){
-  const c=state.byId.get(id); if(!c){ hlG.innerHTML=''; return; }
-  hlG.innerHTML = `<path d="${c.d}"/>`;
-}
-function showTip(c, e){
-  const m=METRIC_BY_ID[state.metric];
-  const v=c.vals[m.id];
-  const rank = v==null ? null : rankOf(c, m);
-  const sw = v==null ? '' : `<span class="swatch" style="background:${m.ramp[c.bin[m.id]]}"></span>`;
-  tip.innerHTML =
-    `<div class="name">${esc(c.name)}</div>
-     <div class="state">${esc(c.stateName)}</div>
-     <div class="row"><span class="lbl">${esc(m.name)}</span>
-       <span class="val">${v==null?'<span class="nd">No sample data</span>':sw+fmt(v)}</span></div>
-     ${v==null?'':`<div class="rank">Rank <strong>${ordinal(rank)}</strong> of ${state.totalRanked.toLocaleString()} · ${pctileText(rank)}</div>`}`;
-  positionTip(e);
-  tip.classList.add('show'); tip.setAttribute('aria-hidden','false');
-}
-function positionTip(e){
-  const r=mapview.getBoundingClientRect();
-  let x=e.clientX-r.left+14, y=e.clientY-r.top+14;
-  const tw=tip.offsetWidth||200, th=tip.offsetHeight||110;
-  if(x+tw > r.width-8) x=e.clientX-r.left-tw-14;
-  if(y+th > r.height-8) y=e.clientY-r.top-th-14;
-  tip.style.left=Math.max(8,x)+'px'; tip.style.top=Math.max(8,y)+'px';
-}
-function hideTip(){ tip.classList.remove('show'); tip.setAttribute('aria-hidden','true'); }
+const markList = () => counties.forEach(c => c.row.setAttribute('aria-pressed', state.pins.includes(c.name)));
 
-/* ===========================================================================
-   RANKING
-   =========================================================================== */
-function rankedForMetric(m){
-  return state.counties.filter(c=>c.vals[m.id]!=null)
-    .sort((a,b)=> b.vals[m.id]-a.vals[m.id]);
+function drawList() {
+  const order = [...counties].sort((a, b) =>
+    state.sort === 'name' ? a.name.localeCompare(b.name) : (state.sort === 'high' ? -1 : 1) * (valueOf(a) - valueOf(b)));
+  $('list').replaceChildren(...order.map(c => c.item));
+  order.forEach(c => {
+    c.number.textContent = state.sort === 'name' ? '' : rankOf(c);
+    c.figure.textContent = fmt(valueOf(c));
+  });
+  document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === state.sort));
+  markList();
 }
-function rankOf(c, m){
-  if(!state._rankCache || state._rankCacheMetric!==m.id){
-    const arr=rankedForMetric(m);
-    state._rankCache=new Map(arr.map((cc,i)=>[cc.id,i+1]));
-    state._rankCacheMetric=m.id;
-    state.totalRanked=arr.length;
+counties.forEach(c => {
+  c.number = h('em'); c.figure = h('b'); c.swatch = h('i', { ariaHidden: 'true' });
+  c.row = h('button', { type: 'button' }, c.number, c.swatch, c.name, c.figure);
+  c.row.dataset.i = c.i;
+  c.item = h('li', {}, c.row);
+});
+
+const keys = [0, 1, 2, 3, 4].map(i => {
+  const total = h('b'), noun = h('span'), range = h('small');
+  const button = h('button', { type: 'button' }, h('i', { style: `background:var(--k${i})` }), total, noun, range);
+  button.onclick = () => { locked = locked === i ? null : i; showOnly(); drawKey(); };
+  button.onpointerenter = e => { if (e.pointerType === 'mouse') { peeked = i; showOnly(); } };
+  button.onpointerleave = () => { peeked = null; showOnly(); };
+  $('key').append(h('li', {}, button));
+  return { button, total, noun, range };
+});
+function showOnly() {
+  const only = peeked ?? locked;
+  for (const node of [land, bubbles, dots]) {
+    if (only === null) node.removeAttribute('data-only');
+    else node.setAttribute('data-only', only);
   }
-  return state._rankCache.get(c.id);
-}
-function pctileText(rank){
-  const pct = 100*(state.totalRanked-rank)/(state.totalRanked-1);
-  return `${Math.round(pct)}th pctile`;
 }
 
-/* ===========================================================================
-   RANKED LIST (side rail) — keyboard-navigable accessible parallel
-   =========================================================================== */
-function buildRanked(){
-  const m=METRIC_BY_ID[state.metric];
-  rankOf({id:'__warm'}, m);   // warm rank cache + totalRanked
-  let list = state.counties.slice();
+function followCuts(blink) {
+  drawInks(blink); drawCuts(); drawKey(); drawVerdict();
+  if (!wayButtons.own.button.hidden) paintMini(wayButtons.own.canvas, shown);
+  $('nudge-which').textContent = active + 1;
+  $('nudge-value').textContent = 'starts at ' + fmt(cutsNow()[active]);
+}
+function settle() {
+  followCuts(); drawWays(); drawPins();
+  $('undo').disabled = !history.length;
+}
 
-  // search filter
-  const q=state.query.trim().toLowerCase();
-  if(q) list = list.filter(c=> c.searchKey.includes(q));
+/* ---------- changing the cuts ---------- */
 
-  // sort
-  if(state.sortKey==='value'){
-    const dir = state.sortDir==='desc'?-1:1;
-    list.sort((a,b)=>{
-      const av=a.vals[m.id], bv=b.vals[m.id];
-      if(av==null && bv==null) return a.name.localeCompare(b.name);
-      if(av==null) return 1; if(bv==null) return -1;       // no-data always last
-      return (av-bv)*dir;
-    });
-  }else{
-    const dir = state.nameDir==='asc'?1:-1;
-    list.sort((a,b)=> a.name.localeCompare(b.name)*dir || a.stateName.localeCompare(b.stateName));
+let gliding = 0;
+function glide(to) {
+  cancelAnimationFrame(gliding);
+  const from = shown, start = performance.now();
+  if (calm.matches) { shown = to; settle(); return; }
+  drawWays();
+  const tick = now => {
+    const t = Math.min(1, (now - start) / 420), ease = 1 - (1 - t) ** 3;
+    const step = MEASURES[state.measure].step;
+    shown = t === 1 ? to : from.map((v, i) => roundUp(v + (to[i] - v) * ease, step));
+    if (t < 1) { followCuts(); gliding = requestAnimationFrame(tick); } else settle();
+  };
+  gliding = requestAnimationFrame(tick);
+}
+
+const remember = () => { history.push(JSON.stringify({ measure: state.measure, cuts: state.cuts })); if (history.length > 50) history.shift(); };
+const announce = () => $('say').textContent = `${$('verdict').textContent} ${$('detail').textContent}`;
+
+function setCuts(cuts) {
+  if (cuts.join() === cutsNow().join()) return;
+  remember();
+  state.cuts = { ...state.cuts, [state.measure]: cuts };
+  save();
+  glide(cuts);
+}
+
+function limits(i) {
+  const { min, max, step } = facts(state.measure), cuts = cutsNow();
+  return [tidy((i ? cuts[i - 1] : min) + step), tidy(i < 3 ? cuts[i + 1] - step : max)];
+}
+
+// move handle i to a value without adding to the undo history
+function move(i, value) {
+  const [low, high] = limits(i), step = MEASURES[state.measure].step;
+  const next = tidy(Math.min(high, Math.max(low, Math.round(value / step) * step)));
+  if (next === cutsNow()[i]) return false;
+  cancelAnimationFrame(gliding);
+  const cuts = cutsNow().map((v, j) => j === i ? next : v);
+  state.cuts = { ...state.cuts, [state.measure]: cuts };
+  shown = cuts;
+  return true;
+}
+
+// the value that carries `count` counties across the handle
+function nextCounty(i, direction, count = 1) {
+  const { sorted, step } = facts(state.measure);
+  let cut = cutsNow()[i];
+  for (let n = 0; n < count; n++) {
+    const passed = direction > 0 ? sorted.find(v => v >= cut) : sorted.findLast(v => v < cut);
+    if (passed === undefined) break;
+    cut = direction > 0 ? tidy(passed + step) : passed;
   }
-  state.ranked=list;
-  renderRankedList();
+  return cut;
 }
 
-function renderRankedList(){
-  const m=METRIC_BY_ID[state.metric];
-  rankcount.textContent = `${state.ranked.length.toLocaleString()} shown`;
+function nudge(i, value) {
+  const before = JSON.stringify({ measure: state.measure, cuts: state.cuts });
+  if (!move(i, value)) return;
+  history.push(before);
+  save(); followCuts(true); settle(); announce();
+}
 
-  if(state.ranked.length===0){
-    ranklist.innerHTML =
-      `<li class="ranklist__empty">
-        <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <div>No county matches “${esc(state.query)}”.</div>
-        <button type="button" id="emptyClear">Clear search</button>
-      </li>`;
-    $('#emptyClear').addEventListener('click', resetSearch);
+let drag = null;
+function startDrag(i, event, target) {
+  cancelAnimationFrame(gliding);
+  active = i;
+  shown = cutsNow();
+  drag = { i, x: event.clientX, value: shown[i], before: JSON.stringify({ measure: state.measure, cuts: state.cuts }), moved: false };
+  target.setPointerCapture(event.pointerId);
+  followCuts();
+}
+function dragTo(event) {
+  if (!drag || !move(drag.i, drag.value + (event.clientX - drag.x) / line.perUnit)) return;
+  drag.moved = true;
+  if (wayButtons.own.button.hidden === (wayOf(shown) === 'own')) drawWays();
+  followCuts(true);
+}
+function endDrag() {
+  if (!drag) return;
+  if (drag.moved) { history.push(drag.before); save(); }
+  drag = null;
+  settle(); announce();
+}
+
+grips.forEach((grip, i) => {
+  grip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); grip.focus({ preventScroll: true }); startDrag(i, e, grip); });
+  grip.addEventListener('pointermove', dragTo);
+  grip.addEventListener('pointerup', endDrag);
+  grip.addEventListener('pointercancel', endDrag);
+  grip.addEventListener('focus', () => { active = i; followCuts(); });
+  grip.addEventListener('keydown', e => {
+    const to = {
+      ArrowLeft: () => nextCounty(i, -1), ArrowDown: () => nextCounty(i, -1),
+      ArrowRight: () => nextCounty(i, 1), ArrowUp: () => nextCounty(i, 1),
+      PageDown: () => nextCounty(i, -1, 10), PageUp: () => nextCounty(i, 1, 10),
+      Home: () => limits(i)[0], End: () => limits(i)[1],
+    }[e.key];
+    if (!to) return;
+    e.preventDefault();
+    nudge(i, to());
+  });
+});
+
+// on the plot itself: grab a red line, or on a phone drag anywhere to move the chosen handle
+plot.addEventListener('pointerdown', e => {
+  if (e.target.closest('.grip, circle')) return;
+  const x = e.clientX - plot.getBoundingClientRect().left;
+  const distance = shown.map(cut => Math.abs(line.sx(cut) - x));
+  const near = distance.indexOf(Math.min(...distance));
+  if (distance[near] < 14) startDrag(near, e, plot);
+  else if (narrow.matches) startDrag(active, e, plot);
+});
+plot.addEventListener('pointermove', dragTo);
+plot.addEventListener('pointerup', endDrag);
+plot.addEventListener('pointercancel', endDrag);
+
+document.querySelectorAll('[data-nudge]').forEach(button =>
+  button.onclick = () => nudge(active, nextCounty(active, +button.dataset.nudge)));
+
+$('ways').addEventListener('click', e => {
+  const way = e.target.closest('.way')?.dataset.way;
+  if (way && way !== 'own') { setCuts(facts(state.measure).cuts[way]); setTimeout(announce, 500); }
+});
+
+$('undo').onclick = () => {
+  const last = history.pop();
+  if (!last) return;
+  const { measure, cuts } = JSON.parse(last);
+  const same = measure === state.measure;
+  state.measure = measure;
+  state.cuts = cuts;
+  save();
+  if (same) glide(cutsNow()); else showMeasure();
+  $('undo').disabled = !history.length;
+  $('say').textContent = 'Undone.';
+};
+
+/* ---------- measure, reset, caption ---------- */
+
+function showMeasure() {
+  cancelAnimationFrame(gliding);
+  const m = MEASURES[state.measure];
+  shown = cutsNow();
+  $('title').textContent = m.title;
+  drawBy();
+  $('warning').hidden = state.measure !== 'total';
+  $('pick').value = state.measure;
+  document.querySelector(`[name=measure][value=${state.measure}]`).checked = true;
+  drawLine();
+  counties.forEach(c => c.ink = null);
+  drawList(); settle(); drawMarks(); drawDotMarks(); showOnly();
+}
+function drawBy() {
+  const people = state.by === 'people';
+  map.classList.toggle('by-people', people);
+  $('by-people').setAttribute('aria-pressed', people);
+  $('unit').textContent = `${MEASURES[state.measure].unit}. Invented figures.${people ? ' Each circle is sized by the county’s people.' : ''}`;
+}
+$('by-people').onclick = () => {
+  state.by = state.by === 'people' ? 'land' : 'people';
+  save(); drawBy(); drawMarks();
+  $('say').textContent = state.by === 'people' ? 'Counties drawn as circles sized by people.' : 'Counties drawn by their land.';
+};
+function setMeasure(key) {
+  state.measure = key;
+  locked = null;
+  save(); showMeasure(); announce();
+}
+Object.entries(MEASURES).forEach(([key, m]) => {
+  const radio = h('input', { type: 'radio', name: 'measure', value: key });
+  radio.onchange = () => setMeasure(key);
+  $('tabs').append(h('label', {}, radio, m.tab));
+  $('pick').append(new Option(m.tab, key));
+});
+$('pick').onchange = e => setMeasure(e.target.value);
+$('to-rate').onclick = () => setMeasure('visits');
+
+let toastTimer;
+function toast(text, action, run) {
+  clearTimeout(toastTimer);
+  $('toast').hidden = false;
+  $('toast-text').textContent = text;
+  $('toast-act').textContent = action;
+  $('toast-act').onclick = () => { $('toast').hidden = true; run?.(); };
+  toastTimer = setTimeout(() => $('toast').hidden = true, 9000);
+}
+
+$('reset').onclick = () => {
+  const before = { state, history };
+  state = fresh();
+  history = [];
+  locked = null; hovered = null; view.k = 1; active = 2;
+  $('q').value = ''; closeFound();
+  save(); showMeasure();
+  toast('Back to the first map. Cuts and pins cleared.', 'Undo', () => {
+    ({ state, history } = before);
+    save(); showMeasure(); drawPins();
+  });
+};
+
+$('copy').onclick = () => {
+  const text = caption();
+  const byHand = () => toast(text, 'Close');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Caption copied, with its method and ranges.', 'Close'), byHand);
+  else byHand();
+};
+
+/* ---------- search ---------- */
+
+let options = [], chosen = 0;
+function closeFound() {
+  $('found').hidden = true;
+  $('q').setAttribute('aria-expanded', 'false');
+  $('q').removeAttribute('aria-activedescendant');
+}
+// letters two words share in order, for "did you mean"
+function alike(a, b) {
+  const row = new Array(b.length + 1).fill(0);
+  for (const letter of a) {
+    for (let j = b.length; j > 0; j--) if (b[j - 1] === letter) row[j] = row[j - 1] + 1;
+    for (let j = 1; j <= b.length; j++) row[j] = Math.max(row[j], row[j - 1]);
+  }
+  return 2 * row[b.length] / (a.length + b.length) + (a[0] === b[0] ? .15 : 0);
+}
+function pickFound(c) {
+  $('q').value = '';
+  closeFound();
+  if (!state.pins.includes(c.name)) togglePin(c);
+  if (view.k > 1) { view.x = c.x; view.y = c.y; frame(); }
+  if (narrow.matches) { $('q').blur(); mapBox.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); }
+}
+function option(c, i) {
+  const node = h('button', { type: 'button', id: 'opt' + i, role: 'option', tabIndex: -1 }, h('span', { textContent: c.name }), h('span', { textContent: fmt(valueOf(c)) }));
+  node.onclick = () => pickFound(c);
+  return node;
+}
+function search() {
+  const typed = $('q').value.trim();
+  const query = typed.toLowerCase().replace(/\s+county$/, '');
+  if (!query) return closeFound();
+  const starts = counties.filter(c => c.name.toLowerCase().startsWith(query));
+  const inside = counties.filter(c => !starts.includes(c) && c.name.toLowerCase().includes(query));
+  options = [...starts, ...inside].slice(0, 7);
+  const note = [];
+  if (!/[a-z]/.test(query)) {
+    options = [];
+    note.push(h('p', { textContent: 'Type a county’s name, such as Fulton.' }));
+    $('say').textContent = note[0].textContent;
+  } else if (!options.length) {
+    options = [...counties].sort((a, b) => alike(query, b.name.toLowerCase()) - alike(query, a.name.toLowerCase())).slice(0, 3);
+    note.push(h('p', { textContent: `No Georgia county is called “${typed}”. Closest names:` }));
+    $('say').textContent = note[0].textContent + ' ' + options.map(c => c.name).join(', ');
+  }
+  chosen = 0;
+  $('found').replaceChildren(...note, ...options.map(option));
+  $('found').hidden = false;
+  $('q').setAttribute('aria-expanded', 'true');
+  highlight();
+}
+function highlight() {
+  $('found').querySelectorAll('[role=option]').forEach((node, i) => node.setAttribute('aria-selected', i === chosen));
+  if (options.length) $('q').setAttribute('aria-activedescendant', 'opt' + chosen);
+  else $('q').removeAttribute('aria-activedescendant');
+}
+$('q').addEventListener('input', search);
+$('q').addEventListener('focus', search);
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('q').value = ''; closeFound(); }
+  if ($('found').hidden || !options.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    chosen = (chosen + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+    highlight();
+  }
+  if (e.key === 'Enter') { e.preventDefault(); pickFound(options[chosen]); }
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.find')) closeFound(); });
+document.querySelector('.find').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeFound(); });
+
+/* ---------- pointing at things ---------- */
+
+const tip = $('tip');
+function hideTip() {
+  tip.hidden = true;
+  if (!hovered) return;
+  hovered = null;
+  drawMarks(); drawDotMarks();
+}
+function point(c, x, y) {
+  if (hovered !== c) {
+    hovered = c;
+    drawMarks(); drawDotMarks();
+    tip.replaceChildren(h('b', { textContent: c.name + ' County' }),
+      `${fmt(valueOf(c))}${MEASURES[state.measure].after}, ${rankText(c)}`, h('br'),
+      `${c.people.toLocaleString('en-US')} people, ${INK_NAMES[inkOf(valueOf(c), shown)]} ink`);
+  }
+  tip.hidden = false;
+  const box = tip.parentElement.getBoundingClientRect();
+  const left = x - box.left + 14, top = y - box.top + 14;
+  tip.style.transform = `translate(${left + tip.offsetWidth > box.width ? left - tip.offsetWidth - 28 : left}px, ${Math.min(top, box.height - tip.offsetHeight - 4)}px)`;
+}
+const countyAt = target => target.dataset?.i === undefined ? null : counties[target.dataset.i];
+
+// the map: tap or click pins, drag pans when zoomed, two fingers pinch
+const fingers = new Map();
+let press = null;
+mapBox.addEventListener('pointerdown', e => {
+  fingers.set(e.pointerId, e);
+  press = { x: e.clientX, y: e.clientY, county: countyAt(e.target), moved: fingers.size > 1 };
+});
+mapBox.addEventListener('pointermove', e => {
+  const last = fingers.get(e.pointerId);
+  if (!last) {
+    const c = countyAt(e.target);
+    if (c) point(c, e.clientX, e.clientY); else hideTip();
     return;
   }
-
-  // Render at most 400 rows for DOM weight; the full set is searchable/sortable.
-  const CAP=400;
-  const rows=state.ranked.slice(0,CAP);
-  const frag=document.createDocumentFragment();
-  for(const c of rows){
-    const v=c.vals[m.id];
-    const li=document.createElement('li');
-    li.className='rrow';
-    li.setAttribute('role','option');
-    li.tabIndex=-1;
-    li.dataset.id=c.id;
-    if(c.id===state.pinId){ li.classList.add('pinned'); li.setAttribute('aria-selected','true'); }
-    const rk = v==null ? '—' : ordinal(rankOf(c,m));
-    const sw = v==null
-      ? `<span class="sw" style="background:url(#ndhatch);background-color:${getCss('--nodata')}"></span>`
-      : `<span class="sw" style="background:${m.ramp[c.bin[m.id]]}"></span>`;
-    const val = v==null ? `<span class="v nd">no data</span>` : `<span class="v tnum">${fmt(v)}</span>`;
-    li.innerHTML =
-      `<span class="rk tnum">${typeof rk==='string'?rk:rk}</span>
-       ${sw}
-       <span class="nm"><span class="c">${esc(c.name)}</span><span class="s">${esc(c.stateName)}</span></span>
-       ${val}`;
-    frag.appendChild(li);
-  }
-  ranklist.innerHTML='';
-  ranklist.appendChild(frag);
-  if(state.ranked.length>CAP){
-    const more=document.createElement('li');
-    more.className='ranklist__empty'; more.style.padding='14px';
-    more.innerHTML=`<div style="font-size:var(--fs-2xs)">+ ${(state.ranked.length-CAP).toLocaleString()} more — refine with search to see them.</div>`;
-    ranklist.appendChild(more);
-  }
-}
-
-/* keyboard nav over rows */
-ranklist.addEventListener('keydown', e=>{
-  const rows=[...ranklist.querySelectorAll('.rrow')];
-  if(!rows.length) return;
-  const cur=document.activeElement.closest? document.activeElement.closest('.rrow'):null;
-  let i=cur?rows.indexOf(cur):-1;
-  if(e.key==='ArrowDown'){ e.preventDefault(); i=Math.min(rows.length-1,i+1); rows[i].focus(); scrollRowIntoView(rows[i]); }
-  else if(e.key==='ArrowUp'){ e.preventDefault(); i=Math.max(0,i-1); rows[i].focus(); scrollRowIntoView(rows[i]); }
-  else if(e.key==='Home'){ e.preventDefault(); rows[0].focus(); scrollRowIntoView(rows[0]); }
-  else if(e.key==='End'){ e.preventDefault(); rows[rows.length-1].focus(); scrollRowIntoView(rows[rows.length-1]); }
-  else if(e.key==='Enter'||e.key===' '){ if(cur){ e.preventDefault(); pinCounty(cur.dataset.id, {frame:true}); } }
-});
-function scrollRowIntoView(el){ el.scrollIntoView({block:'nearest'}); }
-
-ranklist.addEventListener('click', e=>{
-  const row=e.target.closest('.rrow'); if(!row) return;
-  pinCounty(row.dataset.id, {frame:true});
-});
-ranklist.addEventListener('pointerover', e=>{
-  const row=e.target.closest('.rrow'); if(!row) return;
-  state.hoverId=row.dataset.id; outlineHover(row.dataset.id);
-});
-ranklist.addEventListener('pointerout', e=>{
-  const row=e.target.closest('.rrow'); if(row){ hlG.innerHTML=''; state.hoverId=null; }
-});
-
-function syncRowHot(id){
-  ranklist.querySelectorAll('.rrow.hot').forEach(r=>r.classList.remove('hot'));
-  if(id){ const r=ranklist.querySelector(`.rrow[data-id="${id}"]`); if(r) r.classList.add('hot'); }
-}
-
-/* sort buttons */
-$('#sortValue').addEventListener('click', ()=>{
-  if(state.sortKey==='value'){ state.sortDir = state.sortDir==='desc'?'asc':'desc'; }
-  else state.sortKey='value';
-  updateSortUI(); buildRanked();
-});
-$('#sortName').addEventListener('click', ()=>{
-  if(state.sortKey==='name'){ state.nameDir = state.nameDir==='asc'?'desc':'asc'; }
-  else state.sortKey='name';
-  updateSortUI(); buildRanked();
-});
-function updateSortUI(){
-  const sv=$('#sortValue'), sn=$('#sortName');
-  sv.setAttribute('aria-pressed', state.sortKey==='value'?'true':'false');
-  sn.setAttribute('aria-pressed', state.sortKey==='name'?'true':'false');
-  sv.classList.toggle('desc', state.sortKey==='value'&&state.sortDir==='desc');
-  sn.classList.toggle('desc', state.sortKey==='name'&&state.nameDir==='desc');
-}
-
-/* ===========================================================================
-   PIN / DETAIL PANEL
-   =========================================================================== */
-function onCountyClick(e){ const c=countyFromEvent(e); if(c) pinCounty(c.id, {frame:false}); }
-
-function pinCounty(id, {frame=false}={}){
-  const c=state.byId.get(id); if(!c) return;
-  state.pinId=id;
-  pinG.innerHTML = `<path d="${c.d}"/>`;
-  renderDetail(c);
-  detail.classList.add('is-pinned');
-  // sheet scrim on mobile
-  if(window.matchMedia('(max-width:620px)').matches){ $('#sheetScrim').classList.add('show'); }
-  // mark row
-  ranklist.querySelectorAll('.rrow.pinned').forEach(r=>{r.classList.remove('pinned');r.removeAttribute('aria-selected');});
-  const row=ranklist.querySelector(`.rrow[data-id="${id}"]`);
-  if(row){ row.classList.add('pinned'); row.setAttribute('aria-selected','true'); scrollRowIntoView(row); }
-  if(frame) frameCounty(c);
-  announce();
-}
-function renderDetail(c){
-  const m=METRIC_BY_ID[state.metric];
-  const v=c.vals[m.id];
-  $('#d-name').textContent=c.name;
-  $('#d-state').textContent=c.stateName;
-  const big=$('#d-value');
-  if(v==null){ big.textContent='No sample data'; big.classList.add('nd'); $('#d-unit').textContent=''; }
-  else{ big.textContent=fmt(v); big.classList.remove('nd'); $('#d-unit').textContent=m.unit; }
-  // rank
-  if(v==null){ $('#d-rank').textContent='—'; $('#d-rank-of').textContent='no rank'; }
-  else{ const rk=rankOf(c,m); $('#d-rank').textContent='#'+rk.toLocaleString(); $('#d-rank-of').textContent='of '+state.totalRanked.toLocaleString(); }
-  // percentile strip
-  const bar=$('#d-pctbar'), mark=$('#d-pctmark');
-  bar.style.background=`linear-gradient(90deg,${m.ramp[0]},${m.ramp[m.ramp.length-1]})`;
-  if(v==null){ mark.style.display='none'; $('#d-pcttext').textContent='no rank'; }
-  else{
-    mark.style.display='block';
-    const rk=rankOf(c,m); const pct=100*(state.totalRanked-rk)/(state.totalRanked-1);
-    mark.style.left=`calc(${Math.max(0,Math.min(100,pct))}% - 1.5px)`;
-    $('#d-pcttext').textContent=`${ordinal(rk)} highest`;
-  }
-  // small multiples — all three metrics
-  const sm=$('#d-sm'); sm.innerHTML='';
-  for(const mm of METRICS){
-    const mv=c.vals[mm.id];
-    const cur = mm.id===state.metric;
-    const pct = mv==null?0:Math.max(2,mv);
-    const fillColor = mv==null? getCss('--nodata') : mm.ramp[Math.min(BINS-1, c.bin[mm.id]==='nd'?0:c.bin[mm.id])];
-    const swColor = mm.ramp[4];
-    sm.insertAdjacentHTML('beforeend',
-      `<div class="sm__row">
-         <span class="sm__name"><span class="sw" style="background:${swColor}"></span>${esc(mm.short)}${cur?' ·':''}</span>
-         <span class="sm__track"><span class="sm__fill" style="background:${fillColor};transform:scaleX(${pct/100})"></span></span>
-         <span class="sm__val ${mv==null?'nd':'tnum'}">${mv==null?'n/a':fmt(mv)}</span>
-       </div>`);
-  }
-}
-$('#unpin').addEventListener('click', unpin);
-$('#sheetScrim').addEventListener('click', unpin);
-function unpin(){
-  state.pinId=null; pinG.innerHTML='';
-  detail.classList.remove('is-pinned');
-  $('#sheetScrim').classList.remove('show');
-  ranklist.querySelectorAll('.rrow.pinned').forEach(r=>{r.classList.remove('pinned');r.removeAttribute('aria-selected');});
-  announce();
-}
-
-/* ===========================================================================
-   ZOOM / PAN (hand-rolled, clamped) — transforms #vp group
-   =========================================================================== */
-const zoomState={ k:1, x:0, y:0, min:1, max:9 };
-function applyTransform(animate){
-  if(animate && !prefersReduced()){
-    vp.style.transition='transform .2s cubic-bezier(.16,1,.3,1)';
-    clearTimeout(applyTransform._t);
-    applyTransform._t=setTimeout(()=>{vp.style.transition='';},220);
-  }
-  vp.setAttribute('transform', `translate(${zoomState.x} ${zoomState.y}) scale(${zoomState.k})`);
-}
-function clampPan(){
-  // keep scaled content covering the frame: x in [VIEW_W*(1-k), 0]
-  zoomState.x=Math.min(0, Math.max(VIEW_W-VIEW_W*zoomState.k, zoomState.x));
-  zoomState.y=Math.min(0, Math.max(VIEW_H-VIEW_H*zoomState.k, zoomState.y));
-}
-function zoomBy(factor, ox, oy){
-  const k0=zoomState.k;
-  let k=Math.min(zoomState.max, Math.max(zoomState.min, k0*factor));
-  if(k===k0) return;
-  // zoom toward (ox,oy) in view coords
-  if(ox==null){ ox=VIEW_W/2; oy=VIEW_H/2; }
-  zoomState.x = ox - (ox - zoomState.x)*(k/k0);
-  zoomState.y = oy - (oy - zoomState.y)*(k/k0);
-  zoomState.k = k;
-  clampPan(); applyTransform(true);
-}
-function svgPoint(clientX, clientY){
-  const r=mapsvg.getBoundingClientRect();
-  return [ (clientX-r.left)/r.width*VIEW_W, (clientY-r.top)/r.height*VIEW_H ];
-}
-$('#zoomIn').addEventListener('click', ()=>zoomBy(1.6));
-$('#zoomOut').addEventListener('click', ()=>zoomBy(1/1.6));
-$('#zoomReset').addEventListener('click', ()=>{ zoomState.k=1; zoomState.x=0; zoomState.y=0; applyTransform(true); });
-
-mapview.addEventListener('wheel', e=>{
-  e.preventDefault();
-  const [ox,oy]=svgPoint(e.clientX,e.clientY);
-  zoomBy(e.deltaY<0?1.18:1/1.18, ox, oy);
-}, {passive:false});
-
-// drag pan
-let drag=null;
-mapview.addEventListener('pointerdown', e=>{
-  if(e.target.closest('.zbtn')) return;
-  drag={x:e.clientX,y:e.clientY,ox:zoomState.x,oy:zoomState.y,moved:false};
-  mapview.setPointerCapture(e.pointerId);
-  mapview.classList.add('dragging');
-});
-mapview.addEventListener('pointermove', e=>{
-  if(!drag) return;
-  const r=mapsvg.getBoundingClientRect();
-  const dx=(e.clientX-drag.x)/r.width*VIEW_W, dy=(e.clientY-drag.y)/r.height*VIEW_H;
-  if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>3) drag.moved=true;
-  zoomState.x=drag.ox+dx; zoomState.y=drag.oy+dy;
-  clampPan(); applyTransform(false);
-});
-mapview.addEventListener('pointerup', e=>{
-  if(drag){ mapview.classList.remove('dragging'); drag=null; }
-});
-mapview.addEventListener('pointercancel', ()=>{ if(drag){mapview.classList.remove('dragging'); drag=null;} });
-
-/* frame a county: zoom to fit its bbox with padding */
-function frameCounty(c){
-  const bb=path.bounds(c.feature);            // [[x0,y0],[x1,y1]]
-  const w=bb[1][0]-bb[0][0], h=bb[1][1]-bb[0][1];
-  const cx=(bb[0][0]+bb[1][0])/2, cy=(bb[0][1]+bb[1][1])/2;
-  const pad=2.2;
-  let k=Math.min(zoomState.max, Math.max(2.2, 0.55*Math.min(VIEW_W/(w*pad), VIEW_H/(h*pad))));
-  if(!isFinite(k)||k<=0) k=4;
-  zoomState.k=k;
-  zoomState.x=VIEW_W/2 - cx*k;
-  zoomState.y=VIEW_H/2 - cy*k;
-  clampPan(); applyTransform(true);
-}
-
-/* ===========================================================================
-   SEARCH
-   =========================================================================== */
-const searchInput=$('#search'), searchbox=$('#searchbox');
-searchInput.addEventListener('input', debounce(()=>{
-  state.query=searchInput.value;
-  searchbox.classList.toggle('has-val', !!searchInput.value);
-  searchInput.setAttribute('aria-expanded', state.query?'true':'false');
-  // dim map non-matches
-  if(state.query.trim()){
-    const q=state.query.trim().toLowerCase();
-    let n=0;
-    for(const c of state.counties){
-      const match=c.searchKey.includes(q);
-      c.el.classList.toggle('match', match);
-      if(match) n++;
+  if (fingers.size === 2) {
+    const other = [...fingers.values()].find(f => f.pointerId !== e.pointerId);
+    const now = Math.hypot(e.clientX - other.clientX, e.clientY - other.clientY);
+    const then = Math.hypot(last.clientX - other.clientX, last.clientY - other.clientY);
+    zoom(now / then, (e.clientX + other.clientX) / 2, (e.clientY + other.clientY) / 2);
+  } else if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) {
+    press.moved = true;
+    if (view.k > 1) {
+      if (!mapBox.hasPointerCapture(e.pointerId)) mapBox.setPointerCapture(e.pointerId);
+      view.x -= (e.clientX - last.clientX) / view.scale;
+      view.y -= (e.clientY - last.clientY) / view.scale;
+      hideTip(); frame();
     }
-    geoG.setAttribute('data-dim', n? 'search':'search');
-  }else{
-    state.counties.forEach(c=>c.el.classList.remove('match'));
-    geoG.removeAttribute('data-dim');
   }
-  buildRanked();
-}, 120));
+  fingers.set(e.pointerId, e);
+});
+mapBox.addEventListener('pointerup', e => {
+  fingers.delete(e.pointerId);
+  if (press && !press.moved && press.county) togglePin(press.county);
+  press = null;
+});
+mapBox.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); press = null; });
+mapBox.addEventListener('pointerleave', e => { fingers.delete(e.pointerId); hideTip(); });
+mapBox.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return; // a pinch on a trackpad; plain scrolling stays with the page
+  e.preventDefault();
+  zoom(Math.exp(-e.deltaY / 120), e.clientX, e.clientY);
+}, { passive: false });
+$('zoom-in').onclick = () => {
+  const last = byName.get(state.pins.at(-1));
+  if (view.k === 1 && last) { view.x = last.x; view.y = last.y; }
+  zoom(1.7);
+};
+$('zoom-out').onclick = () => zoom(1 / 1.7);
+$('zoom-fit').onclick = () => { view.k = 1; frame(); };
 
-searchInput.addEventListener('keydown', e=>{
-  if(e.key==='Enter'){
+// arrow keys walk the map from county to county
+let cursor = byName.get('Bibb');
+function stand(c) {
+  cursor = c;
+  if (view.k > 1) { view.x = c.x; view.y = c.y; frame(); }
+  const box = mapBox.getBoundingClientRect(), matrix = map.getScreenCTM();
+  hovered = null;
+  point(c, Math.min(box.right, matrix.a * c.x + matrix.e), matrix.d * c.y + matrix.f);
+  $('say').textContent = `${c.name}, ${fmt(valueOf(c))}${MEASURES[state.measure].after}, ${rankText(c)}.`;
+}
+map.addEventListener('keydown', e => {
+  const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (way) {
     e.preventDefault();
-    const top=state.ranked[0];
-    if(top){ pinCounty(top.id,{frame:true}); }
-  }
-  if(e.key==='ArrowDown' && state.ranked.length){
-    e.preventDefault(); const r=ranklist.querySelector('.rrow'); if(r) r.focus();
-  }
+    let best, score = Infinity;
+    for (const c of counties) {
+      const along = (c.x - cursor.x) * way[0] + (c.y - cursor.y) * way[1];
+      const aside = Math.abs((c.x - cursor.x) * way[1] - (c.y - cursor.y) * way[0]);
+      if (along > 4 && along + aside * 2 < score) { score = along + aside * 2; best = c; }
+    }
+    stand(best || cursor);
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePin(cursor); }
+  else if (e.key === '+' || e.key === '=') zoom(1.7);
+  else if (e.key === '-') zoom(1 / 1.7);
+  else if (e.key === 'Escape') { view.k = 1; frame(); hideTip(); }
 });
-$('#clearSearch').addEventListener('click', resetSearch);
-function resetSearch(){
-  searchInput.value=''; state.query='';
-  searchbox.classList.remove('has-val'); searchInput.setAttribute('aria-expanded','false');
-  state.counties.forEach(c=>c.el.classList.remove('match'));
-  geoG.removeAttribute('data-dim');
-  buildRanked(); searchInput.focus();
-}
+map.addEventListener('focus', () => { if (map.matches(':focus-visible')) stand(cursor); });
+map.addEventListener('blur', hideTip);
 
-/* ===========================================================================
-   A11Y live summary
-   =========================================================================== */
-function announce(){
-  const m=METRIC_BY_ID[state.metric];
-  rankOf({id:'__warm'}, m);
-  const arr=rankedForMetric(m);
-  const top=arr[0], bot=arr[arr.length-1];
-  const nd=state.counties.filter(c=>c.vals[m.id]==null).length;
-  let s=`Showing ${m.name}, a synthetic sample indicator, across ${arr.length.toLocaleString()} counties. `+
-        `Highest: ${top.name}, ${top.stateName}, ${fmt(top.vals[m.id])}. `+
-        `Lowest: ${bot.name}, ${bot.stateName}, ${fmt(bot.vals[m.id])}. `+
-        `${nd} counties have no sample data. `;
-  if(state.pinId){ const c=state.byId.get(state.pinId);
-    s+=`Pinned: ${c.name}, ${c.stateName}, ${c.vals[m.id]==null?'no sample data':fmt(c.vals[m.id])+', rank '+rankOf(c,m)}. `;
-  }
-  $('#data-summary').textContent=s;
-}
-
-/* ===========================================================================
-   UTIL
-   =========================================================================== */
-function esc(s){ return String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
-function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
-function prefersReduced(){ return window.matchMedia('(prefers-reduced-motion:reduce)').matches; }
-
-/* retry */
-$('#retryBtn').addEventListener('click', ()=>{
-  elError.hidden=true; elLoading.hidden=false;
-  init();
+// the dots and the list point back at the map
+dots.addEventListener('pointerover', e => {
+  const c = countyAt(e.target);
+  if (!c || e.pointerType !== 'mouse') return;
+  hovered = c; drawMarks(); drawDotMarks();
 });
+dots.addEventListener('pointerout', e => { if (countyAt(e.target) && e.pointerType === 'mouse') hideTip(); });
+dots.addEventListener('click', e => { const c = countyAt(e.target); if (c) togglePin(c); });
+$('list').addEventListener('click', e => {
+  const c = countyAt(e.target.closest('button') || e.target);
+  if (!c) return;
+  togglePin(c);
+  if (view.k > 1 && state.pins.includes(c.name)) { view.x = c.x; view.y = c.y; frame(); }
+});
+$('list').addEventListener('pointerover', e => {
+  const c = e.pointerType === 'mouse' && e.target.closest('button');
+  if (c) { hovered = counties[c.dataset.i]; drawMarks(); drawDotMarks(); }
+});
+$('list').addEventListener('pointerleave', hideTip);
 
-/* recompute seg pill + tooltip clamp on resize (map is viewBox so it auto-scales) */
-window.addEventListener('resize', debounce(()=>{ positionSegPill(); }, 100));
+document.querySelectorAll('[data-sort]').forEach(button => button.onclick = () => {
+  state.sort = button.dataset.sort;
+  save(); drawList();
+});
+$('more').onclick = () => {
+  const short = $('list').classList.toggle('short');
+  $('more').textContent = short ? 'Show all 159 counties' : 'Show fewer';
+  $('more').setAttribute('aria-expanded', !short);
+};
 
-function wireGlobalEvents(){
-  updateSortUI();
-}
+// redraw the plot and map when their boxes change size
+let lastWidth = 0;
+new ResizeObserver(() => {
+  frame();
+  if (plot.clientWidth === lastWidth) return;
+  lastWidth = plot.clientWidth;
+  drawLine(); counties.forEach(c => c.ink = null); drawInks(); drawCuts(); drawDotMarks(); showOnly();
+}).observe(document.querySelector('.app'));
+new ResizeObserver(frame).observe(mapBox);
+
+showMeasure();
+document.fonts.ready.then(frame);
 </script>
 </body>
 </html>

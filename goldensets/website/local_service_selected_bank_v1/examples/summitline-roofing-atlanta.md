@@ -1,5 +1,7 @@
-# Summitline Roofing Atlanta
+# Roofer in Atlanta: the hole isn't above the stain
 
-- niche: premium roofing with structural-proof language.
-- use when the task needs a dark proof-led hero, architectural detailing, and stronger inspection/specification surfaces below the fold.
-- strongest for roofing and other high-trust contractor lanes.
+You guess where the roof leaks from the stain on the ceiling, and a drop of water shows the way it really ran. Then you peel back the roof to the flashing, and try again on the next house.
+
+- **Take:** Let people be wrong first, kindly. After that they understand why the search costs money.
+- **Pick it for:** roofing, leak finding, hidden causes.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

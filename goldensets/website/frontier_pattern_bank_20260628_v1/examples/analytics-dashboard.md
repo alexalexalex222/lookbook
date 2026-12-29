@@ -1,6 +1,7 @@
-# Aperture · Telemetry Console
+# Aperture: what a release moved
 
-- archetype: `dashboard`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `measurement_table`, `service_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `glass_panel`, `data_terminal`, `stats_strip`, `market_table`, `sidebar_nav`, `specification_table`
-- Aperture · Telemetry Console is an analytics dashboard layout. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+One sentence says what the release broke and changes as you drag the line where it went out. Roll back and it settles to "Nothing moved."
+
+- **Take:** Let the reader move the cause and watch the claim rewrite itself. Rank charts by how much they moved, and leave the still ones small.
+- **Pick it for:** release monitoring, experiment readouts, any before and after.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

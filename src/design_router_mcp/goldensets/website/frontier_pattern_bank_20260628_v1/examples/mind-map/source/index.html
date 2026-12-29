@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Braid</title>
+<style>
+@font-face { font-family: Podkova; src: url(assets/podkova.woff2) format("woff2"); font-weight: 400 800; font-display: block; }
+:root { --ink: #26302a; --soft: #56604f; --deep: #2f4a38; --rule: #b9c1a9; --sheet: #f8f8f1; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #e9ede0 url(assets/paper.webp); color: var(--ink); font: 500 18px/1.3 Podkova, serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2.5px solid var(--deep); outline-offset: 2px; border-radius: 6px; }
+svg { display: block; }
+.app { position: relative; height: 100%; }
+.view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.view.pan { cursor: grabbing; }
+canvas { position: absolute; left: 0; top: 0; }
+.tree { position: absolute; left: 0; top: 0; transform-origin: 0 0; margin: 0; }
+
+/* words, standing on the drawing */
+.n { position: absolute; left: 0; top: 0; width: max-content; max-width: var(--max, 196px); font-weight: 550; font-size: 18px; line-height: 21px; text-align: left; white-space: pre-wrap; text-wrap: balance; overflow-wrap: anywhere; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.n::before { content: ""; position: absolute; inset: -13px -22px; } /* room for a finger */
+.n:focus-visible { outline-offset: 5px; }
+.n.twig { font-size: 21px; line-height: 24px; font-weight: 700; letter-spacing: -.008em; }
+.n.twig::before { inset: -10px -8px -14px; }
+.n.root { font-size: 46px; line-height: 48px; font-weight: 700; letter-spacing: -.024em; max-width: 620px; text-align: center; }
+.n.done { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.n.pale { opacity: .3; }
+.n.typing { color: transparent; }
+.n.drop { text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 4px; }
+.pen { position: absolute; left: 0; top: 0; z-index: 3; padding: 0; margin: 0; border: 0; background: none; resize: none; overflow: hidden; outline: 0 !important; caret-color: var(--deep); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.bud { position: absolute; left: 0; top: 0; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; z-index: 2; touch-action: none; }
+.bud b { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 2px 5px 0; border-radius: 15px; background: var(--deep); color: #fff; }
+.bud:hover b { background: #3f624b; }
+.bud svg { width: 15px; height: 15px; margin-top: -2px; }
+
+header { position: absolute; z-index: 5; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 14px 24px; pointer-events: none; }
+header > * { pointer-events: auto; }
+h1 { margin: 0 auto 0 4px; font-size: 25px; line-height: 1; font-weight: 700; letter-spacing: -.02em; }
+.say { min-height: 44px; padding: 2px 13px 0; border-radius: 22px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.say:hover { background: #d9dfcb; }
+.say:disabled { color: #6b7462; background: none; cursor: default; }
+.say[aria-pressed=true] { background: var(--deep); color: #fff; }
+.main { background: var(--deep); color: #fff; padding: 2px 20px 0; margin-left: 8px; }
+.main:hover { background: #3f624b; }
+.find { position: relative; }
+.find input { width: 190px; height: 44px; padding: 2px 14px 0 38px; border: 0; border-bottom: 1.5px solid var(--ink); border-radius: 0; background: none; }
+.find input::placeholder { color: var(--soft); opacity: 1; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find svg { position: absolute; left: 10px; top: 13px; pointer-events: none; }
+.find output { position: absolute; right: 4px; top: 12px; font-size: 16px; color: var(--soft); }
+.menu { position: absolute; right: 24px; top: 64px; z-index: 6; width: 268px; padding: 8px; background: var(--sheet); border-radius: 12px; box-shadow: 0 1px 0 #cfd5c1, 0 14px 34px -12px rgba(38, 48, 42, .45); }
+.menu button { display: block; width: 100%; min-height: 44px; padding: 2px 14px 0; text-align: left; border-radius: 8px; font-weight: 600; }
+.menu button:hover { background: #e6ebda; }
+
+/* what you can do with the idea you are on */
+.tools { position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 6px 8px; background: var(--sheet); border-radius: 30px; box-shadow: 0 1px 0 #cfd5c1, 0 12px 28px -14px rgba(38, 48, 42, .5); white-space: nowrap; }
+.tools kbd { font: 500 15px/1 Podkova, serif; color: var(--soft); }
+.tools p { margin: 0; padding: 2px 8px 0 14px; font-weight: 600; }
+.dots { display: flex; padding: 0 6px; margin: 0 4px; border: solid var(--rule); border-width: 0 1px; }
+.dots button { width: 44px; height: 44px; display: grid; place-items: center; }
+.dots i { width: 24px; height: 24px; border-radius: 3px 50% 50% 50%; background: var(--c); transform: rotate(45deg); box-shadow: inset 0 0 0 1.5px rgba(38, 48, 42, .55); }
+.dots [aria-pressed=true] i { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 3px var(--sheet), 0 0 0 5px var(--ink); }
+.toast { position: absolute; z-index: 7; left: 112px; top: 14px; padding: 10px 18px 8px; border-radius: 22px; background: var(--ink); color: #fff; font-weight: 600; white-space: nowrap; }
+
+/* what falls when you shake it */
+.list { position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: 500px; overflow-y: auto; padding: 92px 48px 60px; background: var(--sheet); box-shadow: -18px 0 40px -26px rgba(38, 48, 42, .5); animation: slide .5s cubic-bezier(.2, .8, .3, 1); }
+@keyframes slide { from { transform: translateX(60px); opacity: 0; } }
+.list h2 { margin: 0 0 2px; font-size: 38px; line-height: 1.04; letter-spacing: -.024em; }
+.list > p { margin: 0 0 12px; color: var(--soft); }
+.list h3 { margin: 20px 0 2px; font-size: 21px; line-height: 1.2; padding-bottom: 5px; border-bottom: 1.5px solid var(--ink); }
+.list ul { margin: 0; padding: 0; list-style: none; }
+.list label { display: grid; grid-template-columns: 30px 1fr; min-height: 44px; padding: 11px 0 8px; border-bottom: 1px solid #dfe3d2; cursor: pointer; line-height: 1.3; }
+.list input { appearance: none; width: 19px; height: 19px; margin: 0; border: 1.75px solid var(--ink); border-radius: 3px; cursor: pointer; }
+.list input:checked { background: var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23fff' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.500 7.500 3 3L11.500 4'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.list input:checked + span { color: var(--soft); text-decoration: line-through; }
+.list small { font-size: inherit; color: var(--soft); }
+.ends { display: flex; gap: 4px; margin: 22px 0 0 -13px; }
+
+@media (max-width: 760px) {
+  body { overflow: hidden; }
+  .view { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; cursor: default; -webkit-overflow-scrolling: touch; }
+  .n { touch-action: pan-y; } .bud { touch-action: manipulation; }
+  .n.root { font-size: 34px; line-height: 36px; text-align: left; max-width: calc(100vw - 60px); }
+  header { padding: 8px 10px 8px 12px; gap: 0; background: #e9ede0 url(assets/paper.webp); }
+  h1 { font-size: 22px; }
+  .say { padding: 2px 11px 0; min-width: 45px; } .main { padding: 2px 16px 0; margin-left: 4px; }
+  .say span { display: none; }
+  .find { display: none; position: absolute; left: 0; right: 0; top: 60px; padding: 0 16px 10px; background: #e9ede0 url(assets/paper.webp); } .find.on { display: block; } .find input { width: 100%; } .find svg { left: 26px; } .find output { right: 24px; }
+  .view { top: 60px; }
+  .menu { right: 10px; top: 58px; }
+  .tools { left: 0; right: 0; bottom: 0; transform: none; border-radius: 0; flex-wrap: wrap; justify-content: center; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); box-shadow: 0 -10px 24px -16px rgba(38, 48, 42, .6); }
+  .tools kbd { display: none; } .tools .say { flex: 1 0 auto; justify-content: center; padding: 2px 8px 0; min-height: 46px; } .tools p { flex: 1 1 auto; padding: 6px 8px 2px; white-space: normal; text-align: center; }
+  .dots { order: 9; flex: 1 1 100%; justify-content: center; gap: 8px; border: 0; margin: 0; }
+  .toast { left: 50%; top: auto; bottom: 128px; transform: translateX(-50%); }
+  .list { width: auto; left: 0; top: 60px; padding: 14px 20px 40px; animation: none; box-shadow: none; }
+  .list h2 { font-size: 32px; }
+}
+@media (min-width: 761px) { .only-phone { display: none; } }
+@media (prefers-reduced-motion: reduce) { .list { animation: none; } }
+@media print { body { overflow: visible; background: #fff; } .app, html, body { height: auto; } .view, header, .tools, .toast, .menu, .ends { display: none !important; } .list { position: static; width: auto; padding: 0; background: none; box-shadow: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="view" id="view"><canvas id="cv" aria-hidden="true"></canvas><div class="tree" id="tree" role="tree" aria-label="The plan"></div></div>
+  <header>
+    <h1>Braid</h1>
+    <div class="find" id="find"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg><input id="seek" type="search" placeholder="Find" aria-label="Find an idea" autocomplete="off"><output id="hits"></output></div>
+    <button class="say only-phone" id="findBtn" aria-label="Find an idea"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg></button>
+    <button class="say" id="undo" aria-label="Undo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11h-4"/></svg><span>Undo</span></button>
+    <button class="say" id="keep" aria-expanded="false" aria-label="Take it with you"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4.500-4L12 15.500 16.500 11M5 20h14"/></svg><span>Take it with you</span></button>
+    <button class="say main" id="shake">Shake it down</button>
+  </header>
+  <div class="menu" id="menu" hidden></div>
+  <section class="list" id="list" aria-label="The list" hidden></section>
+  <div class="tools" id="tools" role="toolbar" aria-label="This idea"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+const small = matchMedia("(max-width: 760px)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+const COLOURS = [["Sage", [122, 152, 92]], ["Hay", [196, 168, 58]], ["Sea", [84, 146, 134]], ["Clay", [204, 126, 78]], ["Plum", [158, 112, 152]]], DRY = [190, 156, 108], BARK = [126, 116, 76];
+
+/* ---------- the plan ----------  t words, k what grows from it, c colour, s side, f folded, d done */
+let count = 0;
+const idea = (t = "", k = [], more = {}) => ({ id: ++count, t, k, ...more });
+const START = () => idea("Ida turns six", [
+  idea("cake", ["lemon, not chocolate", "Grandad bakes it", "candles", "no nuts, because of Noor"].map(x => idea(x)), { c: 1, s: -1 }),
+  idea("games", [idea("treasure hunt", [idea("hide eleven gold coins"), idea("draw the map")]), idea("pass the parcel", [idea("wrap it the night before")]), idea("musical statues")], { c: 0, s: 1 }),
+  idea("guests", ["six friends from class", "the twins next door", "Grandad and Bea", "invitations by hand"].map(x => idea(x)), { c: 2, s: -1 }),
+  idea("the room", [idea("village hall?", [idea("ring them Thursday")]), idea("paper chains"), idea("borrow the long table")], { c: 3, s: 1 }),
+  idea("going home", ["a balloon each", "cake in a napkin"].map(x => idea(x)), { c: 4, s: -1 }),
+]);
+let plan = START(), sel = null, open = "tree", past = [], future = [], seek = "", asking = null, pen = null, penNew = false;
+const walk = (n, f, up = null, deep = 0) => { f(n, up, deep); n.k.forEach(k => walk(k, f, n, deep + 1)); };
+try { const k = JSON.parse(localStorage.getItem("braid-plan")); if (k?.plan?.k) { plan = k.plan; open = k.open === "list" ? "list" : "tree"; walk(plan, n => { count = Math.max(count, n.id); }); } } catch { /* starts with the party */ }
+const save = () => { try { localStorage.setItem("braid-plan", JSON.stringify({ plan, open })); } catch { /* not kept */ } };
+let by = new Map(), up = new Map(), deep = new Map(), seen = [];
+function index() {
+  by = new Map(); up = new Map(); deep = new Map(); seen = [];
+  walk(plan, (n, u, d) => { by.set(n.id, n); up.set(n.id, u); deep.set(n.id, d); });
+  (function go(n) { seen.push(n); if (!n.f) n.k.forEach(go); })(plan);
+}
+const colour = n => { let c = n; while (c && c.c === undefined) c = up.get(c.id); return c ? c.c : 0; };
+const side = n => { let c = n; while (up.get(c.id) && up.get(c.id) !== plan) c = up.get(c.id); return small.matches ? 1 : c.s || 1; };
+const leaves = n => { let c = 0; walk(n, x => { if (!x.k.length) c++; }); return c; };
+const isTwig = n => n.k.length > 0 || (up.get(n.id) === plan && n !== plan && n.twig);
+const many = (n, w, ws = w + "s") => `${n} ${n === 1 ? w : ws}`;
+function did(change) { past.push(JSON.stringify(plan)); if (past.length > 120) past.shift(); future = []; change(); index(); save(); }
+function step(from, to) { if (!from.length) return; stopPen(true); to.push(JSON.stringify(plan)); plan = JSON.parse(from.pop()); index(); if (sel && !by.has(sel)) sel = null; save(); if (open === "list") { grow(true); rest(); showList(); draw(); place(); } else grow(); }
+
+/* ---------- where everything stands ---------- */
+const R = new Map(); // what is on the paper now: place, speed, growth
+let eye = { s: 1, x: 0, y: 0 }, eyeTo = { ...eye }, high = 0, box = { l: 0, r: 0, t: 0, b: 0 };
+const tree = $("tree"), view = $("view"), cv = $("cv"), g = cv.getContext("2d");
+const hash = (a, b = 0) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function dress() { // one real word on the page for every idea
+  const words = seek.toLowerCase(), live = new Set(seen.map(n => n.id));
+  for (const [id, r] of R) if (!live.has(id)) { r.el.remove(); r.bud?.remove(); R.delete(id); }
+  for (const n of seen) {
+    let r = R.get(n.id);
+    if (!r) { const el = document.createElement("div"); el.dataset.id = n.id; el.setAttribute("role", "treeitem"); r = { el, x: null, y: null, vx: 0, vy: 0, g: 0, tx: 0, ty: 0, r: 0 }; R.set(n.id, r); }
+    const twig = n !== plan && isTwig(n), cls = `n${n === plan ? " root" : twig ? " twig" : ""}${n.d ? " done" : ""}${words && n !== plan && !n.t.toLowerCase().includes(words) ? " pale" : ""}${pen?.id === n.id ? " typing" : ""}${drag?.over === n.id ? " drop" : ""}`;
+    if (r.el.className !== cls) r.el.className = cls;
+    const t = n.t || (pen?.id === n.id ? pen.value || " " : " "); if (r.el.textContent !== t) r.el.textContent = t;
+    const max = small.matches && n !== plan ? `${innerWidth - 62 - (deep.get(n.id) - 1) * 26 - (twig ? 40 : 62)}px` : ""; r.el.style.setProperty("--max", max || (n === plan ? "" : "214px"));
+    r.el.tabIndex = (sel || plan.id) === n.id && open === "tree" ? 0 : -1; r.el.setAttribute("aria-level", deep.get(n.id) + 1); r.el.setAttribute("aria-selected", sel === n.id);
+    if (n.k.length) r.el.setAttribute("aria-expanded", !n.f); else r.el.removeAttribute("aria-expanded");
+    r.el.setAttribute("aria-label", `${n.t || "New idea"}${n.d ? ", done" : ""}${n.f && n.k.length ? `, folded, ${many(leaves(n), "leaf", "leaves")}` : ""}`);
+  }
+  let last = null; for (const n of seen) { const el = R.get(n.id).el; if (last ? last.nextSibling !== el : tree.firstChild !== el) tree.insertBefore(el, last ? last.nextSibling : tree.firstChild); last = el; }
+  for (const n of seen) { const r = R.get(n.id); r.w = r.el.offsetWidth; r.h = r.el.offsetHeight; r.twig = n !== plan && isTwig(n); }
+}
+function lay() {
+  const need = n => { const r = R.get(n.id), own = r.twig ? r.h + 34 : r.h + 34; r.own = own; r.block = n.f || !n.k.length ? own : Math.max(own, n.k.reduce((s, k) => s + need(k), 0)); return r.block; };
+  const root = R.get(plan.id);
+  if (small.matches) {
+    let y = root.h + 44; root.tx = 16; root.ty = 12; const first = y - 10;
+    const row = (n, d) => { const r = R.get(n.id); r.dir = 1; r.own = r.h + (r.twig ? 30 : 31); r.tx = 62 + (d - 1) * 26; r.ty = y + (r.twig ? r.h + 8 : r.own / 2); y += r.own; if (!n.f) n.k.forEach(k => row(k, d + 1)); if (d === 1) y += 12; };
+    plan.k.forEach(k => row(k, 1)); high = y; box = { l: 0, r: innerWidth, t: first, b: y + 60 };
+  } else {
+    const tops = [];
+    for (const s of [-1, 1]) {
+      const own = plan.k.filter(k => (k.s || 1) === s), total = own.reduce((a, k) => a + need(k) + 20, 0); let y = -46 - total;
+      own.forEach((k, i) => { put(k, s * (84 + (i % 2) * 26), y, s); const r = R.get(k.id); y += r.block + 20; r.at = Math.min(-26, r.ty + 58 + (i % 2) * 10); tops.push(r.at); });
+    }
+    high = Math.min(-90, ...tops) - 46; root.tx = -root.w / 2; root.ty = 74;
+    box = { l: -root.w / 2, r: root.w / 2, t: high - 40, b: 74 + root.h };
+    for (const n of seen) { if (n === plan) continue; const r = R.get(n.id), far = r.tx + r.dir * (r.w + 66); box.l = Math.min(box.l, far, r.tx); box.r = Math.max(box.r, far, r.tx); box.t = Math.min(box.t, r.ty - 44); }
+  }
+  function put(n, x, top, dir) {
+    const r = R.get(n.id); r.dir = dir; r.tx = x; let y = top + (r.block - (n.f ? r.own : n.k.reduce((s, k) => s + R.get(k.id).block, 0))) / 2; const start = y;
+    if (n.k.length && !n.f) { for (const k of n.k) { put(k, x + dir * (r.w + 62), y, dir); y += R.get(k.id).block; } r.ty = (R.get(n.k[0].id).ty + R.get(n.k.at(-1).id).ty) / 2 + 6; } else r.ty = start + r.own / 2 + (r.twig ? 12 : 0);
+    if (up.get(n.id) === plan) { const heavy = Math.min(20, leaves(n) * 2.2); walk(n, k => { const q = R.get(k.id); if (q && q.dir) q.ty += heavy * Math.min(1.4, (Math.abs(q.tx) - 84) / 420); }); } // more leaves, more bend
+  }
+}
+function fit(now) {
+  if (small.matches) { eyeTo = { s: 1, x: 0, y: 0 }; eye = { ...eyeTo }; return; }
+  const W = innerWidth - (open === "list" ? 500 : 0), H = innerHeight, l = 30, t = 70, b = 92, s = Math.min(1.25, Math.max(.35, Math.min((W - l * 2) / (box.r - box.l), (H - t - b) / (box.b - box.t))));
+  eyeTo = { s, x: W / 2 - s * (box.l + box.r) / 2, y: t + (H - t - b) / 2 - s * (box.t + box.b) / 2 }; if (now) eye = { ...eyeTo };
+}
+let handled = false; // once you have moved the paper yourself, it stays where you put it
+function grow(now) {
+  if (small.matches) handled = false;
+  index(); dress(); lay();
+  for (const n of seen) { const r = R.get(n.id), u = up.get(n.id), q = u && R.get(u.id); if (r.x === null) { r.x = q && !now ? endOf(q).x : r.tx; r.y = q && !now ? endOf(q).y : r.ty; r.g = now ? 1 : 0; } if (now) { r.x = r.tx; r.y = r.ty; r.g = 1; r.vx = r.vy = 0; } }
+  if (!handled) fit(now); size(); tools(); wake();
+}
+const endOf = r => small.matches ? { x: r.x + 12, y: r.y } : { x: r.x + r.dir * (r.w + 14 || 0), y: r.y };
+const wash = new Image(), snail = new Image(), bird = new Image(), lady = new Image(), tint = [];
+function dye() { for (const c of [...COLOURS.map(c => c[1]), DRY, BARK]) { const t = document.createElement("canvas"); t.width = t.height = 512; const x = t.getContext("2d"); x.drawImage(wash, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 512, 512); tint.push(t); } }
+
+/* ---------- drawing ---------- */
+let dpr = 1;
+function size() {
+  dpr = Math.min(2, devicePixelRatio || 1); const w = innerWidth, h = small.matches ? Math.max(high + 190, view.clientHeight) : innerHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
+  tree.style.height = small.matches ? `${h}px` : "";
+}
+function ribbon(c, pts, col = 6, alpha = .85) { // a stem with two edges, light on one, shaded on the other
+  const L = [], Q = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / d, ny = (b.x - a.x) / d, p = pts[i], w = p.w / 2; L.push([p.x + nx * w, p.y + ny * w]); Q.push([p.x - nx * w, p.y - ny * w]); }
+  c.beginPath(); L.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); for (let i = Q.length - 1; i >= 0; i--) c.lineTo(...Q[i]); c.closePath();
+  c.fillStyle = "#e9ede0"; c.globalAlpha = 1; c.fill(); c.globalAlpha = alpha; c.fillStyle = `rgba(${COL(col)},.8)`; c.fill(); c.globalAlpha = 1;
+  c.lineJoin = "round"; c.lineWidth = .9; c.strokeStyle = "rgba(48,42,28,.8)"; c.beginPath(); L.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();
+  c.lineWidth = 1.5; c.beginPath(); Q.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();
+  if (pts[0].w < 6 || pts.length < 20) return; c.lineWidth = .8; c.globalAlpha = .4; c.beginPath();
+  for (let i = 2; i < pts.length - 2; i++) { const p = pts[i], q = pts[i + 1]; if (p.w < 5) break; const k = hash(i, 3) - .5, a = p.w * k * .7; c.moveTo(p.x + a, p.y); c.lineTo(q.x + a * .9, p.y + (q.y - p.y) * (.4 + hash(i, 4) * .8)); if (i % 5 === 2) { c.moveTo(p.x - p.w * .46, p.y); c.quadraticCurveTo(p.x, p.y + 2.4, p.x + p.w * .1, p.y + 1); } } c.stroke(); c.globalAlpha = 1;
+}
+const COL = i => i < 5 ? COLOURS[i][1] : i === 5 ? DRY : BARK;
+const curve = (a, b, c, d, w0, w1, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return { x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y, w: w0 + (w1 - w0) * Math.pow(t, .7) }; });
+const thick = n => 1.6 + Math.sqrt(n) * 2;
+function edge(L, H, id, kind) { // half a leaf, seen from its spine
+  const out = [], N = 46; for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, x = L * (3 * u * u * t * .05 + 3 * u * t * t * .8 + t * t * t), y = H * (3 * u * u * t * .74 + 3 * u * t * t * .7); const tooth = kind % 2 && i > 3 && i < N - 2 ? (i % 4) * .7 - 1 : 0; out.push([x, y + tooth + Math.sin(i * .5 + id * 2.1) * .7 * Math.sin(Math.PI * t)]); } return out;
+}
+function leaf(c, n, r, words) {
+  const L = r.w + 50, H = r.h + 23, col = n.d ? 5 : colour(n), on = sel === n.id && open === "tree", pale = seek && !n.t.toLowerCase().includes(seek.toLowerCase()), s = Math.max(.02, r.g);
+  c.save(); c.translate(r.x, r.y); if (r.r) { c.translate(r.dir * L / 2, 0); c.rotate(r.r); c.translate(-r.dir * L / 2, 0); } c.scale(r.dir * s, s); if (pale) c.globalAlpha = .28; const base = c.globalAlpha;
+  const droop = t => 5 * t * t, top = edge(L, H, n.id, col), low = edge(L, H, n.id + 9, col), path = new Path2D();
+  top.forEach(([x, y], i) => i ? path.lineTo(x, -y + droop(x / L)) : path.moveTo(x, -y)); for (let i = low.length - 1; i >= 0; i--) path.lineTo(low[i][0], low[i][1] + droop(low[i][0] / L)); path.closePath();
+  c.fillStyle = "#e9ede0"; c.fill(path); c.save(); c.clip(path); const k = `rgb(${COL(col)})`;
+  c.globalAlpha = base * (on ? .95 : .82); const ox = hash(n.id, 1) * 160, oy = hash(n.id, 2) * 380; c.drawImage(tint[col], ox, oy, 352, 130, -4, -H * .7, Math.max(L + 8, 300), Math.max(H * 1.5, 110));
+  c.strokeStyle = k; for (const [w, a] of [[9, .16], [5, .22], [2.4, .4]]) { c.globalAlpha = base * a; c.lineWidth = w; c.stroke(path); }
+  c.globalAlpha = base * .15; c.lineWidth = .9; c.strokeStyle = "#2f3524"; c.beginPath(); for (let i = 1; i < 6; i++) { const x = L * (i / 6.6), yy = H * .5; c.moveTo(x, droop(x / L)); c.quadraticCurveTo(x + 12, -yy * .5, x + 26, -yy); c.moveTo(x + 4, droop(x / L)); c.quadraticCurveTo(x + 16, yy * .5, x + 30, yy); } c.stroke();
+  c.restore(); c.globalAlpha = base;
+  c.strokeStyle = "rgba(48,42,28,.82)"; c.lineWidth = on ? 2.4 : 1; c.save(); c.translate(on ? 0 : .8, on ? 0 : .6); c.stroke(path); c.restore();
+  c.globalAlpha = base * .5; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(16, .3); c.moveTo(L - 24, droop(1 - 24 / L)); c.lineTo(L - 1, droop(1)); c.stroke();
+  c.restore();
+  if (words) { c.save(); c.globalAlpha = 1; write(c, n, r); c.restore(); }
+}
+function write(c, n, r) { // for the picture you can take away
+  const root = n === plan, px = root ? (small.matches ? 34 : 46) : r.twig ? 21 : 18, lh = root ? (small.matches ? 36 : 48) : r.twig ? 24 : 21; c.font = `${root || r.twig ? 700 : 550} ${px}px Podkova`; c.fillStyle = "#26302a"; c.textBaseline = "alphabetic";
+  if ("letterSpacing" in c) c.letterSpacing = `${root ? px * -.024 : r.twig ? px * -.008 : 0}px`; const max = r.h < lh * 1.5 ? 1e4 : r.w + 6, out = []; let line = ""; for (const w of n.t.split(/\s+/)) { const next = line ? `${line} ${w}` : w; if (line && c.measureText(next).width > max) { out.push(line); line = w; } else line = next; } out.push(line);
+  const p = spot(n, r); out.forEach((l, i) => c.fillText(l, root && !small.matches ? p.x + (r.w - c.measureText(l).width) / 2 : p.x, p.y + lh * i + lh * .74));
+}
+const spot = (n, r) => n === plan ? { x: r.x, y: r.y } : r.twig ? { x: r.dir > 0 ? r.x + 6 : r.x - 6 - r.w, y: r.y - r.h - 5 } : { x: r.dir > 0 ? r.x + 22 : r.x - 22 - r.w, y: r.y - r.h / 2 + 1 };
+const sway = y => small.matches ? 28 + Math.sin(y / 90) * 3 : Math.sin(y / 120) * 9;
+function draw(c = g, e = eye, k = dpr, words = false) {
+  if (c === g) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); }
+  c.setTransform(k * e.s, 0, 0, k * e.s, k * e.x, k * e.y);
+  const firsts = plan.k.filter(n => R.has(n.id)), kid = n => n.f ? [] : n.k.filter(x => R.has(x.id));
+  const weight = n => { let w = 1; kid(n).forEach(x => { w += weight(x) * R.get(x.id).g; }); return w; };
+  // roots, then the stem: as thick as what it carries
+  let stem;
+  if (small.matches) {
+    const rs = firsts.map(n => R.get(n.id)), last = Math.max(box.t + 40, ...rs.map(r => r.y - 26)), pts = []; for (let y = box.t; y <= last + 6; y += 8) { let w = 0; firsts.forEach(n => { if (R.get(n.id).y - 26 > y) w += weight(n); }); pts.push({ x: sway(y), y, w: thick(w) }); } stem = () => ribbon(c, pts);
+  } else {
+    for (let i = 0; i < 9; i++) { const a = (i - 4) / 4, len = 40 + hash(i, 5) * 52; ribbon(c, curve({ x: a * 5, y: -3 }, { x: a * 16, y: 16 }, { x: a * len * .8, y: 14 + (1 - Math.abs(a)) * 18 }, { x: a * len * 1.5, y: 20 + (1 - Math.abs(a)) * 34 + hash(i, 6) * 12 }, 5 - Math.abs(a) * 2, .5, 14)); }
+    const pts = []; for (let y = 4; y >= high + 14; y -= 8) { let w = 0; firsts.forEach(n => { const r = R.get(n.id); if (r.at < y) w += weight(n); }); pts.push({ x: sway(y), y, w: thick(w) + (y > -30 ? (y + 30) / 9 : 0) }); } stem = () => ribbon(c, pts);
+  }
+  const link = n => {
+    const real = R.get(n.id), held = drag?.on && drag.id === n.id, bare = held || !real.twig && (fall || open === "list"), r = bare ? { ...real, x: real.tx - real.dir * 12, y: real.ty } : real, u = up.get(n.id), q = R.get(u.id), w = thick(weight(n)) * Math.max(.3, r.g) * (bare ? .7 : 1); let pts;
+    if (small.matches) { const x0 = u === plan ? sway(r.y - 26) : q.x + 12, y0 = u === plan ? r.y - 26 : Math.max(q.y, r.y - 40); pts = curve({ x: x0, y: y0 }, { x: x0 + 1, y: r.y - 6 }, { x: x0 + 8, y: r.y }, { x: r.x, y: r.y }, w + .6, w); }
+    else if (u === plan) pts = curve({ x: sway(r.at), y: r.at }, { x: sway(r.at) + r.dir * 14, y: r.at - 26 }, { x: r.x - r.dir * 46, y: r.y + 4 }, { x: r.x, y: r.y }, w + 1.5, w);
+    else { const e = endOf(q), dx = Math.max(24, Math.abs(r.x - e.x)); pts = curve(e, { x: e.x + r.dir * dx * .45, y: e.y }, { x: r.x - r.dir * dx * .5, y: r.y + (e.y - r.y) * .06 }, { x: r.x, y: r.y }, w + .4, w); }
+    if (r.twig) kid(n).forEach(link);
+    ribbon(c, pts); if (held) { r.x = real.x; r.y = real.y; }
+    if (r.twig) { // the twig runs on under its own name
+      const e = small.matches ? { x: r.x + r.w + 12, y: r.y } : endOf(r); if (small.matches) { const ks = kid(n); if (ks.length) { const l = R.get(ks.at(-1).id).y - 30, p = []; for (let y = r.y; y <= Math.max(r.y + 2, l); y += 6) p.push({ x: r.x + 12, y, w: thick(ks.filter(k => R.get(k.id).y - 30 >= y).length) }); if (p.length > 1) ribbon(c, p); } ribbon(c, curve({ x: r.x - 1, y: r.y }, { x: r.x + r.w * .4, y: r.y + 2 }, { x: r.x + r.w * .7, y: r.y - 1 }, { x: e.x, y: e.y - 2 }, w, 1, 12)); }
+      else ribbon(c, curve({ x: r.x - r.dir, y: r.y }, { x: r.x + r.dir * r.w * .35, y: r.y + 2.5 }, { x: r.x + r.dir * r.w * .7, y: r.y - 1.5 }, e, w, kid(n).length ? w * .9 : 1.4, 12));
+    }
+  };
+  firsts.slice().reverse().forEach(link); stem();
+  for (const n of seen) { // the name you are on gets a stroke of its own colour
+    const r = R.get(n.id); if (n.id !== sel || !r.twig || words || open !== "tree") continue; const p = spot(n, r), top = edge(r.w + 34, r.h + 8, 3, 0); c.save(); c.translate(p.x - 17, r.y - r.h / 2 - 3); c.beginPath(); top.forEach(([x, y], i) => i ? c.lineTo(x, -y) : c.moveTo(x, -y)); top.reverse().forEach(([x, y]) => c.lineTo(x, y)); c.clip(); c.globalAlpha = .75; c.drawImage(tint[colour(n)], 40, 60, 340, 110, 0, -r.h, r.w + 34, r.h * 2); c.restore();
+  }
+  for (const n of seen) { const r = R.get(n.id); if (n !== plan && !r.twig) leaf(c, n, r, words); else if (words) write(c, n, r); }
+  // company
+  if (snail.width && c === g || words) {
+    if (!small.matches) { const y = Math.max(high + 90, -34 - Math.min(40, seen.length) * 5); c.save(); c.translate(sway(y) + 10, y); c.rotate(-Math.PI / 2 + .04); c.drawImage(snail, -26, -4, 52, 25); c.restore(); }
+    const top = !small.matches && open === "tree" && firsts.slice().sort((a, b) => R.get(a.id).ty - R.get(b.id).ty)[0]; if (top) { const r = R.get(top.id); c.save(); c.globalAlpha = Math.min(1, r.g); c.translate(r.x - r.dir * 26, r.y - 1); c.scale(-r.dir, 1); c.rotate(.13); c.drawImage(bird, -40, -46, 74, 54); c.restore(); }
+    const on = by.get(sel), r = on && R.get(sel); if (r && !words && on !== plan && open === "tree" && !pen) { const x = r.twig ? r.x + (small.matches ? r.w * .72 : r.dir * r.w * .55) : r.x + r.dir * (r.w + 34), y = r.twig ? r.y + 13 : r.y - r.h * .42; walkTo.x += (x - walkTo.x) * (walkTo.go ? 1 : .2); walkTo.y += (y - walkTo.y) * (walkTo.go ? 1 : .2); c.save(); c.translate(walkTo.x, walkTo.y); c.rotate(r.dir * (r.twig ? 1.75 : .9)); c.drawImage(lady, -15, -15, 30, 31); c.restore(); walkTo.busy = Math.hypot(x - walkTo.x, y - walkTo.y) > .4; walkTo.go = false; } else walkTo.go = true;
+  }
+}
+const walkTo = { x: 0, y: 0, go: true, busy: false };
+function place() {
+  tree.style.transform = small.matches ? "" : `translate(${eye.x}px, ${eye.y}px) scale(${eye.s})`;
+  for (const n of seen) {
+    const r = R.get(n.id), p = spot(n, r); r.el.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px)${r.r ? ` rotate(${r.r}rad)` : ""}`; r.el.style.opacity = r.fade !== undefined ? r.fade : r.g < .6 ? 0 : "";
+    const bud = n.k.length && n.f;
+    if (bud && !r.bud) { r.bud = document.createElement("button"); r.bud.className = "bud"; r.bud.tabIndex = -1; r.bud.dataset.fold = n.id; tree.append(r.bud); } else if (!bud && r.bud) { r.bud.remove(); r.bud = null; }
+    if (r.bud) { r.bud.innerHTML = `<b>${leaves(n)}</b>`; r.bud.setAttribute("aria-label", `Unfold ${n.t}, ${many(leaves(n), "leaf", "leaves")}`); r.bud.style.transform = `translate(${small.matches ? r.x + r.w + 34 : r.x + r.dir * (r.w + 28)}px, ${r.y - 2}px)`; }
+  }
+  tip.style.transform = small.matches ? `translate(${sway(high) + 2}px, ${high + 30}px)` : `translate(${sway(high) + 1}px, ${high + (plan.k.length ? 0 : 6)}px)`; tip.hidden = open !== "tree"; if (!tip.isConnected) tree.append(tip);
+  if (pen) { const r = R.get(pen.id), n = by.get(pen.id); if (r && n) { const p = spot(n, r), css = getComputedStyle(r.el); pen.style.transform = `translate(${p.x}px, ${p.y}px)`; pen.style.width = `${Math.max(30, r.w + (n === plan ? 14 : 5))}px`; pen.style.height = `${r.h + 4}px`; pen.style.font = css.font; pen.style.letterSpacing = css.letterSpacing; pen.style.textAlign = css.textAlign; } }
+}
+const tip = document.createElement("button"); tip.className = "bud"; tip.id = "tip"; tip.setAttribute("aria-label", "Start a new branch"); tip.innerHTML = '<b><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M7 1.500v11M1.500 7h11"/></svg></b>';
+
+/* ---------- moving, and only while something moves ---------- */
+let running = 0, before = 0, fall = null;
+function wake() { if (!running) { before = performance.now(); running = requestAnimationFrame(tick); } }
+function tick(now) {
+  const dt = Math.min(.034, (now - before) / 1000 || .016); before = now; let busy = false; const still = calm.matches;
+  if (fall) busy = falling(now); else if (open === "tree") for (const n of seen) {
+    const r = R.get(n.id); if (drag?.on && drag.ids.has(n.id)) { busy = true; r.x += (r.tx + drag.dx - r.x) * .5; r.y += (r.ty + drag.dy - (drag.touch ? 46 : 0) - r.y) * .5; continue; }
+    if (still) { r.x = r.tx; r.y = r.ty; r.g = 1; continue; }
+    for (const [p, v, t] of [["x", "vx", r.tx], ["y", "vy", r.ty]]) { r[v] += ((t - r[p]) * 190 - r[v] * 17) * dt; r[p] += r[v] * dt; if (Math.abs(t - r[p]) > .15 || Math.abs(r[v]) > 2) busy = true; else { r[p] = t; r[v] = 0; } }
+    if (r.g < 1) { r.g = Math.min(1, r.g + dt * 3.4); busy = true; }
+  }
+  for (const k of ["s", "x", "y"]) { const d = eyeTo[k] - eye[k]; if (Math.abs(d) > (k === "s" ? .0006 : .2) && !still) { eye[k] += d * Math.min(1, dt * 9); busy = true; } else eye[k] = eyeTo[k]; }
+  draw(); place(); running = busy || walkTo.busy || drag?.on ? requestAnimationFrame(tick) : 0;
+}
+
+/* ---------- shake it: leaves become a list ---------- */
+function shake() {
+  stopPen(true); if (!plan.k.length) return toast("Nothing to shake down yet. Add an idea first.");
+  const all = seen.filter(n => n !== plan && !R.get(n.id).twig); sel = null; asking = null; walk(plan, n => { if (n.f && n.k.length) n.wasF = 1; }); open = "list"; save(); tools();
+  if (calm.matches || small.matches && !all.length) { rest(); showList(); grow(true); rest(); draw(); place(); return; }
+  const t0 = performance.now(), floor = small.matches ? view.scrollTop + view.clientHeight + 60 : 14;
+  fall = { t0, back: false, items: all.map((n, i) => { const r = R.get(n.id), a = hash(n.id, 7), b = hash(n.id, 8); return { n, r, x0: r.x, y0: r.y, x1: small.matches ? r.x + (a - .5) * 90 : heapX(n, a), y1: small.matches ? floor + b * 60 : floor + b * 26, r1: (a - .5) * .9, wait: b * 420, sway: 18 + a * 34, spin: a * TAU }; }), done: () => { showList(); if (small.matches) return; fit(); wake(); } };
+  if (!small.matches) { fit(); } wake();
+}
+const heapX = (n, a) => { const r = R.get(n.id), d = r.dir; return d * (90 + a * Math.min(520, Math.max(120, Math.abs(r.tx) + 60))); };
+function rest() { for (const n of seen) { const r = R.get(n.id); if (n === plan || r.twig) continue; const a = hash(n.id, 7), b = hash(n.id, 8); r.x = small.matches ? r.tx : heapX(n, a); r.y = small.matches ? r.ty : 14 + b * 26; r.r = small.matches ? 0 : (a - .5) * .9; r.fade = 0; } }
+function falling(now) {
+  let busy = false; for (const f of fall.items) {
+    const long = fall.back ? 800 : 1150, t = Math.max(0, Math.min(1, (now - fall.t0 - f.wait * (fall.back ? .5 : 1)) / long)), u = fall.back ? 1 - t * t * (3 - 2 * t) : t, down = Math.pow(u, 1.7);
+    f.r.x = f.x0 + (f.x1 - f.x0) * u + Math.sin(u * 8 + f.spin) * f.sway * (1 - u) * Math.min(1, u * 5); f.r.y = f.y0 + (f.y1 - f.y0) * down; f.r.r = f.r1 * u + Math.sin(u * 9 + f.spin) * .42 * (1 - u) * Math.min(1, u * 5); f.r.fade = Math.max(0, 1 - Math.max(0, u - .55) * 2.6); if (t < 1) busy = true;
+  }
+  if (!busy) { const d = fall; fall = null; if (d.back) for (const f of d.items) { f.r.r = 0; f.r.fade = undefined; f.r.vx = f.r.vy = 0; } d.done(); return true; } return true;
+}
+function backUp() {
+  open = "tree"; save(); $("list").hidden = true; index(); dress(); lay(); if (!small.matches) { handled = false; fit(); }
+  const items = seen.filter(n => n !== plan && !R.get(n.id).twig).map(n => { const r = R.get(n.id), was = r.fade === 0; return { n, r, x0: r.tx, y0: r.ty, x1: was ? r.x : r.tx, y1: was ? r.y : r.ty, r1: r.r, wait: hash(n.id, 8) * 420, sway: 26, spin: 1 }; });
+  if (calm.matches || small.matches) { for (const f of items) { f.r.r = 0; f.r.fade = undefined; } grow(true); } else { fall = { t0: performance.now(), back: true, items, done: () => grow() }; wake(); }
+  tools(); $("shake").focus({ preventScroll: true });
+}
+function rows(b) { // a branch as plain lines, in order; small twigs keep their name in front
+  const out = []; (function go(n, path) { if (!n.k.length) out.push([n, path]); else n.k.forEach(k => go(k, n === b ? path : [...path, n.t])); })(b, []); return out;
+}
+function showList() {
+  const all = plan.k.flatMap(b => rows(b).filter(([n]) => n !== b)), lone = plan.k.filter(b => !b.k.length), n = all.length + lone.length, done = [...all.map(x => x[0]), ...lone].filter(x => x.d).length;
+  const line = ([n, path]) => `<li><label><input type="checkbox" data-tick="${n.id}"${n.d ? " checked" : ""}><span>${path.length ? `<small>${esc(path.join(", "))}${/[?!.]$/.test(path.at(-1)) ? "" : ":"} </small>` : ""}${esc(n.t)}</span></label></li>`;
+  const at = $("list").scrollTop;
+  $("list").innerHTML = `<h2>${esc(plan.t)}</h2><p>${many(n, "thing")} to do${done ? `, ${done === n ? "all done" : `${done} done`}` : ""}.</p>${plan.k.filter(b => b.k.length).map(b => `<h3>${esc(b.t)}</h3><ul>${rows(b).map(line).join("")}</ul>`).join("")}${lone.length ? `<h3>also</h3><ul>${lone.map(b => line([b, []])).join("")}</ul>` : ""}<div class="ends"><button class="say" data-end="print">Print it</button><button class="say" data-end="copy">Copy it</button><button class="say" data-end="back">Put the leaves back</button></div>`;
+  $("list").hidden = false; $("list").scrollTop = at; tools();
+}
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("list").addEventListener("change", e => { const id = +e.target.dataset.tick; if (!id) return; did(() => { const n = by.get(id); n.d = e.target.checked ? 1 : undefined; }); showList(); document.querySelector(`[data-tick="${id}"]`).focus({ preventScroll: true }); draw(); });
+$("list").addEventListener("click", e => { const b = e.target.closest("[data-end]")?.dataset.end; if (b === "back") backUp(); if (b === "print") print(); if (b === "copy") copy(asList()); });
+
+/* ---------- changing the plan ---------- */
+const lighter = () => { const w = s => plan.k.filter(k => (k.s || 1) === s).reduce((a, k) => a + leaves(k) + .5, 0); return w(-1) < w(1) ? -1 : 1; };
+const nextColour = () => { const used = plan.k.map(k => k.c); return [0, 1, 2, 3, 4].map(c => [used.filter(u => u === c).length, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1]; };
+function add(where, id = sel, text = "") { // "under" an idea, or "beside" it
+  if (pen) stopPen(true); let n = by.get(id) || plan; if (n === plan) where = "under"; let made;
+  did(() => { made = idea(text); if (where === "under") { n.f = undefined; n.d = undefined; if (n === plan) { made.c = nextColour(); made.s = lighter(); made.twig = 1; } n.k.push(made); } else { const u = up.get(n.id); if (u === plan) { made.c = nextColour(); made.s = lighter(); made.twig = 1; } u.k.splice(u.k.indexOf(n) + 1, 0, made); } });
+  sel = made.id; asking = null; grow(); write_(made.id, true); return made;
+}
+function write_(id, isNew = false) { // put the pen on an idea
+  const n = by.get(id); if (!n) return; if (pen) stopPen(true); penNew = isNew; asking = null; sel = id; pen = document.createElement("textarea"); pen.className = "pen"; pen.id_ = id; Object.defineProperty(pen, "id", { value: id, writable: true }); pen.value = n.t; pen.rows = 1; pen.setAttribute("aria-label", isNew ? "New idea" : "Change the words"); pen.autocapitalize = "none"; pen.enterKeyHint = "next"; pen.was = n.t;
+  if (!isNew) past.push(JSON.stringify(plan)), future = [];
+  tree.append(pen); dress(); place(); pen.focus({ preventScroll: !small.matches }); if (!isNew) pen.select(); const p = pen;
+  pen.addEventListener("input", () => { n.t = p.value.replace(/\n/g, " "); grow(); bring(id); }); pen.addEventListener("blur", () => { if (pen === p) stopPen(true); });
+  pen.addEventListener("paste", e => { const t = e.clipboardData.getData("text/plain"); if (/\n\s*\S/.test(t)) { e.preventDefault(); stopPen(true); plant(t, by.has(id) ? id : sel); } });
+  pen.addEventListener("keydown", e => {
+    e.stopPropagation(); if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); const full = p.value.trim(); stopPen(true); if (full && by.has(id)) add("beside", id); else if (!full) { const u = by.get(sel); focus(); if (u) toast(u === plan ? "Nothing more for now." : `Back at “${u.t}”.`); } }
+    else if (e.key === "Tab") { e.preventDefault(); const full = p.value.trim(), u = up.get(id); if (e.shiftKey) { stopPen(true); if (u && u !== plan) add("beside", u.id); else focus(); } else if (full) { stopPen(true); add("under", id); } }
+    else if (e.key === "Escape") { e.preventDefault(); if (!penNew) { n.t = p.was; } stopPen(true); focus(); }
+  });
+  grow(); bring(id);
+}
+function stopPen(keep) {
+  if (!pen) return; const p = pen, n = by.get(p.id); pen = null; p.remove(); if (!n) return; n.t = n.t.trim().replace(/\s+/g, " ");
+  if (!n.t && n !== plan) { const u = up.get(n.id); if (penNew || !n.k.length) { u.k.splice(u.k.indexOf(n), 1); if (penNew) past.pop(); sel = u.id; } else n.t = p.was; }
+  if (!n.t && n === plan) n.t = p.was || "A plan"; if (!penNew && n.t === p.was) past.pop();
+  index(); save(); grow();
+}
+function bring(id) { // on a phone, keep the idea above the bar and the keyboard
+  const r = R.get(id); if (!small.matches || !r) return; const room = (visualViewport?.height || innerHeight) - 60 - $("tools").offsetHeight, y = r.ty - view.scrollTop;
+  if (y < 60 || y > room - 50) view.scrollTop = r.ty - room * .5;
+}
+const focus = () => { const r = R.get(sel || plan.id); r?.el.focus({ preventScroll: true }); };
+function pick(id, quiet) { sel = id; asking = null; dress(); tools(); if (!quiet) focus(); wake(); }
+function cut(sure) {
+  const n = by.get(sel); if (!n || n === plan) return; if (n.k.length && !sure) { asking = n.id; tools(); $("tools").querySelector("button").focus(); return; }
+  const u = up.get(n.id), i = u.k.indexOf(n), name = n.t; did(() => u.k.splice(i, 1)); asking = null; sel = (u.k[i] || u.k[i - 1] || u).id; grow(); focus(); toast(`Cut “${name}”.`, "Put it back", () => { step(past, future); });
+}
+function paint(c) { const n = by.get(sel); if (!n) return; if (n === plan) return; did(() => { n.c = c; walk(n, k => { if (k !== n) delete k.c; }); }); tools(); dress(); wake(); }
+function fold(id = sel) { const n = by.get(id); if (!n || !n.k.length || n === plan) return; stopPen(true); did(() => { n.f = n.f ? undefined : 1; }); sel = id; grow(); focus(); }
+function plant(text, id = sel) { // a pasted list grows as it is indented
+  const rowsIn = text.split("\n").filter(l => l.trim()).slice(0, 200).map(l => ({ d: l.match(/^\s*/)[0].replace(/\t/g, "  ").length, t: l.trim().replace(/^([-*+•]|\d+[.)]|#+|\[[ x]?\])\s+/i, "").replace(/^\[[ x]?\]\s*/i, "").slice(0, 160) })).filter(l => l.t); if (!rowsIn.length) return;
+  const n = by.get(id) || plan; did(() => { const stack = [{ d: -1, n }]; for (const l of rowsIn) { while (stack.length > 1 && stack.at(-1).d >= l.d) stack.pop(); const made = idea(l.t), u = stack.at(-1).n; if (u === plan) { made.c = nextColour(); made.s = lighter(); made.twig = 1; } u.k.push(made); u.d = undefined; stack.push({ d: l.d, n: made }); } n.f = undefined; });
+  handled = false; grow(); toast(`${many(rowsIn.length, "idea")} planted.`);
+}
+
+/* ---------- picking up a leaf ---------- */
+let drag = null, hold = 0;
+tree.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".n"); if (!el || pen?.contains(e.target) || e.button || open !== "tree") return; const id = +el.dataset.id; e.stopPropagation();
+  if (pen && pen.id !== id) stopPen(true); drag = { id, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false, touch: e.pointerType === "touch", ids: new Set(), over: null, p: e.pointerId, was: sel }; walk(by.get(id), n => drag.ids.add(n.id));
+  if (drag.touch && small.matches) hold = setTimeout(() => { if (drag && !drag.on && id !== plan.id) { lift(); navigator.vibrate?.(8); } }, 380);
+});
+function lift() { drag.on = true; sel = drag.id; tools(); wake(); }
+addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.p) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.on) { if (Math.hypot(dx, dy) < 7) return; if (drag.touch && small.matches) { clearTimeout(hold); drag = null; return; } if (drag.id === plan.id) { drag = null; return; } lift(); }
+  drag.dx = dx / eye.s; drag.dy = dy / eye.s; const b = view.getBoundingClientRect(), x = small.matches ? e.clientX : (e.clientX - eye.x) / eye.s, y = small.matches ? e.clientY - b.top + view.scrollTop : (e.clientY - eye.y) / eye.s; drag.px = x; drag.py = y;
+  let best = null, near = small.matches ? 34 : 78; for (const n of seen) { if (drag.ids.has(n.id)) continue; const r = R.get(n.id), p = spot(n, r), cx = Math.max(p.x, Math.min(x, p.x + r.w)), cy = Math.max(p.y, Math.min(y, p.y + r.h)), d = Math.hypot(x - cx, y - cy) + (r.twig ? 0 : 14); if (d < near) { near = d; best = n.id; } }
+  if (!best && !small.matches && Math.abs(x) < 60 && y < 0 && y > high - 40) best = plan.id; if (best !== drag.over) { drag.over = best; dress(); }
+});
+addEventListener("touchmove", e => { if (drag?.on) e.preventDefault(); }, { passive: false });
+function drop(e) {
+  clearTimeout(hold); if (!drag || e.pointerId !== drag.p) return; const d = drag; drag = null;
+  if (!d.on) { if (e.type === "pointercancel") return; if (d.was === d.id && !pen && Date.now() - (drop.at || 0) < 420) write_(d.id); else if (!pen) pick(d.id); drop.at = Date.now(); return; }
+  const n = by.get(d.id), u = up.get(n.id), to = by.get(d.over); // let go over a neighbour on the same twig: change places
+  if (to && e.type !== "pointercancel") {
+    did(() => { const same = up.get(to.id) === u && !to.k.length && !(to.twig && u === plan); u.k.splice(u.k.indexOf(n), 1); if (same) { const at = u.k.indexOf(to), r = R.get(to.id); u.k.splice(at + (d.py > r.y ? 1 : 0), 0, n); } else if (to === plan) { n.s = d.px < 0 ? -1 : 1; n.c ??= colour(n); n.twig = 1; plan.k.push(n); } else { delete n.c; delete n.twig; to.f = undefined; to.d = undefined; const r = R.get(n.id), i = to.k.findIndex(k => R.get(k.id) && R.get(k.id).y > d.py); to.k.splice(i < 0 ? to.k.length : i, 0, n); } });
+    toast(to === plan ? `“${n.t}” is a branch of its own.` : up.get(n.id) === u ? "Moved." : `“${n.t}” now hangs on “${to.t}”.`);
+  }
+  grow(); focus();
+}
+addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+tree.addEventListener("click", e => { const f = e.target.closest("[data-fold]"); if (f) fold(+f.dataset.fold); else if (e.target.closest("#tip")) add("under", plan.id); });
+
+/* ---------- moving the paper ---------- */
+let pan = null; const fingers = new Map();
+view.addEventListener("pointerdown", e => { if (small.matches || e.target.closest(".n, .bud, .pen")) return; if (pen) stopPen(true); fingers.set(e.pointerId, e); pan = { x: e.clientX, y: e.clientY, ex: eyeTo.x, ey: eyeTo.y, moved: false, wide: spread() }; view.classList.add("pan"); });
+const spread = () => { const f = [...fingers.values()]; return f.length > 1 ? Math.hypot(f[0].clientX - f[1].clientX, f[0].clientY - f[1].clientY) : 0; };
+addEventListener("pointermove", e => { if (!pan) return; if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e); if (fingers.size > 1) { const w = spread(), f = [...fingers.values()]; if (pan.wide) zoom(w / pan.wide, (f[0].clientX + f[1].clientX) / 2, (f[0].clientY + f[1].clientY) / 2); pan.wide = w; return; } const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (!pan.moved && Math.hypot(dx, dy) < 4) return; pan.moved = handled = true; eyeTo.x = eye.x = pan.ex + dx; eyeTo.y = eye.y = pan.ey + dy; wake(); });
+addEventListener("pointerup", e => { fingers.delete(e.pointerId); if (!pan) return; if (!pan.moved && open === "tree" && !small.matches) { sel = null; asking = null; dress(); tools(); wake(); } pan = null; view.classList.remove("pan"); });
+view.addEventListener("click", e => { if (small.matches && (e.target === cv || e.target === tree || e.target === view)) { stopPen(true); sel = null; dress(); tools(); wake(); } });
+function zoom(f, x = innerWidth / 2, y = innerHeight / 2) { const s = Math.max(.35, Math.min(2.4, eyeTo.s * f)), k = s / eyeTo.s; eyeTo = { s, x: x - (x - eyeTo.x) * k, y: y - (y - eyeTo.y) * k }; handled = true; wake(); }
+view.addEventListener("wheel", e => { if (small.matches) return; e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * .008), e.clientX, e.clientY); else { handled = true; eyeTo.x -= e.deltaX; eyeTo.y -= e.deltaY; wake(); } }, { passive: false });
+
+/* ---------- keys ---------- */
+addEventListener("keydown", e => {
+  const mod = e.metaKey || e.ctrlKey, k = e.key;
+  if (mod && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); return; }
+  if (e.target.closest("input, textarea")) { if (e.target === $("seek")) { if (k === "Enter") { e.preventDefault(); hop(e.shiftKey ? -1 : 1); } if (k === "Escape") { $("seek").value = ""; look(); $("find").classList.remove("on"); $("seek").blur(); focus(); } } return; }
+  if (k === "Escape") { if (!$("menu").hidden) { menu(false); $("keep").focus(); } else if (asking) { asking = null; tools(); focus(); } else if (open === "list") backUp(); else { sel = null; dress(); tools(); wake(); } return; }
+  if (mod || e.altKey || open !== "tree" || (e.target.closest("button") && !e.target.closest(".tree"))) return;
+  if (k === "/") { e.preventDefault(); $("find").classList.add("on"); $("seek").focus(); return; }
+  if (k === "+" || k === "=") return zoom(1.2); if (k === "-") return zoom(1 / 1.2); if (k === "0") { handled = false; fit(); wake(); return; }
+  if (e.target.closest(".bud") && (k === "Enter" || k === " ")) return;
+  if (k.startsWith("Arrow")) { e.preventDefault(); return go(k); }
+  if (k === "Tab" && !e.shiftKey && sel && e.target.closest(".n")) { e.preventDefault(); return add("under"); }
+  if (k === "Enter") { e.preventDefault(); return sel ? add("beside") : add("under", plan.id); }
+  if (!sel) { if (k.length === 1 && /\p{L}/u.test(k)) { e.preventDefault(); const m = add("under", plan.id); pen.value = k; m.t = k; grow(); } return; }
+  if (k === "F2") return write_(sel); if (k === " ") { e.preventDefault(); const n = by.get(sel); return n.k.length ? fold() : mark(); }
+  if (k === "Delete" || k === "Backspace") { e.preventDefault(); return cut(); }
+  if (/^[1-5]$/.test(k)) return paint(k - 1);
+  if (k.length === 1 && /\p{L}/u.test(k)) { e.preventDefault(); const n = by.get(sel), m = add(n === plan || isTwig(n) ? "under" : "beside"); pen.value = k; m.t = k; grow(); } // just start talking
+});
+function mark() { const n = by.get(sel); if (!n || n.k.length || n === plan) return; did(() => { n.d = n.d ? undefined : 1; }); grow(); focus(); }
+function go(k) {
+  const from = R.get(sel || plan.id), mid = (n, r) => { const p = spot(n, r); return [p.x + r.w / 2, p.y + r.h / 2]; }, [fx, fy] = mid(by.get(sel) || plan, from), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; let best = null, near = 1e9;
+  if (small.matches && d[1]) { const i = seen.findIndex(n => n.id === (sel || plan.id)), n = seen[i + d[1]]; if (n) { pick(n.id); bring(n.id); } return; }
+  for (const n of seen) { if (n.id === (sel || plan.id)) continue; const [x, y] = mid(n, R.get(n.id)), along = (x - fx) * d[0] + (y - fy) * d[1], off = Math.abs((x - fx) * d[1]) + Math.abs((y - fy) * d[0]); if (along < 6) continue; const far = along + off * (d[0] ? 1.4 : 2.2); if (far < near) { near = far; best = n.id; } }
+  if (best) { pick(best); const r = R.get(best), x = r.tx * eyeTo.s + eyeTo.x, y = r.ty * eyeTo.s + eyeTo.y; if (x < 40 || x > innerWidth - 40 || y < 90 || y > innerHeight - 110) { eyeTo.x += innerWidth / 2 - x; eyeTo.y += innerHeight / 2 - y; handled = true; wake(); } }
+}
+
+/* ---------- finding ---------- */
+function look() { seek = $("seek").value.trim(); const n = seek ? found().length : 0; $("hits").textContent = seek ? n || "none" : ""; dress(); wake(); }
+const found = () => { const w = seek.toLowerCase(), out = []; walk(plan, n => { if (n.t.toLowerCase().includes(w)) out.push(n); }); return out; };
+function hop(d) { const f = found(); if (!f.length) return; const i = f.findIndex(n => n.id === sel), n = f[(i + d + f.length) % f.length]; let u = up.get(n.id), was = false; while (u) { if (u.f) { u.f = undefined; was = true; } u = up.get(u.id); } sel = n.id; if (was) grow(); else { dress(); tools(); wake(); } bring(n.id); }
+$("seek").addEventListener("input", look);
+$("findBtn").onclick = () => { $("find").classList.toggle("on"); if ($("find").classList.contains("on")) $("seek").focus(); else { $("seek").value = ""; look(); } };
+
+/* ---------- the bar, the menu, small words ---------- */
+function tools() {
+  $("undo").disabled = !past.length; $("find").hidden = open === "list"; $("findBtn").hidden = open === "list"; const label = open === "list" ? "Back to the tree" : small.matches ? "Shake" : "Shake it down"; if ($("shake").textContent !== label) $("shake").textContent = label; const t = $("tools"), n = by.get(sel), b = (a, w, key = "") => `<button class="say" data-do="${a}">${w}${key ? ` <kbd>${key}</kbd>` : ""}</button>`;
+  t.hidden = open === "list"; if (t.hidden) return;
+  if (asking && n) t.innerHTML = `<p>Cut “${esc(n.t)}” and ${many(leaves(n), "leaf", "leaves")} with it?</p>${b("sure", "Cut it")}${b("no", "Leave it")}`;
+  else if (!n) t.innerHTML = plan.k.length ? `<p>${small.matches ? "Press an idea to add to it." : "Press an idea, or just start typing."}</p>${b("branch", "New branch")}` : `<p>What’s the first thing that comes to mind? Just type.</p>${b("branch", "New branch")}`;
+  else if (n === plan) t.innerHTML = b("branch", "New branch", "↵") + b("words", "Change the words", "F2");
+  else t.innerHTML = b("beside", "Beside", "↵") + b("under", "Under", "⇥") + b("words", "Rename", "F2") + `<div class="dots" role="group" aria-label="Leaf color">${COLOURS.map(([w, c], i) => `<button data-c="${i}" aria-label="${w}" aria-pressed="${colour(n) === i}" title="${w} (${i + 1})"><i style="--c:rgb(${c})"></i></button>`).join("")}</div>` + (n.k.length ? b("fold", n.f ? "Unfold" : "Fold", "space") : b("tick", n.d ? "Not done" : "Done", "space")) + b("cut", "Cut", "⌫");
+}
+$("tools").addEventListener("pointerdown", e => { if (pen) e.preventDefault(); });
+$("tools").addEventListener("click", e => {
+  const c = e.target.closest("[data-c]"), a = e.target.closest("[data-do]")?.dataset.do; if (c) { paint(+c.dataset.c); $("tools").querySelector(`[data-c="${c.dataset.c}"]`)?.focus(); return; }
+  if (!a) return; if (a === "branch") add("under", plan.id); if (a === "beside" || a === "under") { const id = sel; if (pen && !pen.value.trim()) return pen.focus(); add(a, id); } if (a === "words" && !pen) write_(sel); if (a === "fold") fold(); if (a === "tick") { stopPen(true); mark(); } if (a === "cut") { stopPen(true); cut(); } if (a === "sure") cut(true); if (a === "no") { asking = null; tools(); focus(); }
+});
+$("undo").onclick = () => step(past, future);
+$("shake").onclick = () => { if (fall) return; open === "list" ? backUp() : shake(); };
+function menu(on) { $("menu").hidden = !on; $("keep").setAttribute("aria-expanded", on); if (on) { $("menu").innerHTML = `<button data-m="copy">Copy as a list</button><button data-m="picture">Save the drawing</button><button data-m="new">Plan something else</button>${localStorage.getItem("braid-old") ? '<button data-m="old">Go back to the last plan</button>' : ""}`; $("menu").querySelector("button").focus(); } }
+$("keep").onclick = () => menu($("menu").hidden);
+addEventListener("pointerdown", e => { if (!$("menu").hidden && !e.target.closest("#menu, #keep")) menu(false); });
+$("menu").addEventListener("click", e => {
+  const m = e.target.dataset.m; if (!m) return; menu(false);
+  if (m === "copy") copy(asList()); if (m === "picture") picture();
+  if (m === "new") { stopPen(true); try { localStorage.setItem("braid-old", JSON.stringify(plan)); } catch { /* fine */ } $("list").hidden = true; open = "tree"; did(() => { plan = idea(""); }); for (const [, r] of R) { r.el.remove(); r.bud?.remove(); } R.clear(); sel = plan.id; handled = false; plan.t = "A new plan"; grow(true); write_(plan.id); }
+  if (m === "old") { const was = JSON.stringify(plan), old = JSON.parse(localStorage.getItem("braid-old")); past.push(was); future = []; plan = old; walk(plan, n => { count = Math.max(count, n.id); }); localStorage.setItem("braid-old", was); sel = null; handled = false; $("list").hidden = true; open = "tree"; for (const [, r] of R) { r.el.remove(); r.bud?.remove(); } R.clear(); index(); save(); grow(true); }
+});
+const asList = () => { const out = [plan.t]; plan.k.forEach(function go(n) { out.push(`${"  ".repeat(deep.get(n.id) - 1)}- ${n.d ? "[x] " : ""}${n.t}`); n.k.forEach(go); }); return out.join("\n"); };
+function copy(t) { const ok = () => toast("Copied."), no = () => toast("Your browser wouldn’t let me copy. Print works."); navigator.clipboard ? navigator.clipboard.writeText(t).then(ok, no) : no(); }
+function picture() {
+  const k = 2, pad = 50, l = small.matches ? 0 : box.l - pad, t = small.matches ? 0 : box.t - pad, w = (small.matches ? innerWidth : box.r - box.l + pad * 2), h = small.matches ? high + 60 : box.b - box.t + pad * 2, c = document.createElement("canvas"); c.width = w * k; c.height = h * k; const x = c.getContext("2d"); x.fillStyle = "#e9ede0"; x.fillRect(0, 0, c.width, c.height); const was = sel; sel = null; draw(x, { s: 1, x: -l, y: -t }, k, true); sel = was;
+  c.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${plan.t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40) || "plan"}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("The drawing is in your downloads."); });
+}
+let gone = 0;
+function toast(words, act, run) { const t = $("toast"); t.textContent = words; if (act) { const b = document.createElement("button"); b.textContent = act; b.style.cssText = "min-height:44px;margin:-10px -8px -8px 10px;padding:2px 8px 0;text-decoration:underline;text-underline-offset:4px"; b.onclick = () => { t.hidden = true; run(); }; t.append(b); } t.hidden = false; clearTimeout(gone); gone = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3200); }
+addEventListener("paste", e => { if (e.target.closest?.("input, textarea") || open !== "tree") return; const t = e.clipboardData.getData("text/plain"); if (t.trim()) { e.preventDefault(); plant(t); } });
+
+let wide = innerWidth, tall = innerHeight;
+addEventListener("resize", () => { if (small.matches && innerWidth === wide) return; wide = innerWidth; tall = innerHeight; handled = false; grow(true); if (open === "list") { rest(); draw(); place(); } });
+Promise.all([document.fonts.load("550 18px Podkova"), document.fonts.load("700 46px Podkova"), ...[[wash, "wash"], [snail, "snail"], [bird, "wren"], [lady, "ladybird"]].map(([i, n]) => { i.src = `assets/${n}.webp`; return i.decode().catch(() => {}); })]).then(() => { dye(); index(); grow(true); if (open === "list") { rest(); showList(); fit(true); draw(); place(); } });
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-# LOOM — Git History
+# Lineage: a weekend as a subway map
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- LOOM — Git History is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A subway map of changes. Five questions find the one that broke the login.
+
+- **Take:** Turn a search through history into a short game of yes and no on the map itself.
+- **Pick it for:** version history, incident reviews, branching timelines.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

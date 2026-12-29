@@ -1,3 +1,3 @@
-Use this when the task needs a refined med-spa header that reads clinical and expensive instead of generic wellness or homeowner-service.
+A header with two ways to get in touch and no menu, because the page answers one question.
 
-Keep the relationship: quiet brand, slim service nav, one consultation action. Translate the labels to the target lane without importing Aurelia branding.
+Each label has a long and a short form, so the phone keeps both buttons on one line.

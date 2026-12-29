@@ -1,6 +1,7 @@
-- Anchor in horticultural literacy: name beds, borders, kitchen gardens, soil, irrigation, and seasonal pruning the way a working studio talks about them.
-- Treat the page as an almanac: a sticky calendar, monthly cadence, and seasonal services should feel published rather than promotional.
-- Keep the palette paper-warm with moss, fern, lime, clay, and sky accents; avoid neon, dashboard glass, or industrial heavy textures.
-- Pair Georgia/serif display with Inter/sans body; reserve large weights for hero and section openers, never for filler stats.
-- Below-fold sections separate roles: trust rail, services split, seasonal cadence, coverage, planting palette, process, garden care grid, consultation form.
-- Use real inline SVG illustrations (garden plans, seasonal arcs, plant beds) instead of stock raster imagery.
+- The page is one front bed, drawn plant by plant across the full width. Dragging along the months is the whole argument.
+- Every plant changes through the year and has its own shape. Grasses fall to stubble in February, peonies get hoops in April, seed heads stand in winter.
+- The weak month is named in plain words. The visitor closes it by planting something, and both the drawing and the color band answer.
+- Each month says one thing the gardener does and one thing they leave alone, and the drawing shows it.
+- The page takes its color from the month, from gray violet to hot green to amber, and stays readable in all of them.
+- Alegreya throughout, large italic month names, Latin names small. The voice is a gardener with muddy knees.
+- The bed the visitor built becomes their planting plan and travels with the request for a walk-through.

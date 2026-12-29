@@ -1,5 +1,1 @@
-Build with fight-camp authority, not generic gym marketing.
-
-The page should feel like a premium combat-sports facility for serious MMA, Muay Thai, BJJ, no-gi, striking, grappling, and fight-camp applicants. Favor black surfaces, controlled red accents, hard grid structure, oversized display typography, precise fixed-header behavior, and application-first conversion.
-
-When no images are supplied, use unique inline SVG/vector or CSS proof surfaces for the hero, facility map, schedule board, discipline matrix, training method, and application flow. Do not invent league claims, coach credentials, named fighters, records, championships, testimonials, or statistics.
+Build a site for a place that gets someone ready for a fixed date. Open on the number of days left and a finished plan drawn as one physical object from the trade, sized by the work in each week, then let the visitor change the date and their numbers and watch it re-form. Refuse plainly when the plan would be unsafe or impossible, add one working tool people will use at home, show the rooms in the order a day uses them, and end with a short application that already knows the date.

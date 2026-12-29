@@ -1,6 +1,7 @@
-# Localhost Full-Site Pattern Bank — Principles
+# Six pages that are not local businesses
 
-- Select examples by information architecture and component job, not by donor topic alone.
-- Preserve full-site sequencing: hero, proof/context, feature/service body, stateful modules, conversion/final action, and footer.
-- The examples intentionally span dense technical, quiet luxury, documentation, product-detail, and single-screen interactive patterns.
-- No generated output may claim donor-specific metrics, prices, live values, materials, certifications, or availability unless supplied by the user.
+A satellite launch, a trading screen, a developer quickstart, a perfume house, a watch and an instrument. Copies of six of the sets, here so other briefs can learn from them.
+
+- **Take:** how the subject itself works on the page. You drag the orbit, wear the scent for a day, turn the watch over.
+- **Pick by the kind of thing being shown**, not by the color.
+- **Then:** find what your own subject does that a picture can't show.

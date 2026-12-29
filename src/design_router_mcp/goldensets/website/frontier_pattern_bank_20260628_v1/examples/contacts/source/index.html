@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The card file, Marsh Row Plumbing</title>
+<meta name="description" content="A desk card file you can spin. Search by what you remember, and it turns to the card.">
+<style>
+@font-face { font-family: Typed; src: url(assets/mono400.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: Typed; src: url(assets/mono700.woff2) format("woff2"); font-weight: 700; font-display: block; }
+@font-face { font-family: Pen; src: url(assets/caveat.woff2) format("woff2"); font-weight: 400 700; font-display: block; }
+@font-face { font-family: Label; src: url(assets/familjen.woff2) format("woff2"); font-weight: 400 700; font-display: block; }
+
+:root {
+  --ink: #1b1a17; --pen: #1f3f94; --card: #f3ead2; --steel: #55665d; --cream: #f6f0df; --red: #a3281c;
+  --w: 620px; --h: clamp(190px, calc((100svh - 272px) * .6), 372px); --r: 34px; --top: 138px;
+  --axle: calc(var(--top) + var(--h) + var(--r));
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: #26211c; color: var(--ink); font: 500 1rem/1.35 Label, sans-serif; }
+body { min-height: 100svh; overflow: hidden; position: relative; background: #2b241e url(assets/desk.jpg) 50% 60% / cover; }
+button, input, select, a { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; min-height: 44px; }
+:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* what you remember */
+#find { position: absolute; z-index: 3; top: 20px; left: 50%; width: min(var(--w), 100vw - 24px); translate: -50%; }
+#find label { display: block; position: relative; }
+#q { width: 100%; height: 52px; padding: 0 1rem; border: 0; border-radius: 3px; background: #fffaf0; font: 700 1.05rem Typed, monospace; box-shadow: 0 8px 22px #0007; }
+#q::placeholder { color: #6a6354; font-weight: 400; }
+#found { min-height: 1.4rem; margin: .4rem .2rem 0; color: #fff8e6; font-weight: 600; font-size: .95rem; text-shadow: 0 1px 4px #000, 0 0 12px #000a; }
+
+/* left of the drum: which cards are in it */
+#kinds { position: absolute; z-index: 3; top: 20px; left: 28px; display: grid; justify-items: start; }
+#kinds h1 { font: 700 1.05rem/1.2 Label, sans-serif; color: #2c2a25; background: #e9e2cf; padding: .5rem .8rem; margin-bottom: .6rem; border-radius: 2px; box-shadow: 0 4px 12px #0006; }
+#kinds button { color: #fff8e6; padding: 0 .8rem; text-align: left; border-left: 4px solid #fff8e63d; background: #1d1915c4; min-width: 10.5rem; }
+#kinds button[aria-pressed=true] { border-color: #ffd166; background: #1d1915; font-weight: 700; }
+#kinds b { font-weight: 600; float: right; padding-left: 1rem; font-variant-numeric: tabular-nums; }
+#side { position: absolute; z-index: 3; top: 20px; right: 28px; display: grid; gap: .5rem; justify-items: end; }
+.slip { background: #e9e2cf; padding: 0 1rem; border-radius: 2px; font-weight: 700; box-shadow: 0 4px 12px #0006; }
+#sound { background: #1d19158f; color: #fff8e6; padding: 0 1rem; }
+
+/* the drum */
+#drum { position: absolute; inset: 0; overflow: clip; perspective: 1700px; perspective-origin: 50% calc(var(--axle) - 220px); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#drum.held { cursor: grabbing; }
+#axis { position: absolute; left: 50%; top: var(--axle); width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-16deg); }
+.card { position: absolute; width: var(--w); height: var(--h); left: calc(var(--w) / -2); top: calc(0px - var(--h) - var(--r)); transform-origin: 50% calc(100% + var(--r)); background: var(--paper) 0 0 / 100% 100%; will-change: transform; }
+.card[hidden] { display: none; }
+.card.back > :not(.shade, .tab) { visibility: hidden; }
+.card.back .tab { color: #0000; }
+.shade { position: absolute; inset: 0; background: #17120c; opacity: 0; will-change: opacity; pointer-events: none; border-radius: 9px 9px 2px 2px; }
+.tab { position: absolute; bottom: calc(100% - 2px); left: var(--x); width: 60px; height: 40px; border-radius: 7px 7px 0 0; background: linear-gradient(#93a79a, #7f9487); font: 700 1.2rem/30px Typed, monospace; text-align: center; min-height: 0; }
+.face { position: absolute; inset: 0; padding: 20px 28px 52px; overflow: hidden; font: 400 1.1rem/1.45 Typed, monospace; }
+.name { font-size: 2rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; padding-right: 9.5rem; }
+.what { padding-right: 9rem; }
+.rule { height: 2px; background: #b8473c99; margin: 9px -28px 11px; }
+.num { font-size: 1.9rem; font-weight: 700; line-height: 1.3; }
+.old { position: relative; font-weight: 400; margin-right: .5rem; white-space: nowrap; }
+.old svg { position: absolute; left: -4%; top: 0; width: 108%; height: 100%; overflow: visible; }
+.old path, .ring { fill: none; stroke: var(--pen); }
+.old path { stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; }
+.pen { font: 700 1.24em/1 Pen, cursive; color: var(--pen); display: inline-block; }
+.name .pen, .num .pen { font-size: 1.36em; line-height: .85; }
+.note { font: 600 2.15rem/1 Pen, cursive; color: var(--pen); margin-top: 14px; rotate: -.8deg; transform-origin: 0 0; max-width: 480px; text-wrap: balance; } .face:has(.biz) .note { max-width: 330px; }
+.rang { position: absolute; right: 26px; bottom: 46px; font: 600 1.25rem/1 Pen, cursive; color: #4c4a45; rotate: -2deg; }
+.stamp { position: absolute; right: 24px; top: 25px; font: 700 .86rem/1 Typed, monospace; letter-spacing: .08em; padding: .36rem .5rem .3rem; border: 2px solid; border-radius: 3px; rotate: 3deg; color: var(--k); opacity: .92; }
+.gold { position: absolute; right: 116px; bottom: 100%; top: 58px; width: 46px; height: 46px; }
+.gold.mid { right: 28px; }
+.stain { position: absolute; width: 190px; height: 190px; right: 60px; bottom: -40px; background: var(--ring) 0 0 / 100% 100%; }
+.biz { position: absolute; right: 26px; bottom: 62px; width: 212px; height: 122px; padding: 22px 14px 0; rotate: 2.4deg; background: var(--b); color: var(--f); box-shadow: 0 2px 5px #0005; font: 700 1.12rem/1.15 Label, sans-serif; }
+.biz small { display: block; font-weight: 500; font-size: .86rem; margin-top: .3rem; }
+.biz::before { content: ""; position: absolute; left: 88px; top: 8px; width: 34px; height: 5px; border-radius: 3px; background: linear-gradient(#fff, #8d9294 60%, #5b5f61); box-shadow: 0 1px 2px #0008; rotate: -7deg; }
+mark { background: linear-gradient(#0000 12%, #ffdf4fcc 12% 90%, #0000 90%); color: inherit; }
+#blank .face { font-family: Label, sans-serif; font-size: 1.15rem; }
+#blank strong { display: block; font-size: 1.55rem; line-height: 1.2; margin-bottom: .5rem; }
+#blank button { margin-top: .8rem; background: var(--ink); color: #fff; padding: 0 1.1rem; border-radius: 3px; font-weight: 700; }
+
+/* the steel it turns on */
+.rail { z-index: 151; position: absolute; width: 14px; height: 100px; left: calc(var(--x) - 7px); top: -50px; transform: rotateX(16deg); border-radius: 7px; background: linear-gradient(#e2e6e2, #8b9690 28%, #39423d 75%, #6b766f); }
+#rod { z-index: 150; position: absolute; left: calc(var(--w) / -2 - 90px); width: calc(var(--w) + 180px); height: 22px; top: -11px; transform: rotateX(16deg); background: linear-gradient(#cfd5d0, #87918b 35%, #2f3733 85%); }
+.arm { position: absolute; top: calc(var(--axle) - 34px); bottom: 100px; width: 40px; margin-left: -20px; left: calc(50% + var(--x)); border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #8ba093, #5e7066 30%, #45544c 80%, #323e38); box-shadow: 8px 6px 16px #0007; }
+.arm::after { content: ""; position: absolute; left: 11px; top: 25px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e5e9e5, #6e7973 60%, #333c37); }
+.knob { position: absolute; top: calc(var(--axle) - 88px); left: calc(50% + var(--x)); width: 66px; height: 176px; margin-left: -33px; cursor: ns-resize; }
+
+#base { position: absolute; z-index: 2; bottom: 0; left: 50%; translate: -50%; width: min(1212px, 100vw); padding: 12px 20px max(8px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; color: var(--cream); background: linear-gradient(#ffffff2e, #fff0 7%, #0000 70%, #0003), var(--hammer) 0 0 / 300px, var(--steel); box-shadow: 0 -10px 30px #0008, inset 0 1px #fff7; }
+#acts, #abc { display: flex; justify-content: space-between; gap: 6px; }
+#acts > * { display: grid; place-items: center; min-height: 48px; padding: 0 1rem; text-decoration: none; font-weight: 700; border-radius: 4px; color: var(--cream); }
+#acts > :is(#call, #text, #copy) { background: var(--cream); color: var(--ink); box-shadow: 0 2px 0 #28322d; }
+#acts > #call { flex: 1; font: 700 1.1rem Typed, monospace; }
+#acts > :not(#call, #text, #copy) { background: #26302bb8; }
+#acts > [aria-disabled=true] { opacity: .55; pointer-events: none; }
+#abc { margin-top: 4px; gap: 0; }
+#abc button { width: 44px; font: 700 1rem Typed, monospace; border-radius: 4px; }
+#abc button:disabled { opacity: .38; cursor: default; }
+#abc button.on { background: var(--cream); color: var(--ink); }
+#everyone { display: none; }
+
+#toast { position: absolute; z-index: 4; left: 50%; translate: -50%; bottom: 142px; display: flex; align-items: center; gap: .4rem; background: #1b1a17; color: #fff; border-radius: 4px; padding: 0 .4rem 0 1.1rem; min-height: 48px; box-shadow: 0 8px 26px #000a; white-space: nowrap; max-width: calc(100vw - 24px); }
+#toast[hidden] { display: none; }
+#toast button { color: #ffd166; font-weight: 700; padding: 0 .8rem; }
+
+/* a card in your hand, and the list on the wall */
+dialog { border: 0; padding: 0; margin: auto; color: var(--ink); max-width: calc(100vw - 20px); max-height: calc(100svh - 20px); overflow: auto; box-shadow: 0 30px 80px #000c; border-radius: 8px; background: var(--card); }
+dialog::backdrop { background: #120e0ab3; }
+#edit { width: 640px; }
+#edit form { padding: 1.4rem 1.7rem 1.6rem; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1.4rem; }
+#edit h2 { grid-column: 1 / -1; font: 700 1.45rem/1.2 Label, sans-serif; padding-bottom: .5rem; border-bottom: 2px solid #b8473c99; }
+#edit label, #edit fieldset { display: block; font-weight: 600; font-size: .95rem; border: 0; padding: 0; min-width: 0; }
+#edit .wide { grid-column: 1 / -1; }
+#edit :is(input[type=text], input[type=tel], select) { display: block; width: 100%; height: 46px; border: 0; border-bottom: 2px solid #59523f; border-radius: 0; background: #fffaf0; padding: 0 .7rem; font: 400 1.08rem Typed, monospace; }
+#edit #f-note { font: 600 1.6rem Pen, cursive; color: var(--pen); }
+#edit [aria-invalid=true] { border-color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
+.why { display: block; min-height: 1.3em; font-weight: 600; font-size: .92rem; color: var(--red); }
+.why.soft { color: #5a4a12; }
+#edit legend { padding: 0 0 .3rem; }
+#pick { display: flex; flex-wrap: wrap; gap: .4rem; }
+#pick label { position: relative; }
+#pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+#pick span { display: grid; place-items: center; min-height: 44px; padding: 0 1rem; border: 2px solid #59523f; border-radius: 3px; }
+#pick :checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+#pick :focus-visible + span { outline: 3px solid #1f3f94; outline-offset: 2px; }
+.ends { grid-column: 1 / -1; display: flex; gap: .6rem; }
+.ends button { padding: 0 1.3rem; border-radius: 3px; font-weight: 700; border: 2px solid var(--ink); min-height: 48px; }
+.ends button.go { background: var(--ink); color: #fff; }
+dialog :focus-visible { outline-color: #1f3f94; }
+
+#all { width: 900px; }
+#all header { position: sticky; top: 0; z-index: 1; background: var(--card); display: flex; justify-content: space-between; align-items: center; padding: .9rem 1.4rem .6rem; border-bottom: 2px solid #b8473c99; }
+#all h2 { font: 700 1.45rem/1.2 Label, sans-serif; }
+#all header button { font-weight: 700; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 3px; }
+#chips { display: none; }
+#names { columns: 2; column-gap: 2rem; padding: .8rem 1.4rem; list-style: none; }
+#names li { break-inside: avoid; }
+#names button { width: 100%; display: grid; grid-template-columns: 1.8rem 1fr auto; align-items: baseline; text-align: left; padding: .55rem 0; border-bottom: 1px solid #1b1a1726; font: 400 .98rem Typed, monospace; }
+#names b { color: var(--red); }
+#all p { padding: 0 1.4rem 1.2rem; }
+
+@media (max-width: 1120px) and (min-width: 721px) { #kinds { display: none; } #side { display: none; } #everyone { display: grid; } #chips { display: flex; } #abc { display: none; } }
+@media (max-width: 720px) {
+  :root { --w: calc(100vw - 36px); --h: clamp(196px, calc((100svh - 330px) * .56), 292px); --r: 26px; --top: 122px; }
+  #kinds, #side, #abc, .biz, .arm, #copy { display: none; }
+  #find { top: 12px; }
+  .knob { --x: calc(50vw + 8px) !important; }
+  .knob.l { --x: calc(-50vw - 8px) !important; }
+  .face { padding: 14px 18px 40px; font-size: .95rem; line-height: 1.38; }
+  .name { font-size: 1.32rem; padding-right: 0; }
+  .what { padding-right: 0; }
+  .num { font-size: 1.4rem; }
+  .rule { margin: 7px -18px; }
+  .note, .face:has(.biz) .note { font-size: 1.65rem; margin-top: 7px; max-width: none; }
+  .stamp { top: auto; bottom: 44px; right: 14px; font-size: .78rem; rotate: -3deg; }
+  .rang { bottom: 48px; right: auto; left: 18px; }
+  .gold, .gold.mid { width: 34px; height: 34px; right: 14px; top: 12px; }
+  .stain { right: -30px; bottom: -70px; }
+  .tab { width: 46px; }
+  #base { padding: 12px 12px max(12px, env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0; }
+  #acts { flex-wrap: wrap; }
+  #acts > * { padding: 0 .5rem; min-height: 46px; font-size: .95rem; }
+  #acts > #call { flex: 1 1 60%; min-height: 56px; }
+  #acts > #text { flex: 1 1 25%; min-height: 56px; }
+  #acts > :not(#call, #text) { flex: 1 1 0; }
+  #everyone { display: grid; }
+  #chips { display: flex; }
+  #toast { bottom: 134px; }
+  #edit form { grid-template-columns: 1fr; padding: 1rem 1.1rem 1.2rem; gap: .5rem; }
+  #names { columns: 1; }
+}
+#chips { flex-wrap: wrap; gap: .4rem; padding: .8rem 1.4rem 0; }
+#chips button { padding: 0 .9rem; border: 2px solid #59523f; border-radius: 3px; font-weight: 600; }
+#chips button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<form id="find" role="search">
+  <label><span class="sr">Who are you looking for? Any words you remember.</span>
+  <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Who was it? The tile guy with the van…"></label>
+  <p id="found" role="status"></p>
+</form>
+
+<div id="kinds"><h1>Marsh Row Plumbing</h1></div>
+<div id="side"><button class="slip" data-do="all">See everyone</button><button id="sound" aria-pressed="false">Sound is off</button></div>
+
+<main id="drum" aria-label="Card file. Arrow keys turn it.">
+  <span class="arm" style="--x: calc(var(--w) / -2 - 56px)"></span><span class="arm" style="--x: calc(var(--w) / 2 + 56px)"></span>
+  <div id="axis">
+    <i id="rod"></i><i class="rail" style="--x: calc(var(--w) * -.22)"></i><i class="rail" style="--x: calc(var(--w) * .22)"></i>
+    <section class="card" id="blank" hidden><div class="face"></div><i class="shade"></i></section>
+  </div>
+  <canvas class="knob l" style="--x: calc(var(--w) / -2 - 112px)" aria-hidden="true"></canvas>
+  <canvas class="knob" style="--x: calc(var(--w) / 2 + 112px)" aria-hidden="true"></canvas>
+</main>
+
+<section id="base" aria-label="This card">
+  <div id="acts">
+    <a id="call">Call</a><a id="text">Text</a><button id="copy">Copy number</button>
+    <button id="star" aria-pressed="false">Star</button><button id="change">Change it</button><button id="out">Take it out</button><button id="add">New card</button><button id="everyone" data-do="all">All</button>
+  </div>
+  <div id="abc" role="group" aria-label="Turn to a letter"></div>
+</section>
+<div id="toast" role="status" hidden><span></span><button>Put it back</button></div>
+<p class="sr" id="now" aria-live="polite"></p>
+
+<dialog id="edit" aria-labelledby="edit-h"><form method="dialog" novalidate>
+  <h2 id="edit-h"></h2>
+  <label>Name<input type="text" id="f-name" autocomplete="off"><span class="why" id="w-name"></span></label>
+  <label>File under<select id="f-key"></select></label>
+  <label>What they do<input type="text" id="f-what" autocomplete="off"></label>
+  <label>Number<input type="tel" id="f-num" autocomplete="off"><span class="why" id="w-num"></span></label>
+  <label class="wide">Where<input type="text" id="f-where" autocomplete="off"></label>
+  <label class="wide">What you’d remember them by<input type="text" id="f-note" autocomplete="off" maxlength="70"></label>
+  <fieldset class="wide"><legend>They’re a</legend><div id="pick"></div></fieldset>
+  <div class="ends"><button class="go" value="ok">File it</button><button value="no" formnovalidate>Never mind</button></div>
+</form></dialog>
+
+<dialog id="all" aria-labelledby="all-h">
+  <header><h2 id="all-h">Everyone</h2><button data-close>Close</button></header>
+  <div id="chips"></div>
+  <ul id="names"></ul>
+  <p>Everybody in here is made up.</p>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`)
+const KINDS = { customer: ['Customers', '#1d3a66'], trade: ['Trades', '#234c2d'], supplier: ['Suppliers', '#6b350c'], office: ['Offices', '#8c2318'] }
+
+/* ───────── the people ───────── */
+// name | what | number | where | what you'd remember | kind | extras
+const START = `Chidi Abara|Boilers, nights and Sundays|555-0101|Over the bike shop, Dock St|Let it ring. He’s in a loft.|trade|star
+Nico Alvarez|Tiler|555-0162|12 Quarry Rd|The tile guy with the van. White, dent in the door.|trade|old=555-0117
+Joost Bakker|Drain camera|555-0104|Unit 9, Canal Yard|Two sugars. Brings his own ladder.|trade|biz=Bakker Sees It,Drains filmed. Rings found.,#143c46,#f4efe0
+Ilse Brandt|Upright piano, old lead pipe|555-0109|14 Mill Lane|Stopcock is BEHIND the piano|customer|ring
+Rosa Castellano|Castellano’s bakery|555-0112|3 Market Sq|Water stays on till 10. Bread!|customer|star
+Min-jun Choi|Electrician|555-0115|Fenner St|Never late. Not once.|trade|biz=M. Choi Electric,Lights on. Every time.,#f2c230,#1b1a17
+City Water Desk|Shut-offs and burst mains|555-0118|Town Hall, side door|Press 3, then 1, then sit down|office|key=C
+Thabo Dlamini|Copper, by the length|555-0120|Trade counter, Rail Rd|Opens at 6. Knows our order.|supplier|star
+Pat Dunmore|Plasterer|555-0121|Hollis Green|Makes good what we cut. Book a week out.|trade
+Maja Eriksen|Flat 3B, combi boiler|555-0123|Weir House|The boiler is called Gerald. Ask after him.|customer
+Ged Farrow|Groundworks|555-0125|Top Field Farm|Small digger. Gate has to be 3 feet.|trade
+Luc Fontaine|Restaurant kitchen|555-0126|The Copper Pan|Grease trap, first Monday. Bring boots.|customer|ring
+Anand Gupta|Landlord, six flats|555-0128|Orchard Ct|Keys are with the barber downstairs|customer
+Omar Haddad|Locksmith|555-0130|Bell St|Got us in when the cellar was filling up|trade|star
+Winnie Hale|Farmhouse, spring water|555-0131|Far End|Dog is fine. The GOOSE is not.|customer
+Dasha Ivanova|Insurance claims|555-0133|Harbor Mutual|Photos BEFORE we mop|office
+Kit Jensen|Our apprentice|555-0134|Mum’s: 555-0135|Mornings only till June|trade
+Simran Kaur|The books|555-0137|Second floor, 40 Bell St|Receipts by the 5th or she sighs|office
+Piotr Kowalski|Roofer|555-0172|Chapel Row|On a roof. Text, don’t ring.|trade|old=555-0138
+Bea Lindqvist|Taps, valves, odd threads|555-0140|Lindqvist & Daughter|Ask for Bea, not the front desk|supplier|star,biz=Lindqvist & Daughter,If it turns we have it.,#e8ded0,#7d1f2c
+Theo Marsh|Skips|555-0141|Marsh Haulage|Same day if you ring before 8|supplier
+Estelle Moreau|Bath over a chemist’s|555-0143|22a High St|Drips on the pharmacy. They know us.|customer
+Yuki Nakamura|Architect|555-0145|Studio Nine|Wants the pipes hidden. All of them.|trade|biz=Nakamura,architect,#f7f5ef,#1b1a17
+Fergal O’Dowd|Used to own this firm|555-0146|Seaview, no. 1|Knows where every pipe on Mill Lane goes|office|ring
+Ngozi Okafor|School caretaker|555-0148|Hill Primary|42 taps. Half-term only.|customer
+Lena Petrov|Fixes our van|555-0150|Petrov Motors|Will ask about the clutch. Be honest.|supplier
+Nora Quigley|Ninety. Garden tap.|555-0151|5 Mill Lane|Never charge her for a washer|customer|star
+Tomas Reyes|Heating parts|555-0153|Rail Rd, blue door|Has the ones they stopped making|supplier
+Carla Rossi|Tile showroom|555-0155|Rossi, Market Sq|The tile SHOP. Not the tile guy.|supplier
+Inês Santos|Dentist’s front desk|555-0156|Bell St, first floor|Only between patients. Quiet drill, ours.|customer
+Huy Tran|High-pressure drain jetting|555-0158|Canal Yard|The loud lorry|trade
+Moss Underhill|Gardener|555-0160|Allotment 12|Puts the lawn back after us|trade
+Delia Vance|Building control|555-0164|Town Hall, room 6|Wants the drawing AND the photo|office
+Ray Whitlock|Smallholding, frozen troughs|555-0166|Whitlock’s|Pays in cash and eggs|customer
+Emre Yilmaz|Cuts concrete|555-0168|Unit 2, Canal Yard|Warn the neighbors first|trade
+Hanna Zielinski|Restores old radiators|555-0170|The Forge|Slow. Worth it.|trade`
+const letterOf = (name, key) => key || (name.normalize('NFD').replace(/[^\p{L}\s-]/gu, '').trim().split(/\s+/).pop()[0] || 'A').toUpperCase()
+const fresh = () => START.split('\n').map((line, i) => {
+  const [name, what, num, where, note, kind, extras = ''] = line.split('|'), p = { id: i + 1, name, what, num, where, note, kind, old: {} }
+  extras.replace(/(star|ring|old|biz|key)(?:=(.*?))?(?=,(?:star|ring|old|biz|key)|$)/g, (_, k, v) => { if (k === 'old') p.old.num = [v]; else if (k === 'biz') p.biz = v.split(','); else p[k] = v || true })
+  return p
+})
+const FIELDS = ['name', 'what', 'num', 'where', 'note']
+let people, undo = []
+try { people = JSON.parse(localStorage.getItem('card-file')) } catch { }
+if (!Array.isArray(people) || people.some(p => !p || typeof p.name !== 'string' || !KINDS[p.kind] || !p.old)) people = fresh()
+const save = () => { try { localStorage.setItem('card-file', JSON.stringify(people)) } catch { } }
+const remember = () => { undo.push(JSON.stringify(people)); undo.splice(0, undo.length - 40) }
+const surname = p => p.key ? p.name : p.name.split(/\s+/).pop() + ' ' + p.name
+const order = (a, b) => letterOf(a.name, a.key).localeCompare(letterOf(b.name, b.key)) || surname(a).localeCompare(surname(b))
+
+/* ───────── paper, steel and coffee, drawn once ───────── */
+function paint (w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return `url(${c.toDataURL('image/png')})` }
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+function paper (tint) {
+  return paint(930, 558, (x, w, h) => {
+    x.beginPath(); x.roundRect(0, 0, w, h, [14, 14, 3, 3]); x.fillStyle = tint; x.fill(); x.globalCompositeOperation = 'source-atop'
+    for (let i = 0; i < 2600; i++) { x.strokeStyle = rnd() < .5 ? '#7a5a2010' : '#ffffff30'; const a = rnd() * 7, X = rnd() * w, Y = rnd() * h, l = 4 + rnd() * 16; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(a) * l, Y + Math.sin(a) * l); x.stroke() }
+    let g = x.createLinearGradient(0, 0, w, h * .4); g.addColorStop(0, '#fff6'); g.addColorStop(.5, '#fff0'); g.addColorStop(1, '#5a3c1433'); x.fillStyle = g; x.fillRect(0, 0, w, h)
+    g = x.createLinearGradient(0, 0, 0, 26); g.addColorStop(0, '#8a642e40'); g.addColorStop(1, '#8a642e00'); x.fillStyle = g; x.fillRect(0, 0, w, 26)
+    g = x.createLinearGradient(0, h - 150, 0, h); g.addColorStop(0, '#2b1c0800'); g.addColorStop(1, '#2b1c0859'); x.fillStyle = g; x.fillRect(0, h - 150, w, 150)
+    x.fillStyle = '#fffc'; x.fillRect(12, 0, w - 24, 2)
+    x.globalCompositeOperation = 'destination-out'   // the two slots that hang on the rails
+    for (const s of [.28, .72]) { x.beginPath(); x.roundRect(w * s - 17, h - 42, 34, 60, 9); x.fill(); x.fillRect(w * s - 9, h - 12, 18, 12) }
+  })
+}
+const PAPERS = ['#f4ebd3', '#efe3c4', '#f6efdd'].map(paper)
+document.body.style.setProperty('--paper', PAPERS[2])
+document.body.style.setProperty('--ring', paint(380, 380, x => { for (let i = 0; i < 700; i++) { const a = i / 700 * 6.283, r = 160 + Math.sin(a * 3) * 3 + rnd() * 9; x.fillStyle = `rgba(112,66,22,${.05 + .09 * rnd() * (1 + Math.sin(a + 1))})`; x.beginPath(); x.arc(190 + Math.cos(a) * r, 190 + Math.sin(a) * r * .98, 3 + rnd() * 5, 0, 7); x.fill() } }))
+document.body.style.setProperty('--hammer', paint(300, 300, (x, w) => { for (let i = 0; i < 1500; i++) { const X = rnd() * w, Y = rnd() * w, r = 3 + rnd() * 6; for (const dx of [0, w, -w]) for (const dy of [0, w, -w]) { if (X + dx < -9 || X + dx > w + 9 || Y + dy < -9 || Y + dy > w + 9) continue; const g = x.createRadialGradient(X + dx - r * .3, Y + dy - r * .4, 0, X + dx, Y + dy, r); g.addColorStop(0, '#ffffff0e'); g.addColorStop(.6, '#ffffff03'); g.addColorStop(1, '#00000008'); x.fillStyle = g; x.fillRect(X + dx - r, Y + dy - r, r * 2, r * 2) } } }))
+const knobs = $$('.knob').map(c => { c.width = 132; c.height = 352; return c.getContext('2d') })
+function turnKnobs (angle) {
+  for (const x of knobs) {
+    x.clearRect(0, 0, 132, 352); x.save(); x.beginPath(); x.roundRect(0, 0, 132, 352, 16); x.clip()
+    let g = x.createLinearGradient(0, 0, 0, 352); g.addColorStop(0, '#0d0d0d'); g.addColorStop(.16, '#4d4c49'); g.addColorStop(.3, '#77756f'); g.addColorStop(.45, '#3a3936'); g.addColorStop(.8, '#161513'); g.addColorStop(1, '#050505'); x.fillStyle = g; x.fillRect(0, 0, 132, 352)
+    for (let k = 0; k < 40; k++) { const a = k / 40 * 6.2832 + angle, c = Math.cos(a); if (c < .05) continue; const y = 176 + 174 * Math.sin(a); x.fillStyle = `rgba(0,0,0,${.75 * c})`; x.fillRect(14, y, 104, 7 * c); x.fillStyle = `rgba(255,255,255,${.24 * c})`; x.fillRect(14, y + 7 * c, 104, 2.4 * c) }
+    g = x.createLinearGradient(0, 0, 132, 0); g.addColorStop(0, '#000a'); g.addColorStop(.11, '#fff3'); g.addColorStop(.2, '#0000'); g.addColorStop(.8, '#0000'); g.addColorStop(.9, '#fff2'); g.addColorStop(1, '#000b'); x.fillStyle = g; x.fillRect(0, 0, 132, 352); x.restore()
+  }
+}
+
+/* ───────── one card ───────── */
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ’']/g, '')
+let hits = []   // the words you typed, while you are looking
+const lit = s => hits.length ? s.split(/([\p{L}\d’'-]+)/u).map(w => w && hits.some(h => near(h, plain(w)) > .6) ? `<mark>${esc(w)}</mark>` : esc(w)).join('') : esc(s)
+const strike = `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" vector-effect="non-scaling-stroke" d="M1 17C18 12 30 19 47 14S80 12 99 16M4 20C30 15 60 21 96 12"/></svg>`
+const line = (p, f) => { const old = p.old[f]; return old?.length ? old.slice(-1).map(o => `<s class="old" style="text-decoration:none"><span class="sr">was </span>${esc(o)}${strike}</s>`).join('') + `<span class="pen">${lit(p[f]) || '—'}</span>` : lit(p[f]) }
+const STAR = `<path d="M23 2l6.2 13.6L44 17.300l-11 10L36 42 23 34.600 10 42l3-14.700-11-10 14.800-1.700z" fill="#e0a81c" stroke="#a87408" stroke-width="1"/><path d="M23 2v32.600L10 42l13-19L2 17.300 23 23z" fill="#f7d469" opacity=".75"/>`
+const nodes = new Map()
+function draw (p) {
+  let n = nodes.get(p.id)
+  if (!n) { n = document.createElement('article'); n.className = 'card'; n.hidden = true; n.dataset.id = p.id; n.style.setProperty('--paper', PAPERS[p.id % 3]); $('#axis').append(n); nodes.set(p.id, n) }
+  n.innerHTML = `<div class="face">${p.ring ? '<i class="stain"></i>' : ''}<p class="name">${line(p, 'name')}</p><p class="what">${line(p, 'what') || '&nbsp;'}</p><div class="rule"></div><p class="num">${line(p, 'num') || '<span style="font-weight:400">no number</span>'}</p><p>${line(p, 'where')}</p><p class="note">${lit(p.note)}</p>${p.rang ? `<span class="rang">rang ${esc(p.rang)}</span>` : ''}<span class="stamp" style="--k:${KINDS[p.kind][1]}">${p.kind.toUpperCase()}</span>${p.biz ? `<div class="biz" style="--b:${p.biz[2]};--f:${p.biz[3]}">${esc(p.biz[0])}<small>${esc(p.biz[1])}</small></div>` : ''}${p.star ? `<svg class="gold${p.biz ? '' : ' mid'}" viewBox="0 0 46 46" role="img" aria-label="Starred">${STAR}</svg>` : ''}</div><i class="shade"></i>`
+  if (tabs.has(p.id)) { const L = tabs.get(p.id); n.insertAdjacentHTML('afterbegin', `<button class="tab" tabindex="-1" aria-hidden="true" data-l="${L}" style="--x:${6 + (L.charCodeAt() - 65) % 6 * 15.6}%">${L}</button>`) }
+}
+
+/* ───────── what is in the drum ───────── */
+let seq = [], tabs = new Map(), only = 'all', pos = 0, vel = 0, goal = null, gap = 0, gapGoal = 0, last = 0, held = null, frame = 0, shown = null
+const byId = id => people.find(p => p.id === id), here = () => seq.length ? byId(seq[mod(Math.round(pos), seq.length)]) : null
+const FILTERS = [['all', 'Everyone', () => true], ['star', 'Starred', p => p.star], ...Object.entries(KINDS).map(([k, v]) => [k, v[0], p => p.kind === k])]
+function build (stay) {
+  const keep = stay ?? here()?.id, f = FILTERS.find(f => f[0] === only)[2]
+  seq = people.filter(f).sort(order).map(p => p.id); tabs = new Map(); let L = ''
+  for (const id of seq) { const l = letterOf(byId(id).name, byId(id).key); if (l !== L) tabs.set(id, L = l) }
+  for (const [id, n] of nodes) if (!seq.includes(id)) { n.remove(); nodes.delete(id) }
+  seq.forEach(id => draw(byId(id)))
+  const at = seq.indexOf(keep); pos = at < 0 ? Math.min(Math.round(pos), Math.max(0, seq.length - 1)) : at; goal = null; vel = 0
+  const chips = FILTERS.map(([k, n, g]) => `<button data-k="${k}" aria-pressed="${k === only}">${n} <b>${people.filter(g).length}</b></button>`).join('')
+  $('#chips').innerHTML = chips; $$('#kinds button').forEach(b => b.remove()); $('#kinds').insertAdjacentHTML('beforeend', chips)
+  $('#abc').innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l => `<button data-l="${l}" ${[...tabs.values()].includes(l) ? '' : 'disabled'} aria-label="${l}">${l}</button>`).join('')
+  if (!seq.length) nobody(only === 'star' ? '<strong>No stars yet.</strong>Put one on whoever you ring most.' : people.length ? '<strong>None of those in here.</strong>' : '<strong>An empty file.</strong>Start with whoever you rang last.', '')
+  else if (!$('#q').value.trim()) gapGoal = 0
+  shown = null; wake(); names()
+}
+function nobody (html, name) { $('#blank .face').innerHTML = `${html}<br><button data-new="${esc(name)}">Make them a card</button>`; if (!gapGoal) tick(); gapGoal = 1; wake() }
+
+/* ───────── turning ───────── */
+// d is how far a card is from the front. Behind the front one they lean back; past it they fall over the top.
+function lean (d, wide) {
+  if (d >= 0) return 1 + 11 * Math.min(d, 1) + 3.1 * Math.max(0, d - 1)
+  const t = -d / wide
+  return t < 1 ? 1 - 102 * t ** 1.8 : -101 - 6 * (-d - wide)
+}
+// Browsers disagree about sorting many leaning planes, so say who is in front: the falling card, then the hanging ones, the rails, then the standing ones.
+function place (n, a, dark, d) {
+  n.hidden = false; n.style.zIndex = d < 0 && a > -100.5 ? (a > -60 ? 140 : 300) : d < 0 ? 200 + Math.round(d) : 100 - Math.round(d * 2); n.style.transform = `rotateX(${a.toFixed(2)}deg)`; n.classList.toggle('back', a < -74); n.lastElementChild.style.opacity = dark.toFixed(3)
+}
+function render () {
+  const N = seq.length, wide = 1 + Math.min(1.7, Math.abs(vel) * .07)
+  seq.forEach((id, i) => {
+    const n = nodes.get(id); let d = mod(i - pos + N / 2, N) - N / 2
+    if (d >= -.02 || N < 3 && d > -.5) d += gap
+    if (d > 9 || d < -12) { n.hidden = true; return }
+    const a = lean(d, wide); place(n, a, d >= 0 ? Math.min(.55, .07 * Math.min(d, 1) * 2 + .035 * d) : a > -74 ? Math.min(.6, -d / wide * .75) : clamp(.1 + .055 * (-d - 1), .08, .7), d)
+    n.inert = Math.abs(d) > .5
+  })
+  const b = $('#blank'); b.hidden = gap < .02; if (gap >= .02) { place(b, 1 - 102 * (1 - gap) ** 1.8, (1 - gap) * .5, -.01); b.inert = gap < .9 }
+  turnKnobs(pos * .16)
+}
+function wake () { if (!frame) { last = 0; frame = requestAnimationFrame(step) } }
+function step (now) {
+  const dt = Math.min(.034, last ? (now - last) / 1000 : .016), N = seq.length, was = Math.floor(pos + .5); last = now; frame = 0
+  if (calm.matches) { if (goal != null) pos = goal; else if (!held) pos = Math.round(pos); goal = null; vel = 0; gap = gapGoal }
+  else {
+    gap += (gapGoal - gap) * Math.min(1, dt * 11); if (Math.abs(gap - gapGoal) < .004) gap = gapGoal
+    if (held) { }
+    else if (goal != null) { const want = clamp((goal - pos) * 7, -34, 34); vel += (want - vel) * Math.min(1, dt * 9); pos += vel * dt; if (Math.abs(goal - pos) < .004 && Math.abs(vel) < .3) { pos = goal; goal = null; vel = 0 } }
+    else if (Math.abs(vel) > 2.2) { vel *= Math.exp(-dt * 1.9); pos += vel * dt }
+    else if (N) { goal = Math.round(pos + vel * .16) }
+  }
+  if (Math.floor(pos + .5) !== was) tick()
+  render()
+  if (goal == null && !held && !vel && gap === gapGoal && N) pos = mod(pos, N)
+  if (goal != null || held || Math.abs(vel) > 0 || gap !== gapGoal) frame = requestAnimationFrame(step); else settle()
+}
+function goTo (id) {
+  const i = seq.indexOf(id); if (i < 0) return
+  const N = seq.length, d = mod(i - pos + N / 2, N) - N / 2; goal = pos + d; gapGoal = 0; wake()
+}
+const nudge = by => { if (seq.length) { goal = Math.round(goal ?? pos) + by; gapGoal = 0; wake() } }
+function settle () {
+  const p = gap ? null : here(), num = p?.num, tag = JSON.stringify(p) + gap; if (tag === shown) return; shown = tag
+  for (const [el, scheme] of [['#call', 'tel:'], ['#text', 'sms:']]) { const a = $(el); if (num) { a.href = scheme + num.replace(/[^\d+]/g, ''); a.removeAttribute('aria-disabled') } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true') } }
+  $('#call').textContent = num ? `Call ${num}` : 'No number'
+  for (const id of ['copy', 'star', 'change', 'out']) $('#' + id).setAttribute('aria-disabled', String(!p || id === 'copy' && !num))
+  $('#star').setAttribute('aria-pressed', String(!!p?.star)); $('#star').textContent = p?.star ? 'Unstar' : 'Star'
+  const L = p && letterOf(p.name, p.key); $$('#abc button').forEach(b => b.classList.toggle('on', b.dataset.l === L))
+  if (p) $('#now').textContent = `${p.name}. ${p.what}. ${num || 'No number'}. ${p.note}`
+}
+
+/* the sound of a card falling: a breath of noise, only if you ask for it */
+let sound = null, hush = 0
+function tick () { if (!sound || performance.now() - hush < 22 || location.search.includes('silent')) return; hush = performance.now(); const s = sound.createBufferSource(), f = sound.createBiquadFilter(), g = sound.createGain(); s.buffer = noise; f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 900; f.Q.value = .8; const t = sound.currentTime; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .06); s.connect(f).connect(g).connect(sound.destination); s.start(t, Math.random() * .5, .07) }
+let noise
+$('#sound').onclick = e => { if (sound) { sound.close(); sound = null } else { sound = new AudioContext(); noise = sound.createBuffer(1, sound.sampleRate, sound.sampleRate); noise.getChannelData(0).forEach((_, i, a) => { a[i] = Math.random() * 2 - 1 }); tick() } e.target.textContent = sound ? 'Sound is on' : 'Sound is off'; e.target.setAttribute('aria-pressed', String(!!sound)) }
+
+/* ───────── hands ───────── */
+const drum = $('#drum')
+drum.addEventListener('pointerdown', e => {
+  if (e.button || e.target.closest('#blank button') || !seq.length) return
+  held = { x: e.clientX, y: e.clientY, from: pos, t: e.timeStamp, trail: [], moved: 0, tab: e.target.closest('.tab')?.dataset.l }; goal = null; vel = 0; gapGoal = 0; drum.setPointerCapture(e.pointerId); drum.classList.add('held')
+})
+drum.addEventListener('pointermove', e => {
+  if (!held) return
+  const dy = e.clientY - held.y, dx = e.clientX - held.x, go = Math.abs(dy) >= Math.abs(dx) ? dy : -dx; held.moved = Math.max(held.moved, Math.abs(go))
+  if (held.moved < 5) return
+  pos = held.from + go / 38; held.trail.push([e.timeStamp, pos]); while (held.trail.length > 2 && e.timeStamp - held.trail[0][0] > 90) held.trail.shift(); wake()
+})
+const letGo = e => {
+  if (!held) return; const h = held; held = null; drum.classList.remove('held')
+  if (h.moved < 5) { if (h.tab) return turn(h.tab); const r = $('#axis').getBoundingClientRect(); if (Math.abs(e.clientX - r.left) > $('#find').offsetWidth / 2) return; return e.clientY > r.top + 20 ? nudge(-1) : nudge(1) }
+  const a = h.trail[0], b = h.trail.at(-1); vel = a && b[0] > a[0] && e.timeStamp - b[0] < 60 ? clamp((b[1] - a[1]) / (b[0] - a[0]) * 1000, -45, 45) : 0; if (Math.abs(vel) < 2.3) { goal = Math.round(pos); vel = 0 } wake()
+}
+drum.addEventListener('pointerup', letGo); drum.addEventListener('pointercancel', letGo)
+let rest = 0
+drum.addEventListener('wheel', e => { e.preventDefault(); if (!seq.length) return; pos += clamp(e.deltaY || e.deltaX, -160, 160) / 70; goal = null; vel = 0; gapGoal = 0; held ||= { wheel: true, moved: 9, trail: [] }; wake(); clearTimeout(rest); rest = setTimeout(() => { held = null; goal = Math.round(pos); wake() }, 110) }, { passive: false })
+const turn = l => { const e = [...tabs].find(t => t[1] === l); if (e) { clearFind(); goTo(e[0]) } }
+$('#abc').onclick = e => e.target.dataset.l && turn(e.target.dataset.l)
+
+/* ───────── search by what you remember ───────── */
+const SMALL = new Set('the a an with who that this guy man lady woman person from for of in on at and has had is was my his her their our he she they one someone'.split(' '))
+function near (t, w) {   // how much a word you typed is like a word on the card
+  if (t === w) return 1
+  if (w.startsWith(t) && t.length > 1) return .9
+  if (t.length > 3 && w.length > 3) { if (t.slice(0, 4) === w.slice(0, 4) && Math.abs(t.length - w.length) < 4) return .75; if (oneOff(t, w)) return .65 }
+  return 0
+}
+function oneOff (a, b) { if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const A = a.slice(i), B = b.slice(i); return A.slice(1) === B || A === B.slice(1) || A.slice(1) === B.slice(1) || A[0] === B[1] && A[1] === B[0] && A.slice(2) === B.slice(2) }
+const WEIGHT = { name: 5, what: 4, note: 3, where: 2, num: 4, kind: 1 }
+function look (text) {
+  let words = plain(text).split(/[^\p{L}\d]+/u).filter(Boolean); if (words.some(w => !SMALL.has(w))) words = words.filter(w => !SMALL.has(w))
+  const digits = text.replace(/\D/g, '')
+  const all = people.map(p => {
+    let got = 0, score = 0
+    if (digits.length > 2 && !/\p{L}/u.test(text)) { if ([p.num, p.where, ...(p.old.num || [])].some(n => n.replace(/\D/g, '').includes(digits))) { got = words.length; score = 9 } }
+    else for (const w of words) { let best = 0; for (const f in WEIGHT) for (const v of [p[f], ...(p.old[f] || [])]) for (const x of plain(v).split(/[^\p{L}\d]+/u)) best = Math.max(best, near(w, x) * (4 + WEIGHT[f])); if (best) { got++; score += best } }
+    return { id: p.id, got, score }
+  }).filter(r => r.got)
+  const most = Math.max(0, ...all.map(r => r.got)), full = most === words.length
+  return { words, full, list: full || most * 2 >= words.length ? all.filter(r => r.got === most).sort((a, b) => b.score - a.score).map(r => r.id) : [] }
+}
+let fits = [], at = 0, wait = 0
+function find () {
+  const text = $('#q').value.trim(), was = hits; let r = { words: [], list: [] }
+  if (text) r = look(text)
+  hits = r.words; fits = r.list; at = 0
+  if (text && only !== 'all') { only = 'all'; build() } else if (was.length || hits.length) seq.forEach(id => draw(byId(id)))
+  if (!text) { say(''); gapGoal = seq.length ? 0 : 1; shown = null; return wake() }
+  if (!fits.length) { say(''); return nobody(`<strong>Nobody like “${esc(text)}”.</strong>Try the job, the street, or what was odd about them.`, text) }
+  tell(r.full); goTo(fits[0])
+}
+const say = t => { $('#found').textContent = t }
+const tell = full => say(`${full === false ? 'Not quite, but ' : ''}${fits.length === 1 ? full === false ? 'this is the closest.' : 'That’s the one.' : `${full === false ? 'here are' : ''} ${fits.length} ${full === false ? 'close ones' : 'fit'}. This is ${at + 1}. Enter for the next.`}`.trim())
+function clearFind () { clearTimeout(wait); if (!$('#q').value && !hits.length) return; $('#q').value = ''; hits = []; fits = []; say(''); gapGoal = seq.length ? 0 : 1; seq.forEach(id => draw(byId(id))); render() }
+$('#q').oninput = () => { clearTimeout(wait); wait = setTimeout(find, 160) }
+$('#find').onsubmit = e => { e.preventDefault(); clearTimeout(wait); if (!fits.length || !hits.length) return find(); at = (at + 1) % fits.length; tell(); goTo(fits[at]) }
+
+/* ───────── writing on cards ───────── */
+let editing = null
+const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+$('#f-key').innerHTML = letters.map(l => `<option>${l}</option>`).join('')
+$('#pick').innerHTML = Object.keys(KINDS).map(k => `<label><input type="radio" name="kind" value="${k}"><span>${k}</span></label>`).join('')
+let keySet = false
+function open (p, name = '') {
+  editing = p; keySet = !!p?.key; $('#edit-h').textContent = p ? `${p.name.split(' ')[0]}’s card` : 'New card'; $('#edit .go').textContent = p ? 'Put it back' : 'File it'
+  for (const f of FIELDS) $('#f-' + f).value = p ? p[f] : f === 'name' ? name : ''
+  $(`#pick [value=${p?.kind || 'customer'}]`).checked = true; $('#f-key').value = letterOf($('#f-name').value || 'A', p?.key)
+  for (const f of ['name', 'num']) { $('#w-' + f).textContent = ''; $('#f-' + f).removeAttribute('aria-invalid') }
+  $('#edit').showModal(); $('#f-name').focus(); $('#f-name').select()
+}
+$('#f-name').oninput = () => { if (!keySet && $('#f-name').value.trim()) $('#f-key').value = letterOf($('#f-name').value).replace(/[^A-Z]/, 'A') }
+$('#f-key').onchange = () => { keySet = true }
+$('#f-num').oninput = () => { const d = $('#f-num').value.replace(/\D/g, ''), twin = d.length > 4 && people.find(p => p !== editing && p.num.replace(/\D/g, '') === d), w = $('#w-num'); w.className = 'why soft'; w.textContent = twin ? `Same number as ${twin.name}.` : ''; $('#f-num').removeAttribute('aria-invalid') }
+$('#edit form').onsubmit = e => {
+  if (e.submitter?.value === 'no') return
+  const v = Object.fromEntries(FIELDS.map(f => [f, $('#f-' + f).value.trim()])), bad = (f, why) => { e.preventDefault(); const w = $('#w-' + f); w.className = 'why'; w.textContent = why; $('#f-' + f).setAttribute('aria-invalid', 'true'); $('#f-' + f).focus() }
+  if (!v.name) return bad('name', 'A card needs a name, even a nickname.')
+  if (v.num && (/[^\d\s()+.x-]/i.test(v.num) || v.num.replace(/\D/g, '').length < 5)) return bad('num', 'That doesn’t look like a whole number.')
+  v.kind = $('#pick :checked').value; const key = $('#f-key').value, natural = letterOf(v.name)
+  let p = editing; if (p && FIELDS.every(f => p[f] === v[f]) && p.kind === v.kind && letterOf(p.name, p.key) === key) return
+  remember(); let changed = []
+  if (p) for (const f of FIELDS) { if (f !== 'note' && p[f] && p[f] !== v[f]) { const o = p.old[f] ||= []; if (o.at(-1) === v[f]) o.pop(); else o.push(p[f]); if (o.length > 5) o.shift(); if (!o.length) delete p.old[f]; changed.push(f) } }
+  else { p = { id: Math.max(0, ...people.map(q => q.id)) + 1, old: {} }; people.push(p) }
+  Object.assign(p, v); if (key !== natural) p.key = key; else delete p.key
+  const isNew = !editing; if (only !== 'all' && !FILTERS.find(f => f[0] === only)[2](p)) only = 'all'
+  save(); const from = pos; clearFind(); build(p.id); if (isNew && !calm.matches) { pos = from + .001; goTo(p.id) }
+  toast(isNew ? `Filed under ${key}.` : `${p.name.split(' ')[0]}’s card is back in.`, 'Undo'); if (changed.length) scribble(p.id)
+}
+function scribble (id) {   // cross the old one out, then write the new one
+  if (calm.matches) return
+  for (const o of nodes.get(id).querySelectorAll('.old')) { o.querySelector('path').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: 250, fill: 'backwards', easing: 'ease-in-out' }); o.nextElementSibling.animate([{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% -5% -20% 0)' }], { duration: 650, delay: 720, fill: 'backwards' }) }
+}
+let bye = 0
+function toast (text, act = 'Put it back') { const t = $('#toast'); t.firstElementChild.textContent = text; t.lastElementChild.textContent = act; t.lastElementChild.hidden = !act; t.hidden = false; clearTimeout(bye); bye = setTimeout(() => { t.hidden = true }, 8000) }
+function back () { if (!undo.length) return toast('Nothing to undo.', ''); const before = people; people = JSON.parse(undo.pop()); save(); const diff = people.find(p => JSON.stringify(p) !== JSON.stringify(before.find(q => q.id === p.id))); clearFind(); build(diff?.id); toast(diff ? `${diff.name}’s card is as it was.` : 'Undone.', '') }
+$('#toast button').onclick = back
+$('#change').onclick = () => here() && !gap && open(here())
+$('#add').onclick = () => open(null)
+$('#blank').onclick = e => { const b = e.target.closest('[data-new]'); if (b) open(null, b.dataset.new) }
+$('#star').onclick = () => { const p = here(); if (!p || gap) return; remember(); p.star = !p.star; save(); build(p.id); if (p.star && !calm.matches) nodes.get(p.id)?.querySelector('.gold')?.animate([{ scale: 1.9, opacity: 0 }, { scale: .9, opacity: 1 }, { scale: 1 }], { duration: 260 }) }
+$('#out').onclick = async () => {
+  const p = here(); if (!p || gap) return; const n = nodes.get(p.id)
+  if (!calm.matches) { const a = n.animate([{ translate: '0 0' }, { translate: '0 -130%' }], { duration: 260, easing: 'cubic-bezier(.6,0,1,.6)', fill: 'forwards' }); await a.finished }
+  remember(); people = people.filter(q => q !== p); save(); clearFind(); build(seq[mod(seq.indexOf(p.id) + 1, seq.length)]); toast(`Took ${p.name} out.`)
+}
+$('#copy').onclick = async () => { const p = here(); try { await navigator.clipboard.writeText(p.num); toast(`Copied ${p.num}.`, '') } catch { toast(`Couldn’t copy. It’s ${p.num}.`, '') } }
+$('#call').onclick = () => { const p = here(); if (!p?.num || gap) return; remember(); p.rang = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); save(); build(p.id) }
+
+/* ───────── everyone at once ───────── */
+function names () { const f = FILTERS.find(f => f[0] === only); $('#all-h').textContent = f[1]; let L = ''; $('#names').innerHTML = seq.map(id => { const p = byId(id), l = letterOf(p.name, p.key), first = l !== L; L = l; return `<li><button data-id="${id}"><b>${first ? l : ''}</b><span>${esc(p.name)}</span><span>${esc(p.num) || '—'}</span></button></li>` }).join('') || '<li>None yet.</li>' }
+$$('[data-do=all]').forEach(b => { b.onclick = () => { names(); $('#all').showModal() } })
+$('#all').onclick = e => { const id = e.target.closest('[data-id]')?.dataset.id; if (id) { $('#all').close(); clearFind(); goTo(+id) } else if (e.target.closest('[data-close]') || e.target.id === 'all') $('#all').close() }
+for (const box of ['#kinds', '#chips']) $(box).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; only = b.dataset.k; clearFind(); build(); $(`${box} [data-k=${only}]`).focus() }
+
+/* ───────── keys ───────── */
+addEventListener('keydown', e => {
+  if ($('dialog[open]')) return
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target !== $('#q')) { e.preventDefault(); return back() }
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.target === $('#q')) { if (e.key === 'Escape') { clearFind(); $('#q').blur() } else if (e.key === 'ArrowDown') { e.preventDefault(); $('#q').blur(); nudge(1) } return }
+  const letter = by => { const p = here(), ls = [...tabs.values()], i = ls.indexOf(p && letterOf(p.name, p.key)); if (ls.length) turn(ls[mod(i + by, ls.length)]) }
+  const go = { ArrowDown: () => nudge(1), ArrowRight: () => nudge(1), ArrowUp: () => nudge(-1), ArrowLeft: () => nudge(-1), PageDown: () => letter(1), PageUp: () => letter(-1), Home: () => goTo(seq[0]), End: () => goTo(seq.at(-1)), '/': () => $('#q').focus(), n: () => open(null), e: () => $('#change').click(), s: () => $('#star').click(), Delete: () => $('#out').click(), Backspace: () => $('#out').click() }[e.key]
+  if (go) { e.preventDefault(); go() }
+})
+addEventListener('resize', wake)
+calm.addEventListener('change', wake)
+
+build(people.find(p => p.name === 'Bea Lindqvist')?.id)
+document.fonts.ready.then(() => { render(); settle(); document.body.dataset.ready = '' })
+</script>
+</body>
+</html>

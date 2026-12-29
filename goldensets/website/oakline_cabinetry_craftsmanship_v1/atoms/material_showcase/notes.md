@@ -1,3 +1,1 @@
-This material showcase is the key cabinetry-specific prior for the pack.
-
-Use it when the right side needs to prove finish direction, joinery care, or room-fit logic. Translate the content into the target business domain instead of cloning cabinetry cards literally.
+Wood, metal and counter as three sets of native radio buttons beside one close view that redraws in the chosen three. A sentence under each set says what that choice is like to live with.

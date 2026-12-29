@@ -1,6 +1,7 @@
-# The Meridian · Readership Almanac
+# The Meridian: where readers stopped
 
-- archetype: `dashboard`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `measurement_table`, `service_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `glass_panel`, `data_terminal`, `stats_strip`, `market_table`, `sidebar_nav`, `specification_table`
-- The Meridian · Readership Almanac is an analytics dashboard layout. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A newspaper page printed as dark as the share of readers who got that far, so you see the paragraph where they left. Move the key fact up and it says what might change.
+
+- **Take:** Put the measurement on the thing measured instead of in a chart beside it.
+- **Pick it for:** content analytics, reading depth, form drop-off, video retention.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

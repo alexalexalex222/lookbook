@@ -1,6 +1,7 @@
-# TERRA — a cinematic procedural landscape generator
+# Terra: who dug this valley?
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- TERRA — a cinematic procedural landscape generator is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A plaster block of land on a museum table. Rain carves a real valley while you watch. Drag the years, push up a ridge, dam it, put a village in the way.
+
+- **Take:** Let a process make the picture. Time is the main control.
+- **Pick it for:** landscapes, erosion, map tools, 3D models.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

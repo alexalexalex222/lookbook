@@ -1,6 +1,7 @@
-# PIXELFORGE — a tiny pixel studio
+# Pixelforge: a kingfisher for a denim jacket
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- PIXELFORGE — a tiny pixel studio is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A cross-stitch hoop. Sew the bird, turn it over to see the back, print the chart, try it on the pocket.
+
+- **Take:** Pixels become stitches with thread, order and a wrong side. Output is something to make.
+- **Pick it for:** pixel and icon editors, craft patterns.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

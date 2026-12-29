@@ -1,6 +1,7 @@
-# Sudoku — The Daily Grid
+# Pencil Sudoku
 
-- archetype: `game`
-- strength_tags: `single_screen_stage`, `navigation_clarity`, `central_control`
-- motif_tags: `interactive_stage`, `command_surface`, `minimal_centerpiece`
-- Sudoku — The Daily Grid is a single-screen interactive game UI. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Newsprint and a blue pencil that says where to look, then draws why, and only then writes the number.
+
+- **Take:** Give help in three sizes, smallest first.
+- **Pick it for:** puzzles, tutoring, hints in any tool.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

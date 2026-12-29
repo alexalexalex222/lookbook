@@ -1,4 +1,4 @@
-"""Route + render proofs for the frontier_pattern_bank support pack (72 non-landing
+"""Route + render proofs for the frontier_pattern_bank support pack (74 non-landing
 interactive patterns). These assert behavior, not implementation: the bank is
 registered, an app/tool request selects it and surfaces relevant donor examples,
 and packet size remains telemetry rather than a clipping boundary."""
@@ -24,7 +24,7 @@ def test_frontier_bank_registered_as_support_bank():
     record = index.by_id.get(PACK_ID)
     assert record is not None, "frontier pack not indexed"
     assert record.manifest.role == "support_bank"
-    assert len(record.manifest.example_ids) == 72
+    assert len(record.manifest.example_ids) == 74
     # every example must declare a vendored source dir (no silent gaps)
     assert all(record.manifest.source_dirs.get(eid) for eid in record.manifest.example_ids)
 

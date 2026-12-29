@@ -1,8 +1,3 @@
-Use this atom for terrain, excavation, grading, drainage, or heavy-equipment
-routes that need immediate physical credibility.
+A model hillside with a house you can drag. The slope of the driveway, the cut behind the house and the dirt to move are worked out from where it stands.
 
-The full source contains the required visual detail: layered mountains, earth
-strata, contours, tracked machinery, hydraulic parts, dust, grade stakes, and a
-technical section board. The snippet shows composition only. Extract the full
-SVG from the source when implementation detail matters; do not replace it with a
-stock image or cartoon machine.
+Use it when the customer owns the problem ("where do you want the house?"). The handle also answers to arrow keys, and there is a still picture for machines without 3D.

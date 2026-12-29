@@ -1,6 +1,7 @@
-# Regex Lab — a regex that explains itself, live
+# Regex Lab: a net off the pier
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Regex Lab — a regex that explains itself, live is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+What you caught lies on the deck, what slipped swims below with the reason, and it offers the smallest change.
+
+- **Take:** Show the misses as clearly as the matches, each with its reason.
+- **Pick it for:** pattern testers, filters, rule builders, validators.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

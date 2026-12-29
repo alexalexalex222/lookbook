@@ -1,1268 +1,563 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<!doctype html>
+<html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="color-scheme" content="light dark" />
-<title>Nimbus Studio — Command Palette</title>
-<meta name="description" content="A keyboard-first command palette demo: press Cmd/Ctrl+K to run any action." />
-<!-- Set theme/scale before first paint to avoid a flash of the wrong theme -->
-<script>
-  try {
-    var t = localStorage.getItem('nimbus-theme');
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    var s = parseFloat(localStorage.getItem('nimbus-scale'));
-    if (s >= 0.9 && s <= 1.4) document.documentElement.style.setProperty('--user-scale', s);
-  } catch (e) {}
-</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Nimbus</title>
 <style>
-  /* ============================================================
-     TOKENS
-     ============================================================ */
-  :root {
-    /* --- color: light theme (default) --- */
-    color-scheme: light;
+@font-face { font-family: Onest; src: url(assets/onest.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  --paper: #e9e4d8;
+  --ink: #171f31;
+  --soft: #515a6e;
+  --night: #0a1224;
+  --lamp: #ffd48a;
+  --frame: #35415a;
+  --h: min(calc((100vw - 556px) / 4.42), calc((100vh - 60px) / 3.35), 330px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { overflow: hidden; background: var(--night); color: var(--paper); font: 16px/1.4 Onest, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
 
-    --bg:            #eef0f5;
-    --surface:       #ffffff;
-    --surface-2:     #f6f7fb;
-    --surface-raised:#ffffff;
-    --border:        #e4e7ee;
-    --border-strong: #cfd4df;
+main { position: relative; display: grid; grid-template-columns: 460px minmax(0, 1fr); gap: 20px; height: 100%; padding: 0 0 0 40px; background: linear-gradient(transparent 60%, rgb(4 8 14 / .8)), url(assets/garden.webp) 50% 100% / cover; }
 
-    /* neutral text ramp (>=4 steps) */
-    --text:          #151922;  /* primary   */
-    --text-muted:    #545d6e;  /* secondary */
-    --text-subtle:   #6b7384;  /* tertiary  */
-    --text-faint:    #9aa2b1;  /* quaternary / decorative */
+/* ---------- the house ---------- */
+.stage { grid-column: 2; grid-row: 1; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; }
+.house { position: relative; width: calc(var(--h) * 4.36); height: calc(var(--h) * 3.02); transition: transform .5s cubic-bezier(.3, .7, .2, 1); }
+.roof { position: absolute; left: calc(var(--h) * -.02); top: 0; width: calc(var(--h) * 3.56); height: calc(var(--h) * .91); display: block; }
+.floor { position: absolute; left: calc(var(--h) * .06); width: calc(var(--h) * 3.44); display: flex; gap: calc(var(--h) * .026); background: var(--frame); padding: calc(var(--h) * .022); box-shadow: inset 0 1px 0 #5a6985, inset 0 -1px 0 #1b2436; }
+.up { top: calc(var(--h) * .89); }
+.down { top: calc(var(--h) * 1.914); }
+.base { position: absolute; left: calc(var(--h) * .02); top: calc(var(--h) * 2.95); width: calc(var(--h) * 4.34); height: calc(var(--h) * .07); background: linear-gradient(#4b5670, #20293b); }
+.lean { position: absolute; left: calc(var(--h) * 3.5); top: calc(var(--h) * 1.98); width: calc(var(--h) * .86); height: calc(var(--h) * .16); background: url(assets/roof.webp) 40% 100% / calc(var(--h) * 2.4) auto; clip-path: polygon(0 0, 86% 34%, 100% 100%, 0 100%); }
+.outside { position: absolute; left: calc(var(--h) * 3.5); top: calc(var(--h) * 2.13); }
+.room { position: relative; display: block; flex: none; height: calc(var(--h) * .98); width: calc(var(--h) * var(--w)); overflow: hidden; background-size: cover; background-position: 50% 100%; }
+.outside .room { height: calc(var(--h) * .82); width: calc(var(--h) * .8); border: calc(var(--h) * .02) solid var(--frame); border-left: 0; }
+.room .lit, .room .warm, .room .spill { position: absolute; inset: 0; pointer-events: none; }
+.room .lit { background-size: cover; background-position: 50% 100%; opacity: var(--lit, 0); transition: opacity .55s; }
+.room .spill { opacity: var(--spill, 0); transition: opacity .55s; background: linear-gradient(var(--from, 90deg), rgb(255 196 120 / .34), transparent 46%); }
+.room .warm { background: radial-gradient(90% 60% at 50% 108%, rgb(255 96 40 / .55), transparent); opacity: var(--warm, 0); transition: opacity 1.2s; }
+.room::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 calc(var(--h) * .09) rgb(4 8 18 / .75); pointer-events: none; }
+.room.ghost::before { content: ""; position: absolute; z-index: 2; inset: 3px; border: 2px dashed var(--lamp); border-radius: 3px; pointer-events: none; }
+.room:focus-visible { outline-offset: -5px; }
+.tag { position: absolute; z-index: 3; left: 7px; top: 7px; padding: 1px 8px; border-radius: 4px; background: rgb(9 15 30 / .84); color: #f7ecd6; font-size: 14px; font-weight: 500; line-height: 24px; white-space: nowrap; }
+.tag.bad { background: #ffc46b; color: #1d1405; }
+.tag.next { background: var(--paper); color: var(--ink); }
+.tag { transform: scale(calc(1 / var(--k, 1))); transform-origin: 0 0; }
+.room.ghost::before { border-width: calc(2px / var(--k, 1)); }
+.cat { position: absolute; z-index: 1; left: 0; top: 0; pointer-events: none; transition: opacity .3s, filter .55s; transform-origin: 50% 100%; }
+.glow { position: absolute; top: calc(var(--h) * 3.01); height: calc(var(--h) * .5); background: radial-gradient(50% 90% at 50% 0, rgb(255 190 110 / .42), transparent); transition: opacity .55s; pointer-events: none; }
 
-    --accent:        #5546e0;
-    --accent-strong: #4434c0;
-    --accent-contrast:#ffffff;
-    --accent-soft:   #ecebfb;  /* active row background */
-    --accent-border: #d7d3f6;
-    --match:         #3f2fbd;  /* matched-char color (AA on white + soft) */
+/* ---------- the line ---------- */
+.palette { grid-column: 1; grid-row: 1; align-self: start; margin-top: max(24px, calc(50vh - var(--h) * 1.5)); display: flex; flex-direction: column; min-width: 0; max-height: calc(100vh - 20px - max(24px, 50vh - var(--h) * 1.5)); }
+.palette header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
+h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+#clock { font-size: 18px; font-variant-numeric: tabular-nums; }
+.strip { display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 0 8px 0 20px; border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 16px 50px rgb(0 0 0 / .5); }
+.strip:focus-within { outline: 3px solid var(--lamp); outline-offset: 2px; }
+#step { flex: none; max-width: 62%; overflow: hidden; text-overflow: ellipsis; padding: 5px 11px; border-radius: 6px; background: var(--ink); color: #fff4dc; font-weight: 500; white-space: nowrap; }
+#line { flex: 1; min-width: 0; height: 60px; border: 0; outline: 0; background: none; font-size: 22px; font-weight: 500; letter-spacing: -.015em; }
+#line::placeholder { color: #656c7c; font-weight: 400; opacity: 1; }
+#clear { width: 44px; height: 44px; border-radius: 8px; color: var(--soft); }
+.palette > * { flex: none; }
+.palette .under { flex: 0 1 auto; }
+.under { min-height: 0; margin-top: 10px; border-radius: 12px; background: rgb(11 18 36 / .88); border: 1px solid #2c3954; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr); }
+.answer { display: flex; align-items: flex-end; gap: 12px; height: 112px; padding: 0 0 16px 4px; }
+#answer { margin: 0 auto 0 0; font-size: 26px; line-height: 1.22; letter-spacing: -.022em; font-weight: 500; color: #fff1d4; text-wrap: balance; }
+#answer.long { font-size: 21px; }
+#undo { flex: none; min-height: 44px; margin-bottom: -7px; padding: 0 14px; border-radius: 8px; font-weight: 600; color: var(--lamp); background: rgb(34 48 76 / .75); }
+#undo:hover { background: #31436a; }
+#list { overflow-y: auto; padding: 6px; scrollbar-width: thin; scrollbar-color: #45557a transparent; }
+#list h2 { margin: 12px 14px 4px; font-size: 14px; font-weight: 500; color: #a9b5cd; }
+#list h2:first-child { margin-top: 8px; }
+#list p { margin: 10px 14px 6px; font-size: 17px; }
+.option { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 14px; border-radius: 8px; text-align: left; cursor: pointer; }
+.option svg { color: #a9b5cd; }
+.option b { font-weight: 500; font-size: 17px; line-height: 1.25; }
+.option small { font-size: 14px; color: #b4bfd5; text-align: right; }
+.option mark { background: none; color: var(--lamp); font-weight: 700; }
+.option[aria-selected=true] { background: var(--paper); color: var(--ink); }
+.option[aria-selected=true] :is(svg, small) { color: #454e62; }
+.option[aria-selected=true] mark { color: inherit; box-shadow: inset 0 -.42em 0 #ffcf80; }
+.option.no small { color: #ffb487; }
+.option.no[aria-selected=true] small { color: #96370f; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.chips { display: none; }
+.hint { margin: 12px 4px 0; font-size: 14px; color: #b4bfd5; }
+kbd { font: inherit; padding: 1px 6px; border-radius: 4px; background: #22304c; color: #f1ead9; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 12px 14px 14px; align-items: baseline; }
+.keys dt { text-align: right; } .keys dd { margin: 0; }
 
-    --danger:        #c12f47;
-    --success:       #1f8a5b;
-
-    --ring:          #5546e0;
-    --backdrop:      rgba(18, 20, 31, 0.42);
-
-    --kbd-bg:        #f1f2f7;
-    --kbd-border:    #d6dae3;
-    --kbd-text:      #4a5161;
-
-    --shadow-1: 0 1px 2px rgba(20,22,33,.06), 0 1px 1px rgba(20,22,33,.04);
-    --shadow-2: 0 10px 30px -12px rgba(20,22,33,.22), 0 3px 8px -4px rgba(20,22,33,.12);
-    --shadow-3: 0 28px 70px -18px rgba(18,20,31,.40), 0 10px 26px -10px rgba(18,20,31,.28);
-
-    /* --- type scale (ratio-locked ~1.2, body >=16px) --- */
-    --fs-xs:   clamp(0.75rem,  0.72rem + 0.14vw, 0.8125rem);
-    --fs-sm:   clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
-    --fs-base: clamp(1rem,     0.97rem + 0.15vw, 1.0625rem);
-    --fs-md:   clamp(1.125rem, 1.08rem + 0.22vw, 1.25rem);
-    --fs-lg:   clamp(1.375rem, 1.27rem + 0.5vw,  1.625rem);
-    --fs-xl:   clamp(1.75rem,  1.52rem + 1.1vw,  2.375rem);
-
-    /* --- spacing (4px base) --- */
-    --sp-1: 0.25rem; --sp-2: 0.5rem;  --sp-3: 0.75rem; --sp-4: 1rem;
-    --sp-5: 1.25rem; --sp-6: 1.5rem;  --sp-8: 2rem;    --sp-10: 2.5rem; --sp-12: 3rem;
-
-    /* --- radii --- */
-    --r-xs: 0.375rem; --r-sm: 0.5rem; --r-md: 0.75rem; --r-lg: 1rem; --r-xl: 1.25rem; --r-full: 999px;
-
-    /* --- motion --- */
-    --dur-1: 120ms; --dur-2: 190ms;
-    --ease-out: cubic-bezier(.22,.8,.28,1);
-    --ease-in-out: cubic-bezier(.6,0,.2,1);
-
-    --user-scale: 1;
-
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
-
-    --header-h: 4rem;
-  }
-
-  [data-theme="dark"] {
-    color-scheme: dark;
-
-    --bg:            #0b0d13;
-    --surface:       #14171f;
-    --surface-2:     #10131a;
-    --surface-raised:#181c25;
-    --border:        #252b38;
-    --border-strong: #343c4c;
-
-    --text:          #e9ecf3;
-    --text-muted:    #aab3c4;
-    --text-subtle:   #8c95a8;
-    --text-faint:    #697288;
-
-    --accent:        #8d7fff;
-    --accent-strong: #aaa0ff;
-    --accent-contrast:#0b0d13;
-    --accent-soft:   #211f39;
-    --accent-border: #393463;
-    --match:         #b6acff;
-
-    --danger:        #ff7a8b;
-    --success:       #4cce95;
-
-    --ring:          #8d7fff;
-    --backdrop:      rgba(3, 4, 8, 0.60);
-
-    --kbd-bg:        #1b2029;
-    --kbd-border:    #2d3543;
-    --kbd-text:      #b9c1d0;
-
-    --shadow-1: 0 1px 2px rgba(0,0,0,.4);
-    --shadow-2: 0 10px 30px -12px rgba(0,0,0,.6), 0 3px 8px -4px rgba(0,0,0,.5);
-    --shadow-3: 0 30px 70px -18px rgba(0,0,0,.72), 0 12px 28px -10px rgba(0,0,0,.6);
-  }
-
-  /* ============================================================
-     RESET / BASE
-     ============================================================ */
-  *, *::before, *::after { box-sizing: border-box; }
-  html { font-size: calc(100% * var(--user-scale, 1)); }
-  html.is-modal-open { overflow: hidden; }
-  body {
-    margin: 0;
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.5;
-    color: var(--text);
-    background: var(--bg);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    min-height: 100vh;
-  }
-  h1, h2, h3, p { margin: 0; }
-  button { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--r-xs); }
-  :focus:not(:focus-visible) { outline: none; }
-
-  .vh {
-    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .ic { display: block; flex: none; }
-
-  /* skip link */
-  .skip-link {
-    position: fixed; top: var(--sp-2); left: var(--sp-2); z-index: 200;
-    background: var(--accent); color: var(--accent-contrast);
-    padding: var(--sp-2) var(--sp-4); border-radius: var(--r-sm);
-    text-decoration: none; font-weight: 600; font-size: var(--fs-sm);
-    transform: translateY(-160%); transition: transform var(--dur-1) var(--ease-out);
-  }
-  .skip-link:focus-visible { transform: translateY(0); outline-offset: 3px; }
-
-  /* ============================================================
-     HEADER
-     ============================================================ */
-  .app-header {
-    position: sticky; top: 0; z-index: 50;
-    height: var(--header-h);
-    display: flex; align-items: center; gap: var(--sp-4);
-    padding: 0 clamp(var(--sp-4), 3vw, var(--sp-8));
-    background: var(--surface);
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
-    backdrop-filter: saturate(140%) blur(10px);
-    border-bottom: 1px solid var(--border);
-  }
-  .brand { display: inline-flex; align-items: center; gap: var(--sp-3); text-decoration: none; color: var(--text); flex: none; }
-  .brand-mark { display: inline-grid; place-items: center; filter: drop-shadow(0 2px 6px rgba(85,70,224,.35)); }
-  .brand-name { font-weight: 680; font-size: var(--fs-md); letter-spacing: -0.01em; line-height: 1; }
-  .brand-name span { color: var(--text-subtle); font-weight: 500; }
-
-  .cmd-trigger {
-    margin-inline: auto;
-    flex: 1 1 auto;
-    max-width: 30rem;
-    min-height: 2.75rem;
-    display: flex; align-items: center; gap: var(--sp-3);
-    padding: 0 var(--sp-3) 0 var(--sp-4);
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--r-md);
-    color: var(--text-subtle);
-    cursor: text;
-    transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
-  }
-  .cmd-trigger:hover { border-color: var(--accent-border); background: var(--surface); }
-  .cmd-trigger:focus-visible { border-color: var(--accent); } /* global :focus-visible outline guarantees a visible ring */
-  .cmd-trigger:active { transform: translateY(1px); }
-  .cmd-trigger .ic { color: var(--text-faint); }
-  .trigger-label { flex: 1 1 auto; text-align: left; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .trigger-kbd { display: inline-flex; gap: 3px; flex: none; }
-
-  kbd {
-    font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1;
-    min-width: 1.4em; padding: 0.3em 0.45em; text-align: center;
-    color: var(--kbd-text); background: var(--kbd-bg);
-    border: 1px solid var(--kbd-border); border-bottom-width: 2px;
-    border-radius: var(--r-xs);
-  }
-
-  .header-actions { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
-
-  .icon-btn {
-    width: 2.75rem; height: 2.75rem;
-    display: inline-grid; place-items: center;
-    background: var(--surface-2); border: 1px solid var(--border-strong);
-    border-radius: var(--r-md); color: var(--text-muted); cursor: pointer;
-    transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
-  }
-  .icon-btn:hover { background: var(--surface); color: var(--text); border-color: var(--accent-border); }
-  .icon-btn:active { transform: translateY(1px) scale(0.97); }
-  .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-
-  .pill {
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-    color: var(--accent-strong); background: var(--accent-soft);
-    border: 1px solid var(--accent-border); padding: 0.35em 0.7em; border-radius: var(--r-full);
-  }
-
-  /* ============================================================
-     LAYOUT
-     ============================================================ */
-  .app-body {
-    display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
-    gap: clamp(var(--sp-4), 2.4vw, var(--sp-8));
-    max-width: 80rem; margin: 0 auto;
-    padding: clamp(var(--sp-5), 3vw, var(--sp-10)) clamp(var(--sp-4), 3vw, var(--sp-8)) var(--sp-12);
-  }
-  .app-body.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
-  .app-body.sidebar-hidden .sidebar { display: none; }
-
-  /* --- sidebar / explorer --- */
-  .sidebar {
-    align-self: start; position: sticky; top: calc(var(--header-h) + var(--sp-5));
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
-    box-shadow: var(--shadow-1); overflow: hidden;
-  }
-  .sidebar-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: var(--sp-4) var(--sp-4) var(--sp-3);
-    border-bottom: 1px solid var(--border);
-  }
-  .sidebar-head h2 { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-subtle); }
-  .file-count { font-size: var(--fs-xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
-  .file-list { list-style: none; margin: 0; padding: var(--sp-2); display: flex; flex-direction: column; gap: 1px; }
-  .file-item {
-    display: flex; align-items: center; gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm);
-    font-size: var(--fs-sm); color: var(--text-muted); min-height: 2.25rem;
-  }
-  .file-item .ic { color: var(--text-faint); }
-  .file-item.is-folder .ic { color: var(--accent); }
-  .file-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-empty { padding: var(--sp-4) var(--sp-3); font-size: var(--fs-sm); color: var(--text-faint); text-align: center; }
-  .sidebar-foot { padding: var(--sp-2) var(--sp-3) var(--sp-3); border-top: 1px solid var(--border); }
-
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
-    min-height: 2.75rem; padding: 0 var(--sp-4);
-    font-size: var(--fs-sm); font-weight: 600;
-    border-radius: var(--r-md); border: 1px solid transparent; cursor: pointer;
-    transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
-  }
-  .btn-primary { background: var(--accent); color: var(--accent-contrast); box-shadow: var(--shadow-1); }
-  .btn-primary:hover { background: var(--accent-strong); }
-  .btn-primary:active { transform: translateY(1px); }
-  .btn-ghost { background: transparent; border-color: var(--border-strong); color: var(--text-muted); }
-  .btn-ghost:hover { background: var(--surface-2); color: var(--text); border-color: var(--accent-border); }
-  .btn-ghost:active { transform: translateY(1px); }
-  .btn-block { width: 100%; }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-  /* --- content / views --- */
-  .content { min-width: 0; }
-  .view[hidden] { display: none; }
-  .view-head { margin-bottom: var(--sp-6); }
-  .eyebrow { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-strong); }
-  .view-head h1 { font-size: var(--fs-xl); letter-spacing: -0.02em; margin-top: var(--sp-2); line-height: 1.08; }
-  .view-head p { color: var(--text-muted); margin-top: var(--sp-3); max-width: 46ch; font-size: var(--fs-md); }
-
-  .panel {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
-    box-shadow: var(--shadow-1); padding: clamp(var(--sp-5), 3vw, var(--sp-8));
-  }
-  .panel + .panel { margin-top: var(--sp-5); }
-
-  .hero {
-    display: grid; gap: var(--sp-5);
-    background:
-      radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
-      var(--surface);
-  }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
-  .hero-hint { font-size: var(--fs-sm); color: var(--text-subtle); display: inline-flex; align-items: center; gap: var(--sp-2); }
-
-  .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
-  .stat {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md);
-    padding: var(--sp-4); display: grid; gap: var(--sp-1);
-  }
-  .stat dt { font-size: var(--fs-xs); color: var(--text-subtle); text-transform: uppercase; letter-spacing: 0.05em; }
-  .stat dd { margin: 0; font-size: var(--fs-md); font-weight: 650; font-variant-numeric: tabular-nums; }
-  .stat dd.accent { color: var(--accent-strong); }
-
-  .panel h2 { font-size: var(--fs-md); letter-spacing: -0.01em; }
-  .panel .sub { color: var(--text-muted); font-size: var(--fs-sm); margin-top: var(--sp-1); }
-
-  .shortcut-list { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
-  .shortcut-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px dashed var(--border); }
-  .shortcut-list li:last-child { border-bottom: 0; }
-  .shortcut-list .keys { display: inline-flex; gap: 3px; flex: none; }
-
-  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
-  .pulse { animation: pulse-ring 700ms var(--ease-out) 2; border-color: var(--accent) !important; }
-
-  /* files view */
-  .files-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--sp-3); margin-top: var(--sp-5); }
-  .file-card {
-    display: flex; align-items: center; gap: var(--sp-3);
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
-    padding: var(--sp-4); box-shadow: var(--shadow-1);
-  }
-  .file-card .badge { width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-2); color: var(--text-muted); flex: none; }
-  .file-card.is-folder .badge { background: var(--accent-soft); color: var(--accent-strong); }
-  .file-card .meta { min-width: 0; }
-  .file-card .meta strong { display: block; font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-card .meta span { font-size: var(--fs-xs); color: var(--text-subtle); }
-  .empty-block { text-align: center; padding: var(--sp-10) var(--sp-4); color: var(--text-subtle); }
-  .empty-block .ic { margin: 0 auto var(--sp-3); color: var(--text-faint); }
-
-  /* settings controls */
-  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .setting-row:last-child { border-bottom: 0; }
-  .setting-row .label strong { display: block; font-size: var(--fs-base); font-weight: 600; }
-  .setting-row .label span { font-size: var(--fs-sm); color: var(--text-muted); }
-
-  .segmented { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--r-md); padding: 3px; gap: 2px; }
-  .seg {
-    min-height: 2.5rem; padding: 0 var(--sp-4); display: inline-flex; align-items: center; gap: var(--sp-2);
-    background: transparent; border: 0; border-radius: calc(var(--r-md) - 3px); cursor: pointer;
-    color: var(--text-muted); font-size: var(--fs-sm); font-weight: 600;
-    transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-  }
-  .seg:hover { color: var(--text); }
-  .seg[aria-pressed="true"] { background: var(--surface); color: var(--accent-strong); box-shadow: var(--shadow-1); }
-
-  .stepper { display: inline-flex; align-items: center; gap: var(--sp-2); }
-  .stepper output { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 650; }
-  .step-btn {
-    width: 2.5rem; height: 2.5rem; display: grid; place-items: center;
-    background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--r-sm);
-    color: var(--text-muted); cursor: pointer;
-    transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
-  }
-  .step-btn:hover { background: var(--surface); color: var(--text); border-color: var(--accent-border); }
-  .step-btn:active { transform: translateY(1px) scale(0.96); }
-  .step-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  .switch {
-    --w: 3rem; --h: 1.65rem;
-    position: relative; width: var(--w); height: var(--h); flex: none;
-    background: var(--border-strong); border: 0; border-radius: var(--r-full); cursor: pointer;
-    transition: background var(--dur-1) var(--ease-out);
-  }
-  .switch::after {
-    content: ""; position: absolute; top: 50%; left: 0.2rem; transform: translateY(-50%);
-    width: calc(var(--h) - 0.55rem); height: calc(var(--h) - 0.55rem);
-    background: #fff; border-radius: var(--r-full); box-shadow: var(--shadow-1);
-    transition: transform var(--dur-1) var(--ease-out);
-  }
-  .switch[aria-pressed="true"] { background: var(--accent); }
-  .switch[aria-pressed="true"]::after { transform: translateY(-50%) translateX(calc(var(--w) - var(--h) + 0.1rem)); }
-
-  /* ============================================================
-     COMMAND PALETTE
-     ============================================================ */
-  .cp-overlay {
-    position: fixed; inset: 0; z-index: 100;
-    display: flex; align-items: flex-start; justify-content: center;
-    padding: clamp(var(--sp-4), 9vh, 7rem) var(--sp-4) var(--sp-6);
-    background: var(--backdrop);
-    opacity: 0; visibility: hidden;
-    transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2);
-  }
-  .cp-overlay.is-open { opacity: 1; visibility: visible; transition: opacity var(--dur-2) var(--ease-out); }
-
-  .cp-dialog {
-    width: min(40rem, 100%);
-    display: flex; flex-direction: column; max-height: min(34rem, 78vh);
-    background: var(--surface-raised);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--r-xl);
-    box-shadow: var(--shadow-3);
-    overflow: hidden;
-    transform: translateY(10px) scale(0.99); opacity: 0.4;
-    transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
-  }
-  .cp-overlay.is-open .cp-dialog { transform: none; opacity: 1; }
-
-  .cp-input-row {
-    display: flex; align-items: center; gap: var(--sp-3);
-    padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
-    border-bottom: 1px solid var(--border);
-  }
-  .cp-input-row > .ic { color: var(--text-faint); flex: none; }
-  #cp-input {
-    flex: 1 1 auto; min-width: 0;
-    border: 0; background: transparent; outline: none;
-    font: inherit; font-size: var(--fs-md); color: var(--text);
-    padding: var(--sp-2) 0; min-height: 2.5rem;
-  }
-  #cp-input::placeholder { color: var(--text-faint); }
-  .cp-close {
-    flex: none; width: 2.5rem; height: 2.5rem; display: grid; place-items: center;
-    background: transparent; border: 1px solid transparent; border-radius: var(--r-sm);
-    color: var(--text-subtle); cursor: pointer;
-    transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-  }
-  .cp-close:hover { background: var(--surface-2); color: var(--text); }
-  .cp-close:active { transform: scale(0.94); }
-
-  .cp-list { overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-2); scroll-padding: var(--sp-2); }
-  .cp-group + .cp-group { margin-top: var(--sp-2); }
-  .cp-group-label {
-    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
-    color: var(--text-subtle); padding: var(--sp-3) var(--sp-3) var(--sp-2);
-  }
-
-  .cmd-row {
-    display: flex; align-items: center; gap: var(--sp-3);
-    min-height: 2.75rem; padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-md); cursor: pointer; position: relative;
-    color: var(--text); scroll-margin: var(--sp-2);
-  }
-  .cmd-row::before {
-    content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-    width: 3px; height: 0; border-radius: var(--r-full); background: var(--accent);
-    transition: height var(--dur-1) var(--ease-out);
-  }
-  .cmd-row .cmd-ic { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; flex: none; color: var(--text-subtle); border-radius: var(--r-sm); background: var(--surface-2); }
-  .cmd-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-  .cmd-title { font-size: var(--fs-base); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cmd-sub { font-size: var(--fs-xs); color: var(--text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cmd-tag { font-size: var(--fs-xs); color: var(--text-faint); flex: none; }
-  .cmd-enter { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--accent-strong); font-size: var(--fs-xs); opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
-
-  .cmd-title mark, .mt { background: transparent; color: var(--match); font-weight: 700; padding: 0; }
-
-  .cmd-row.is-active { background: var(--accent-soft); }
-  .cmd-row.is-active::before { height: 1.25rem; }
-  .cmd-row.is-active .cmd-ic { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-strong); }
-  .cmd-row.is-active .cmd-enter { opacity: 1; }
-  .cmd-row:active { background: color-mix(in srgb, var(--accent) 20%, var(--accent-soft)); }
-  .cmd-row.is-disabled { cursor: not-allowed; opacity: 0.45; }
-  .cmd-row.is-disabled .cmd-ic { background: var(--surface-2); }
-
-  .cp-empty { padding: var(--sp-10) var(--sp-4); text-align: center; color: var(--text-subtle); }
-  .cp-empty .ic { margin: 0 auto var(--sp-3); color: var(--text-faint); }
-  .cp-empty strong { display: block; font-weight: 600; color: var(--text); font-size: var(--fs-base); }
-  .cp-empty span { font-size: var(--fs-sm); }
-  .cp-empty .q { color: var(--text); font-weight: 600; }
-
-  .cp-footer {
-    display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap;
-    padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--border);
-    font-size: var(--fs-xs); color: var(--text-subtle);
-  }
-  .cp-footer .hint { display: inline-flex; align-items: center; gap: var(--sp-2); }
-  .cp-footer .keys { display: inline-flex; gap: 2px; }
-  .cp-footer kbd { font-size: 0.7rem; min-width: 1.2em; padding: 0.25em 0.4em; }
-  .cp-footer .grow { margin-left: auto; }
-
-  /* ============================================================
-     TOASTS
-     ============================================================ */
-  .toast-wrap {
-    position: fixed; z-index: 120; left: 50%; bottom: var(--sp-6); transform: translateX(-50%);
-    display: flex; flex-direction: column; gap: var(--sp-2); width: min(24rem, calc(100vw - 2rem)); pointer-events: none;
-  }
-  .toast {
-    display: flex; align-items: center; gap: var(--sp-3);
-    background: var(--surface-raised); border: 1px solid var(--border-strong);
-    border-radius: var(--r-md); box-shadow: var(--shadow-2);
-    padding: var(--sp-3) var(--sp-4); font-size: var(--fs-sm); color: var(--text);
-    animation: toast-in var(--dur-2) var(--ease-out);
-  }
-  .toast.leaving { animation: toast-out var(--dur-2) var(--ease-in-out) forwards; }
-  .toast .ic { color: var(--accent-strong); flex: none; }
-  .toast.success .ic { color: var(--success); }
-  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
-
-  /* ============================================================
-     RESPONSIVE
-     ============================================================ */
-  @media (max-width: 60rem) {
-    .app-body { grid-template-columns: minmax(0, 1fr); }
-    .sidebar { position: static; }
-    .app-body.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 34rem) {
-    :root { --header-h: 3.5rem; }
-    .brand-name span { display: none; }
-    .trigger-kbd { display: none; }
-    .pill { display: none; }
-    .cp-footer .grow { display: none; }
-    .cmd-tag { display: none; }
-  }
-
-  /* ============================================================
-     REDUCED MOTION
-     ============================================================ */
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
-    .cp-dialog { transform: none !important; }
-    .pulse { animation: none !important; }
-  }
+@media (max-width: 1080px) and (min-width: 901px) { main { grid-template-columns: 400px minmax(0, 1fr); padding-left: 22px; } :root { --h: min(calc((100vw - 460px) / 4.42), calc((100vh - 60px) / 3.35)); } }
+@media (max-width: 900px) {
+  :root { --h: min(calc((100vw - 14px) / 4.4), 150px, max(46px, calc((var(--seen, 100dvh) - 330px) / 3.2))); }
+  body { height: var(--seen, 100dvh); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: 0; height: var(--seen, 100dvh); background: linear-gradient(transparent 200px, var(--night) 400px), url(assets/garden.webp) 40% 0 / auto 420px no-repeat; }
+  .stage { grid-column: 1; grid-row: 1; padding: calc(8px + env(safe-area-inset-top)) 0 12px; min-height: calc(var(--h) * 3.2 + 14px); }
+  .palette { grid-column: 1; grid-row: 2; align-self: stretch; max-height: none; min-height: 0; margin: 0; padding: 0 10px env(safe-area-inset-bottom); }
+  .palette header { position: absolute; z-index: 4; top: calc(6px + env(safe-area-inset-top)); left: 10px; right: 10px; padding: 0; pointer-events: none; }
+  h1, #clock { font-size: 17px; }
+  .strip { min-height: 54px; padding: 0 4px 0 14px; }
+  #line { height: 52px; font-size: 18px; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 8px -10px 0; padding: 2px 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .short.typing .chips { display: none; }
+  .short .house:not(.near) .tag { width: 10px; height: 10px; padding: 0; border-radius: 5px; font-size: 0; line-height: 0; }
+  .stage { position: relative; }
+  .stage::after { content: ""; position: absolute; inset: 0 0 auto; height: 64px; background: linear-gradient(rgb(6 12 28 / .88), transparent); pointer-events: none; }
+  .short .answer { min-height: 44px; padding-bottom: 6px; }
+  .short #answer { font-size: 16px; }
+  .chips button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 22px; background: #1c2944; border: 1px solid #41517a; font-weight: 500; }
+  .under { margin: 8px 0; }
+  .answer { height: auto; min-height: 52px; align-items: center; padding: 0 2px 8px 4px; }
+  #answer { font-size: 19px; }
+  #answer.long { font-size: 16px; }
+  #undo { margin: 0; }
+  .hint { display: none; }
+  .tag { font-size: 12.5px; line-height: 19px; padding: 0 5px; left: 3px; top: 3px; font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
-
-<header class="app-header">
-  <a class="brand" href="#main" aria-label="Nimbus Studio home">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="30" height="30" role="img">
-        <defs>
-          <linearGradient id="brandg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#6f60f2" />
-            <stop offset="1" stop-color="#4434c0" />
-          </linearGradient>
-        </defs>
-        <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#brandg)" />
-        <path d="M9.5 11.5L14 16l-4.5 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M16.5 20.5h6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
-      </svg>
-    </span>
-    <span class="brand-name">Nimbus<span>&nbsp;Studio</span></span>
-  </a>
-
-  <button type="button" class="cmd-trigger" id="trigger" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="Meta+K Control+K">
-    <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-    <span class="trigger-label">Search commands or jump to&hellip;</span>
-    <span class="trigger-kbd" id="trigger-kbd" aria-hidden="true"></span>
-  </button>
-
-  <div class="header-actions">
-    <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle theme"></button>
-    <span class="pill">Demo</span>
-  </div>
-</header>
-
-<main id="main" class="app-body" tabindex="-1">
-  <aside class="sidebar" id="sidebar" aria-label="File explorer">
-    <div class="sidebar-head">
-      <h2>Explorer</h2>
-      <span class="file-count" id="sidebar-count">0 items</span>
+<main>
+  <section class="palette" aria-label="Command line">
+    <header><h1>Nimbus</h1><time id="clock">23:42</time></header>
+    <div class="answer"><p id="answer" role="status"></p><button id="undo" hidden>Undo</button></div>
+    <div class="strip">
+      <span id="step" hidden></span>
+      <input id="line" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" aria-label="Tell the house what to do" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <button id="clear" aria-label="Clear the line" hidden><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
     </div>
-    <ul class="file-list" id="sidebar-files"></ul>
-    <div class="sidebar-foot">
-      <button type="button" class="btn btn-ghost btn-block" id="sidebar-newfile">
-        <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 12v5M9.5 14.5h5" /></svg>
-        New file
-      </button>
+    <div class="chips" id="chips" aria-label="Common commands">
+      <button>lights off</button><button>lock</button><button>heat</button><button>who’s home</button><button>dim</button><button>goodnight</button>
     </div>
-  </aside>
-
-  <section class="content">
-    <!-- HOME -->
-    <div class="view" data-view="home">
-      <div class="view-head">
-        <p class="eyebrow">Keyboard-first workspace</p>
-        <h1>Run anything without leaving the keyboard.</h1>
-        <p>Press the shortcut to open the command palette, fuzzy-search every action, and run it with <kbd>&crarr;</kbd>. Every command below is wired to a real, visible change in this demo.</p>
-      </div>
-
-      <div class="panel hero">
-        <div class="hero-actions">
-          <button type="button" class="btn btn-primary" id="open-from-hero">
-            <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-            Open command palette
-          </button>
-          <span class="hero-hint">or press <span class="keys trigger-kbd-2" aria-hidden="true"></span></span>
-        </div>
-        <dl class="state-grid" id="state-grid">
-          <div class="stat"><dt>Theme</dt><dd class="accent" id="stat-theme">Light</dd></div>
-          <div class="stat"><dt>Text size</dt><dd id="stat-scale">100%</dd></div>
-          <div class="stat"><dt>Sidebar</dt><dd id="stat-sidebar">Visible</dd></div>
-          <div class="stat"><dt>Files</dt><dd id="stat-files">0</dd></div>
-          <div class="stat"><dt>Status</dt><dd id="stat-dirty">Saved</dd></div>
-        </dl>
-      </div>
-
-      <div class="panel" id="shortcut-card">
-        <h2>Keyboard shortcuts</h2>
-        <p class="sub">Inside the palette.</p>
-        <ul class="shortcut-list">
-          <li><span>Open / close palette</span> <span class="keys trigger-kbd-3" aria-hidden="true"></span></li>
-          <li><span>Move selection</span> <span class="keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd></span></li>
-          <li><span>Run selected command</span> <span class="keys"><kbd>&crarr;</kbd></span></li>
-          <li><span>Cycle focus inside dialog</span> <span class="keys"><kbd>Tab</kbd></span></li>
-          <li><span>Close</span> <span class="keys"><kbd>Esc</kbd></span></li>
-        </ul>
-      </div>
+    <div class="under">
+      <div id="list" role="listbox" aria-label="Commands"></div>
     </div>
-
-    <!-- FILES -->
-    <div class="view" data-view="files" hidden>
-      <div class="view-head">
-        <p class="eyebrow">Workspace</p>
-        <h1>Files</h1>
-        <p>A demo file collection. Use <em>New File</em>, <em>New Folder</em>, or <em>Clear All Files</em> from the palette and watch this update live.</p>
-      </div>
-      <div class="hero-actions" style="margin-bottom: var(--sp-2);">
-        <button type="button" class="btn btn-primary" id="files-newfile">New file</button>
-        <button type="button" class="btn btn-ghost" id="files-newfolder">New folder</button>
-      </div>
-      <div id="files-grid-wrap"></div>
-    </div>
-
-    <!-- SETTINGS -->
-    <div class="view" data-view="settings" hidden>
-      <div class="view-head">
-        <p class="eyebrow">Preferences</p>
-        <h1>Settings</h1>
-        <p>These controls and the palette commands drive the same state &mdash; change one and the other stays in sync.</p>
-      </div>
-      <div class="panel">
-        <div class="setting-row">
-          <span class="label"><strong>Appearance</strong><span>Light or dark theme.</span></span>
-          <div class="segmented" role="group" aria-label="Theme">
-            <button type="button" class="seg" data-theme-set="light" aria-pressed="false">
-              <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19" /></svg>
-              Light
-            </button>
-            <button type="button" class="seg" data-theme-set="dark" aria-pressed="false">
-              <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5A8.5 8.5 0 1 1 11.5 3a6.5 6.5 0 0 0 9.5 9.5z" /></svg>
-              Dark
-            </button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span class="label"><strong>Text size</strong><span>Scales the whole workspace.</span></span>
-          <div class="stepper">
-            <button type="button" class="step-btn" id="set-dec" aria-label="Decrease text size">
-              <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
-            </button>
-            <output id="set-scale" aria-live="polite">100%</output>
-            <button type="button" class="step-btn" id="set-inc" aria-label="Increase text size">
-              <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            </button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span class="label"><strong>Sidebar</strong><span>Show the file explorer.</span></span>
-          <button type="button" class="switch" id="set-sidebar" role="switch" aria-checked="true" aria-pressed="true" aria-label="Toggle sidebar"></button>
-        </div>
-      </div>
+    <p class="hint"><kbd>↑</kbd> <kbd>↓</kbd> choose &nbsp; <kbd>↵</kbd> do it &nbsp; <kbd>?</kbd> all keys</p>
+  </section>
+  <section class="stage" aria-label="The house">
+    <div class="house" id="house">
+      <img class="roof" src="assets/roof.webp" alt="">
+      <div class="floor up" id="up"></div>
+      <div class="floor down" id="down"></div>
+      <div class="lean"></div>
+      <div class="outside" id="outside"></div>
+      <div class="base"></div>
+      <img class="cat" id="cat" src="assets/catsleep.webp" alt="">
     </div>
   </section>
 </main>
 
-<!-- COMMAND PALETTE -->
-<div class="cp-overlay" id="overlay">
-  <div class="cp-dialog" role="dialog" aria-modal="true" aria-label="Command palette" id="dialog">
-    <div class="cp-input-row">
-      <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-      <input
-        id="cp-input" type="text"
-        role="combobox" aria-expanded="true" aria-controls="cp-list" aria-autocomplete="list"
-        aria-label="Search for a command" placeholder="Type a command or search&hellip;"
-        autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
-      <button type="button" class="cp-close" id="cp-close" aria-label="Close command palette">
-        <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
-    </div>
-    <div class="cp-list" id="cp-list" role="listbox" aria-label="Commands"></div>
-    <div class="cp-footer">
-      <span class="hint"><span class="keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd></span> navigate</span>
-      <span class="hint"><span class="keys"><kbd>&crarr;</kbd></span> run</span>
-      <span class="hint grow"><span class="keys"><kbd>Esc</kbd></span> close</span>
-    </div>
-    <div class="vh" role="status" aria-live="polite" id="cp-live"></div>
-  </div>
-</div>
-
-<div class="toast-wrap" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
-
 <script>
 "use strict";
-(function () {
-  /* ---------- tiny helpers ---------- */
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
-    });
+const $ = id => document.getElementById(id);
+
+/* ---------- the house ---------- */
+const ROOMS = {
+  bigroom: { name: "Big bedroom", the: "the big bedroom", also: "bedroom my main nora", floor: "up", w: 1.27, cat: [.47, .7, "sleep"] },
+  bath: { name: "Bathroom", the: "the bathroom", also: "bath loo toilet", floor: "up", w: .82 },
+  smallroom: { name: "Ida’s room", the: "Ida’s room", also: "bedroom small child kids nursery ida", floor: "up", w: 1.26, cat: [.33, .86, "sit"] },
+  sitting: { name: "Sitting room", the: "the sitting room", also: "living lounge", floor: "down", w: 1.32, cat: [.4, .93, "sleep"] },
+  hall: { name: "Hall", the: "the hall", also: "hallway stairs corridor", floor: "down", w: .68, cat: [.24, .73, "sit"] },
+  kitchen: { name: "Kitchen", the: "the kitchen", also: "", floor: "down", w: 1.348, cat: [.36, .97, "sit"] },
+  porch: { name: "Porch", the: "the porch", also: "outside garden lantern", floor: "outside", w: .8 },
+};
+const INSIDE = Object.keys(ROOMS).filter(r => r !== "porch");
+const AREAS = {
+  downstairs: { rooms: ["sitting", "hall", "kitchen"], words: "downstairs", also: "ground floor" },
+  upstairs: { rooms: ["bigroom", "bath", "smallroom"], words: "upstairs", also: "first floor" },
+  everywhere: { rooms: Object.keys(ROOMS), words: "everywhere", also: "all everything house whole" },
+};
+const DOORS = { back: { name: "back door", room: "porch" }, front: { name: "front door", room: "hall" } };
+const PEOPLE = [["bigroom", "Nora"], ["bigroom", "Sam, asleep"], ["smallroom", "Ida, asleep"]];
+
+const evening = () => ({
+  light: { bigroom: 60, bath: 0, smallroom: 0, sitting: 100, hall: 100, kitchen: 100, porch: 100 },
+  now: { bigroom: 17, bath: 19, smallroom: 18, sitting: 20, hall: 17, kitchen: 19 },
+  want: { bigroom: 17, bath: 19, smallroom: 18, sitting: 20, hall: 17, kitchen: 19 },
+  locked: { front: true, back: false }, alarm: null, cat: "sitting",
+});
+let state = evening(), past = [], used = [];
+const began = Date.now();
+const clockNow = () => { const m = (23 * 60 + 42 + Math.floor((Date.now() - began) / 60000)) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const copy = s => JSON.parse(JSON.stringify(s));
+
+/* the cat stays where there is light; when the last lamp goes, it takes the bed */
+function moveCat(s) {
+  if (s.light[s.cat] >= 5) return;
+  s.cat = ["sitting", "kitchen", "bigroom", "smallroom", "hall"].find(r => s.light[r] >= 5) || "bigroom";
+}
+
+/* ---------- what it can be told ---------- */
+const plural = (n, one, many) => `${["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n]} ${n === 1 ? one : many}`;
+const inPlace = p => p.rooms ? p.words : `in ${p.the}`.replace("in the porch", "on the porch");
+const bare = p => p.rooms ? p.words : p.the;
+const roomsOf = p => p.rooms || [p.key];
+const lampsOn = (s, rooms) => rooms.filter(r => s.light[r] > 0);
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const listOf = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`;
+
+const commands = [];
+const add = c => commands.push(c);
+for (const p of [...Object.values(AREAS), ...Object.entries(ROOMS).map(([key, r]) => ({ key, ...r }))]) {
+  const id = p.key || p.words, rooms = roomsOf(p), state1 = s => { const n = lampsOn(s, rooms).length; return p.rooms ? n ? `${n} on` : "all off" : n ? s.light[p.key] < 100 ? `at ${s.light[p.key]}%` : "on" : "off"; };
+  add({ id: `off-${id}`, icon: "lamp", title: `Lights off ${inPlace(p)}`, also: `light lamp lamps dark out turn switch ${p.also}`, now: state1, rooms, weight: p.rooms ? 2 : 0,
+    run(s) { const n = lampsOn(s, rooms).length; rooms.forEach(r => { s.light[r] = 0; }); return n ? p.rooms ? `${cap(p.words === "everywhere" ? "the whole house" : p.words)} is dark. ${plural(n, "lamp", "lamps")} off.` : `${cap(p.the)} is dark.` : null; }, same: `It’s dark ${inPlace(p)} already.` });
+  add({ id: `on-${id}`, icon: "lamp", title: `Lights on ${inPlace(p)}`, also: `light lamp lamps bright up turn switch ${p.also}`, now: state1, rooms, weight: p.rooms ? 1 : 0,
+    run(s) { const n = rooms.filter(r => s.light[r] < 100).length; rooms.forEach(r => { s.light[r] = 100; }); return n ? p.rooms ? `${plural(n, "lamp", "lamps")} on ${p.words}.` : `The light is on ${inPlace(p)}.` : null; }, same: `Every lamp ${inPlace(p)} is on already.` });
+  add({ id: `dim-${id}`, icon: "lamp", title: `Dim ${bare(p)}`, also: `lights light lamp lamps low soft lower ${p.also}`, now: state1, rooms, needs: "percent",
+    run(s, v) { rooms.forEach(r => { s.light[r] = v; }); return `${cap(p.rooms ? `lamps ${p.words}` : `the lamp ${inPlace(p)}`)} ${p.rooms ? "are" : "is"} at ${v}%.`; } });
+  if (id === "porch") continue;
+  const warm = rooms.filter(r => r !== "porch");
+  add({ id: `heat-${id}`, icon: "heat", title: `Heat ${id === "everywhere" ? "the whole house" : bare(p)}`, also: `heating warm warmer temperature radiator degrees cold ${p.also}`, now: s => p.rooms ? "" : s.want[p.key] !== s.now[p.key] ? `${s.now[p.key]}°, going to ${s.want[p.key]}°` : `${s.now[p.key]}° now`, rooms: warm, needs: "degrees", tags: "heat",
+    run(s, v) {
+      warm.forEach(r => { s.want[r] = v; });
+      const gap = Math.max(...warm.map(r => v - s.now[r])), where = p.rooms ? "" : `It’s ${s.now[p.key]}° now. `;
+      return gap > 0 ? `${where}${v}° ${p.rooms ? id === "everywhere" ? "everywhere" : p.words : `in ${p.the}`} in about ${gap * 20} minutes.` : gap ? `Radiators off until it’s ${v}°.` : `It’s ${v}° there already.`;
+    } });
+}
+for (const [d, { name, room }] of Object.entries(DOORS)) {
+  add({ id: `lock-${d}`, icon: "lock", title: `Lock the ${name}`, also: "shut close bolt doors", now: s => s.locked[d] ? "locked" : "unlocked", rooms: [room], tags: "doors", weight: 1,
+    run(s) { if (s.locked[d]) return null; s.locked[d] = true; return `The ${name} is locked.`; }, same: `The ${name} is locked already.` });
+  add({ id: `unlock-${d}`, icon: "open", title: `Unlock the ${name}`, also: "open doors", now: s => s.locked[d] ? "locked" : "unlocked", rooms: [room], tags: "doors",
+    run(s) { if (!s.locked[d]) return null; s.locked[d] = false; return `The ${name} is unlocked.`; }, same: `The ${name} is unlocked already.` });
+  add({ id: `is-${d}`, icon: "ask", title: `Is the ${name} locked?`, also: "check did doors shut", now: () => "", rooms: [room], tags: "doors", ask: s => s.locked[d] ? [`Yes. The ${name} is locked.`] : [`No. It’s been unlocked since ten past ten.`, `lock-${d}`] });
+}
+add({ id: "lock-both", icon: "lock", title: "Lock both doors", also: "all everything shut close", now: s => Object.values(s.locked).every(Boolean) ? "both locked" : "", rooms: ["hall", "porch"], tags: "doors",
+  run(s) { if (s.locked.front && s.locked.back) return null; s.locked.front = s.locked.back = true; return "Both doors are locked."; }, same: "Both doors are locked already." });
+add({ id: "goodnight", icon: "moon", title: "Goodnight", also: "sleep bed night scene", now: () => "dark, locked, 16°", rooms: Object.keys(ROOMS), weight: 2,
+  run(s) { for (const r in s.light) s.light[r] = 0; s.light.hall = 10; for (const r in s.want) s.want[r] = 16; s.locked.front = s.locked.back = true; return "Goodnight. Doors locked, heating down to 16°, a little light left in the hall."; } });
+add({ id: "nightpath", icon: "moon", title: "Light the way to the bathroom", also: "path night dim loo toilet", now: () => "at 10%", rooms: ["hall", "bath"], run(s) { s.light.bath = s.light.hall = 10; return "The bathroom and the hall are at 10%."; } });
+add({ id: "who", icon: "ask", title: "Who’s home?", also: "whos who is people everyone everybody anyone", now: () => "", rooms: ["bigroom", "smallroom"], tags: "people", ask: () => ["Everyone. Nora and Sam in the big bedroom, Ida asleep in hers."] });
+add({ id: "left-on", icon: "ask", title: "What’s still on?", also: "whats what is lights left lamps anything", now: s => `${lampsOn(s, Object.keys(ROOMS)).length} lamps`, rooms: [], ask(s) { const on = lampsOn(s, Object.keys(ROOMS)); return on.length ? [`${cap(listOf(on.map(r => ROOMS[r].the)))}.`, "off-everywhere"] : ["Nothing. Every lamp is off."]; } });
+add({ id: "cat", icon: "ask", title: "Where’s the cat?", also: "wheres where is kitty puss", now: () => "", rooms: [], ask: s => [`${s.cat === "bigroom" ? "On your bed" : s.cat === "hall" ? "On the stairs" : `In ${ROOMS[s.cat].the}`}${ROOMS[s.cat].cat[2] === "sleep" ? ", asleep" : ""}.`] });
+add({ id: "warmth", icon: "ask", title: "How warm is it?", also: "hot cold temperature heating degrees", now: () => "", rooms: [], tags: "heat", ask: s => { const cold = INSIDE.reduce((a, b) => s.now[b] < s.now[a] ? b : a); return [`Between ${Math.min(...INSIDE.map(r => s.now[r]))}° and ${Math.max(...INSIDE.map(r => s.now[r]))}°. ${cap(ROOMS[cold].the)} is coldest.`, `heat-${cold}`]; } });
+add({ id: "wake", icon: "bell", title: "Wake me", also: "alarm up morning clock set", now: s => s.alarm ? `set for ${s.alarm}` : "no alarm", rooms: ["bigroom"], needs: "time", run(s, v) { s.alarm = v; return `Alarm set for ${v}. The bedside lamp comes up first.`; } });
+add({ id: "no-alarm", icon: "bell", title: "Alarm off", also: "cancel remove wake stop", now: s => s.alarm ? `set for ${s.alarm}` : "no alarm", rooms: ["bigroom"], run(s) { if (!s.alarm) return null; s.alarm = null; return "No alarm. Sleep in."; }, same: "There’s no alarm set." });
+add({ id: "undo", icon: "back", title: "Undo", also: "oops wrong revert", now: () => past.length ? past.at(-1).title.toLowerCase() : "nothing to undo", rooms: [], special: undo });
+add({ id: "keys", icon: "key", title: "Show the keys", also: "help shortcuts keyboard", now: () => "?", rooms: [], special: showKeys });
+add({ id: "again", icon: "back", title: "Start the evening again", also: "reset restart", now: () => "23:42", rooms: [], run(s) { Object.assign(s, evening()); return "Back to how the evening was."; } });
+const byId = id => commands.find(c => c.id === id);
+
+/* the second step: a number, checked in words */
+const NEEDS = {
+  degrees: { join: "to", show: v => `${v}°`, ask: "how warm?", offer: [16, 17, 18, 19, 20, 21, 22], check: v => v < 10 ? "The boiler starts at 10°." : v > 25 ? "The boiler stops at 25°." : "" },
+  percent: { join: "to", show: v => `${v}%`, ask: "how low?", offer: [10, 25, 40, 60, 80], check: v => v < 1 || v > 100 ? "Lamps go from 1 to 100%." : "" },
+  time: { join: "at", show: v => v, ask: "what time?", offer: ["06:00", "06:30", "07:00", "07:15", "07:30", "08:00"], check: v => v ? "" : "That isn’t a time. Try 7 or 7:15." },
+};
+function readNumber(text, need) {
+  const m = text.match(/(\d{1,4})(?:[:.](\d{1,2}))?/);
+  if (!m) return undefined;
+  if (need !== "time") return +m[1];
+  let h = +m[1], min = +(m[2] || 0);
+  if (m[1].length > 2) { h = +m[1].slice(0, -2); min = +m[1].slice(-2); }
+  if (/pm/i.test(text) && h < 12) h += 12;
+  return h > 23 || min > 59 ? null : `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+const withValue = (c, v) => { const n = NEEDS[c.needs]; return { cmd: c, value: v, title: `${c.title} ${n.join} ${v === null ? "?" : n.show(v)}`, wrong: n.check(v) }; };
+
+/* ---------- understanding a line ---------- */
+const FILLER = new Set("the a an in on? to of is it are my me at please turn switch set put make for and s i".split(" "));
+const clean = t => t.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9:.%° ]+/g, " ").trim();
+const wordsIn = t => [...t.matchAll(/[A-Za-z0-9’]+/g)].map(m => ({ at: m.index, len: m[0].length, w: clean(m[0]) }));
+for (const c of commands) { c.words = wordsIn(c.title); c.extra = c.also.split(" ").filter(Boolean); }
+function typos(a, b) { // how many letters apart
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let row = [...Array(b.length + 1).keys()], before = null;
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+    }
+    before = row; row = next;
   }
-  function store(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  return row[b.length];
+}
+function likeness(token, word) {
+  if (token === word) return 1;
+  if (word.startsWith(token)) return .9 - (word.length - token.length) * .012;
+  if (token.length > 3 && token.startsWith(word) && word.length > 3) return .7;
+  const n = typos(token, word);
+  if (token.length >= 4 && n === 1 || token.length >= 6 && n === 2) return .72 - n * .1;
+  if (token.length >= 4 && typos(token, word.slice(0, token.length)) === 1) return .55;
+  return 0;
+}
+function matchOne(c, tokens) {
+  let total = 0, hit = 0; const marks = [];
+  for (const t of tokens) {
+    let best = 0, where = null;
+    for (const w of c.words) { const v = likeness(t, w.w); if (v > best) { best = v; where = [w.at, v === 1 || !w.w.startsWith(t) ? w.len : t.length]; } }
+    for (const w of c.extra) { const v = likeness(t, w) * .93; if (v > best) { best = v; where = null; } }
+    if (best) { hit++; total += best; if (where) marks.push(where); }
+  }
+  return { hit, score: total / tokens.length, marks };
+}
+function understand(text) {
+  const all = clean(text).split(/\s+/).filter(Boolean), numbers = all.filter(t => /^\d/.test(t)), plain = all.filter(t => !/^\d/.test(t) && !/^[%°]$/.test(t));
+  let tokens = plain.filter(t => !FILLER.has(t) || (t === "on")); if (!tokens.length) tokens = plain;
+  const numberText = numbers.join(" ") + (/pm/i.test(text) ? "pm" : "");
+  const asking = /^\s*(is|are|did|who|where|what|how)/i.test(text) || /\?\s*$/.test(text);
+  const strange = tokens.filter(t => !commands.some(c => matchOne(c, [t]).hit));
+  const known = tokens.filter(t => !strange.includes(t));
+  const found = [];
+  for (const c of commands) {
+    if (numbers.length && !c.needs) continue;
+    const m = known.length ? matchOne(c, known) : { hit: 0, score: numbers.length && !strange.length ? .3 : 0, marks: [] };
+    if (known.length && m.hit < known.length || !m.score) continue;
+    let score = m.score + (c.weight || 0) * .02 - c.words.length * .004;
+    if (c.ask && asking) score += .4;
+    if (used.includes(c.id)) score += .015;
+    if (c.needs && !numbers.length) score -= .01;
+    let row = { cmd: c, title: c.title, marks: m.marks, score };
+    if (numbers.length) {
+      const v = readNumber(numberText, c.needs);
+      if (/%/.test(text) && c.needs !== "percent" || /°|deg/.test(text) && c.needs !== "degrees") continue;
+      row = { ...row, ...withValue(c, v) };
+      if (row.wrong) row.score -= .3;
+      if (c.needs === "percent" && v < 30 && !/%/.test(text)) row.score -= .05;
+    }
+    found.push(row);
+  }
+  found.sort((a, b) => b.score - a.score);
+  return { rows: found.slice(0, 7), strange, known };
+}
 
-  var isMac = (typeof navigator !== "undefined") &&
-    (/Mac|iPhone|iPad|iPod/.test(navigator.platform || "") || /Mac OS/.test(navigator.userAgent || ""));
-  var MOD_LABEL = isMac ? "⌘" : "Ctrl";
+/* ---------- the list ---------- */
+const ICONS = {
+  lamp: "M8 4h8l3 8H5zM12 12v7M8 20h8", heat: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 2-10z", lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", open: "M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.6-1.6",
+  ask: "M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.1", moon: "M19 14.5A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z", bell: "M6 17h12l-1.500-2V11a4.500 4.500 0 0 0-9 0v4zM10.500 20h3", back: "M8 6 4 10l4 4M4 10h10a5 5 0 0 1 0 10h-3", key: "M4 7h16v10H4zM8 14h8M7.500 10.500h.1M12 10.500h.1M16.500 10.500h.1",
+};
+const line = $("line"), list = $("list");
+let rows = [], active = -1, step = null, next = null;
+const html = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function marked(title, marks = []) {
+  let out = "", at = 0;
+  for (const [a, n] of [...marks].sort((x, y) => x[0] - y[0])) { if (a < at) continue; out += `${html(title.slice(at, a))}<mark>${html(title.slice(a, a + n))}</mark>`; at = a + n; }
+  return out + html(title.slice(at));
+}
+const row = c => ({ cmd: c, title: c.title });
 
-  /* ---------- bespoke line icons (one path set per job) ---------- */
-  var ICONS = {
-    "file-plus": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v5M9.5 14.5h5"/>',
-    "folder-plus": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
-    "save": '<path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7"/><path d="M8 14h8v6H8z"/>',
-    "trash": '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>',
-    "contrast": '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>',
-    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/>',
-    "moon": '<path d="M21 12.5A8.5 8.5 0 1 1 11.5 3a6.5 6.5 0 0 0 9.5 9.5z"/>',
-    "text-bigger": '<path d="M3 18L8 6l5 12"/><path d="M4.5 14h7"/><path d="M18 9v6M15 12h6"/>',
-    "text-smaller": '<path d="M3 18L8 6l5 12"/><path d="M4.5 14h7"/><path d="M15 12h6"/>',
-    "refresh": '<path d="M20 11a8 8 0 1 0-2.2 5.7"/><path d="M20 5v6h-6"/>',
-    "sidebar": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
-    "home": '<path d="M4 11l8-7 8 7"/><path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9"/>',
-    "files": '<path d="M8 8V5a1 1 0 0 1 1-1h7l3 3v9a1 1 0 0 1-1 1h-2"/><rect x="4" y="8" width="11" height="12" rx="1"/>',
-    "sliders": '<path d="M4 7h9M19 7h1"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2M11 17h9"/><circle cx="8" cy="17" r="2"/>',
-    "link": '<path d="M9 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7L11 6"/><path d="M15 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7L13 18"/>',
-    "markdown": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 15V9l3 3 3-3v6"/><path d="M17 9v4M17 13l-1.6-1.6M17 13l1.6-1.6"/>',
-    "keyboard": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>',
-    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-    "return": '<path d="M20 6v4a2 2 0 0 1-2 2H6"/><path d="M9 9l-3 3 3 3"/>',
-    "doc": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-    "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-    "check": '<path d="M5 12l4 4 10-11"/>',
-    "search-x": '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M9 9l4 4M13 9l-4 4"/>'
+function build() {
+  const text = line.value.trim(), parts = []; // parts: headings, words and rows, top to bottom
+  let unsure = false; // a word it does not know: nothing waits under Enter
+  if (step) {
+    const n = NEEDS[step.needs], typed = readNumber(text, step.needs);
+    if (text && typed === undefined) parts.push({ say: `A number, please. ${n.check(-1) || ""}` });
+    const offers = n.offer.filter(v => !text || String(v).replace(/^0/, "").startsWith(text.replace(/^0/, "")));
+    const values = text && typed !== undefined && (typed === null || !offers.includes(typed)) ? [typed, ...offers] : offers;
+    if (text && offers.includes(typed)) values.sort((a, b) => (b === typed) - (a === typed));
+    parts.push(...values.map(v => ({ ...withValue(step, v), short: v === null ? text : n.show(v) })));
+  } else if (!text) {
+    const said = new Set(), put = (head, ids) => { const fresh = ids.filter(i => i && !said.has(i)); if (!fresh.length) return; parts.push({ head }); fresh.forEach(i => { said.add(i); parts.push(row(byId(i))); }); };
+    const on = lampsOn(state, Object.keys(ROOMS)).length;
+    if (next) put("Then", [next]);
+    const todo = [!state.locked.back && "lock-back", !state.locked.front && "lock-front", on > 2 && "goodnight"].filter(Boolean);
+    if (todo.length) put("Before you sleep", todo); else if (!next) parts.push({ say: on ? "Both doors are locked. Sleep well." : "Dark, locked and warm. Nothing left to do." });
+    put("Last used", used.slice(0, 3));
+    put("Also", ["off-downstairs", "heat-bigroom", "who", "wake"].slice(0, used.length > 1 ? 2 : 4));
+  } else {
+    const both = text.split(/\s*(?:,|\band\b|\bthen\b)\s*/i).filter(Boolean);
+    if (both.length > 1) {
+      const each = both.map(t => understand(t)).map(u => !u.strange.length && u.rows[0]);
+      if (each.every(r => r && r.cmd.run && !r.wrong && (!r.cmd.needs || r.value))) parts.push({ several: each, title: each.map((r, i) => i ? r.title[0].toLowerCase() + r.title.slice(1) : r.title).join(", then "), cmd: { icon: each[0].cmd.icon, rooms: each.flatMap(r => r.cmd.rooms), now: () => `${each.length} things`, tags: each.some(r => r.cmd.tags === "doors") ? "doors" : null } });
+    }
+    if (!parts.length) {
+      const { rows: found, strange, known } = understand(text);
+      if (strange.length && clean(text).length > 1) {
+        unsure = true;
+        const opening = known.some(t => ["open", "unlock", "lock", "close", "shut"].includes(t));
+        parts.push({ say: known.length ? `There’s no “${strange.join(" ")}” in this house.` : `I don’t know “${text}”. Name a room, a door or a lamp.` });
+        if (known.length && found.length) parts.push({ head: opening ? "The doors it has" : "Closest" });
+        parts.push(...(known.length ? found.slice(0, 4) : ["who", "left-on", "keys"].map(i => row(byId(i)))));
+      } else if (!found.length) parts.push({ say: known.includes("porch") || known.includes("outside") ? "There’s no radiator on the porch. It only has a lantern." : "Nothing here does all of that. Try fewer words." }, ...(known.length ? understand(known.at(-1)).rows.slice(0, 4) : []));
+      else parts.push(...found);
+    }
+  }
+  rows = parts.filter(p => p.cmd);
+  active = rows.length && (text || step || next) && !unsure ? 0 : -1;
+  let i = 0;
+  list.innerHTML = parts.map(p => {
+    if (p.head) return `<h2 role="presentation">${p.head}</h2>`;
+    if (p.say) return `<p role="presentation">${html(p.say)}</p>`;
+    const n = i++;
+    return `<div class="option${p.wrong ? " no" : ""}" role="option" id="o${n}" data-n="${n}" aria-selected="false"><svg viewBox="0 0 24 24"><path d="${ICONS[p.cmd.icon]}"/></svg><b>${p.short || marked(p.title, p.marks)}</b><small>${html(p.wrong || (p.short ? offerNote(p) : p.cmd.now(state)))}</small></div>`;
+  }).join("");
+  $("clear").hidden = !text && !step; document.body.classList.toggle("typing", !!text || !!step);
+  select(active);
+}
+function offerNote(p) {
+  if (p.cmd.needs !== "degrees") return "";
+  const gap = Math.max(...p.cmd.rooms.map(r => p.value - state.now[r]));
+  return gap > 0 ? `about ${gap * 20} min` : gap ? "radiator off" : "as it is now";
+}
+function select(n) {
+  active = n;
+  list.querySelectorAll(".option").forEach((o, i) => o.setAttribute("aria-selected", i === n));
+  const o = $("o" + n);
+  if (o) { o.scrollIntoView({ block: "nearest" }); line.setAttribute("aria-activedescendant", "o" + n); } else line.removeAttribute("aria-activedescendant");
+  paint(rows[n]);
+}
+
+/* ---------- doing it ---------- */
+function apply(r, s) { // change a copy of the house; words come back, or nothing if it was so already
+  if (r.several) return r.several.map(x => x.cmd.run(s, x.value) || x.cmd.same).join(" ");
+  return r.cmd.run ? r.cmd.run(s, r.value) : "";
+}
+function go(r) {
+  if (!r) return;
+  const c = r.cmd;
+  if (r.wrong) return say(r.wrong);
+  if (c.special) { line.value = ""; step = null; return c.special(); }
+  if (c.needs && r.value === undefined) { step = c; $("step").textContent = `${c.title} ${NEEDS[c.needs].join}`; $("step").hidden = false; line.value = ""; line.placeholder = NEEDS[c.needs].ask; return build(); }
+  if (c.ask) { const [words, then] = c.ask(state); note(c.id); next = then; leave(); say(words); hold(r); return; }
+  const s = copy(state), words = apply(r, s);
+  next = null;
+  if (!words) { leave(); return say(c.same); }
+  past.push({ state, title: r.title }); if (past.length > 40) past.shift();
+  moveCat(s); state = s;
+  if (!r.several) note(c.id); else r.several.forEach(x => note(x.cmd.id));
+  leave(); say(words, true); save();
+}
+const note = id => { if (["again", "undo", "keys"].includes(id)) return; used = [id, ...used.filter(u => u !== id)].slice(0, 6); };
+function leave() { step = null; $("step").hidden = true; line.value = ""; line.placeholder = "Tell the house"; build(); }
+function say(words, did) { $("answer").textContent = words; $("answer").classList.toggle("long", words.length > 72); $("undo").hidden = !did; }
+function undo() {
+  const p = past.pop();
+  next = null;
+  if (!p) { leave(); return say("Nothing to undo."); }
+  state = p.state; leave(); say(`Undone: ${p.title[0].toLowerCase() + p.title.slice(1)}.`, past.length > 0); save();
+}
+/* an answer keeps pointing at its rooms until you type again */
+let shown = null;
+function hold(r) { shown = r; paint(rows[active]); }
+function showKeys() {
+  leave(); say("Everything works without a mouse.");
+  list.innerHTML = `<dl class="keys"><dt><kbd>⌘K</kbd> or <kbd>/</kbd></dt><dd>to the line, from anywhere</dd><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>choose; the house shows what would happen</dd><dt><kbd>↵</kbd></dt><dd>do it</dd><dt><kbd>Tab</kbd></dt><dd>finish the words for me</dd><dt><kbd>Esc</kbd></dt><dd>clear the line, or one step back</dd><dt><kbd>⌘Z</kbd></dt><dd>undo, when the line is empty</dd><dt>and</dt><dd>join two: lights off downstairs and lock back door</dd></dl>`;
+  rows = []; active = -1;
+}
+function save() { try { localStorage.setItem("nimbus-house", JSON.stringify({ state, used })); } catch { /* private window: nothing is kept */ } }
+
+/* ---------- drawing the house ---------- */
+const parts = {};
+for (const [key, r] of Object.entries(ROOMS)) {
+  const b = document.createElement("button");
+  b.className = "room"; b.style.setProperty("--w", r.w); b.style.backgroundImage = `url(assets/${key}-off.webp)`;
+  b.innerHTML = `<span class="lit" style="background-image:url(assets/${key}.webp)"></span><span class="spill"></span><span class="warm"></span><span class="tag" hidden></span>`;
+  b.onclick = () => { if (step) { step = null; $("step").hidden = true; } line.value = `${r.name.toLowerCase()} `; next = null; shown = null; build(); if (matchMedia("(pointer: fine)").matches) line.focus(); };
+  $(r.floor).append(b);
+  parts[key] = { box: b, tag: b.querySelector(".tag") };
+}
+for (const key of ["sitting", "hall", "kitchen", "porch"]) { const g = document.createElement("div"); g.className = "glow"; $("house").append(g); parts[key].glow = g; }
+const beside = { bigroom: ["bath"], bath: ["bigroom", "smallroom"], smallroom: ["bath"], sitting: ["hall"], hall: ["sitting", "kitchen"], kitchen: ["hall", "porch"], porch: ["kitchen"] };
+
+function paint(r) {
+  // what would happen: run the chosen command on a copy and show it half done
+  const would = r && !r.wrong && !r.cmd.ask && !r.cmd.special && (r.several || !r.cmd.needs || r.value !== undefined) ? copy(state) : null;
+  if (would) apply(r, would);
+  const tell = r || shown, tags = tell && tell.cmd.tags, touch = new Set(tell ? tell.cmd.rooms : []);
+  for (const [key, p] of Object.entries(parts)) {
+    const now = state.light[key], then = would ? would.light[key] : now, level = then === now ? now : now * .45 + then * .55, lit = (level / 100) ** .6;
+    const css = p.box.style;
+    p.level = lit;
+    css.setProperty("--lit", lit.toFixed(3));
+    p.box.classList.toggle("ghost", touch.has(key));
+    if (p.glow) p.glow.style.opacity = lit;
+    const heatUp = key !== "porch" && (would || state).want[key] > state.now[key];
+    css.setProperty("--warm", heatUp ? .8 : 0);
+    // the small label in the corner says only what matters right now
+    let text = "", kind = "";
+    if (tags === "heat" && key !== "porch") { const w = would && would.want[key] !== state.want[key]; text = w ? going(key, would.want[key]) : `${state.now[key]}°`; if (w) kind = "next"; }
+    else if (heatUp) text = going(key, state.want[key]);
+    if (tags === "people" && touch.has(key)) text = PEOPLE.filter(q => q[0] === key).map(q => q[1]).join(" · ");
+    const door = key === "porch" ? "back" : key === "hall" ? "front" : null;
+    if (door) {
+      const was = state.locked[door], will = would ? would.locked[door] : was;
+      if (was !== will) { text = will ? "Lock" : "Unlock"; kind = "next"; } else if (!was) { text = "Unlocked"; kind = "bad"; } else if (tags === "doors") text = "Locked";
+    }
+    p.tag.hidden = !text; p.tag.textContent = text; p.tag.className = `tag ${kind}`;
+    p.box.setAttribute("aria-label", `${ROOMS[key].name}: light ${now ? now < 100 ? `at ${now} percent` : "on" : "off"}${key === "porch" ? `, back door ${state.locked.back ? "locked" : "unlocked"}` : `, ${state.now[key]} degrees`}`);
+  }
+  for (const [key, p] of Object.entries(parts)) { // light through the doorways
+    const near = beside[key].map(k => [k, parts[k].level]).sort((a, b) => b[1] - a[1])[0];
+    p.box.style.setProperty("--spill", Math.max(0, near[1] - p.level).toFixed(2));
+    p.box.style.setProperty("--from", Object.keys(ROOMS).indexOf(near[0]) < Object.keys(ROOMS).indexOf(key) ? "90deg" : "270deg");
+  }
+  drawCat(); look(touch);
+}
+const going = (key, to) => key === "hall" ? `${state.now[key]}→${to}°` : `${state.now[key]}° → ${to}°`;
+let catAt = null;
+function drawCat() {
+  const cat = $("cat"), key = state.cat, [x, y, pose] = ROOMS[key].cat;
+  const put = () => {
+    const h = $("house").getBoundingClientRect().height / $("house").offsetHeight || 1, a = parts[key].box, H = $("house").offsetHeight / 3.02;
+    let left = 0, top = 0; for (let e = a; e && e !== $("house"); e = e.offsetParent) { left += e.offsetLeft; top += e.offsetTop; }
+    const w = pose === "sleep" ? .27 * H : .135 * H, tall = pose === "sleep" ? w * 104 / 210 : w * 206 / 150;
+    cat.src = `assets/cat${pose}.webp`; cat.style.width = `${w}px`;
+    cat.style.transform = `translate(${left + a.offsetWidth * x - w / 2}px, ${top + a.offsetHeight * y - tall}px)`;
   };
-  function icon(name, size) {
-    size = size || 18;
-    return '<svg class="ic" viewBox="0 0 24 24" width="' + size + '" height="' + size +
-      '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      (ICONS[name] || "") + "</svg>";
-  }
-  function kbdHTML(keys) { return keys.map(function (k) { return "<kbd>" + esc(k) + "</kbd>"; }).join(""); }
+  cat.style.filter = `brightness(${(.24 + .76 * parts[key].level).toFixed(2)}) saturate(${(.35 + .65 * parts[key].level).toFixed(2)})`;
+  if (catAt === null || catAt === key) { catAt = key; put(); return; }
+  catAt = key; cat.style.opacity = 0;
+  setTimeout(() => { put(); cat.style.opacity = 1; }, 420);
+}
+/* on a phone the house comes closer to the room you are talking about */
+const small = matchMedia("(max-width: 900px)");
+function look(touch) {
+  const house = $("house"), still = () => { house.style.transform = ""; house.style.setProperty("--k", 1); house.classList.remove("near"); };
+  if (!small.matches || !touch.size || touch.size > 2) { still(); return; }
+  const boxes = [...touch].map(k => parts[k].box).map(b => { let x = 0, y = 0; for (let e = b; e && e !== house; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y, x + b.offsetWidth, y + b.offsetHeight]; });
+  const x0 = Math.min(...boxes.map(b => b[0])), y0 = Math.min(...boxes.map(b => b[1])), x1 = Math.max(...boxes.map(b => b[2])), y1 = Math.max(...boxes.map(b => b[3]));
+  const W = house.offsetWidth, H = house.offsetHeight, k = Math.min(document.body.classList.contains("short") ? 2.6 : 1.9, W * .92 / (x1 - x0), H * .92 / (y1 - y0));
+  if (k < 1.15) { still(); return; }
+  house.style.setProperty("--k", k.toFixed(2)); house.classList.add("near");
+  const lim = (v, m) => Math.max(-m, Math.min(m, v));
+  house.style.transform = `translate(${lim((W / 2 - (x0 + x1) / 2) * k, W * (k - 1) / 2)}px, ${lim((H / 2 - (y0 + y1) / 2) * k, H * (k - 1) / 2)}px) scale(${k})`;
+}
+function placeGlows() {
+  for (const p of Object.values(parts)) if (p.glow) { let x = 0; for (let e = p.box; e && e !== $("house"); e = e.offsetParent) x += e.offsetLeft; p.glow.style.left = `${x - p.box.offsetWidth * .15}px`; p.glow.style.width = `${p.box.offsetWidth * 1.3}px`; }
+}
 
-  /* ---------- app state ---------- */
-  var state = {
-    theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
-    scale: (function () {
-      var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--user-scale"));
-      return v >= 0.9 && v <= 1.4 ? v : 1;
-    })(),
-    sidebar: true,
-    view: "home",
-    dirty: false,
-    untitledSeq: 0,
-    folderSeq: 0,
-    files: [
-      { id: "f1", name: "README.md", type: "file" },
-      { id: "f2", name: "index.html", type: "file" },
-      { id: "f3", name: "styles.css", type: "file" },
-      { id: "f4", name: "app.js", type: "file" },
-      { id: "f5", name: "components", type: "folder" }
-    ],
-    recent: ["toggle-theme", "copy-link", "go-settings"]
-  };
-  var SCALE_MIN = 0.9, SCALE_MAX = 1.4, SCALE_STEP = 0.1;
+/* ---------- keys and taps ---------- */
+line.addEventListener("input", () => { next = null; shown = null; build(); });
+line.addEventListener("keydown", e => {
+  const cmd = e.metaKey || e.ctrlKey;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); shown = null; if (rows.length) select(active < 0 ? e.key === "ArrowDown" ? 0 : rows.length - 1 : (active + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length); }
+  else if (e.key === "Enter") { e.preventDefault(); if (rows[active]) { shown = null; go(rows[active]); } }
+  else if (e.key === "Tab" && !e.shiftKey && line.value.trim() && !step && rows[active] && !rows[active].several && clean(line.value) !== clean(rows[active].title)) { e.preventDefault(); line.value = `${rows[active].title} `; build(); }
+  else if (e.key === "Escape") { e.preventDefault(); shown = null; next = null; if (step && !line.value) leave(); else { line.value = ""; build(); } }
+  else if (e.key === "Backspace" && step && !line.value) { e.preventDefault(); leave(); }
+  else if (cmd && e.key.toLowerCase() === "z" && !line.value) { e.preventDefault(); undo(); }
+  else if (e.key === "?" && !line.value) { e.preventDefault(); showKeys(); }
+});
+addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" || e.key === "/" && document.activeElement !== line) { e.preventDefault(); line.focus(); line.select(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && document.activeElement !== line) { e.preventDefault(); undo(); }
+});
+list.addEventListener("pointermove", e => { const o = e.target.closest(".option"); if (o && e.pointerType === "mouse" && +o.dataset.n !== active) { shown = null; select(+o.dataset.n); } });
+list.addEventListener("mousedown", e => e.preventDefault()); // keep the typing where it is
+list.addEventListener("click", e => { const o = e.target.closest(".option"); if (o) { shown = null; go(rows[+o.dataset.n]); } });
+$("undo").onclick = () => { shown = null; undo(); };
+$("clear").onclick = () => { shown = null; next = null; if (step) leave(); else { line.value = ""; build(); } line.focus(); };
+$("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { if (step) { step = null; $("step").hidden = true; } line.value = `${b.textContent} `; next = null; shown = null; build(); } });
 
-  /* ---------- DOM refs ---------- */
-  var trigger = $("#trigger");
-  var themeBtn = $("#themeBtn");
-  var overlay = $("#overlay");
-  var input = $("#cp-input");
-  var list = $("#cp-list");
-  var live = $("#cp-live");
-  var toasts = $("#toasts");
-  var appBody = $("#main");
-
-  /* ---------- toasts ---------- */
-  function toast(msg, opts) {
-    opts = opts || {};
-    var el = document.createElement("div");
-    el.className = "toast" + (opts.success ? " success" : "");
-    el.innerHTML = icon(opts.icon || (opts.success ? "check" : "info"), 18) +
-      '<span class="msg">' + esc(msg) + "</span>";
-    toasts.appendChild(el);
-    while (toasts.children.length > 3) toasts.removeChild(toasts.firstChild);
-    var ttl = setTimeout(function () {
-      el.classList.add("leaving");
-      el.addEventListener("animationend", function () { if (el.parentNode) el.remove(); }, { once: true });
-      setTimeout(function () { if (el.parentNode) el.remove(); }, 400);
-    }, opts.ttl || 2600);
-    el.addEventListener("click", function () { clearTimeout(ttl); el.remove(); });
-  }
-
-  /* ---------- apply state -> UI ---------- */
-  function applyTheme(t, opts) {
-    opts = opts || {};
-    state.theme = t === "dark" ? "dark" : "light";
-    document.documentElement.dataset.theme = state.theme;
-    themeBtn.innerHTML = icon(state.theme === "dark" ? "sun" : "moon", 20);
-    themeBtn.setAttribute("aria-label", state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-    if (opts.persist !== false) store("nimbus-theme", state.theme);
-    syncUI();
-  }
-  function applyScale(s, opts) {
-    opts = opts || {};
-    state.scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(s * 10) / 10));
-    document.documentElement.style.setProperty("--user-scale", String(state.scale));
-    if (opts.persist !== false) store("nimbus-scale", String(state.scale));
-    syncUI();
-  }
-  function applySidebar(v) {
-    state.sidebar = !!v;
-    appBody.classList.toggle("sidebar-hidden", !state.sidebar);
-    syncUI();
-  }
-  function setView(v) {
-    state.view = v;
-    var views = document.querySelectorAll(".view");
-    for (var i = 0; i < views.length; i++) {
-      views[i].hidden = views[i].getAttribute("data-view") !== v;
-    }
-    syncUI();
-  }
-
-  function syncUI() {
-    // home state readout
-    var pct = Math.round(state.scale * 100) + "%";
-    setText("#stat-theme", state.theme === "dark" ? "Dark" : "Light");
-    setText("#stat-scale", pct);
-    setText("#stat-sidebar", state.sidebar ? "Visible" : "Hidden");
-    setText("#stat-files", String(state.files.length));
-    setText("#stat-dirty", state.dirty ? "Unsaved" : "Saved");
-    var dd = $("#stat-dirty"); if (dd) dd.style.color = state.dirty ? "var(--danger)" : "";
-    // settings controls
-    var segs = document.querySelectorAll("[data-theme-set]");
-    for (var i = 0; i < segs.length; i++) {
-      var on = segs[i].getAttribute("data-theme-set") === state.theme;
-      segs[i].setAttribute("aria-pressed", on ? "true" : "false");
-    }
-    setText("#set-scale", pct);
-    var dec = $("#set-dec"), inc = $("#set-inc");
-    if (dec) dec.disabled = state.scale <= SCALE_MIN + 1e-9;
-    if (inc) inc.disabled = state.scale >= SCALE_MAX - 1e-9;
-    var sw = $("#set-sidebar");
-    if (sw) { sw.setAttribute("aria-checked", state.sidebar ? "true" : "false"); sw.setAttribute("aria-pressed", state.sidebar ? "true" : "false"); }
-    renderFiles();
-  }
-  function setText(sel, txt) { var el = $(sel); if (el) el.textContent = txt; }
-
-  /* ---------- files rendering ---------- */
-  function renderFiles() {
-    var ul = $("#sidebar-files");
-    var count = $("#sidebar-count");
-    if (count) count.textContent = state.files.length + (state.files.length === 1 ? " item" : " items");
-    if (ul) {
-      if (!state.files.length) {
-        ul.innerHTML = '<li class="file-empty">No files yet</li>';
-      } else {
-        ul.innerHTML = state.files.map(function (f) {
-          return '<li class="file-item' + (f.type === "folder" ? " is-folder" : "") + '">' +
-            icon(f.type === "folder" ? "folder" : "doc", 16) +
-            '<span class="name">' + esc(f.name) + "</span></li>";
-        }).join("");
-      }
-    }
-    var wrap = $("#files-grid-wrap");
-    if (wrap) {
-      if (!state.files.length) {
-        wrap.innerHTML = '<div class="empty-block">' + icon("files", 40) +
-          "<strong>No files in this workspace</strong><p>Create one with the <em>New File</em> command.</p></div>";
-      } else {
-        wrap.innerHTML = '<div class="files-grid">' + state.files.map(function (f) {
-          return '<div class="file-card' + (f.type === "folder" ? " is-folder" : "") + '">' +
-            '<span class="badge">' + icon(f.type === "folder" ? "folder" : "doc", 18) + "</span>" +
-            '<span class="meta"><strong>' + esc(f.name) + "</strong><span>" +
-            (f.type === "folder" ? "Folder" : "File") + "</span></span></div>";
-        }).join("") + "</div>";
-      }
-    }
-  }
-
-  /* ---------- clipboard ---------- */
-  function copyText(text) {
-    return new Promise(function (resolve) {
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(function () { resolve(true); }, function () { resolve(legacyCopy(text)); });
-      } else {
-        resolve(legacyCopy(text));
-      }
-    });
-  }
-  function legacyCopy(text) {
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = text; ta.setAttribute("readonly", "");
-      ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      var ok = document.execCommand("copy");
-      ta.remove();
-      return ok;
-    } catch (e) { return false; }
-  }
-
-  /* ---------- command registry (all wired to visible actions) ---------- */
-  var GROUP_ORDER = ["File", "View", "Go to", "Share", "Help"];
-  var commands = [
-    { id: "new-file", title: "New File", group: "File", icon: "file-plus", sub: "Create an untitled file",
-      run: function () {
-        state.untitledSeq++; state.dirty = true;
-        state.files.push({ id: "u" + Date.now(), name: "Untitled-" + state.untitledSeq + ".txt", type: "file" });
-        syncUI(); toast("Created Untitled-" + state.untitledSeq + ".txt", { icon: "file-plus", success: true });
-      } },
-    { id: "new-folder", title: "New Folder", group: "File", icon: "folder-plus", sub: "Add a folder to the workspace",
-      run: function () {
-        state.folderSeq++; state.dirty = true;
-        state.files.push({ id: "d" + Date.now(), name: "new-folder-" + state.folderSeq, type: "folder" });
-        syncUI(); toast("Created folder new-folder-" + state.folderSeq, { icon: "folder-plus", success: true });
-      } },
-    { id: "save", title: "Save Changes", group: "File", icon: "save", sub: "Write pending edits",
-      disabled: function () { return !state.dirty; },
-      run: function () { state.dirty = false; syncUI(); toast("All changes saved", { icon: "check", success: true }); } },
-    { id: "clear-files", title: "Clear All Files", group: "File", icon: "trash", sub: "Remove every file (demo)",
-      disabled: function () { return state.files.length === 0; },
-      run: function () { var n = state.files.length; state.files = []; state.dirty = true; syncUI(); toast("Removed " + n + " item" + (n === 1 ? "" : "s"), { icon: "trash" }); } },
-
-    { id: "toggle-theme", title: "Toggle Theme", group: "View", icon: "contrast", sub: "Switch between light and dark",
-      run: function () { applyTheme(state.theme === "dark" ? "light" : "dark"); toast("Theme: " + (state.theme === "dark" ? "Dark" : "Light"), { icon: state.theme === "dark" ? "moon" : "sun" }); } },
-    { id: "theme-light", title: "Use Light Theme", group: "View", icon: "sun",
-      run: function () { applyTheme("light"); toast("Light theme on", { icon: "sun", success: true }); } },
-    { id: "theme-dark", title: "Use Dark Theme", group: "View", icon: "moon",
-      run: function () { applyTheme("dark"); toast("Dark theme on", { icon: "moon", success: true }); } },
-    { id: "font-inc", title: "Increase Text Size", group: "View", icon: "text-bigger",
-      run: function () { applyScale(state.scale + SCALE_STEP); toast("Text size " + Math.round(state.scale * 100) + "%", { icon: "text-bigger" }); } },
-    { id: "font-dec", title: "Decrease Text Size", group: "View", icon: "text-smaller",
-      run: function () { applyScale(state.scale - SCALE_STEP); toast("Text size " + Math.round(state.scale * 100) + "%", { icon: "text-smaller" }); } },
-    { id: "font-reset", title: "Reset Text Size", group: "View", icon: "refresh",
-      run: function () { applyScale(1); toast("Text size reset to 100%", { icon: "refresh" }); } },
-    { id: "toggle-sidebar", title: "Toggle Sidebar", group: "View", icon: "sidebar",
-      run: function () { applySidebar(!state.sidebar); toast("Sidebar " + (state.sidebar ? "shown" : "hidden"), { icon: "sidebar" }); } },
-
-    { id: "go-home", title: "Go to Home", group: "Go to", icon: "home",
-      run: function () { setView("home"); } },
-    { id: "go-files", title: "Go to Files", group: "Go to", icon: "files",
-      run: function () { setView("files"); } },
-    { id: "go-settings", title: "Go to Settings", group: "Go to", icon: "sliders",
-      run: function () { setView("settings"); } },
-
-    { id: "copy-link", title: "Copy Link", group: "Share", icon: "link", sub: "Copy this page URL",
-      run: function () {
-        var url = location.href;
-        copyText(url).then(function (ok) {
-          toast(ok ? "Link copied to clipboard" : "Couldn't copy — " + url, { icon: "link", success: ok, ttl: ok ? 2600 : 5000 });
-        });
-      } },
-    { id: "copy-md", title: "Copy File List as Markdown", group: "Share", icon: "markdown", sub: "Copy the workspace files",
-      run: function () {
-        var md = state.files.length
-          ? state.files.map(function (f) { return "- " + f.name + (f.type === "folder" ? "/" : ""); }).join("\n")
-          : "_(no files)_";
-        copyText(md).then(function (ok) {
-          toast(ok ? "Copied " + state.files.length + " item" + (state.files.length === 1 ? "" : "s") + " as Markdown" : "Couldn't copy to clipboard", { icon: "markdown", success: ok });
-        });
-      } },
-
-    { id: "shortcuts", title: "Keyboard Shortcuts", group: "Help", icon: "keyboard", sub: "Jump to the shortcut reference",
-      run: function () {
-        setView("home");
-        var card = $("#shortcut-card");
-        if (card) {
-          try { card.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { card.scrollIntoView(); }
-          card.classList.remove("pulse"); void card.offsetWidth; card.classList.add("pulse");
-          setTimeout(function () { card.classList.remove("pulse"); }, 1600);
-        }
-      } },
-    { id: "about", title: "About Nimbus", group: "Help", icon: "info",
-      run: function () { toast("Nimbus Studio — command palette demo build", { icon: "info" }); } }
-  ];
-  var cmdById = {};
-  commands.forEach(function (c) { cmdById[c.id] = c; });
-
-  function pushRecent(id) {
-    state.recent = [id].concat(state.recent.filter(function (x) { return x !== id; })).slice(0, 5);
-  }
-
-  /* ---------- fuzzy matcher: greedy subsequence with boundary/consecutive scoring ---------- */
-  function fuzzyScore(query, text) {
-    if (!query) return { score: 0, matches: [] };
-    var q = query.toLowerCase();
-    var t = text.toLowerCase();
-    var qi = 0, ti = 0;
-    var matches = [];
-    var score = 0;
-    var prev = -2;
-    var run = 0;
-    for (; ti < t.length && qi < q.length; ti++) {
-      if (t.charCodeAt(ti) === q.charCodeAt(qi)) {
-        var s = 1;
-        var before = ti === 0 ? "" : text[ti - 1];
-        var boundary = ti === 0 || /[\s\-_/.\\:]/.test(before) ||
-          (/[a-z0-9]/.test(before) && /[A-Z]/.test(text[ti]));
-        if (boundary) s += 9;
-        if (ti === 0) s += 6;
-        if (prev === ti - 1) { run++; s += 6 * run; } else { run = 0; }
-        score += s;
-        matches.push(ti);
-        prev = ti;
-        qi++;
-      }
-    }
-    if (qi < q.length) return null; // not all query chars matched -> not a subsequence
-    score -= matches[0] * 0.6;      // earlier first match ranks higher
-    score -= t.length * 0.05;       // mild preference for shorter targets
-    return { score: score, matches: matches };
-  }
-
-  function highlight(text, matches) {
-    if (!matches || !matches.length) return esc(text);
-    var set = {};
-    matches.forEach(function (i) { set[i] = 1; });
-    var out = "";
-    for (var i = 0; i < text.length; i++) {
-      var ch = esc(text[i]);
-      out += set[i] ? '<mark class="mt">' + ch + "</mark>" : ch;
-    }
-    return out;
-  }
-
-  /* ---------- palette: build + render ---------- */
-  var navRows = [];   // navigable (enabled) row elements, in DOM order
-  var active = -1;
-  var rowSeq = 0;
-
-  function buildSections(q) {
-    if (!q) {
-      var secs = [];
-      var rec = state.recent.map(function (id) { return cmdById[id]; }).filter(Boolean);
-      if (rec.length) secs.push({ label: "Recent", items: rec.map(function (c) { return { cmd: c, matches: [] }; }) });
-      GROUP_ORDER.forEach(function (g) {
-        var items = commands.filter(function (c) { return c.group === g; });
-        if (items.length) secs.push({ label: g, items: items.map(function (c) { return { cmd: c, matches: [] }; }) });
-      });
-      return secs;
-    }
-    var scored = [];
-    commands.forEach(function (c) {
-      var r = fuzzyScore(q, c.title);
-      if (r) scored.push({ cmd: c, score: r.score, matches: r.matches });
-    });
-    scored.sort(function (a, b) {
-      return (b.score - a.score) || (a.cmd.title.length - b.cmd.title.length) || a.cmd.title.localeCompare(b.cmd.title);
-    });
-    return scored.length ? [{ label: "Results", items: scored }] : [];
-  }
-
-  function render(q) {
-    var sections = buildSections(q);
-    list.innerHTML = "";
-    navRows = [];
-
-    if (!sections.length) {
-      var empty = document.createElement("div");
-      empty.className = "cp-empty";
-      empty.setAttribute("role", "presentation");
-      empty.innerHTML = icon("search-x", 34) +
-        "<strong>No matching commands</strong>" +
-        '<span>Nothing matches “<span class="q">' + esc(q) + '</span>”. Try another search.</span>';
-      list.appendChild(empty);
-      active = -1;
-      input.removeAttribute("aria-activedescendant");
-      live.textContent = "No commands found for " + q;
-      return;
-    }
-
-    sections.forEach(function (sec) {
-      var group = document.createElement("div");
-      group.className = "cp-group";
-      group.setAttribute("role", "group");
-      var labelId = "cpg-" + (++rowSeq);
-      group.setAttribute("aria-labelledby", labelId);
-      var label = document.createElement("div");
-      label.className = "cp-group-label";
-      label.id = labelId;
-      label.textContent = sec.label;
-      group.appendChild(label);
-
-      sec.items.forEach(function (it) {
-        var c = it.cmd;
-        var disabled = typeof c.disabled === "function" ? c.disabled() : false;
-        var row = document.createElement("div");
-        row.className = "cmd-row" + (disabled ? " is-disabled" : "");
-        row.id = "cprow-" + (++rowSeq);
-        row.setAttribute("role", "option");
-        row.setAttribute("aria-selected", "false");
-        if (disabled) row.setAttribute("aria-disabled", "true");
-        row.dataset.id = c.id;
-        row.innerHTML =
-          '<span class="cmd-ic">' + icon(c.icon, 16) + "</span>" +
-          '<span class="cmd-body">' +
-            '<span class="cmd-title">' + highlight(c.title, it.matches) + "</span>" +
-            (c.sub ? '<span class="cmd-sub">' + esc(c.sub) + "</span>" : "") +
-          "</span>" +
-          '<span class="cmd-enter">' + icon("return", 14) + '<span class="vh">Run command</span></span>';
-        group.appendChild(row);
-        if (!disabled) navRows.push(row);
-      });
-
-      list.appendChild(group);
-    });
-
-    active = navRows.length ? 0 : -1;
-    applyActive(false);
-
-    var n = navRows.length;
-    live.textContent = q
-      ? (n + " command" + (n === 1 ? "" : "s") + " for " + q)
-      : (commands.length + " commands available");
-  }
-
-  function applyActive(scroll) {
-    var prev = list.querySelector(".cmd-row.is-active");
-    if (prev) { prev.classList.remove("is-active"); prev.setAttribute("aria-selected", "false"); }
-    if (active < 0 || !navRows[active]) { input.removeAttribute("aria-activedescendant"); return; }
-    var el = navRows[active];
-    el.classList.add("is-active");
-    el.setAttribute("aria-selected", "true");
-    input.setAttribute("aria-activedescendant", el.id);
-    if (scroll !== false) {
-      try { el.scrollIntoView({ block: "nearest" }); } catch (e) { el.scrollIntoView(); }
-    }
-  }
-
-  function move(dir) {
-    if (!navRows.length) return;
-    active = (active + dir + navRows.length) % navRows.length;
-    applyActive(true);
-  }
-
-  function runCmd(id) {
-    var c = cmdById[id];
-    if (!c) return;
-    if (typeof c.disabled === "function" && c.disabled()) return;
-    pushRecent(id);
-    close();
-    // run after the dialog has begun closing so the effect is visible on the page
-    requestAnimationFrame(function () { try { c.run(); } catch (e) {} });
-  }
-  function runActive() { if (active >= 0 && navRows[active]) runCmd(navRows[active].dataset.id); }
-
-  /* ---------- open / close + focus management ---------- */
-  var isOpen = false;
-  var returnFocusEl = null;
-
-  function open() {
-    if (isOpen) return;
-    returnFocusEl = (document.activeElement && document.activeElement !== document.body)
-      ? document.activeElement : trigger;
-    // lock scroll without layout shift (compensate for the removed scrollbar)
-    var sw = window.innerWidth - document.documentElement.clientWidth;
-    if (sw > 0) document.body.style.paddingRight = sw + "px";
-    document.documentElement.classList.add("is-modal-open");
-
-    input.value = "";
-    render("");
-    overlay.classList.add("is-open");
-    isOpen = true;
-    trigger.setAttribute("aria-expanded", "true");
-    // focus the input (after style applied)
-    requestAnimationFrame(function () { input.focus(); });
-  }
-
-  function close() {
-    if (!isOpen) return;
-    overlay.classList.remove("is-open");
-    isOpen = false;
-    trigger.setAttribute("aria-expanded", "false");
-    document.documentElement.classList.remove("is-modal-open");
-    document.body.style.paddingRight = "";
-    var el = returnFocusEl && document.contains(returnFocusEl) ? returnFocusEl : trigger;
-    try { el.focus(); } catch (e) {}
-  }
-
-  function focusables() {
-    var nodes = $("#dialog").querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
-    return Array.prototype.filter.call(nodes, function (n) {
-      return n.offsetWidth > 0 || n.offsetHeight > 0 || n === document.activeElement;
-    });
-  }
-  function trapTab(e) {
-    var f = focusables();
-    if (!f.length) { e.preventDefault(); return; }
-    var first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  }
-
-  /* ---------- events ---------- */
-  // global open shortcut (Cmd/Ctrl+K), toggles
-  document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
-      e.preventDefault();
-      isOpen ? close() : open();
-    }
-  });
-
-  trigger.addEventListener("click", open);
-  $("#open-from-hero").addEventListener("click", open);
-
-  // dialog-level keys: Esc, Tab trap, and (when input focused) arrows/enter
-  $("#dialog").addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { e.preventDefault(); close(); return; }
-    if (e.key === "Tab") { trapTab(e); return; }
-    if (e.target !== input) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
-    else if (e.key === "Enter") { e.preventDefault(); runActive(); }
-  });
-
-  input.addEventListener("input", function () { render(input.value.trim()); });
-
-  // backdrop click closes (clicks on the dialog do not bubble to the overlay target)
-  overlay.addEventListener("mousedown", function (e) { if (e.target === overlay) close(); });
-  $("#cp-close").addEventListener("click", close);
-
-  // hover -> active (pointermove only fires on real motion, so keyboard scroll won't fight it)
-  list.addEventListener("pointermove", function (e) {
-    var row = e.target.closest ? e.target.closest(".cmd-row") : null;
-    if (!row || row.classList.contains("is-disabled")) return;
-    var i = navRows.indexOf(row);
-    if (i >= 0 && i !== active) { active = i; applyActive(false); }
-  });
-  list.addEventListener("click", function (e) {
-    var row = e.target.closest ? e.target.closest(".cmd-row") : null;
-    if (!row || row.classList.contains("is-disabled")) return;
-    runCmd(row.dataset.id);
-  });
-
-  // header + settings controls (kept in sync with palette commands)
-  themeBtn.addEventListener("click", function () { applyTheme(state.theme === "dark" ? "light" : "dark"); });
-  $("#sidebar-newfile").addEventListener("click", function () { cmdById["new-file"].run(); });
-  $("#files-newfile").addEventListener("click", function () { cmdById["new-file"].run(); });
-  $("#files-newfolder").addEventListener("click", function () { cmdById["new-folder"].run(); });
-  document.querySelectorAll("[data-theme-set]").forEach(function (b) {
-    b.addEventListener("click", function () { applyTheme(b.getAttribute("data-theme-set")); });
-  });
-  $("#set-inc").addEventListener("click", function () { applyScale(state.scale + SCALE_STEP); });
-  $("#set-dec").addEventListener("click", function () { applyScale(state.scale - SCALE_STEP); });
-  $("#set-sidebar").addEventListener("click", function () { applySidebar(!state.sidebar); });
-
-  /* ---------- init ---------- */
-  function fillKbd() {
-    var html = kbdHTML([MOD_LABEL, "K"]);
-    var t = $("#trigger-kbd"); if (t) t.innerHTML = html;
-    document.querySelectorAll(".trigger-kbd-2, .trigger-kbd-3").forEach(function (n) { n.innerHTML = html; });
-  }
-  fillKbd();
-  applyTheme(state.theme, { persist: false });
-  applyScale(state.scale, { persist: false });
-  applySidebar(true);
-  setView("home");
-})();
+/* ---------- start ---------- */
+try { const kept = JSON.parse(localStorage.getItem("nimbus-house")); if (kept) ({ state, used } = kept); } catch { /* nothing kept */ }
+const tick = () => { $("clock").textContent = clockNow(); };
+tick(); setInterval(tick, 20000);
+const fit = () => { const v = window.visualViewport; document.body.classList.toggle("short", (v ? v.height : innerHeight) < 600); if (v && small.matches) document.documentElement.style.setProperty("--seen", `${v.height}px`); else document.documentElement.style.removeProperty("--seen"); placeGlows(); catAt = null; paint(rows[active]); };
+leave();
+say(state.locked.back ? "The house is listening." : "Everyone’s in bed, and the back door isn’t locked.");
+placeGlows();
+addEventListener("resize", fit);
+if (window.visualViewport) visualViewport.addEventListener("resize", fit);
+if (matchMedia("(pointer: fine)").matches) line.focus();
 </script>
 </body>
 </html>

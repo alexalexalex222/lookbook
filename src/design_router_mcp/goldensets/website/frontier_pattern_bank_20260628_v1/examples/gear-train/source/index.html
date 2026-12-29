@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Movement</title>
+<meta name="description" content="A clock with one wheel missing. Try five wheels, let an hour go by, and see which one keeps time.">
+<style>
+@font-face { font-family: Marcellus; src: url(assets/marcellus.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Instrument Sans"; src: url(assets/instrument-sans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root { --felt: #203b32; --deep: #13251f; --cream: #efe8d6; --soft: #c3cbb9; --rust: #e39a78; --edge: clamp(1.1rem, 3vw, 2.8rem); }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--felt); color: var(--cream); -webkit-text-size-adjust: 100%; }
+body { font: 500 1.06rem/1.45 "Instrument Sans", "Helvetica Neue", sans-serif; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(23rem, 1fr); overflow-x: clip; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(90vmax 80vmax at 26% 18%, #3d6153aa, #203b3200 62%), radial-gradient(120vmax 100vmax at 30% 30%, #0000 45%, #0b1713cc), var(--weave, none), var(--felt); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #f3d999; outline-offset: 3px; border-radius: 10px; }
+
+#stage { position: relative; height: 100svh; min-height: 620px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#stage.turning { cursor: grabbing; }
+#stage > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (min-width: 861px) { #stage > canvas, #stage > svg { -webkit-mask: linear-gradient(90deg, #000 91%, #0000); mask: linear-gradient(90deg, #000 91%, #0000); } }
+#names b { position: absolute; transform: translateX(-50%); text-align: center; line-height: 1.3; font-size: .98rem; width: 13rem; font-weight: 500; color: var(--soft); opacity: 0; transition: opacity .3s; }
+#names b strong { display: block; font: 400 1.25rem/1.2 Marcellus, serif; color: var(--cream); } #names.on b { opacity: 1; }
+
+main { padding: 1.5rem var(--edge) 1.4rem 0; display: flex; flex-direction: column; min-height: 100svh; }
+h1 { font: 400 1.15rem/1 Marcellus, serif; letter-spacing: .02em; }
+#say { margin-top: clamp(1.4rem, 7vh, 4.4rem); min-height: 11rem; }
+#say h2 { font: 400 clamp(2.5rem, 4.1vw, 4rem)/1.02 Marcellus, serif; letter-spacing: -.01em; text-wrap: balance; }
+#say p { margin-top: .8rem; max-width: 31em; font-size: 1.14rem; color: #dfe0cf; text-wrap: pretty; }
+.two { display: flex; gap: 2.4rem; margin-top: .3rem; } .two div { color: var(--soft); } .two strong { display: block; font: 400 clamp(3rem, 5vw, 4.6rem)/1 Marcellus, serif; color: var(--cream); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+#go { margin-top: 1.1rem; min-height: 52px; padding: 0 1.6rem; border-radius: 99px; background: var(--cream); color: #1a2c25; font-weight: 700; font-size: 1.08rem; } #go:hover { background: #fff8e6; } #go[hidden] { display: none; }
+
+#tray { margin-top: auto; border-radius: 18px; padding: 14px 10px 8px; background: #3a271a center/cover; box-shadow: inset 0 3px 14px #0009, inset 0 0 0 5px #59402c, inset 0 0 0 6px #22150c, 0 18px 40px #0007; display: grid; grid-template-columns: repeat(6, 1fr); }
+#tray li { list-style: none; grid-column: span 2; display: grid; } #tray li:nth-child(4) { grid-column: 2 / span 2; }
+#tray button { display: grid; justify-items: center; align-content: end; padding: 0 0 6px; touch-action: none; min-height: 44px; font-weight: 600; font-size: 1rem; line-height: 1.25; }
+#tray canvas { width: var(--d); height: var(--d); transition: transform .2s; } #tray button:hover canvas { transform: translateY(-4px); }
+#tray .out canvas { opacity: .13; } #tray small { display: block; font-size: .92rem; font-weight: 500; color: #ecc3a9; min-height: 1.25em; } #tray .right small { color: #cfe0b4; }
+
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; } .tools button { min-height: 44px; padding: 0 1.05rem; border-radius: 99px; box-shadow: inset 0 0 0 1.5px #8fa394; font-weight: 600; font-size: 1rem; } .tools button:hover { box-shadow: inset 0 0 0 2px var(--cream); } .tools [aria-pressed=true] { background: #dfe0cf; color: #1a2c25; box-shadow: none; } .tools button:disabled { opacity: .45; cursor: default; box-shadow: inset 0 0 0 1.5px #8fa394; }
+#held { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; filter: drop-shadow(10px 18px 12px #0008); }
+
+@media (max-width: 860px) {
+  body { display: block; font-size: 1rem; }
+  #stage { height: 45svh; min-height: 330px; }
+  main { padding: 0 var(--edge) 1rem; min-height: 0; } h1 { position: absolute; top: 1rem; left: var(--edge); }
+  #say { margin-top: .2rem; min-height: 8.6rem; } #say h2 { font-size: 2.15rem; } #say p { font-size: 1.04rem; margin-top: .4rem; line-height: 1.38; } .two strong { font-size: 2.9rem; }
+  #go { margin-top: .6rem; width: 100%; } #go[hidden] { display: block; visibility: hidden; } #tray button { font-size: 1.15rem; } #tray small:empty::before { content: 'teeth'; color: #d6c6b2; }
+  #tray { margin-top: .7rem; padding: 10px 4px 2px; border-radius: 14px; grid-template-columns: repeat(5, 1fr); } #tray li, #tray li:nth-child(4) { grid-column: auto; } #tray small { font-size: .84rem; min-height: 2.5em; line-height: 1.2; }
+  .tools { margin-top: .7rem; flex-wrap: nowrap; gap: .4rem; } .tools button { flex: 1 1 auto; padding: 0 .3rem; white-space: nowrap; font-size: .97rem; }
+  #names b { font-size: 0; width: 9rem; } #names b strong { font-size: 1rem; }
+}
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0" role="slider" aria-label="Turn the clock by hand. Arrow keys move the long hand." aria-valuemin="0" aria-valuemax="720" aria-valuenow="0">
+  <canvas id="plate"></canvas>
+  <svg id="behind" aria-hidden="true"><g id="rod"><rect x="-.8" y="0" width="1.6" height="190" fill="url(#steel)"/></g>
+    <defs><linearGradient id="steel"><stop stop-color="#7d8783"/><stop offset=".35" stop-color="#d8dcd3"/><stop offset="1" stop-color="#4a5551"/></linearGradient></defs></svg>
+  <canvas id="train"></canvas>
+  <svg id="front" aria-hidden="true"></svg>
+  <div id="names"></div>
+</div>
+<main>
+  <h1>The Movement</h1>
+  <section id="say" aria-live="polite"></section>
+  <div><button id="go"></button></div>
+  <ul id="tray" aria-label="Five spare wheels"></ul>
+  <div class="tools">
+    <button id="hold" aria-pressed="false">Hold the pendulum</button>
+    <button id="slow" aria-pressed="false">See one tick</button>
+    <button id="apart" aria-pressed="false">Take it apart</button>
+    <button id="sound" aria-pressed="false">Hear it</button>
+  </div>
+</main>
+<script>
+// Everything is measured in modules, the unit clockmakers cut teeth by. The escape wheel sits at 0,0.
+const TAU = Math.PI * 2, WHEELS = [45, 48, 54, 60, 64], CENTRE = 64, LEAVES = 8, BARREL = 72, ESCAPE = 30
+const E = [0, 0], C = [0, 60], B = [-27, 89.5], R = 16, P = [0, -R * Math.SQRT2], LIGHT = -2.3
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = v => v * v * (3 - 2 * v), mix = (a, b, v) => a + (b - a) * v
+const svg = (tag, set, into) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in set) n.setAttribute(k, set[k]); into?.append(n); return n }
+
+// The third arbor rides on an arm around the centre wheel, so a wheel of any size can reach the escape pinion.
+function third(n) { const d = n / 2 + LEAVES / 2, c = CENTRE / 2 + LEAVES / 2, D = C[1], a = Math.acos((c * c + D * D - d * d) / (2 * c * D)); return [c * Math.sin(a), D - c * Math.cos(a)] }
+// Angle of the wheel (n1 teeth, at a) that meshes with one at b (n2 teeth, turned by t2), and the other way round.
+const heading = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0])
+const meshed = (a, n1, b, n2, t2) => { const h = heading(a, b); return h - (t2 - h - Math.PI + Math.PI / n2) * n2 / n1 }
+
+/* ---------- cutting the parts ---------- */
+const at = (r, a) => [r * Math.cos(a), r * Math.sin(a)]
+function outline(points) { const p = new Path2D(); points.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); return p }
+function crossings(p, inner, outer, arms) { // the openings between the spokes
+  for (let i = 0; i < arms; i++) {
+    const a = i * TAU / arms, h = TAU / arms, w = 1.15, o = Math.asin(w / outer), n = Math.asin(w / inner)
+    p.moveTo(...at(inner, a + n)); p.lineTo(...at(outer, a + o)); p.arc(0, 0, outer, a + o, a + h - o); p.lineTo(...at(inner, a + h - n)); p.arc(0, 0, inner, a + h - n, a + n, true); p.closePath()
+  }
+}
+function wheel(n, arms) { // cycloidal teeth: straight below the pitch circle, a rolled curve above it
+  const r = n / 2, half = .74 / r, side = [], pts = [], roll = LEAVES / 4
+  for (let f = 0; f < .5; f += .012) {
+    const x = (r + roll) * Math.cos(f) - roll * Math.cos(f * (r + roll) / roll), y = (r + roll) * Math.sin(f) - roll * Math.sin(f * (r + roll) / roll), off = Math.atan2(y, x), d = Math.hypot(x, y)
+    if (off > half * .86 || d > r + 1.32) break; side.push([d, half - off])
+  }
+  for (let i = 0; i < n; i++) { const a = i * TAU / n; pts.push(at(r - 1.5, a - half), ...side.map(s => at(s[0], a - s[1])), ...side.slice().reverse().map(s => at(s[0], a + s[1])), at(r - 1.5, a + half)) }
+  const p = outline(pts); if (arms) crossings(p, 5.6, r - 4.6, arms); return { p, r, arms }
+}
+function pinion() { const pts = []; for (let i = 0; i < LEAVES; i++) { const a = i * TAU / LEAVES; for (const [r, o] of [[2.3, -.17], [4, -.145], [4.42, -.1], [4.62, 0], [4.42, .1], [4, .145], [2.3, .17]]) pts.push(at(r, a + o)) } return { p: outline(pts), r: 4 } }
+function escape() { const pts = []; for (let i = 0; i < ESCAPE; i++) { const a = i * TAU / ESCAPE; for (const [r, o] of [[13, -.15], [14, -.095], [15.2, -.042], [R, -.016], [R, 0], [14.2, -.026], [13, -.05]]) pts.push(at(r, a + o)) } const p = outline(pts); crossings(p, 4.6, 11.2, 5); return { p, r: R, arms: 5 } }
+const PART = { barrel: wheel(BARREL), centre: wheel(CENTRE, 5), pinion: pinion(), escape: escape() }; for (const n of WHEELS) PART[n] = wheel(n, 5)
+
+const BRASS = { hi: '#ead7a9', mid: '#b6935c', lo: '#79592f', side: '#3f2d14', rim: '#fbeec9' }, STEEL = { hi: '#e6e9e3', mid: '#929c98', lo: '#48524f', side: '#1c2422', rim: '#ffffff' }
+for (const k in PART) { // one soft shadow each, drawn once
+  const part = PART[k], q = 4, s = Math.ceil((part.r + 5) * 2 * q), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = s
+  g.translate(s / 2, s / 2); g.shadowColor = '#000'; g.shadowBlur = 9; g.shadowOffsetX = 5000; g.translate(-5000, 0); g.scale(q, q); g.fill(part.p, 'evenodd'); part.shade = c; part.half = s / 2 / q
+}
+
+// Turned metal keeps its bright streak facing the lamp while the wheel goes round under it.
+function streak(g, m, turn) { const c = g.createConicGradient(LIGHT - turn, 0, 0); [[0, m.hi], [.1, m.mid], [.25, m.lo], [.4, m.mid], [.5, m.hi], [.58, m.mid], [.75, m.lo], [.9, m.mid], [1, m.hi]].forEach(s => c.addColorStop(...s)); return c }
+function draw(g, view, part, [x, y], turn, metal = BRASS, height = 1, smear = 0) {
+  const k = view.k, X = (x - view.x) * k, Y = (y - view.y) * k, base = (dx, dy) => g.setTransform(view.d * k, 0, 0, view.d * k, view.d * (X + dx * k), view.d * (Y + dy * k))
+  const spin = (dx, dy, t, fill) => { base(dx, dy); g.rotate(t); g.fillStyle = fill(t); g.fill(part.p, 'evenodd') }
+  base(.9 * height, 1.5 * height); g.rotate(turn); g.globalAlpha = .5; g.drawImage(part.shade, -part.half, -part.half, part.half * 2, part.half * 2); g.globalAlpha = 1
+  const copies = smear > .06 ? 4 : 1
+  for (let i = 0; i < copies; i++) {
+    const t = turn - smear * i / copies; g.globalAlpha = 1 / (i + 1)
+    spin(.32, .5, t, () => metal.side); spin(-.09, -.11, t, () => metal.rim); spin(0, 0, t, t => streak(g, metal, t))
+  }
+  g.globalAlpha = 1; base(0, 0)
+  const ring = (r, w, c) => { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.lineWidth = w; g.strokeStyle = c; g.stroke() }
+  if (part === PART.barrel) { g.beginPath(); g.arc(0, 0, 32.4, 0, TAU); g.fillStyle = streak(g, { hi: '#e2cd9e', mid: '#aa8853', lo: '#76582f' }, .7); g.fill(); ring(32.4, .3, '#4b3518aa'); ring(31.7, .2, '#fff1c855'); ring(18, .18, '#4b351866'); ring(9, .18, '#4b351866') }
+  if (part.arms && part.r > 20) { ring(part.r - 2.4, .16, '#4b351877'); ring(part.r - 2.65, .1, '#fff1c866') }
+  if (part !== PART.pinion) hub(g, part.r > 20 ? 4.3 : 3.4, metal)
+}
+function hub(g, r, metal) { for (const [q, m] of [[r, metal], [r * .55, STEEL]]) { g.beginPath(); g.arc(.12, .2, q, 0, TAU); g.fillStyle = m.side; g.fill(); g.beginPath(); g.arc(0, 0, q, 0, TAU); g.fillStyle = streak(g, m, .5); g.fill() } }
+
+/* ---------- the clock's own state ---------- */
+const dayNow = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000 }
+const BEAT = TAU / 60, START = -Math.PI * 3 / 4
+const saved = (() => { try { return JSON.parse(localStorage.movement) } catch { return null } })() || {}
+const clock = { t: Math.floor(dayNow()), e: 0, c: .3, shown: 10 * 60 + 9, n: WHEELS.includes(saved.n) ? saved.n : null, arm: WHEELS.includes(saved.n) ? saved.n : 56 }
+clock.e = START + BEAT * clock.t
+const tried = saved.tried || {}, move = { lift: 0, apart: 0, smear: 0 }; let mode = 'whole', held = false, busy = 0, hour = null, mark = null, dragging = null, noise = null
+const solved = () => tried[60] !== undefined && clock.n === 60, save = () => { try { localStorage.movement = JSON.stringify({ n: clock.n, tried }) } catch {} }
+if (solved()) clock.shown = dayNow() / 60
+// Turning the escape wheel turns the rest, 1 to n, but only if there is a third wheel to pass it on.
+function turnEscape(d) { clock.e += d; if (clock.n) turnCentre(d / clock.n) }
+function turnCentre(d) { clock.c += d; clock.shown += d / TAU * 60 }
+
+/* ---------- views and drawing ---------- */
+const stage = $('stage'), plate = $('plate').getContext('2d'), train = $('train').getContext('2d'), view = { x: 0, y: 0, k: 5, d: 1 }
+const HOME = { barrel: B, centre: C, escape: E, anchor: P, hands: C }, LAID = { barrel: [-38, 2], centre: [38, 2], third: [-38, 84], escape: [23, 71], anchor: [56, 58], hands: [10, 106] }
+const spot = k => { const a = k === 'third' ? third(clock.arm) : HOME[k], b = LAID[k], v = move.apart; return [mix(a[0], b[0], v), mix(a[1], b[1], v)] }
+function frameFor(m) { const w = stage.clientWidth, h = stage.clientHeight, [x0, y0, x1, y1] = m === 'close' ? [-21, -29, 21, 17] : m === 'apart' ? [-77, -39, 77, 129] : [-61, -31, 53, w < 700 ? 124 : 120], top = w < 700 ? 34 : 0, k = Math.min(w / (x1 - x0), (h - top) / (y1 - y0)); return { k, x: (x0 + x1) / 2 - w / 2 / k, y: (y0 + y1) / 2 - (h + top) / 2 / k } }
+function size() { view.d = Math.min(devicePixelRatio || 1, 2); for (const g of [plate, train]) { g.canvas.width = stage.clientWidth * view.d; g.canvas.height = stage.clientHeight * view.d } Object.assign(view, frameFor(mode)); lookedAt = ''; furnishTray(); paint() }
+
+function drawPlate() {
+  const g = plate, { k, d } = view; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.globalAlpha = 1 - move.apart * .82; g.lineCap = g.lineJoin = 'round'
+  const run = (dx, dy, w, c) => { g.setTransform(d * k, 0, 0, d * k, d * k * (dx - view.x), d * k * (dy - view.y)); g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(...P); g.lineTo(0, 60); g.lineTo(...B); g.moveTo(0, 60); g.lineTo(33, 104); g.moveTo(...B); g.lineTo(33, 104); g.moveTo(0, 0); g.lineTo(27, 23); g.lineTo(0, 60); g.stroke() }
+  for (let i = 6; i > 0; i--) run(1.2 + i * .25, 2 + i * .5, 13 + i, 'rgba(4,12,9,.12)')
+  const face = g.createLinearGradient(-40, -20, 40, 120); [[0, '#76827c'], [.4, '#56625d'], [1, '#38433f']].forEach(s => face.addColorStop(...s))
+  run(.4, .6, 13.2, '#141c19'); run(-.12, -.16, 13, '#a7b1a8'); run(0, 0, 12.8, face)
+  for (const [x, y] of [[33, 104], [27, 23], [0, 34]]) screw(g, x, y)
+  g.globalAlpha = 1
+}
+function screw(g, x, y) { g.save(); g.translate(x, y); hub(g, 2.6, { hi: '#8fa7cf', mid: '#405f93', lo: '#1f3357', side: '#0c1426' }); g.beginPath(); g.arc(0, 0, 1.7, 0, TAU); g.fillStyle = streak(g, { hi: '#8fa7cf', mid: '#46669b', lo: '#223860' }, 0); g.fill(); g.rotate(x); g.fillStyle = '#0d1830'; g.fillRect(-2.4, -.32, 4.8, .64); g.restore() }
+function jewel(g, x, y) { g.setTransform(view.d * view.k, 0, 0, view.d * view.k, view.d * view.k * (x - view.x), view.d * view.k * (y - view.y)); hub(g, 2.5, BRASS); const r = g.createRadialGradient(-.6, -.7, .1, 0, 0, 1.75); r.addColorStop(0, '#f3a9a0'); r.addColorStop(.4, '#a8323a'); r.addColorStop(1, '#54121c'); g.beginPath(); g.arc(0, 0, 1.75, 0, TAU); g.fillStyle = r; g.fill(); g.beginPath(); g.arc(0, 0, .5, 0, TAU); g.fillStyle = '#dfe3dc'; g.fill() }
+
+function drawTrain() {
+  const g = train; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height)
+  const { c, e, n, arm } = clock, T = third(arm), pB = spot('barrel'), pC = spot('centre'), pT = spot('third'), pE = spot('escape'), s = move.smear, laid = move.apart > .5
+  draw(g, view, PART.barrel, pB, meshed(B, BARREL, C, LEAVES, c), BRASS, .8)
+  draw(g, view, PART.pinion, pC, c, STEEL, .6)
+  draw(g, view, PART.centre, pC, c, BRASS, 1.1, s / (n || 60)); if (laid) draw(g, view, PART.pinion, pC, c, STEEL, .3)
+  draw(g, view, PART.pinion, pT, meshed(T, LEAVES, C, CENTRE, c), STEEL, .6, n ? s * 8 / n : 0)
+  if (n) draw(g, view, PART[n], pT, meshed(T, n, E, LEAVES, e), BRASS, 1.2, s * 8 / n)
+  if (laid) draw(g, view, PART.pinion, pT, .2, STEEL, .3)
+  if (move.apart < 1) { // the arm that carries the third wheel
+    g.globalAlpha = 1 - move.apart; const line = (dx, dy, w, col) => { g.setTransform(view.d * view.k, 0, 0, view.d * view.k, view.d * view.k * (dx - view.x), view.d * view.k * (dy - view.y)); g.lineWidth = w; g.lineCap = 'round'; g.strokeStyle = col; g.beginPath(); g.moveTo(...C); g.lineTo(...T); g.stroke() }
+    line(1.1, 1.9, 4.6, '#0004'); line(.2, .35, 4.5, '#1c2422'); line(-.08, -.1, 4.4, '#eef0e8'); line(0, 0, 4.2, '#87928c'); line(-.4, -.4, 1.6, '#a4aea6'); jewel(g, ...T); g.globalAlpha = 1
+  }
+  if (laid) draw(g, view, PART.escape, pE, e, BRASS, 1, s)
+  draw(g, view, PART.pinion, pE, e, STEEL, .5, s); if (!laid) draw(g, view, PART.escape, pE, e, BRASS, 1.3, s)
+  if (move.apart < .5) jewel(g, ...B)
+}
+
+/* the dial, the anchor and the hands are drawn as shapes, so they stay sharp up close */
+const front = $('front'), behind = $('behind')
+{ const defs = svg('defs', {}, front); defs.innerHTML = '<linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#efede2"/><stop offset=".5" stop-color="#c2c3b6"/><stop offset="1" stop-color="#989c92"/></linearGradient><linearGradient id="blue" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#9ab2da"/><stop offset=".45" stop-color="#3f5f97"/><stop offset="1" stop-color="#1c3158"/></linearGradient><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eef0e8"/><stop offset=".4" stop-color="#98a29c"/><stop offset="1" stop-color="#525d58"/></linearGradient>' }
+const dial = svg('g', {}, front), ringAt = ([x, y], r, w, into) => { svg('circle', { cx: x + .7, cy: y + 1.3, r, fill: 'none', stroke: '#000', 'stroke-opacity': .28, 'stroke-width': w }, into); svg('circle', { cx: x + .12, cy: y + .22, r, fill: 'none', stroke: '#2a302b', 'stroke-width': w }, into); svg('circle', { cx: x, cy: y, r, fill: 'none', stroke: 'url(#silver)', 'stroke-width': w }, into) }
+ringAt(C, 38, 4.6, dial); ringAt(E, 18.9, 2, dial)
+for (let i = 0; i < 60; i++) for (const [o, r, big, small] of [[C, 40.2, 1.5, .8], [E, 19.8, 1.5, .8]]) { const l = i % 5 ? small : big, a = i * 6; svg('line', { x1: o[0], x2: o[0], y1: o[1] - r, y2: o[1] - r + l, stroke: '#20261f', 'stroke-width': i % 5 ? .16 : .32, transform: `rotate(${a} ${o})` }, dial) }
+for (let i = 1; i <= 12; i++) { const [x, y] = at(36.9, i * TAU / 12 - TAU / 4); svg('text', { x: C[0] + x, y: C[1] + y + .95, 'text-anchor': 'middle', 'font-size': 2.7, 'font-family': 'Marcellus, serif', fill: '#20261f' }, dial).textContent = i }
+const gain = svg('path', { fill: 'none', stroke: '#c4623f', 'stroke-width': 1.3, 'stroke-linecap': 'butt' }, dial), flag = svg('path', { d: 'M0 -40.7l1.9 -4h-3.8z', fill: '#efe8d6' }, dial)
+const chalk = svg('circle', { r: 27.5, fill: 'none', stroke: '#efe8d6', 'stroke-width': .5, 'stroke-dasharray': '1.6 1.5', 'stroke-linecap': 'round', opacity: .85 }, front)
+// each moving piece has a dark twin under it for its shadow
+const piece = (paths, fill, dx, dy) => { const dark = svg('g', { opacity: .34 }, front), g = svg('g', {}, front); for (const d of paths) { svg('path', { d, fill: '#000', 'fill-rule': 'evenodd' }, dark); svg('path', { d, fill, 'fill-rule': 'evenodd', stroke: '#0c1512', 'stroke-width': .12 }, g) } return (x, y, a) => { dark.setAttribute('transform', `translate(${x + dx} ${y + dy}) rotate(${a})`); g.setAttribute('transform', `translate(${x} ${y}) rotate(${a})`) } }
+const pol = (r, deg) => at(r, deg * TAU / 360).map(v => v.toFixed(2)).join(' ')
+const anchor = piece([`M${pol(14.65, 135)} L${pol(R, 135.6)} A${R} ${R} 0 0 1 ${pol(R, 161)} L${pol(15, 169)} Q -8 -.4 0 -3.4 Q 8 -.4 ${pol(15.6, 11)} L${pol(17.35, 19)} A17.35 17.35 0 0 1 ${pol(17.35, 44.4)} L${pol(R, 45)} A${R} ${R} 0 0 0 ${pol(R, 23)} Q 7 4.4 0 3.2 Q -7 4.4 ${pol(14.65, 157)} A14.65 14.65 0 0 0 ${pol(14.65, 135)}Z M1.2 0a1.2 1.2 0 1 0 -2.4 0a1.2 1.2 0 1 0 2.4 0`], 'url(#bar)', .8, 1.5)
+const hourHand = piece(['M-.8 5 L-1 0 C-3.4 -11 -1.2 -18 0 -25.5 C1.2 -18 3.4 -11 1 0 L.8 5Z'], 'url(#blue)', 1.1, 2), longHand = piece(['M-.65 9 L-.85 0 C-2.6 -16 -1 -27 0 -37.6 C1 -27 2.6 -16 .85 0 L.65 9Z', 'M2.4 0a2.4 2.4 0 1 0 -4.8 0a2.4 2.4 0 1 0 4.8 0'], 'url(#blue)', 1.5, 2.7)
+const thinHand = piece(['M-.42 5.4 L-.26 0 L-.1 -17.6 L.1 -17.6 L.26 0 L.42 5.4Z', 'M1.5 5.6a1.5 1.5 0 1 0 -3 0a1.5 1.5 0 1 0 3 0M1.3 0a1.3 1.3 0 1 0 -2.6 0a1.3 1.3 0 1 0 2.6 0'], 'url(#blue)', .9, 1.6)
+const swing = () => clock.n && !move.lift && move.apart === 0 ? -2.6 * Math.sin(Math.PI * clock.t) : 0
+function drawFront() {
+  const box = `${view.x} ${view.y} ${stage.clientWidth / view.k} ${stage.clientHeight / view.k}`; for (const s of [front, behind]) if (s.getAttribute('viewBox') !== box) s.setAttribute('viewBox', box)
+  const a = swing(), v = move.apart, h = spot('hands'), p = spot('anchor'), s = spot('escape'), long = clock.shown % 60 * 6, short = clock.shown % 720 / 2, sec = (clock.e - START) / BEAT * 6
+  $('rod').setAttribute('transform', `translate(${P}) rotate(${a})`); behind.style.opacity = dial.style.opacity = 1 - v
+  anchor(p[0], p[1] - move.lift * 3, a); const lay = (x, to) => mix(x > 270 ? x - 360 : x, to, v)
+  hourHand(h[0], h[1] + v * 8, lay(short, 90)); longHand(h[0], h[1], lay(long, 90)); thinHand(mix(s[0], h[0], v), mix(s[1], h[1] + 15, v), lay(sec % 360, 90))
+  const T = third(clock.arm); chalk.setAttribute('cx', T[0]); chalk.setAttribute('cy', T[1]); chalk.style.display = clock.n || v ? 'none' : ''
+  flag.style.display = gain.style.display = mark === null ? 'none' : ''
+  if (mark !== null) { flag.setAttribute('transform', `translate(${C}) rotate(${mark % 60 * 6})`); const over = clamp(clock.shown - mark - 60, -59, 59) * TAU / 60, from = mark * TAU / 60 - TAU / 4, show = hour ? over > 0 : Math.abs(over) > .002, a0 = at(38, from), a1 = at(38, from + over); gain.setAttribute('d', show ? `M${a0[0]} ${a0[1] + 60} A38 38 0 ${Math.abs(over) > Math.PI ? 1 : 0} ${over > 0 ? 1 : 0} ${a1[0]} ${a1[1] + 60}` : '') }
+}
+let lookedAt = '', drawn = ''
+function paint() {
+  const look = [view.x, view.y, view.k, move.apart].join(), now = [look, clock.e, clock.c, clock.n, clock.arm, move.smear].join()
+  if (look !== lookedAt) { lookedAt = look; drawPlate() } if (now !== drawn) { drawn = now; drawTrain() } drawFront()
+}
+
+/* ---------- time ---------- */
+let last = 0, going = 0; const tweens = new Set()
+function tween(ms, step, done) { if (calm) ms = Math.min(ms, 1); const w = { at: 0, ms, step, done }; tweens.add(w); wake() }
+const wake = () => { if (!going) { last = performance.now(); going = requestAnimationFrame(frame) } }
+const running = () => clock.n && !held && !dragging && !hour && !busy && mode !== 'apart'
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; going = 0; const before = clock.e
+  for (const w of [...tweens]) { w.at += dt * 1000; const v = Math.min(1, w.at / w.ms); w.step(ease(v), v); if (v >= 1) { tweens.delete(w); w.done?.() } }
+  if (running()) {
+    const old = Math.floor(clock.t); clock.t = mode === 'close' ? clock.t + dt / 9 : dayNow(); const k = Math.floor(clock.t)
+    if (Math.abs(k - old) > 2) settle(); else { turnEscape(START + BEAT * (k - 1 + ease(Math.min(1, (clock.t - k) / .1))) - clock.e); if (k !== old) tick() }
+  }
+  move.smear = Math.min(.2, Math.abs(clock.e - before)) * (Math.abs(clock.e - before) > .07 ? 1 : 0)
+  paint(); if (running() || tweens.size || hour || dragging || move.smear) going = requestAnimationFrame(frame)
+}
+// Lift the anchor, bring the wheels round to the true second, and let the pendulum take over.
+function settle(then) {
+  if (!clock.n) return then?.(); busy++; const from = clock.e; let to = 0, was = from; const aim = () => { const k = Math.floor(dayNow()); to = START + BEAT * k; while (to < from) to += TAU; while (to - from > TAU) to -= TAU }
+  aim(); tween(700, (v, raw) => { move.lift = Math.sin(Math.PI * raw); if (raw < .9) aim(); const next = mix(from, to, v); turnEscape(next - was); was = next }, () => { clock.t = dayNow(); clock.e = START + BEAT * Math.floor(clock.t); move.lift = 0; busy--; then?.() })
+}
+function setHands(then) { const from = clock.shown % 720; let gap = (dayNow() / 60 - from) % 720; if (gap < -360) gap += 720; if (gap > 360) gap -= 720; busy++; tween(1500, v => { clock.shown = from + gap * v }, () => { clock.shown = dayNow() / 60; busy--; settle(then) }) }
+function anHour() {
+  if (!clock.n || hour) return; const from = clock.e, t = clock.t, total = 3600 * BEAT, n = clock.n; mark = clock.shown; hour = { did: 0 }; held = false; tell()
+  tween(9000, (v, raw) => { const s = raw < .15 ? raw * raw / .3 : raw > .85 ? .85 - (1 - raw) ** 2 / .3 : raw - .075, part = clamp(s / .85, 0, 1); hour.did = part; turnEscape(from + total * part - clock.e); clock.t = t + 3600 * part; readout() }, () => { turnEscape(from + total - clock.e); hour = null; tried[n] = 3600 / n - 60; save(); furnishTray(); if (n === 60) { const m = mark; setHands(() => { mark = null; tell() }); mark = m } else settle(); tell() })
+}
+function tick() { if (!noise || mode === 'apart') return; const o = noise.createBufferSource(), f = noise.createBiquadFilter(), g = noise.createGain(), b = noise.createBuffer(1, 900, noise.sampleRate), d = b.getChannelData(0); for (let i = 0; i < 900; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 110); f.type = 'bandpass'; f.frequency.value = Math.floor(clock.t) % 2 ? 2300 : 1900; f.Q.value = 3; g.gain.value = .5; o.buffer = b; o.connect(f).connect(g).connect(noise.destination); o.start() }
+
+/* ---------- words ---------- */
+const span = m => { const s = Math.round(Math.abs(m) * 60), a = Math.floor(s / 60), b = s % 60; return `${a} minute${a === 1 ? '' : 's'}${b ? ` ${b}` : ''}` }, wrong = () => Object.keys(tried).filter(n => n !== '60')
+const clockText = m => { m = ((Math.floor(m) % 720) + 720) % 720; return `${Math.floor(m / 60) || 12}:${String(m % 60).padStart(2, '0')}` }
+const off = () => { const d = Math.abs((dayNow() / 60 - clock.shown) % 720); return Math.min(d, 720 - d) > .7 }
+function tell() {
+  const say = $('say'), go = $('go'), n = clock.n; let head, text, act = ''
+  if (hour) { say.innerHTML = '<div class="two"><div>By your watch<strong id="yours">0</strong>minutes</div><div>By this clock<strong id="its">0</strong>minutes</div></div>'; go.hidden = true; readout(); return buttons() }
+  if (mode === 'apart') { head = n ? 'Out it all comes.' : 'Here’s the gap.'; text = n ? `The center wheel’s 64 teeth turn a pinion of 8, so it goes round 8 times. Its own ${n} teeth turn another 8. Multiply the two and the top wheel turns ${n} times for one round of the long hand.` : 'The third arbor has a pinion and no wheel, so nothing reaches the top. That’s why it stopped.' }
+  else if (mode === 'close') { head = 'One tooth, then the other side.'; text = 'The pendulum rocks the anchor. A tooth slips off one arm and the next is caught by the other. That’s the tick, nine times slower than it happens.' }
+  else if (!n) { const w = wrong(); head = 'One wheel is missing.'; text = w.length ? 'Put another one in. The numbers you’ve already found stay on the tray.' : 'The pendulum lets the top wheel go round once a minute. The long hand has to go round once an hour. Which of these five belongs between them?' }
+  else if (solved() && off()) { head = `It says ${clockText(clock.shown)}.`; text = 'You’ve moved the hands. The clock still runs true, it just starts from the wrong place.'; act = 'Set it to the right time' }
+  else if (solved()) { head = 'That’s an hour.'; text = `60 teeth, 60 minutes. It’s ${clockText(dayNow() / 60)}, and the clock agrees.` }
+  else if (tried[n] !== undefined) { const w = wrong(), g = tried[n]; head = `${span(g)} ${g > 0 ? 'fast' : 'slow'}.`; text = w.length > 1 ? `${w[0]} teeth took ${w[0]} minutes to bring the long hand round. ${w[1]} took ${w[1]}. How long is an hour?` : `This wheel has ${n} teeth, and the long hand came round to the mark after ${n} minutes. Try another.`; act = 'Take it out' }
+  else { head = 'It ticks.'; text = 'The second hand is right, because the pendulum keeps it right. The long hand is the one to watch.'; act = 'Let an hour go by' }
+  say.innerHTML = `<h2>${head}</h2><p>${text}</p>`; go.hidden = !act; go.textContent = act; buttons()
+}
+function readout() { if (!hour || !$('yours')) return; $('yours').textContent = Math.round(hour.did * 60); $('its').textContent = Math.round(clock.shown - mark) }
+function buttons() {
+  const n = clock.n; $('hold').disabled = !n || !!hour || mode === 'apart'; $('slow').disabled = !n || !!hour; $('apart').disabled = !!hour
+  $('hold').setAttribute('aria-pressed', held); const wide = innerWidth > 860; $('hold').textContent = held ? (wide ? 'Let it swing' : 'Let go') : wide ? 'Hold the pendulum' : 'Hold'; $('slow').textContent = wide ? 'See one tick' : 'One tick'; $('slow').setAttribute('aria-pressed', mode === 'close'); $('apart').setAttribute('aria-pressed', mode === 'apart'); $('apart').textContent = mode === 'apart' ? (wide ? 'Put it back' : 'Put back') : wide ? 'Take it apart' : 'Take apart'
+  for (const b of $('tray').querySelectorAll('button')) { b.disabled = !!hour || mode === 'apart'; b.classList.toggle('out', +b.dataset.n === n) }
+  stage.setAttribute('aria-valuenow', ((Math.floor(clock.shown) % 720) + 720) % 720); stage.setAttribute('aria-valuetext', clockText(clock.shown))
+}
+
+/* ---------- the tray ---------- */
+let trayScale = 1
+function picture(n, k, d) { const c = document.createElement('canvas'), s = 70; c.width = c.height = s * k * d; draw(c.getContext('2d'), { x: -s / 2, y: -s / 2, k, d }, PART[n], [0, 0], n * .37, BRASS, .5); return c }
+function furnishTray() {
+  const tray = $('tray'), wide = innerWidth > 860, room = tray.clientWidth - (wide ? 30 : 8); trayScale = wide ? Math.min(room / 3 / 70, innerHeight / 5.6 / 70) : room / 5 / 70; tray.style.setProperty('--d', 70 * trayScale + 'px')
+  const focus = document.activeElement?.dataset?.n; tray.textContent = ''
+  for (const n of WHEELS) { const li = document.createElement('li'), b = document.createElement('button'), g = tried[n]; b.dataset.n = n; b.setAttribute('aria-label', `${n} teeth${g === undefined ? '' : ', ' + (Math.abs(g) < .01 ? 'keeps time' : span(g) + (g > 0 ? ' fast' : ' slow'))}`); b.append(picture(n, trayScale, 2), wide ? `${n} teeth` : n); const s = document.createElement('small'); s.textContent = g === undefined ? '' : Math.abs(g) < .01 ? 'keeps time' : `${span(g).replace(/ minutes?/, 'm').replace(/m (\d+)/, 'm $1s')} ${g > 0 ? 'fast' : 'slow'}`; if (n === 60) b.classList.add('right'); b.append(s); li.append(b); tray.append(li) }
+  if (focus) tray.querySelector(`[data-n="${focus}"]`)?.focus(); buttons()
+}
+{ // felt and walnut, made once
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256; for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,230,.035)' : 'rgba(0,0,0,.075)'; const a = Math.random() * TAU; g.save(); g.translate(Math.random() * 256, Math.random() * 256); g.rotate(a); g.fillRect(0, 0, 3.4, .9); g.restore() } document.body.style.setProperty('--weave', `url(${c.toDataURL()})`)
+  c.width = 700; c.height = 440; g.fillStyle = '#432d1e'; g.fillRect(0, 0, 700, 440); for (let i = 0; i < 230; i++) { const y = Math.random() * 440, w = Math.random() * 9; g.strokeStyle = Math.random() < .6 ? `rgba(20,10,4,${Math.random() * .3})` : `rgba(190,135,90,${Math.random() * .13})`; g.lineWidth = .5 + Math.random() * 2.2; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(200, y + w, 430, y - w * 1.6, 700, y + w * .5); g.stroke() } $('tray').style.backgroundImage = `url(${c.toDataURL('image/jpeg', .85)})`
+}
+function fit(n) { const was = clock.n; clock.n = n; mark = null; held = false; if (mode === 'close') look('whole'); const a = clock.arm; busy++; tween(450, v => { clock.arm = mix(a, n, v) }, () => { busy--; settle(tell) }); if (was !== n) save(); tell() }
+function remove() { clock.n = null; mark = null; if (mode === 'close') look('whole'); save(); wake(); tell() }
+const place = n => { const [x, y] = third(n), b = stage.getBoundingClientRect(); return [b.left + (x - view.x) * view.k, b.top + (y - view.y) * view.k] }
+let hand = null
+function lift(b, x, y) { const n = +b.dataset.n, k = view.k, c = picture(n, k, view.d); c.id = 'held'; c.style.width = c.style.height = 70 * k + 'px'; document.body.append(c); hand = { n, b, c, sx: x, sy: y, x, y, half: 35 * k }; carry(x, y); b.classList.add('out') }
+function carry(x, y) { hand.x = x; hand.y = y; const [tx, ty] = place(hand.n), near = clamp(1 - Math.hypot(tx - x, ty - y) / (innerWidth * .42), 0, 1); hand.near = near; hand.s = mix(trayScale / view.k, 1, ease(near)); hand.c.style.transform = `translate(${x - hand.half}px, ${y - hand.half}px) scale(${hand.s})` }
+function glide(x, y, done) { const h = hand, x0 = h.x, y0 = h.y; tween(460, v => { if (h.c.isConnected) { hand = h; carry(mix(x0, x, v), mix(y0, y, v)) } }, () => { h.c.remove(); hand = null; done() }) }
+const centreOf = b => { const r = b.querySelector('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+$('tray').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b || b.disabled || hand || e.button) return; if (+b.dataset.n === clock.n) return; b.setPointerCapture(e.pointerId); lift(b, ...centreOf(b)); hand.grab = [e.clientX - hand.sx, e.clientY - hand.sy]; hand.id = e.pointerId })
+$('tray').addEventListener('pointermove', e => { if (hand?.id === e.pointerId) { carry(e.clientX - hand.grab[0], e.clientY - hand.grab[1]); hand.moved ||= Math.hypot(hand.x - hand.sx, hand.y - hand.sy) > 7 } })
+for (const type of ['pointerup', 'pointercancel']) $('tray').addEventListener(type, e => { if (hand?.id !== e.pointerId) return; const h = hand; h.id = null; if (type === 'pointerup' && (!h.moved || h.near > .62)) glide(...place(h.n), () => fit(h.n)); else glide(h.sx, h.sy, buttons) })
+$('tray').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || hand) return; const n = +b.dataset.n; if (n === clock.n) return remove(); if (e.detail === 0) { lift(b, ...centreOf(b)); glide(...place(n), () => fit(n)) } })
+
+/* ---------- turning it by hand ---------- */
+const toUnits = e => { const b = stage.getBoundingClientRect(); return [(e.clientX - b.left) / view.k + view.x, (e.clientY - b.top) / view.k + view.y] }
+function hit(p) { const n = clock.n, far = q => Math.hypot(p[0] - q[0], p[1] - q[1]); if (far(E) < R) return [E, 1]; if (n && far(third(n)) < n / 2 + 1) return [third(n), -n / 8]; if (far(C) < 41) return [C, n || 0]; if (far(B) < 37) return [B, -9 * (n || 0)]; return null }
+stage.addEventListener('pointerdown', e => { if (hour || mode === 'apart' || e.button) return; const h = hit(toUnits(e)); if (!h) return; stage.setPointerCapture(e.pointerId); dragging = { o: h[0], by: h[1], a: null }; stage.classList.add('turning'); move.lift = 1; wake() })
+stage.addEventListener('pointermove', e => { if (!dragging) return; const p = toUnits(e), a = heading(dragging.o, p); if (dragging.a !== null) { let d = a - dragging.a; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (dragging.by) turnEscape(d * dragging.by); else turnCentre(dragging.o === C ? d : -9 * d) } dragging.a = a })
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { if (!dragging) return; dragging = null; stage.classList.remove('turning'); move.lift = 0; mark = null; if (clock.n && !held) settle(tell); else { clock.t = Math.round((clock.e - START) / BEAT); wake(); tell() } })
+stage.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d || hour || mode === 'apart') return; e.preventDefault(); mark = null; turnCentre(d * TAU / 60); if (clock.n) clock.e += d * TAU / 60 * clock.n; if (!stage.wait) busy++; clearTimeout(stage.wait); stage.wait = setTimeout(() => { stage.wait = 0; busy--; settle(tell) }, 500); wake(); buttons() })
+
+/* ---------- buttons and views ---------- */
+function look(m) { const from = { ...view }, was = move.apart; mode = m; const to = frameFor(m); busy++; tween(m === 'apart' || was ? 900 : 650, v => { for (const k of ['x', 'y', 'k']) view[k] = mix(from[k], to[k], v); move.apart = mix(was, m === 'apart' ? 1 : 0, v) }, () => { busy--; names(); if (m === 'whole' && clock.n && !held) settle(tell); else wake() }); $('names').classList.remove('on'); tell() }
+function names() {
+  const box = $('names'); box.classList.toggle('on', mode === 'apart'); box.textContent = ''; if (mode !== 'apart') return
+  const n = clock.n, rows = [[LAID.barrel, 39, 'Spring barrel', '72 teeth', 'Once round in nine hours'], [LAID.centre, 35, 'Center wheel', '64 teeth', n === 60 || !n ? 'Once an hour, with the long hand' : `Once every ${n} minutes`], [LAID.third, n ? n / 2 + 3 : 7, n ? 'Third wheel' : 'Third arbor', n ? `${n} teeth` : 'Its wheel is missing', n ? 'The one you put in' : ''], [LAID.escape, 18, 'Escape wheel', '30 teeth', 'Once a minute'], [LAID.anchor, 18, 'Anchor', '', 'Lets half a tooth go every second']]
+  for (const [[x, y], r, name, teeth, note] of rows) { const b = document.createElement('b'); b.innerHTML = `<strong>${name}${innerWidth > 860 || !+teeth.slice(0, 2) ? '' : ', ' + teeth.slice(0, 2)}</strong>${teeth}<em style="font-style:normal">${teeth && note ? '. ' : ''}${note}</em>`; b.style.left = (x - view.x) * view.k + 'px'; b.style.top = (y + r - view.y) * view.k + 'px'; box.append(b) }
+}
+$('go').onclick = () => { if (clock.n && tried[clock.n] === undefined) anHour(); else if (solved()) setHands(tell); else { remove(); $('tray').querySelector('button').focus({ preventScroll: true }) } }
+$('hold').onclick = () => { held = !held; if (held) { clock.t = Math.floor(clock.t); turnEscape(START + BEAT * clock.t - clock.e); paint() } else settle(); tell() }
+$('slow').onclick = () => { held = false; if (mode === 'close') look('whole'); else { clock.t = Math.floor(clock.t) + .7; look('close') } }
+$('apart').onclick = () => look(mode === 'apart' ? 'whole' : 'apart')
+$('sound').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.textContent = on ? 'Quiet' : 'Hear it'; if (on) { noise = new AudioContext() } else { noise?.close(); noise = null } }
+let settleSize; addEventListener('resize', () => { clearTimeout(settleSize); settleSize = setTimeout(() => { size(); names() }, 120) }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { drawn = ''; wake() } })
+setInterval(() => { if (solved() && mode === 'whole' && !hour && !dragging && !busy) { const p = $('say').querySelector('p'); if (!off() && p && !p.textContent.includes(clockText(dayNow() / 60))) tell() } }, 5000)
+size(); tell(); wake(); document.fonts.ready.then(paint)
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-# SAMPLE — Synthetic OHLC Candlestick · Pattern 74
+# One day, one candle
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- SAMPLE — Synthetic OHLC Candlestick · Pattern 74 is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Paint a day of prices by hand and watch the candle form, then read it among a hundred others. Printed like a woodblock.
+
+- **Take:** Let people make one data point themselves before showing a hundred of them.
+- **Pick it for:** finance charts for newcomers, explaining an unfamiliar chart.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

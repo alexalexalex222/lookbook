@@ -1,6 +1,7 @@
-# AETHER · Global Exchange Network — Data Globe
+# Two Summers: a year with one tern
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- AETHER · Global Exchange Network — Data Globe is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+One Arctic tern's year on a small planet. Drag the ribbon of daylight from Greenland to the ice and back, and see the sun still up at midnight at both ends.
+
+- **Take:** One traveler tells more than a thousand arcs. Make the timeline out of the subject itself.
+- **Pick it for:** globes, journeys, seasonal data.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

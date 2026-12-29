@@ -1,6 +1,7 @@
-# Paper — Sample Mailbox
+# The morning's post
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Paper — Sample Mailbox is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Each question is lifted out of its letter with three answers ready, and a coffee empties as you get through them.
+
+- **Take:** Sort mail by what it asks of you. The end is visible and reachable.
+- **Pick it for:** inboxes, support queues, approval lists.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

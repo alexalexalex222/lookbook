@@ -1,4 +1,5 @@
-- Never dump all 22 full-page donors into a single packet.
-- Never preserve another business identity or service wording.
-- Translate the pattern logic into the target business and screenshot constraint.
-- Never let the routed donor slate sprawl beyond the packet's explicit donor budget.
+# Leave these behind
+
+- The business names, towns, words, colors, typefaces and drawings.
+- The main idea of each page, and its order of parts.
+- Prices, hours and phone numbers. They are examples, and yours come from the owner.

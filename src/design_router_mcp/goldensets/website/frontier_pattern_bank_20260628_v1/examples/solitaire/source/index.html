@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b9564a">
+<title>Nell's deck: Klondike solitaire</title>
+<style>
+@font-face { font-family: Vollkorn; src: url(assets/vollkorn-latin-wght-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap }
+@font-face { font-family: Vollkorn; src: url(assets/vollkorn-latin-wght-italic.woff2) format('woff2'); font-weight: 400 900; font-style: italic; font-display: swap }
+:root { --paper: #fbf5e6; --ink: #22304c; --red: #a93226; --gold: #e0a12e; --lift: 0 1px 1px rgba(58,22,12,.34), 0 3px 9px rgba(58,22,12,.24) }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html, body { height: 100% }
+body { font: 17px/1.35 Vollkorn, Georgia, serif; color: var(--ink); background: #e9d9bd; -webkit-text-size-adjust: 100%; font-variant-numeric: lining-nums }
+[hidden] { display: none !important }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+button:disabled { cursor: default }
+:focus-visible { outline: 3px solid #fffaf0; outline-offset: 1px; box-shadow: 0 0 0 7px var(--ink) !important }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* the cloth */
+.table { --check: 46px; position: relative; width: 100%; height: 100dvh; min-height: 560px; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: var(--weave, none),
+    repeating-linear-gradient(90deg, rgba(166,48,34,.31) 0 var(--check), transparent var(--check) calc(var(--check) * 2)),
+    repeating-linear-gradient(0deg, rgba(166,48,34,.31) 0 var(--check), transparent var(--check) calc(var(--check) * 2)),
+    #eadbbd }
+#light { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+
+/* cards */
+.board { position: absolute; inset: 0 }
+.card, .slot { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * .08) }
+.card { touch-action: none; transition: transform .3s cubic-bezier(.22,.9,.3,1.1) var(--wait, 0s), translate .14s ease; box-shadow: var(--lift); cursor: pointer }
+@media (hover: hover) { .card[role=button]:hover { translate: 0 -3px } }
+.turn { position: absolute; inset: 0; border-radius: inherit }
+.face, .back { position: absolute; inset: 0; border-radius: inherit }
+.face { background: radial-gradient(120% 100% at 45% 40%, #fffaee 55%, #f3e8cd 100%); box-shadow: inset 0 0 0 1px rgba(90,60,20,.22); visibility: hidden }
+.card.up .face { visibility: visible; transition: none }
+.back { background: var(--back) center / 100% 100% }
+.worn1 .back { transform: scaleX(-1) }
+.worn2 .back { transform: scaleY(-1) }
+/* turning a card over: it narrows to its edge, swaps sides and widens again */
+.card.up .turn { animation: flip .3s linear var(--wait, 0s) }
+.card.up .face { visibility: visible; transition: visibility 0s linear calc(var(--wait, 0s) + .15s) }
+.card.up .back { visibility: hidden; transition: visibility 0s linear calc(var(--wait, 0s) + .15s) }
+@keyframes flip { 50% { transform: scaleX(.04) } }
+.face svg { display: block; width: 100%; height: 100%; font-family: Vollkorn, Georgia, serif; font-weight: 700 }
+.compact .full, .table:not(.compact) .tiny { display: none }
+.card.held { transition: none; box-shadow: 0 4px 6px rgba(58,22,12,.25), 0 22px 30px rgba(58,22,12,.32); cursor: grabbing }
+.card.lifted { translate: 6px -14px !important; rotate: 3deg; box-shadow: 0 0 0 3px var(--gold), 0 18px 26px rgba(58,22,12,.42) }
+.card.no { animation: no .34s ease }
+@keyframes no { 25% { translate: -6px 0 } 75% { translate: 6px 0 } }
+.hint { box-shadow: 0 0 0 4px var(--gold), 0 0 0 6px var(--ink), 0 8px 18px rgba(58,22,12,.3) !important }
+.blame { box-shadow: 0 0 0 4px var(--red), 0 0 0 6px var(--paper), 0 8px 18px rgba(58,22,12,.3) !important }
+.slot { display: grid; place-items: center; background: rgba(251,245,230,.8); box-shadow: inset 0 0 0 1px rgba(90,45,20,.3) }
+.slot::after { content: ""; position: absolute; inset: 5px; border: 1.5px dashed rgba(169,50,38,.75); border-radius: calc(var(--cw) * .05); pointer-events: none }
+.slot svg { width: 46%; height: auto; opacity: .5; pointer-events: none }
+.slot .again { width: 56%; opacity: .7 }
+.slot.idle .again { display: none }
+
+/* paper things */
+.label, .note, .pad, .btn, .slip, dialog { background: var(--paper) }
+.label, .note, .pad, .slip { box-shadow: var(--lift) }
+.label { position: absolute; left: 28px; top: 30px; width: 232px; padding: 14px 18px 16px; rotate: -1.2deg; border-radius: 3px; text-align: center }
+.label::before { content: ""; position: absolute; inset: 6px; border: 1.5px solid var(--red); pointer-events: none }
+.label h1 { font: italic 800 38px/1 Vollkorn, Georgia, serif; color: var(--red) }
+.label p { font-size: 15px; margin-top: 4px }
+.who { position: absolute; left: 24px; top: 152px; width: 240px }
+.who .print { display: block; width: 212px; margin: 0 auto; padding: 9px 9px 0; background: var(--paper); box-shadow: var(--lift); rotate: -2.4deg }
+.who .print svg { display: block; width: 100%; height: auto }
+.who .print b { display: block; font: italic 700 24px/1.2 Vollkorn, Georgia, serif; text-align: center; padding: 6px 0 8px }
+.who .note { position: relative; margin: 14px 4px 0; padding: 12px 16px 14px; rotate: .8deg; font-size: 17px }
+.who .note small { display: block; font-size: 14px; color: var(--red); margin-bottom: 3px }
+.who.fresh .print { animation: laid .45s cubic-bezier(.2,.9,.3,1.2) }
+@keyframes laid { from { transform: translate(60px,-30px) rotate(9deg) scale(1.08); opacity: 0 } }
+.tin { position: absolute; left: 34px; bottom: 22px; width: 208px; rotate: -7deg; pointer-events: none }
+.compact .tin { display: none }
+@media (max-height: 820px) { .tin { display: none } }
+.side { position: absolute; right: 28px; top: 18px; width: 204px; display: flex; flex-direction: column; gap: 10px }
+.tea { align-self: center; width: 176px; height: 150px; margin-bottom: -2px }
+.tea svg { width: 100%; height: 100%; overflow: visible }
+.steam path { fill: none; stroke: #fffaf0; stroke-width: 2.8; stroke-linecap: round; opacity: .8 }
+.warm .steam path:not(:first-child), .cold .steam { display: none }
+.warm .steam path { opacity: .6 }
+.pad { padding: 8px 16px 10px; border-radius: 3px; background: repeating-linear-gradient(transparent 0 26px, rgba(34,48,76,.16) 26px 27px) 0 8px, var(--paper) }
+.pad div { display: flex; justify-content: space-between; align-items: baseline; height: 27px; white-space: nowrap }
+.pad dt { font-style: italic }
+.pad dd { font-weight: 700; font-size: 19px }
+.quick, .options { display: flex; flex-wrap: wrap; gap: 8px }
+.btn { min-height: 46px; min-width: 46px; padding: 8px 12px; border-radius: 8px; box-shadow: var(--lift); font-weight: 700; flex: 1 }
+.btn:hover:not(:disabled) { background: #fffdf6; translate: 0 -1px }
+.btn:active:not(:disabled) { translate: 0 1px }
+.btn:disabled { color: #5d6478 }
+.btn.strong { background: var(--ink); color: var(--paper) }
+.btn.strong:hover:not(:disabled) { background: #31436a }
+.options > .btn { flex: 1 1 100% }
+.side .options { gap: 0; background: var(--paper); box-shadow: var(--lift); border-radius: 4px }
+.side .options > * { border-radius: 0; box-shadow: none; border-top: 1px solid rgba(34,48,76,.16) }
+.side .options > #new { border: 0; border-radius: 4px 4px 0 0 }
+.side .options > #album { border-radius: 0 0 4px 4px }
+.side .switch button { min-height: 44px; border-radius: 6px }
+.side #finish { flex-basis: 100% }
+.switch { flex: 1 1 100%; display: flex; align-items: center; gap: 3px; border: 0; border-radius: 8px; padding: 3px 3px 3px 12px; background: var(--paper); box-shadow: var(--lift) }
+.switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.switch span { flex: 1; font-style: italic }
+.switch button { min-width: 52px; min-height: 44px; border-radius: 6px; padding: 0 8px; font-weight: 700 }
+.switch button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
+.bar { display: none }
+.slip { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; z-index: 3000; width: max-content; max-width: min(600px, calc(100% - 20px)); padding: 13px 18px; border-radius: 4px; text-align: center; border-top: 5px solid var(--red); animation: rise .28s ease }
+.slip p + .row { margin-top: 10px }
+.slip .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px }
+.slip .btn { flex: 0 1 auto; background: #efe4ca }
+.slip .btn.strong { background: var(--ink) }
+.slip h2 { font: italic 800 24px/1.2 Vollkorn, Georgia, serif }
+@keyframes rise { from { transform: translateY(14px); opacity: 0 } }
+
+/* sheets */
+dialog { margin: auto; border: 0; border-radius: 6px; padding: 22px; color: var(--ink); max-height: calc(100dvh - 24px); max-width: calc(100vw - 20px); overflow: auto; box-shadow: 0 30px 70px rgba(30,10,5,.45) }
+dialog::backdrop { background: rgba(45,18,10,.55) }
+dialog h2 { font: italic 800 30px/1.1 Vollkorn, Georgia, serif; color: var(--red) }
+h2:focus { outline: none; box-shadow: none !important }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px }
+dialog .btn { background: #efe4ca; flex: 0 1 auto }
+dialog .btn.strong { background: var(--ink) }
+#menu { width: 340px }
+#menu .options { flex-direction: column; flex-wrap: nowrap }
+#menu .switch { background: #efe4ca; flex: none }
+#menu .options > .btn { flex: none }
+.keys { font-size: 15px; margin-top: 14px }
+#family { width: 940px }
+.people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 16px; list-style: none }
+.people li svg, .people li .unmet { display: block; width: 100%; aspect-ratio: 80 / 96; border-radius: 4px; box-shadow: var(--lift) }
+.people .unmet { background: var(--back) center / cover }
+.people h3 { font: italic 700 21px/1.2 Vollkorn, Georgia, serif; margin-top: 8px }
+.people p { font-size: 15px; margin-top: 4px }
+.people .more { font-style: italic; color: #5d6478 }
+#won { width: 660px; padding: 18px 18px 22px; text-align: center }
+#won::backdrop { background: rgba(45,18,10,.42) }
+.print-photo { padding: 10px 10px 0; background: #fffdf7; box-shadow: var(--lift); rotate: -.8deg }
+.print-photo svg { display: block; width: 100%; height: auto }
+.print-photo figcaption { font: italic 600 14px/1.35 Vollkorn, Georgia, serif; padding: 7px 4px 9px }
+.sitter { animation: sit .5s cubic-bezier(.2,.9,.3,1.2) var(--d) backwards }
+@keyframes sit { from { transform: translateY(26px); opacity: 0 } }
+#won h2 { margin: 16px 0 4px; font-size: 38px }
+#won .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px }
+
+/* phone and small windows: deck under the thumb, family and cup across the top */
+.compact { --check: 30px }
+.compact .label { left: 8px; top: 8px; width: auto; height: 56px; padding: 0 18px; display: flex; align-items: center; rotate: -.8deg }
+.compact .label::before { inset: 5px }
+.compact .label h1 { font-size: 27px }
+.compact .label p { display: none }
+.compact .who { left: 8px; right: 8px; top: 7px; width: auto; max-width: 520px; z-index: 2500; display: flex; align-items: stretch; background: var(--paper); box-shadow: var(--lift); border-radius: 4px; transition: translate .25s ease, visibility 0s linear .25s; translate: 0 -90px; visibility: hidden; pointer-events: none }
+.compact .who.show { translate: 0 0; visibility: visible; transition: translate .25s ease }
+.compact .who .print { width: 52px; padding: 4px; margin: 0; rotate: none; box-shadow: none; animation: none }
+.compact .who .print b { display: none }
+.compact .who .note { flex: 1; margin: 0; rotate: none; box-shadow: none; padding: 5px 10px 6px 4px; font-size: 14px; line-height: 1.25; min-height: 58px }
+.compact .who .note small { font-size: 13px; margin: 0; font-weight: 700 }
+.compact .who.lap { top: auto; bottom: calc(var(--ch) + 26px); left: 14px; right: 14px; margin: 0 auto; max-width: 400px; z-index: 5; align-items: center; background: none; box-shadow: none; translate: 0 0; visibility: visible; transition: none }
+.compact .who.lap .print { width: 136px; flex: none; padding: 7px 7px 0; rotate: -2.4deg; box-shadow: var(--lift) }
+.compact .who.lap .print b { display: block; font-size: 20px; padding: 3px 0 5px }
+.compact .who.lap.fresh .print { animation: laid .45s cubic-bezier(.2,.9,.3,1.2) }
+.compact .who.lap .note { margin-left: -4px; padding: 12px 14px 13px 18px; font-size: 16px; line-height: 1.35; min-height: 0; box-shadow: var(--lift); rotate: .9deg; border-radius: 3px; background: var(--paper) }
+.compact .side { right: auto; top: 74px; left: var(--side-x); width: var(--side-w); height: var(--ch); flex-direction: row; align-items: center; gap: 0 }
+.compact .tea { width: 56px; height: 56px; margin: 0 2px 0 0; flex: none }
+.compact .tea .extra { display: none }
+.compact .pad { flex: 1; min-width: 0; padding: 2px 8px; background: var(--paper) }
+.compact .pad div { height: auto; line-height: 1.22; font-size: 14px }
+.compact .pad dd { font-size: 15px }
+.compact .pad .wide { display: none }
+.compact .slot::after { inset: 3px; border-width: 1px }
+.compact .bar { display: flex; position: absolute; left: 8px; bottom: 10px; width: var(--bar-w); height: var(--ch); align-items: center; gap: 6px; z-index: 5 }
+.compact .bar .quick { flex: 2; flex-wrap: nowrap; gap: 6px }
+.compact .bar .btn { min-height: 52px; padding: 4px; font-size: 16px }
+.compact .bar #finish { display: none }
+.compact .bar > .btn { flex: 1 }
+.compact .slip { bottom: calc(var(--ch) + 20px); width: calc(100% - 16px) }
+.compact dialog { padding: 16px }
+@media (max-width: 760px) { .people { grid-template-columns: repeat(2, 1fr) } #family { width: 100% } #won { width: 100% } }
+@media (max-height: 800px) { .table:not(.compact) .tea { height: 108px; width: 130px } .table:not(.compact) .side { gap: 7px; top: 10px } .table:not(.compact) .who .print { width: 150px } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important } }
+</style>
+</head>
+<body>
+<svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+
+<main class="table" id="table">
+  <canvas id="light" width="144" height="90" aria-hidden="true"></canvas>
+
+  <header class="label">
+    <h1>Nell's deck</h1>
+    <p>Klondike solitaire with the whole family in it</p>
+  </header>
+
+  <aside class="who" id="who" aria-label="Who has turned up"></aside>
+
+  <svg class="tin" viewBox="0 0 220 170" aria-hidden="true">
+    <ellipse cx="88" cy="92" rx="74" ry="72" fill="rgba(70,28,14,.22)"/>
+    <circle cx="85" cy="89" r="72" fill="#141d35"/>
+    <circle cx="82" cy="84" r="72" fill="#2b3b5f"/>
+    <circle cx="82" cy="84" r="70" fill="none" stroke="#8d9ab8" stroke-width="1.6"/>
+    <circle cx="82" cy="84" r="65" fill="none" stroke="#e0a12e" stroke-width="3"/>
+    <circle cx="82" cy="84" r="58" fill="none" stroke="#fbf5e6" stroke-width="6" stroke-dasharray="0 11.4" stroke-linecap="round"/>
+    <circle cx="82" cy="84" r="48" fill="#fbf5e6"/>
+    <circle cx="82" cy="84" r="43" fill="none" stroke="#a93226" stroke-width="1.5"/>
+    <text x="82" y="79" text-anchor="middle" font-family="Vollkorn, Georgia, serif" font-style="italic" font-weight="800" font-size="25" fill="#a93226">Toffees</text>
+    <text x="82" y="100" text-anchor="middle" font-family="Vollkorn, Georgia, serif" font-weight="700" font-size="10" fill="#22304c">Nell's. Hands off.</text>
+    <path d="M36 48a58 58 0 0 1 34-23" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".35"/>
+    <path d="M150 132c22-20 58-14 56 4s-28 26-48 20-26-6-30-14 6-22 22-10" fill="none" stroke="#a93226" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+
+  <div class="board" id="board" role="group" aria-label="Cards on the table"></div>
+
+  <aside class="side" id="side" aria-label="This game">
+    <div class="tea" id="tea">
+      <svg viewBox="0 0 176 150" role="img" aria-label="A cup of tea">
+        <ellipse cx="80" cy="82" rx="68" ry="66" fill="rgba(70,28,14,.2)"/>
+        <circle cx="76" cy="76" r="66" fill="#fbf5e6" stroke="#22304c" stroke-width="1.5"/>
+        <circle cx="76" cy="76" r="58" fill="none" stroke="#a93226" stroke-width="3"/>
+        <circle cx="76" cy="76" r="53" fill="none" stroke="#22304c" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+        <path d="M108 62c26-8 36 22 6 30" fill="none" stroke="#22304c" stroke-width="13" stroke-linecap="round"/>
+        <path d="M108 62c26-8 36 22 6 30" fill="none" stroke="#fbf5e6" stroke-width="10" stroke-linecap="round"/>
+        <ellipse cx="80" cy="81" rx="42" ry="41" fill="rgba(70,28,14,.18)"/>
+        <circle cx="76" cy="76" r="42" fill="#fffaf0" stroke="#22304c" stroke-width="1.5"/>
+        <circle cx="76" cy="76" r="35" fill="#a4571f"/>
+        <path d="M46 86a32 32 0 0 0 52 12 40 40 0 0 1-52-12" fill="#c57a32"/>
+        <path d="M52 60a30 30 0 0 1 24-14" fill="none" stroke="#f3cf9a" stroke-width="4" stroke-linecap="round"/>
+        <g transform="rotate(-38 40 126)"><path d="M14 124h44" stroke="#8d97ad" stroke-width="5" stroke-linecap="round"/><ellipse cx="66" cy="124" rx="11" ry="7" fill="#c5d0e2" stroke="#5b6785" stroke-width="1.5"/></g>
+        <g class="extra" transform="translate(144 122) rotate(14)"><rect x="-24" y="-17" width="48" height="34" rx="6" fill="#e3ae5c" stroke="#7a4a17" stroke-width="1.5"/><path d="M-14-7h0M0-7h0M14-7h0M-14 7h0M0 7h0M14 7h0" stroke="#7a4a17" stroke-width="4" stroke-linecap="round"/></g>
+        <g class="steam"><path d="M66 78c-13-14 12-24 0-42s2-24 4-30"/><path d="M88 70c12-13-10-22 1-38"/><path d="M52 66c-9-10 6-16 0-28"/></g>
+      </svg>
+    </div>
+    <dl class="pad">
+      <div><dt>Time</dt><dd id="time">0:00</dd></div>
+      <div><dt>Moves</dt><dd id="moves">0</dd></div>
+      <div class="wide"><dt>Home</dt><dd id="homed">0 of 52</dd></div>
+      <div class="wide"><dt>Best</dt><dd id="best">none yet</dd></div>
+      <div class="wide"><dt>Deal</dt><dd id="number">1</dd></div>
+    </dl>
+    <div class="quick" id="quick">
+      <button class="btn" id="undo" aria-keyshortcuts="U">Undo</button>
+      <button class="btn" id="hint" aria-keyshortcuts="H">Hint</button>
+      <button class="btn strong" id="finish" hidden>Finish it for me</button>
+    </div>
+    <div class="options" id="options">
+      <button class="btn strong" id="new" aria-keyshortcuts="N">New deal</button>
+      <button class="btn" id="again">Same deal again</button>
+      <fieldset class="switch"><legend>Cards turned each time</legend><span aria-hidden="true">Turn</span><button data-draw="1">One</button><button data-draw="3">Three</button></fieldset>
+      <fieldset class="switch"><legend>Clock</legend><span aria-hidden="true">Clock</span><button data-clock="on">On</button><button data-clock="off">Off</button></fieldset>
+      <button class="btn" id="album">The family</button>
+    </div>
+  </aside>
+
+  <nav class="bar" id="bar" aria-label="Game"><button class="btn" id="more" aria-haspopup="dialog">More</button></nav>
+
+  <div class="slip" id="slip" role="status" hidden></div>
+</main>
+
+<dialog id="menu" aria-labelledby="menu-title">
+  <div class="top"><h2 id="menu-title" tabindex="-1" autofocus>The table</h2><button class="btn" data-close>Close</button></div>
+  <div id="menu-body"></div>
+  <p class="keys">Tap a card to move it. Drag it if you want it somewhere else. With keys: arrows to look around, Enter moves a card, Space picks it up, D turns the deck, U undoes.</p>
+</dialog>
+
+<dialog id="family" aria-labelledby="family-title">
+  <div class="top"><h2 id="family-title" tabindex="-1" autofocus>The family</h2><button class="btn" data-close>Close</button></div>
+  <ul class="people" id="people"></ul>
+</dialog>
+
+<dialog id="won" aria-labelledby="won-title">
+  <figure class="print-photo"><div id="photo"></div><figcaption>Back: Walter, Ted, Bertie, Gus. Middle: Ida, Nell, Vera, Mabel. Front: Sam, Pip, Joe, Kit.</figcaption></figure>
+  <h2 id="won-title">Everyone's home.</h2>
+  <p id="won-line"></p>
+  <div class="row"><button class="btn strong" id="won-new">Deal again</button><button class="btn" data-close>Look at the table</button></div>
+</dialog>
+
+<p class="sr" id="say" aria-live="polite"></p>
+
+<script id="rules">
+// Cards are numbers 0 to 51: suit = n / 13 (spades, hearts, clubs, diamonds), rank = 1 to 13. Odd suits are red.
+const suitOf = c => c / 13 | 0, rankOf = c => c % 13 + 1, isRed = c => suitOf(c) % 2 === 1, cardAt = (suit, rank) => suit * 13 + rank - 1
+const topOf = a => a[a.length - 1], sum = a => a.reduce((x, y) => x + y, 0), pool = s => s.stock.length + s.waste.length
+const copy = s => ({ columns: s.columns.map(c => c.slice()), hidden: s.hidden.slice(), stock: s.stock.slice(), waste: s.waste.slice(), home: s.home.slice() })
+
+function seeded(seed) {
+  let a = seed >>> 0
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+}
+function deal(seed) {
+  const random = seeded(seed), deck = Array.from({ length: 52 }, (_, i) => i)
+  for (let i = 51; i > 0; i--) { const j = random() * (i + 1) | 0; [deck[i], deck[j]] = [deck[j], deck[i]] }
+  const columns = [0, 1, 2, 3, 4, 5, 6].map(n => deck.splice(0, n + 1))
+  return { columns, hidden: [0, 1, 2, 3, 4, 5, 6], stock: deck, waste: [], home: [0, 0, 0, 0] }
+}
+
+const fitsHome = (s, c) => s.home[suitOf(c)] === rankOf(c) - 1
+function fitsColumn(s, c, k) {
+  const column = s.columns[k]
+  if (!column.length) return rankOf(c) === 13
+  const t = topOf(column)
+  return column.length > s.hidden[k] && rankOf(t) === rankOf(c) + 1 && isRed(t) !== isRed(c)
+}
+const safeHome = (s, c) => rankOf(c) <= Math.min(...s.home.filter((_, suit) => suit % 2 !== suitOf(c) % 2)) + 2
+
+// Places are 'stock', 'waste', 'h0' to 'h3' (home, by suit) and 't0' to 't6' (columns). A move is {from, to, n}.
+function play(state, move, draw) {
+  const s = copy(state)
+  if (move.from === 'stock') {
+    if (s.stock.length) for (let i = 0; i < draw && s.stock.length; i++) s.waste.push(s.stock.pop())
+    else { s.stock = s.waste.reverse(); s.waste = [] }
+    return s
+  }
+  let cards
+  if (move.from === 'waste') cards = [s.waste.pop()]
+  else if (move.from[0] === 'h') { const suit = +move.from[1]; cards = [cardAt(suit, s.home[suit]--)] }
+  else {
+    const k = +move.from[1], column = s.columns[k]
+    cards = column.splice(column.length - move.n)
+    if (column.length && column.length === s.hidden[k]) s.hidden[k]--
+  }
+  if (move.to === 'home') s.home[suitOf(cards[0])]++
+  else s.columns[+move.to[1]].push(...cards)
+  return s
+}
+
+// every move that does not turn the deck
+function movesFrom(s) {
+  const list = []
+  const offer = (from, card, n) => {
+    if (n === 1 && from[0] !== 'h' && fitsHome(s, card)) list.push({ from, to: 'home', n })
+    let triedEmpty = false
+    for (let k = 0; k < 7; k++) {
+      if (from === 't' + k || !fitsColumn(s, card, k)) continue
+      if (!s.columns[k].length) { if (triedEmpty || from[0] === 't' && s.columns[+from[1]].length === n) continue; triedEmpty = true }
+      list.push({ from, to: 't' + k, n })
+    }
+  }
+  if (s.waste.length) offer('waste', topOf(s.waste), 1)
+  s.columns.forEach((column, k) => { for (let j = s.hidden[k]; j < column.length; j++) offer('t' + k, column[j], column.length - j) })
+  s.home.forEach((rank, suit) => { if (rank > 1) offer('h' + suit, cardAt(suit, rank), 1) })
+  return list
+}
+
+// every card that can be brought to the front of the pile, and how many turns of the deck that takes
+function reachable(s, draw) {
+  const order = s.waste.concat(s.stock.slice().reverse()), found = [], seen = new Set()
+  const add = (length, turns) => { if (length && !seen.has(length)) { seen.add(length); found.push({ card: order[length - 1], length, turns, order }) } }
+  let turns = 0
+  add(s.waste.length, 0)
+  for (let n = s.waste.length; n < order.length;) add(n = Math.min(order.length, n + draw), ++turns)
+  turns++
+  for (let n = 0; n < order.length;) add(n = Math.min(order.length, n + draw), ++turns)
+  return found
+}
+const placeable = (s, c) => fitsHome(s, c) || s.columns.some((_, k) => fitsColumn(s, c, k))
+
+// The nearest thing that gets the game forward (a card turned up, off the deck, or home) and the first move toward it.
+// Null means nothing can ever move again.
+function nextStep(root, draw) {
+  const forward = s => sum(s.home) > sum(root.home) || sum(s.hidden) < sum(root.hidden) || pool(s) < pool(root)
+  const worth = (s, m) => {
+    if (m.to === 'home') return safeHome(s, m.from === 'waste' ? topOf(s.waste) : topOf(s.columns[+m.from[1]])) ? 100 : 50
+    return m.from[0] === 't' ? 80 + s.hidden[+m.from[1]] : 60
+  }
+  const seen = new Set([root.columns.join('|') + root.home]), queue = [{ s: root, first: null }]
+  for (let i = 0; i < queue.length && queue.length < 3000; i++) {
+    const { s, first } = queue[i], goals = [], sideways = []
+    for (const m of movesFrom(s)) {
+      const after = play(s, m, draw)
+      if (forward(after)) goals.push([worth(s, m), m])
+      else sideways.push([m, after])
+    }
+    if (reachable(s, draw).some(r => r.turns && placeable(s, r.card))) goals.push([30, { from: 'stock' }])
+    if (goals.length) return first || goals.sort((a, b) => b[0] - a[0])[0][1]
+    for (const [m, after] of sideways) {
+      const key = after.columns.join('|') + after.home
+      if (!seen.has(key)) { seen.add(key); queue.push({ s: after, first: first || m }) }
+    }
+  }
+  return null
+}
+
+// A search that can see every card. Only used to look back over a game that has stopped.
+function choices(s, draw) {
+  const list = [], add = (score, move, from = s, before = []) => list.push({ score, steps: [...before, move], after: play(from, move, draw) })
+  for (const m of movesFrom(s)) {
+    if (m.from === 'waste') continue
+    if (m.from[0] === 'h') { if (s.home[+m.from[1]] > 2) add(5, m); continue }
+    const k = +m.from[1], column = s.columns[k], rest = column.length - m.n
+    const card = column[rest]
+    if (m.to === 'home') { if (safeHome(s, card)) return [{ steps: [m], after: play(s, m, draw) }]; add(75, m) }
+    else if (rest === s.hidden[k] && rest) add(80 + rest, m)
+    else if (!rest) add(60, m)
+    else if (rest > s.hidden[k] && fitsHome(s, column[rest - 1])) add(40, m)
+  }
+  for (const r of reachable(s, draw)) {
+    const turned = { ...s, waste: r.order.slice(0, r.length), stock: r.order.slice(r.length).reverse() }, before = Array(r.turns).fill({ from: 'stock' })
+    if (fitsHome(turned, r.card)) add(70, { from: 'waste', to: 'home', n: 1 }, turned, before)
+    let triedEmpty = false
+    for (let k = 0; k < 7; k++) {
+      if (!fitsColumn(turned, r.card, k) || !s.columns[k].length && triedEmpty) continue
+      triedEmpty ||= !s.columns[k].length
+      add(50 - r.turns / 100, { from: 'waste', to: 't' + k, n: 1 }, turned, before)
+    }
+  }
+  return list.sort((a, b) => b.score - a.score)
+}
+function solve(state, draw, budget) {
+  const seen = new Set(), path = []
+  let looked = 0
+  const search = s => {
+    if (!sum(s.hidden) && (draw === 1 || !pool(s))) return true
+    const cards = s.columns.map((c, k) => s.hidden[k] + ':' + c).sort().join('|')
+    const key = cards + '/' + (draw === 1 ? s.waste.concat(s.stock.slice().reverse()) : s.waste + ';' + s.stock)
+    if (seen.has(key) || ++looked > budget) return false
+    seen.add(key)
+    for (const { steps, after } of choices(s, draw)) {
+      path.push(...steps)
+      if (search(after)) return true
+      path.length -= steps.length
+    }
+    return false
+  }
+  const won = search(state)
+  return { won, sure: won || looked <= budget, path }
+}
+// the last point in the game that could still be won
+function lookBack({ states, draw }) {
+  let best = solve(states[0], draw, 60000)
+  if (!best.won) return { at: -1, sure: best.sure }
+  let low = 0, high = states.length - 1
+  while (high - low > 1) {
+    const middle = (low + high) >> 1, result = solve(states[middle], draw, 40000)
+    if (result.won) { low = middle; best = result } else high = middle
+  }
+  return { at: low, path: best.path.slice(0, 40) }
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id)
+const table = $('table'), board = $('board'), slip = $('slip'), who = $('who')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const SUITS = ['spades', 'hearts', 'clubs', 'diamonds'], SHORT = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+const rankName = r => ({ 1: 'ace', 11: 'jack', 12: 'queen', 13: 'king' })[r] || r
+const nameOf = c => `${rankName(rankOf(c))} of ${SUITS[suitOf(c)]}`
+const INK = '#22304c', RED = '#a93226', GOLD = '#e0a12e', PAPER = '#fbf5e6', SKY = '#c5d0e2', CREAM = '#f4e2b4', SKIN = '#f8dfc3'
+const tone = c => isRed(c) ? RED : INK
+const SUIT_PATH = [
+  'M50 5C62 26 93 40 93 63C93 76 83 85 71 85C63 85 56 81 53 74C54 84 58 90 65 96H35C42 90 46 84 47 74C44 81 37 85 29 85C17 85 7 76 7 63C7 40 38 26 50 5Z',
+  'M50 93C22 71 5 53 5 33C5 18 16 8 29 8C39 8 46 14 50 23C54 14 61 8 71 8C84 8 95 18 95 33C95 53 78 71 50 93Z',
+  'M50 6a21 21 0 0 1 17 34a21 21 0 1 1-12 34Q56 88 66 96H34Q44 88 45 74a21 21 0 1 1-12-34A21 21 0 0 1 50 6Z',
+  'M50 3C62 22 74 37 89 50C74 63 62 78 50 97C38 78 26 63 11 50C26 37 38 22 50 3Z']
+const pip = (suit, x, y, size, fill, flip) => `<path d="${SUIT_PATH[suit]}" fill="${fill}" transform="translate(${x} ${y})${flip ? ' rotate(180)' : ''} scale(${size / 100}) translate(-50 -50)"/>`
+
+/* ---------- the family ---------- */
+const FAMILY = {
+  [cardAt(1, 12)]: ['Nell', "There's flour on her hands. There's always flour on her hands.", 'This is her deck. She keeps it in a toffee tin with a rubber band round it.', 'She cuts scones with an upside-down glass, and never twists it.'],
+  [cardAt(1, 13)]: ['Ted', 'He makes the tea. Warm the pot first, he says.', 'He takes two sugars and tells the doctor one.', 'He taught Nell this game. She has been better at it ever since.'],
+  [cardAt(1, 11)]: ['Pip', 'Seven, and the only one allowed to lick the jam spoon.', 'Deals every card face up by mistake, every time.', 'Asked if the queen of hearts is Nana. She is.'],
+  [cardAt(0, 13)]: ['Walter', 'Grows runner beans up canes behind the shed.', 'Drops off more zucchini than anyone asked for.', 'Has never finished a game without telling you about it.'],
+  [cardAt(0, 12)]: ['Ida', "Nell's sister. Does the crossword in pen.", 'Reads your tea leaves and they always say rain.', 'If you take too long she moves a card for you.'],
+  [cardAt(0, 11)]: ['Sam', 'Keeps a snail in a jam jar with holes in the lid.', 'Dug up half the zucchini looking for treasure.', 'Lets the snail go at bedtime and finds another by breakfast.'],
+  [cardAt(3, 13)]: ['Bertie', "Mends clocks at this table. Don't bump it.", 'Keeps the tiny screws in an egg cup.', 'Owns three watches and is late anyway.'],
+  [cardAt(3, 12)]: ['Vera', 'Talks with pins in her mouth and you still follow.', 'Has taken in every wedding dress on the street.', "Patched Ted's elbow in the wrong color on purpose."],
+  [cardAt(3, 11)]: ['Kit', 'Made the kite from newspaper and two garden canes.', 'The kite has been up the plum tree twice this week.', 'Says the next one gets a longer tail.'],
+  [cardAt(2, 13)]: ['Gus', 'Plays the accordion after dinner, asked or not.', 'Knows four songs. Plays them all as waltzes.', 'Cries at the last one, every time.'],
+  [cardAt(2, 12)]: ['Mabel', 'Knits while she watches you play, and tuts.', 'The scarf is now longer than the hallway.', 'Her cat is called Button and sleeps on the cards.'],
+  [cardAt(2, 11)]: ['Joe', 'Goes nowhere without Biscuit, who is a dog.', 'Taught Biscuit to sit. Biscuit taught Joe to share.', 'Passes the crusts under the table and thinks nobody sees.']
+}
+const COURT = [1, 0, 3, 2].flatMap(suit => [13, 12, 11].map(rank => cardAt(suit, rank)))
+
+/* ---------- drawing the family: two inks and a third ---------- */
+const line = w => w ? ` stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"` : ''
+const shape = (d, fill, w = 1.3) => `<path d="${d}" fill="${fill}"${line(w)}/>`
+const stroke = (d, color = INK, w = 1.3) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+const dot = (x, y, r, fill = INK, w = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"${line(w)}/>`
+const oval = (x, y, rx, ry, fill, w = 0, turn = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(${turn} ${x} ${y})"${line(w)}/>`
+const box = (x, y, w, h, fill, round = 0, edge = 0, turn = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" fill="${fill}" transform="rotate(${turn} ${x + w / 2} ${y + h / 2})"${line(edge)}/>`
+const many = (n, each) => Array.from({ length: n }, (_, i) => each(i)).join('')
+const grid = (cols, rows, gapX, gapY, each) => many(rows, j => many(cols, i => each(i * gapX + (j % 2) * gapX / 2, j * gapY)))
+
+const TORSO = 'M5 98C7 80 17 69 33 63Q40 70 47 63C63 69 73 80 75 98Z'
+const dressed = (id, fill, pattern = '') => shape(TORSO, fill) + (pattern && `<clipPath id="t${id}"><path d="${TORSO}"/></clipPath><g clip-path="url(#t${id})">${pattern}</g>` + shape(TORSO, 'none'))
+const neck = () => shape('M34 50V65Q40 70 46 65V50', SKIN)
+const ears = () => dot(22.5, 38, 4, SKIN, 1.2) + dot(57.5, 38, 4, SKIN, 1.2)
+const head = () => shape('M40 13C52 13 58 23 58 36C58 50 49 58 40 58S22 50 22 36C22 23 28 13 40 13Z', SKIN)
+const face = () => neck() + ears() + head()
+const eyes = (dx = 0, dy = 0, r = 2) => dot(32.5 + dx, 35 + dy, r) + dot(47.5 + dx, 35 + dy, r)
+const nose = () => stroke('M41 35q0 6-3.5 9q1.500 2.800 5.500 .8') // the family nose
+const cheeks = () => dot(29.5, 44, 4, 'rgba(169,50,38,.3)') + dot(50.5, 44, 4, 'rgba(169,50,38,.3)')
+const smile = (d = 'M34.500 49.500q5.500 4.500 11 0') => stroke(d, INK, 1.5)
+const freckles = () => [27, 30, 33, 47, 50, 53].map((x, i) => dot(x, 41 + i % 2 * 2, .7, RED)).join('')
+const hand = (x, y, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn})">${shape('M-7-3C-6-7 4-8 6-4C11-4 11 1 7 2C7 7-5 8-7 3Z', SKIN, 1.1)}${stroke('M7-1H1M6 2.500H1', INK, .8)}</g>`
+const paperCrown = fill => shape('M24 20L21.500 5L31 11.500L35 1.500L41 10.500L48 1L50.500 11L59 5L56 20Q40 13 24 20Z', fill)
+const backdrop = (fill, pattern) => box(0, 0, 80, 96, fill) + pattern + '§' // the figure after the mark stands alone in the family photo
+
+const PORTRAIT = {
+  [cardAt(1, 12)]: id => backdrop(CREAM, many(5, i => box(i * 18 + 1, 0, 9, 96, 'rgba(169,50,38,.22)')) + many(6, i => box(0, i * 18 + 2, 80, 9, 'rgba(169,50,38,.22)')))
+    + dot(40, 11, 9.5, SKY, 1.3) + stroke('M33 9q7 4 14-1', INK, .9) + stroke('M45 4l8 8', RED, 2) + dot(45, 4, 2.2, RED)
+    + dressed(id, INK, grid(12, 7, 8, 6, (x, y) => dot(x, y + 64, 1, PAPER)))
+    + stroke('M31 72L35 64M49 72L45 64', PAPER, 3) + shape('M27 72H53L59 98H21Z', PAPER)
+    + face() + shape('M21.500 41C17 21 28 11 40 11S63 21 58.500 41C57 31 53 25 47 22C41 29 31 30 24 28Q22 34 21.500 41Z', SKY)
+    + stroke('M29 27.500q4-2.500 7 0M44 27.500q3-2.500 7 0', INK, .9) + eyes() + nose() + cheeks() + smile()
+    + dot(32.5, 35.5, 6.6, 'rgba(255,255,255,.28)', 1.2) + dot(47.5, 35.5, 6.6, 'rgba(255,255,255,.28)', 1.2) + stroke('M39 34h2M26 34.500l-3-1M54 34.500l3-1')
+    + dot(22.5, 43, 1.8, GOLD, .8) + dot(57.5, 43, 1.8, GOLD, .8) + oval(52.5, 45.5, 3.8, 2.2, '#fff', 0, -20) + dot(49, 50, 1, '#fff')
+    + box(3, 82, 10, 5, GOLD, 2.5, 1.1, -6) + box(68, 75, 10, 5, GOLD, 2.5, 1.1, -6) + box(11, 76, 59, 10.500, GOLD, 5, 1.3, -6) + stroke('M20 80.500L58 76.500', '#fbe3ac', 1.6)
+    + hand(21, 85, -14) + hand(61, 80, 166)
+    + [[16, 82, 1.7], [21, 87, 2.3], [25, 83, 1.3], [59, 79, 2], [64, 83, 1.4], [33, 93, 1.2], [46, 91, 1.8], [12, 70, 1], [69, 68, 1.2]].map(([x, y, r]) => dot(x, y, r, '#fff')).join(''),
+
+  [cardAt(1, 13)]: id => backdrop(PAPER, many(9, i => box(i * 10 - 1, 0, 3, 96, 'rgba(169,50,38,.34)')))
+    + dressed(id, RED, many(12, i => stroke(`M${i * 7} 62v36`, '#8c2a20', 1)))
+    + shape('M32 63L40 84L48 63Q40 71 32 63Z', PAPER) + shape('M33 66l7 3.500 7-3.500v8l-7-3.500-7 3.500Z', INK, .8) + dot(40, 70, 2, INK) + dot(40, 89, 2.200, GOLD, 1)
+    + face() + shape('M22 40C16 37 17 26 25 21C23 28 24 33 22 40ZM58 40C64 37 63 26 55 21C57 28 56 33 58 40Z', SKY, 1.1)
+    + paperCrown(GOLD) + shape('M26 32Q31 24 38 30Q31 28 26 32ZM54 32Q49 24 42 30Q49 28 54 32Z', '#fff', 1) + eyes(0, .5) + nose() + cheeks()
+    + stroke('M36 55q4 2.500 8 0') + shape('M40 46C36 43 30 44 28 49C25 50 23 49 22 46C21 54 28 56 33 54C36 54 39 52 40 49C41 52 44 54 47 54C52 56 59 54 58 46C57 49 55 50 52 49C50 44 44 43 40 46Z', '#fff', 1.1)
+    + stroke('M9 64q-4-4 0-8t0-8', INK, 1.200) + shape('M20 79C12 79 12 71 7 70L9 66C17 67 17 73 23 74Z', INK, 0)
+    + stroke('M43 76q11 1 3 13', INK, 3.500) + oval(30, 82, 15, 12.500, INK) + shape('M21 71q9-7 18 0Z', INK) + dot(30, 65.500, 2.600, GOLD, 1) + stroke('M16 81q14 5 28 0', GOLD, 3) + hand(48, 85, 108),
+
+  [cardAt(1, 11)]: id => backdrop(SKY, grid(5, 5, 18, 17, (x, y) => pip(1, x + 4, y + 8, 8, PAPER)))
+    + dressed(id, PAPER, many(5, i => box(0, 68 + i * 7, 80, 3.600, RED)))
+    + face() + shape('M21 40C15 18 29 9 41 11C40 6 47 1 54 4C49 5 47 8 49 12C58 15 63 25 59 40C56 30 53 26 49 24L45 29L42 23L36 29L34 23L28 30L27 26C24 30 22 34 21 40Z', GOLD)
+    + eyes(0, 1, 2.6) + dot(33.400, 35, .8, '#fff') + dot(48.400, 35, .8, '#fff') + nose() + freckles() + cheeks()
+    + shape('M32 48Q40 59 48 48Z', INK) + box(35.500, 48.200, 3.600, 3.200, '#fff') + box(41.500, 48.200, 3.600, 3.200, '#fff')
+    + shape('M46 54q4-2 6 1t-3 4q-4-1-3-5Z', RED, 0) + dot(51, 51, 1.400, RED)
+    + stroke('M58 80L67 62', INK, 2.600) + oval(68.500, 58.500, 4, 6, SKY, 1.100, 28) + oval(69, 57.500, 2.600, 3.600, RED, 0, 28)
+    + box(47, 77, 23, 21, '#fff', 4, 1.300) + box(49, 84, 19, 14, RED, 3) + shape('M44 77q14-10 29 0l-3 4q-11-4-23 0Z', PAPER) + stroke('M50 75v4M56 73v5M62 73v5M68 75v4', RED, 2) + hand(49, 89, -16),
+
+  [cardAt(0, 13)]: id => backdrop(CREAM, stroke('M4 96L24-2M24 96L6-2M56 96L77-2M77 96L58-2', GOLD, 2.200)
+      + [[10, 20, -30], [19, 8, 40], [8, 46, 25], [68, 14, 35], [62, 30, -40], [73, 44, 20], [6, 68, -20], [74, 64, -35]].map(([x, y, a]) => oval(x, y, 6, 3.400, '#566a93', 0, a)).join('')
+      + [[15, 32], [65, 50], [72, 27], [12, 10]].map(([x, y]) => dot(x, y, 2.400, RED)).join(''))
+    + dressed(id, INK, stroke('M20 74L16 98M60 74L64 98', '#566a93', 1.6)) + shape('M27 65L40 82L53 65L46 62Q40 68 34 62Z', GOLD) + shape('M32 64L40 80L48 64Q40 70 32 64Z', RED)
+    + face() + shape('M22 35C21 18 31 12 40 12S59 18 58 35C54 25 48 22 40 22S26 25 22 35Z', INK) + paperCrown(RED)
+    + eyes() + stroke('M27 30.500l10-1.500M43 29l10 1.500', INK, 2.600) + nose()
+    + shape('M22 38C22 44 27 43 31 45C35 47 37 46 40 46S45 47 49 45C53 43 58 44 58 38C63 56 54 70 40 70S17 56 22 38Z', INK) + smile('M34.500 51.500q5.500 4.500 11 0').replace(INK, SKIN) + stroke('M31 59q2 4 5 5M49 59q-2 4-5 5M40 60v6', '#566a93', 1)
+    + box(63.500, 22, 5, 54, GOLD, 2, 1.100) + box(58, 17, 16, 6, INK, 3) + shape('M56 72H76V83Q75 93 66 98Q57 93 56 83Z', SKY) + stroke('M66 74v14', '#8d9ab8', 2) + hand(66, 55, 92),
+
+  [cardAt(0, 12)]: id => backdrop(INK, grid(7, 8, 13, 12, (x, y) => dot(x + 2, y + 4, 1.300, GOLD)))
+    + shape('M40 8C59 8 66 24 65 42C65 51 69 54 62 57C55 58 52 53 52 46H28C28 53 25 58 18 57C11 54 15 51 15 42C14 24 21 8 40 8Z', SKY)
+    + dressed(id, RED) + face() + shape('M32 63Q23 66 25 74Q34 78 40 68Q46 78 55 74Q57 66 48 63Q40 71 32 63Z', PAPER) + dot(40, 76, 3.400, GOLD, 1.100) + dot(40, 76, 1.200, RED)
+    + shape('M21.500 34C21 18 31 12 40 12S59 18 58.500 34C50 30 46 24 44 19C40 27 31 32 21.500 34Z', SKY) + box(62, 17, 4, 23, GOLD, 1, .9, 34) + shape('M55.500 41.500l.8-5.500 3.600 2.400Z', INK, 0)
+    + eyes(0, .5) + stroke('M28 28q4-5 9-2M43 26q5-3 9 2') + nose() + cheeks() + shape('M34.500 50q2.800-3 5.500-.6q2.700-2.400 5.500 .6q-5.500 6-11 0Z', RED, .8)
+    + stroke('M23.500 31.500L36 32.500Q39 33 37.500 37Q35.500 42 30.500 41Q25.500 40 25.500 36ZM56.500 31.500L44 32.500Q41 33 42.500 37Q44.500 42 49.500 41Q54.500 40 54.500 36ZM38 34.500q2-1.500 4 0', RED, 1.800)
+    + stroke('M20 66q-4-5 0-9t0-9', '#fff', 2.400) + oval(20, 91, 16, 4.500, PAPER, 1.200) + shape('M9 75H31Q30 89 20 90Q10 89 9 75Z', PAPER) + stroke('M31 78q8 0 0 8', PAPER, 2.600) + stroke('M10.500 79h19', RED, 2) + hand(33, 87, -34),
+
+  [cardAt(0, 11)]: id => backdrop(CREAM, grid(5, 6, 18, 17, (x, y) => oval(x + 4, y + 6, 4.500, 2.200, GOLD, 0, (x + y) % 3 * 40 - 40)))
+    + dressed(id, RED) + stroke('M29 78L27 65M51 78L53 65', INK, 4.800) + shape('M27 76H53L57 98H23Z', INK) + dot(30, 79, 2, GOLD) + dot(50, 79, 2, GOLD) + stroke('M33 85h14v8H33Z', '#566a93', 1.200)
+    + face() + shape('M23 33l-2 9 5-5 1 6 4-10ZM57 33l2 9-5-5-1 6-4-10Z', INK, 0) + shape('M24 29C23 7 57 7 56 29Z', GOLD) + stroke('M25.500 25q14.500-4 29 0', RED, 3.600) + shape('M14 34C21 24 59 24 66 34C60 39 52 31 40 31S20 39 14 34Z', GOLD)
+    + eyes(2.500, 2) + nose() + freckles() + cheeks() + stroke('M34 49.500q6 3 12-1.500') + shape('M42 50.500q1 7 5 5q2.500-2 0-6Z', '#d9655a', .9)
+    + shape('M44 77Q58 80 68 77Q73 75 73 66Q74 60 79 62Q82 66 80 73Q77 83 66 83L50 82Z', '#a9b6d0', 1.200)
+    + stroke('M75 62l-2-9M79 63l2-9') + dot(73, 52.500, 2, INK) + dot(81, 53.500, 2, INK) + dot(77, 68, 1.100) + stroke('M76 73q2 1 3-.5', INK, .9)
+    + dot(59, 70, 11, GOLD, 1.400) + stroke('M59 70a2 2 0 1 1 2 2.500a5 5 0 1 1-3-8a8.500 8.500 0 1 1-6 11', '#8a5a12', 1.600) + hand(60, 87, -6),
+
+  [cardAt(3, 13)]: id => backdrop(CREAM, [[11, 16], [69, 12], [6, 50], [72, 46], [12, 80], [70, 82]].map(([x, y], i) => dot(x, y, 8, PAPER, .9) + stroke(`M${x} ${y - 5.500}V${y}l${i % 2 ? 4 : -4} ${i % 3 - 1}`, INK, 1.100) + dot(x, y, 1, RED)).join(''))
+    + dressed(id, PAPER) + shape('M5 98C7 80 17 69 31 64L40 86L49 64C63 69 73 80 75 98Z', GOLD) + shape('M37 66h6l2 15-5 6-5-6Z', RED) + dot(40, 92, 1.800, INK) + stroke('M22 84q9 10 19 8', INK, 1.200)
+    + face() + shape('M22 38C18 18 30 11 42 12C54 12 62 21 58 38C56 28 52 24 48 21C42 26 32 26 26 25Q23 30 22 38Z', INK) + paperCrown(INK)
+    + dot(32.5, 35, 2) + stroke('M27.500 29q4-2 9 0M43 26q5-3 10 1', INK, 1.600) + dot(48, 35.500, 7.600, 'rgba(197,208,226,.65)') + dot(48, 35.500, 3.600) + dot(49.400, 34, 1.100, '#fff') + stroke('M55.600 35.500a7.600 7.600 0 1 1 0-.1M54 30.500l5-4', INK, 2.800)
+    + nose() + cheeks() + stroke('M40 47.500q-4-3-10 2q-2-1-1-3M40 47.500q4-3 10 2q2-1 1-3', INK, 1.700) + smile('M36 52.500q4 2.500 8 0')
+    + box(59.500, 68, 5, 6, GOLD, 1, 1) + dot(62, 84, 12, GOLD, 1.300) + dot(62, 84, 8.500, PAPER, 1) + stroke('M62 78.500v5.500l4.500 2') + hand(58, 96, -22)
+    + box(12, 62, 3.400, 24, SKY, 1, 1, -12) + box(14, 83, 7, 14, RED, 2.500, 1, -12) + hand(17, 89, -82),
+
+  [cardAt(3, 12)]: id => backdrop(RED, many(12, i => stroke(`M${i * 14 - 76} 96l96-96`, 'rgba(251,245,230,.3)', 2)))
+    + dressed(id, PAPER, grid(11, 6, 8, 7, (x, y) => dot(x + 2, y + 66, 1.300, INK)))
+    + stroke('M33 62C28 74 23 84 22 98M47 62C52 74 57 84 58 98', INK, 8) + stroke('M33 62C28 74 23 84 22 98M47 62C52 74 57 84 58 98', GOLD, 6) + stroke('M28 72l3 1M25.500 79l3 1M23.500 86l4 .5M22.500 93l3 .5M52 72l-3 1M54.500 79l-3 1M56.500 86l-4 .5M57.500 93l-3 .5', INK, .9)
+    + face() + shape('M40 11C34-2 22 1 27 8Q32 11 40 11Q48 11 53 8C58 1 46-2 40 11Z', GOLD) + shape('M20.500 39C16 16 29 8 40 8S64 16 59.500 39C55 28 49 23 40 23S25 28 20.500 39Z', GOLD)
+    + [[27, 18], [34, 13], [46, 13], [53, 18], [40, 17]].map(([x, y]) => dot(x, y, 1.800, RED)).join('') + dot(34, 24, 3.400) + dot(40, 25, 3.800) + dot(46, 24, 3.400)
+    + dot(22.500, 46, 3.200, 'none') + stroke('M22.500 42a3.500 3.500 0 1 0 .1 0M57.500 42a3.500 3.500 0 1 0 .1 0', RED, 1.600)
+    + eyes(0, .5) + stroke('M30 33l-3-2.500M50 33l3-2.500M29.500 30q4-2.500 7 0M43.500 30q3-2.500 7 0', INK, 1.100) + nose() + cheeks()
+    + shape('M36 50.500q4 3.500 8 0q-4-2.500-8 0Z', RED, .8) + stroke('M42 50.500l14 2M42 51.500l11 8', INK, .9) + dot(56.500, 52.600, 1.900, INK) + dot(53.500, 60, 1.900, GOLD, .8)
+    + shape('M7 54L20 77L16.500 79.500ZM27 55L18 79L14.500 77Z', SKY, 1.100) + dot(17.500, 75, 1.400) + stroke('M14 80a4.500 4.500 0 1 0 .1 0M22 79a4.500 4.500 0 1 0 .1 0', INK, 2.400) + hand(24, 88, -30),
+
+  [cardAt(3, 11)]: id => backdrop(SKY, oval(14, 20, 15, 6, PAPER) + oval(22, 15, 9, 7, PAPER) + oval(68, 58, 16, 6, PAPER))
+    + `<g transform="translate(62 21) rotate(20)">${shape('M0-20L15 0L0 23L-15 0Z', PAPER)}${shape('M0-20V0H-15ZM0 23V0H15Z', RED)}${shape('M0-20L15 0H0ZM0 23L-15 0H0Z', GOLD)}${stroke('M0 23q11 8 2 17t3 16', INK, .9)}${shape('M-2 31l9 5v-6l-9 7ZM-1 46l10 2-2-6-6 9Z', RED, .8)}</g>`
+    + dressed(id, GOLD, stroke('M2 79l7-6 7 6 7-6 7 6 7-6 7 6 7-6 7 6 7-6 7 6 7-6', INK, 2.800) + stroke('M2 90l7-6 7 6 7-6 7 6 7-6 7 6 7-6 7 6 7-6 7 6 7-6', RED, 2.800))
+    + stroke('M62 22Q56 70 22 85', INK, .8)
+    + `<g transform="translate(-3 1)">${face()}${shape('M22 36C18 17 31 10 41 11C55 11 62 21 58 36C55 31 54 25 50 22C46 26 41 27 36 23C33 28 28 28 24 27Z', RED)}${eyes(1.500, -1.500, 2.100)}${nose()}${freckles()}${cheeks()}${shape('M32 47q8 12 16 0Z', '#fff')}</g>`
+    + box(9, 80, 17, 9, CREAM, 2, 1.100) + stroke('M12 80v9M15 80v9M18 80v9M21 80v9', RED, .9) + hand(21, 90, 16),
+
+  [cardAt(2, 13)]: id => backdrop(PAPER, [[8, 24], [68, 14], [72, 46], [10, 55], [20, 10]].map(([x, y], i) => oval(x, y, 3.400, 2.600, i % 2 ? RED : INK, 0, -20) + stroke(`M${x + 3} ${y - 1}v-11q5 1 5 6`, i % 2 ? RED : INK, 1.400)).join(''))
+    + dressed(id, INK) + shape('M33 63L40 74L47 63Q40 70 33 63Z', PAPER)
+    + neck() + [[22, 30, 7], [58, 30, 7], [25, 22, 5], [55, 22, 5]].map(([x, y, r]) => dot(x, y, r, INK)).join('') + ears() + head() + paperCrown(RED)
+    + stroke('M29 36q3.500-4.500 7 0M44 36q3.500-4.500 7 0', INK, 1.700) + stroke('M27 30q5-5 11-1M42 29q6-4 11 1', INK, 3.200) + cheeks()
+    + oval(40, 52.500, 5, 4.500, INK) + oval(40, 55, 2.800, 2, '#d9655a') + shape('M41 34q0 7-5 11q-1 5 6 4.500q7 0 4-5q-3-2-3-10.500', '#efb8a0')
+    + shape('M22 75l4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3V95l-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3Z', CREAM) + stroke('M26 72v23M30 75v23M34 72v23M38 75v23M42 72v23M46 75v23M50 72v23M54 75v23', INK, .9)
+    + box(7, 71, 15, 28, RED, 3, 1.300) + box(58, 71, 15, 28, RED, 3, 1.300) + many(6, i => box(60, 74 + i * 3.800, 9, 2.400, PAPER, 1)) + grid(2, 5, 5, 5, (x, y) => dot(11 + x % 5, 76 + y, 1.200, PAPER)) + hand(9, 87, 100) + hand(72, 87, 78),
+
+  [cardAt(2, 12)]: id => backdrop(GOLD, grid(6, 8, 15, 12, (x, y) => dot(x + 3, y + 5, 1.800, PAPER)))
+    + [[21, 27, 9], [28, 17, 9], [40, 13, 10], [52, 17, 9], [59, 27, 9], [20, 39, 8], [60, 39, 8], [21, 50, 6.500], [59, 50, 6.500]].map(([x, y, r]) => dot(x, y, r, RED, 1.200)).join('')
+    + dressed(id, INK) + stroke('M33 64L40 98M47 64L40 98', RED, 3)
+    + neck() + head() + [[29, 21, 5.500], [37, 18, 6], [46, 19, 6], [53, 23, 4.500]].map(([x, y, r]) => dot(x, y, r, RED, 1)).join('')
+    + eyes(0, 2.500) + stroke('M28.500 32q4-2.500 8 0M43.500 32q4-2.500 8 0', INK, 1) + nose() + cheeks() + smile('M35 51q5 3 10 0') + shape('M25 40.500h13q-.5 6-6.500 6t-6.500-6ZM42 40.500h13q-.5 6-6.500 6t-6.500-6Z', 'rgba(255,255,255,.3)', 1.200) + stroke('M38 41h4')
+    + shape('M55 59l1-12 8 6h3l8-6 1 12q2 13-10.500 13T55 59Z', INK, 1) + dot(61, 59, 2.600, GOLD) + dot(70, 59, 2.600, GOLD) + stroke('M61 57.500v3M70 57.500v3', INK, 1.100) + dot(65.500, 64, 1.400, '#e08076') + stroke('M62 65l-9-1M62 67l-8 2M69 65l9-1M69 67l8 2', PAPER, .7)
+    + shape('M16 80L40 77L45 98H22Z', RED) + stroke('M18 85l23-3M20 91l23-3', CREAM, 2.200) + stroke('M9 92L47 71M49 93L19 68', INK, 1.800) + dot(48, 70.500, 2.200, GOLD, .8) + dot(18, 67.500, 2.200, GOLD, .8) + hand(16, 86, -20) + hand(45, 88, 190)
+    + dot(70, 90, 8, RED, 1.200) + stroke('M64 87q7 0 12 7M65 94q5-6 12-7M62 92q-8 8-17 2', PAPER, 1),
+
+  [cardAt(2, 11)]: id => backdrop(SKY, grid(4, 5, 22, 19, (x, y) => oval(x + 4, y + 10, 3.400, 2.800, PAPER) + dot(x, y + 6, 1.400, PAPER) + dot(x + 4, y + 4.500, 1.400, PAPER) + dot(x + 8, y + 6, 1.400, PAPER)))
+    + dressed(id, RED, many(6, i => box(i * 14 + 6, 60, 5, 40, 'rgba(34,48,76,.45)')) + many(3, i => box(0, 72 + i * 11, 80, 4.500, 'rgba(34,48,76,.45)')))
+    + face() + shape('M57 27q12-2 13 7q-7 0-12-3Z', INK) + shape('M22 33C19 9 61 9 58 33C51 24 29 24 22 33Z', INK) + shape('M33 27q2-7 6-3q2-5 5-1q4-1 4 4q-7-1-15 0Z', GOLD, 1) + dot(40, 14.500, 2, RED)
+    + eyes() + stroke('M29 30q4-2 7 0M44 30q3-2 7 0', INK, 1) + nose() + cheeks() + smile('M33 48.500q7 7 14 0') + stroke('M48.500 47l1.500 2.500', INK, 1)
+    + shape('M44 72q-12 0-10 17q8 0 12-8Z', INK) + shape('M68 72q12 0 10 17q-8 0-12-8Z', INK) + oval(56, 82, 14, 13.500, PAPER, 1.300) + oval(62.500, 78, 6, 5.500, GOLD) + dot(50, 79, 2) + dot(62, 79, 2) + oval(56, 89, 8, 6.500, CREAM, 1.100) + shape('M53.500 91q-1 8 3 7.500t2.500-7.500Z', '#d9655a', .9) + oval(56, 85.500, 3.400, 2.400, INK) + stroke('M56 87.500v3.500M52 91q2 2 4 0q2 2 4 0', INK, .9) + hand(40, 93, -8)
+}
+
+$('sprite').innerHTML = COURT.map(c => {
+  const [wall, figure] = PORTRAIT[c](c).split('§')
+  return `<symbol id="p${c}" viewBox="0 0 80 96">${wall}<use href="#f${c}" width="80" height="96"/></symbol><symbol id="f${c}" viewBox="0 0 80 96" overflow="visible">${figure}</symbol>`
+}).join('')
+const portrait = c => `<svg viewBox="0 0 80 96" role="img" aria-label="${FAMILY[c][0]}"><use href="#p${c}" width="80" height="96"/></svg>`
+
+/* kings at the back, queens in the middle, the children at the table */
+const PHOTO = [
+  { rank: 13, suits: [0, 1, 3, 2], x: [40, 111, 181, 252], y: 8, body: ['INK', 'RED', 'GOLD', 'INK'] },
+  { rank: 12, suits: [0, 1, 3, 2], x: [12, 82, 210, 280], y: 46, body: ['RED', 'INK', 'PAPER', 'INK'] },
+  { rank: 11, suits: [0, 1, 2, 3], x: [47, 113, 179, 245], y: 90, body: [] }
+]
+function familyPhoto() {
+  const colors = { INK, RED, GOLD, PAPER }
+  let n = 0
+  const rows = PHOTO.map(row => row.suits.map((suit, i) => {
+    const c = cardAt(suit, row.rank), x = row.x[i]
+    const y = row.y + 95, arm = row.body[i] === 'INK' ? '#566a93' : INK
+    const legs = row.body[i] ? shape(`M${x + 6} ${y}h68L${x + 79} 192H${x + 1}Z`, colors[row.body[i]]) + stroke(`M${x + 19} ${y + 4}q-5 22-3 ${186 - y}M${x + 61} ${y + 4}q5 22 3 ${186 - y}`, arm) : ''
+    return `<g class="sitter" style="--d:${n++ * 110}ms">${legs}<use href="#f${c}" x="${x}" y="${row.y}" width="80" height="96"/></g>`
+  }).join('')).join('')
+  const wall = box(0, 0, 372, 206, '#c5d0e2') + grid(16, 9, 26, 24, (x, y) => pip((x + y) % 4, x + 4, y + 10, 7, PAPER))
+  const cloth = box(0, 180, 372, 26, PAPER) + many(19, i => box(i * 20, 180, 10, 26, 'rgba(169,50,38,.55)')) + box(0, 190, 372, 10, 'rgba(169,50,38,.45)') + stroke('M0 180H372', INK, 1.6)
+  return `<svg viewBox="0 0 372 206" role="img" aria-label="The whole family around the kitchen table">${wall}${rows}${cloth}</svg>`
+}
+
+/* ---------- the deck ---------- */
+const LAYOUTS = { 2: '1,0 1,6', 3: '1,0 1,3 1,6', 4: '0,0 2,0 0,6 2,6', 5: '0,0 2,0 1,3 0,6 2,6', 6: '0,0 2,0 0,3 2,3 0,6 2,6', 7: '0,0 2,0 1,1.500 0,3 2,3 0,6 2,6', 8: '0,0 2,0 1,1.500 0,3 2,3 1,4.500 0,6 2,6', 9: '0,0 2,0 0,2 2,2 1,3 0,4 2,4 0,6 2,6', 10: '0,0 2,0 1,1 0,2 2,2 0,4 2,4 1,5 0,6 2,6' }
+
+function faceArt(c) {
+  const rank = rankOf(c), suit = suitOf(c), fill = tone(c)
+  const corner = `<text x="18" y="28" font-size="29" text-anchor="middle" fill="${fill}">${SHORT[rank - 1]}</text>${pip(suit, 82, 18, 21, fill)}`
+  const tiny = `<g class="tiny"><text x="${rank === 10 ? 28 : 22}" y="39" font-size="45" letter-spacing="${rank === 10 ? -4 : 0}" text-anchor="middle" fill="${fill}">${SHORT[rank - 1]}</text>${pip(suit, 74, 23, 36, fill)}`
+  if (rank > 10) {
+    return `<g class="full">${corner}<svg x="8" y="35" width="84" height="94" viewBox="0 3 80 90" preserveAspectRatio="xMidYMid slice"><use href="#p${c}" width="80" height="96"/></svg><rect x="8" y="35" width="84" height="94" rx="3" fill="none" stroke="${fill}" stroke-width="1.800"/><text x="50" y="141" font-size="13" font-style="italic" text-anchor="middle" fill="${INK}">${FAMILY[c][0]}</text></g>`
+      + `${tiny}<svg x="6" y="50" width="88" height="89" viewBox="10 0 60 62"><use href="#p${c}" width="80" height="96"/></svg><rect x="6" y="50" width="88" height="89" rx="4" fill="none" stroke="${fill}" stroke-width="2.500"/></g>`
+  }
+  let art
+  if (rank === 1) {
+    const sprigs = [-1, 1].map(side => stroke(`M50 116Q${50 + side * 36} 108 ${50 + side * 34} 62`, INK, 1.600) + [0, 1, 2, 3].map(i => oval(50 + side * (16 + i * 6.500), 113 - i * 12, 6, 3, suit % 2 ? GOLD : '#566a93', 0, side * (-20 - i * 20))).join('')).join('')
+    art = sprigs + pip(suit, 50, 79, suit ? 48 : 58, fill)
+  } else {
+    art = LAYOUTS[rank].split(' ').map(at => at.split(',').map(Number)).map(([col, row]) => pip(suit, 27 + col * 23, 51 + row * 13, rank > 8 ? 19 : 21, fill, row > 3)).join('')
+  }
+  return `<g class="full">${corner}${art}</g>${tiny}${pip(suit, 50, 94, rank === 1 ? 66 : 58, fill)}</g>`
+}
+
+function backImage() {
+  const lattice = grid(9, 13, 10, 9.500, (x, y) => x > 0 && x < 78 && y < 118 ? `<path d="M${x + 12} ${y + 12}l3 3.500-3 3.500-3-3.500Z" fill="#c9b98f" opacity=".75"/>` : '')
+  const corners = [[0, 0, 19], [100, 0, 13], [0, 145, 11], [100, 145, 21]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#w)"/>`).join('')
+  const rosette = [0, 1, 2, 3].map(s => pip(s, 50 + [0, 11, 0, -11][s], 72.500 + [-11, 0, 11, 0][s], 11, s % 2 ? '#a93226' : '#22304c')).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 145" preserveAspectRatio="none"><radialGradient id="w"><stop offset=".25" stop-color="#efe3c6"/><stop offset="1" stop-color="#efe3c6" stop-opacity="0"/></radialGradient>`
+    + `<rect width="100" height="145" rx="8" fill="#f8f0da"/><rect x="6" y="6" width="88" height="133" rx="4" fill="#2b3b5f"/><rect x="9.500" y="9.500" width="81" height="126" rx="3" fill="none" stroke="#e0a12e" stroke-width="1.600"/>${lattice}`
+    + `<circle cx="50" cy="72.500" r="24" fill="#f8f0da" stroke="#e0a12e" stroke-width="2.500"/>${rosette}<circle cx="50" cy="72.500" r="3" fill="#e0a12e"/>${corners}<path d="M3 26l9-12M88 134l8-10M96 9l-6 3" stroke="#f8f0da" stroke-width=".8" opacity=".8"/></svg>`
+}
+document.documentElement.style.setProperty('--back', `url("data:image/svg+xml,${encodeURIComponent(backImage())}")`)
+
+const cards = Array.from({ length: 52 }, (_, c) => {
+  const el = document.createElement('div')
+  el.className = `card worn${c % 3}`
+  el.dataset.card = c
+  el.innerHTML = `<div class="turn"><div class="face"><svg viewBox="0 0 100 145" aria-hidden="true">${faceArt(c)}</svg></div><div class="back"></div></div>`
+  return el
+})
+const PILES = ['stock', 'waste', 'h0', 'h1', 'h2', 'h3', 't0', 't1', 't2', 't3', 't4', 't5', 't6']
+const slots = Object.fromEntries(PILES.map(pile => {
+  const el = document.createElement('button')
+  el.className = 'slot'
+  el.dataset.pile = pile
+  el.tabIndex = -1
+  if (pile === 'stock') el.innerHTML = `<svg class="again" viewBox="0 0 40 40" aria-hidden="true">${stroke('M31 14a13 13 0 1 0 2 8M32 6v9h-9', INK, 3.400)}</svg>`
+  if (pile[0] === 'h') el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATH[+pile[1]]}" fill="${+pile[1] % 2 ? RED : INK}"/></svg>`
+  board.append(el)
+  return [pile, el]
+}))
+board.append(...cards)
+
+/* ---------- what is kept ---------- */
+const KEY = 'nells-deck.v1'
+const stored = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } })()
+const kept = { draw: 1, clock: true, known: {}, best: {}, ...stored }
+let game = kept.game
+const keep = () => { kept.game = game; try { localStorage.setItem(KEY, JSON.stringify(kept)) } catch {} }
+
+/* ---------- where everything goes ---------- */
+let L = {}
+function measure() {
+  const cup = $('tea').firstElementChild
+  const W = table.clientWidth, H = table.clientHeight, desk = W >= 1080 && H >= 640
+  table.classList.toggle('compact', !desk)
+  cup.setAttribute('viewBox', desk ? '0 0 176 150' : '6 4 142 144')
+  const move = (id, to) => { if ($(id).parentElement !== $(to)) $(to)[to === 'bar' ? 'prepend' : 'append']($(id)) }
+  move('quick', desk ? 'side' : 'bar')
+  move('options', desk ? 'side' : 'menu-body')
+  if (desk && $('quick').nextElementSibling) $('side').append($('options'))
+  const left = 272, right = 236
+  const gap = desk ? 0 : W < 600 ? 4 : 10
+  const cw = desk ? Math.min(124, Math.floor((W - left - right - 24) / 7.9), Math.floor((H - 300) / 2.9)) : Math.min(92, Math.floor((W - 12 - 6 * gap) / 7), Math.floor(H / 9))
+  const g = desk ? Math.round(cw * .15) : gap, ch = Math.round(cw * (desk ? 1.45 : 1.52)), width = 7 * cw + 6 * g
+  const x0 = Math.round(desk ? left + (W - left - right - width) / 2 : (W - width) / 2)
+  const colX = k => x0 + k * (cw + g), fan = Math.round(cw * (desk ? .27 : .3))
+  if (desk) {
+    L = { stock: { x: x0, y: 30 }, waste: { x: colX(1), y: 30 }, home: [3, 4, 5, 6].map(k => ({ x: colX(k), y: 30 })), tableY: 30 + ch + 28, down: Math.round(cw * .14), up: Math.round(cw * .37) }
+    L.room = H - L.tableY - 18
+  } else {
+    const stock = { x: x0 + width - cw, y: H - ch - 10 }, waste = { x: stock.x - cw - g - 4 - (kept.draw === 3 ? 2 * fan : 0), y: stock.y }
+    L = { stock, waste, home: [0, 1, 2, 3].map(k => ({ x: colX(k), y: 74 })), tableY: 74 + ch + 18, down: Math.round(cw * .22), up: Math.round(cw * .74) }
+    L.room = stock.y - L.tableY - 8
+    table.style.setProperty('--side-x', colX(4) + 'px')
+    table.style.setProperty('--side-w', 3 * cw + 2 * g + 'px')
+    table.style.setProperty('--bar-w', waste.x - 16 + 'px')
+  }
+  Object.assign(L, { cw, ch, fan, gap: g, columns: [0, 1, 2, 3, 4, 5, 6].map(colX) })
+  table.style.setProperty('--cw', cw + 'px')
+  table.style.setProperty('--ch', ch + 'px')
+}
+
+function places(s) {
+  const at = [], room = slip.hidden || !slip.querySelector('.row') ? L.room : Math.max(L.ch * 2, Math.min(L.room, slip.offsetTop - L.tableY - 10))
+  const put = (c, x, y, z, up, pile) => at[c] = { x, y, z, up, pile }
+  s.stock.forEach((c, i) => put(c, L.stock.x - Math.floor(i / 6) * 1.5, L.stock.y - Math.floor(i / 6) * 1.5, i + 1, false, 'stock'))
+  const shown = kept.draw === 3 ? 3 : 1
+  s.waste.forEach((c, i) => put(c, L.waste.x + Math.max(0, i - Math.max(0, s.waste.length - shown)) * L.fan, L.waste.y, i + 1, true, 'waste'))
+  s.home.forEach((height, suit) => { for (let r = 1; r <= height; r++) put(cardAt(suit, r), L.home[suit].x, L.home[suit].y, r, true, 'h' + suit) })
+  s.columns.forEach((column, k) => {
+    const hidden = s.hidden[k], downs = Math.min(hidden, column.length - 1), ups = Math.max(0, column.length - 1 - downs)
+    const squeeze = Math.min(1, (room - L.ch) / (downs * L.down + ups * L.up || 1))
+    let y = L.tableY
+    column.forEach((c, i) => { put(c, L.columns[k], Math.round(y), 10 + i, i >= hidden, 't' + k); y += (i < hidden ? L.down : L.up) * (i < hidden ? Math.max(.6, squeeze) : squeeze) })
+  })
+  return at
+}
+
+let at = [], tilts = [], shownState
+function render(s = game.s) {
+  shownState = s
+  at = places(s)
+  PILES.forEach(pile => {
+    const k = +pile[1], point = pile === 'stock' ? L.stock : pile === 'waste' ? L.waste : pile[0] === 'h' ? L.home[k] : { x: L.columns[k], y: L.tableY }
+    const el = slots[pile]
+    el.style.transform = `translate(${point.x}px, ${point.y}px)`
+    el.hidden = pile === 'waste' && !s.waste.length
+    el.classList.toggle('idle', !s.waste.length)
+    el.setAttribute('aria-label', pile === 'stock' ? s.stock.length ? 'The deck' : s.waste.length ? 'Turn the pile back over' : 'The deck is empty' : pile === 'waste' ? 'Turned cards' : pile[0] === 'h' ? `${SUITS[k]} home, empty` : `Column ${k + 1}, empty`)
+  })
+  cards.forEach((el, c) => {
+    const p = at[c], transform = `translate3d(${p.x}px, ${p.y}px, 0) rotate(${tilts[c]}deg)`
+    clearTimeout(el.landing)
+    if (el.style.transform && el.style.transform !== transform) {
+      el.style.zIndex = 1000 + p.z
+      el.landing = setTimeout(() => el.style.zIndex = at[c].z, 340)
+    } else el.style.zIndex = p.z
+    el.style.transform = transform
+    el.classList.toggle('up', p.up)
+    el.classList.toggle('buried', p.pile === 'stock' ? p.z > 1 : p.pile[0] === 'h' ? p.z < s.home[suitOf(c)] : p.pile === 'waste' && p.z < s.waste.length - 3)
+    const usable = p.up ? p.pile === 'waste' ? c === topOf(s.waste) : p.pile[0] !== 'h' || rankOf(c) === s.home[suitOf(c)] : p.pile === 'stock' && c === topOf(s.stock)
+    if (usable) { el.setAttribute('role', 'button'); el.removeAttribute('aria-hidden') }
+    else { el.removeAttribute('role'); el.setAttribute('aria-hidden', 'true'); el.removeAttribute('tabindex') }
+    if (usable) el.setAttribute('aria-label', !p.up ? `The deck, ${s.stock.length} cards` : `${nameOf(c)}${rankOf(c) > 10 ? ', ' + FAMILY[c][0] : ''}, ${p.pile === 'waste' ? 'turned card' : p.pile[0] === 'h' ? 'home' : 'column ' + (+p.pile[1] + 1)}`)
+  })
+  const lowest = Math.max(...s.columns.map((column, k) => column.length ? at[topOf(column)].y + L.ch : L.tableY + L.ch))
+  who.classList.toggle('lap', table.classList.contains('compact') && slip.hidden && L.stock.y - lowest > 215)
+  setCursor()
+  tally()
+}
+
+/* ---------- keyboard cursor ---------- */
+const cursor = { pile: 'stock', back: 0 }
+let holding = null
+function cursorElement() {
+  const s = shownState, pile = cursor.pile
+  if (pile === 'stock') return s.stock.length ? cards[topOf(s.stock)] : slots.stock
+  if (pile === 'waste') return s.waste.length ? cards[topOf(s.waste)] : slots.stock
+  const k = +pile[1]
+  if (pile[0] === 'h') return s.home[k] ? cards[cardAt(k, s.home[k])] : slots[pile]
+  const column = s.columns[k]
+  cursor.back = Math.max(0, Math.min(cursor.back, column.length - s.hidden[k] - 1))
+  return column.length ? cards[column[column.length - 1 - cursor.back]] : slots[pile]
+}
+let tabStop
+function setCursor(focus) {
+  const next = cursorElement(), had = focus || tabStop && document.activeElement === tabStop
+  if (tabStop && tabStop !== next) tabStop.tabIndex = -1
+  tabStop = next
+  next.tabIndex = 0
+  if (had) next.focus({ preventScroll: true })
+}
+
+/* ---------- playing ---------- */
+const started = () => game.history.length > 0
+const won = () => sum(game.s.home) === 52
+let looking = false // looking back at where a game turned
+
+function act(move, quiet) {
+  const before = game.s
+  game.history.push({ s: before, m: move })
+  if (game.history.length > 700) game.history.splice(1, 1)
+  game.s = play(before, move, kept.draw)
+  game.draws = Math.min(game.draws || kept.draw, kept.draw)
+  if (move.from !== 'stock') $('say').textContent = describe(move, before)
+  else $('say').textContent = game.s.waste.length ? `Turned ${nameOf(topOf(game.s.waste))}` : 'Pile turned back over'
+  hideSlip()
+  render()
+  meet(before)
+  keep()
+  clock()
+  if (won()) return finishGame()
+  if (!quiet) afterwards()
+}
+
+function describe(move, s) {
+  if (move.from === 'stock') return s.stock.length ? 'turn over the deck' : 'turn the pile back over'
+  const column = move.from[0] === 't' && s.columns[+move.from[1]]
+  const card = move.from === 'waste' ? topOf(s.waste) : column ? column[column.length - move.n] : cardAt(+move.from[1], s.home[+move.from[1]])
+  if (move.to === 'home') return `send the ${nameOf(card)} home`
+  const under = topOf(s.columns[+move.to[1]])
+  return under === undefined ? `move the ${nameOf(card)} to the empty space` : `put the ${nameOf(card)} on the ${nameOf(under)}`
+}
+const capital = text => text[0].toUpperCase() + text.slice(1)
+
+function finishingMove(s) {
+  let best = null
+  s.columns.forEach((column, k) => { const c = topOf(column); if (column.length && fitsHome(s, c) && (!best || rankOf(c) < best.rank)) best = { rank: rankOf(c), m: { from: 't' + k, to: 'home', n: 1 } } })
+  if (best) return best.m
+  if (s.waste.length && fitsHome(s, topOf(s.waste))) return { from: 'waste', to: 'home', n: 1 }
+  return pool(s) ? { from: 'stock' } : null
+}
+function canFinish(s) {
+  if (sum(s.hidden)) return false
+  for (let i = 0; i < 700 && s; i++) {
+    if (sum(s.home) === 52) return true
+    const m = finishingMove(s)
+    s = m && play(s, m, kept.draw)
+  }
+  return false
+}
+let finishing = 0
+function finish() {
+  clearTimeout(finishing)
+  hideSlip()
+  const step = () => {
+    const m = finishingMove(game.s)
+    if (!m || won()) return finishing = 0
+    act(m, true)
+    finishing = won() ? 0 : setTimeout(step, calm.matches ? 10 : 110)
+  }
+  step()
+}
+
+let thinking = 0
+function afterwards() {
+  clearTimeout(thinking)
+  thinking = setTimeout(() => {
+    if (finishing || looking || won()) return
+    if (!pool(game.s) && !sum(game.s.hidden)) return finish()
+    if (!nextStep(game.s, kept.draw)) stuck()
+    else if (canFinish(game.s) && !game.offered) { game.offered = true; note('<p>Every card is face up.</p>', [['Finish it for me', finish, 'strong'], ['I\'ll do it', hideSlip]]) }
+  }, 420)
+}
+
+function undo() {
+  if (!started() || looking) return
+  clearTimeout(finishing)
+  clearTimeout(thinking)
+  finishing = 0
+  const before = game.s
+  game.s = game.history.pop().s
+  game.counted = false
+  hideSlip()
+  render()
+  meet(before)
+  keep()
+  clock()
+  $('say').textContent = 'Taken back'
+}
+
+/* ---------- messages ---------- */
+let slipTimer
+function note(html, buttons = [], passing) {
+  clearTimeout(slipTimer)
+  slip.hidden = false
+  slip.innerHTML = html + (buttons.length ? '<div class="row"></div>' : '')
+  for (const [label, run, kind] of buttons) {
+    const b = document.createElement('button')
+    b.className = 'btn ' + (kind || '')
+    b.textContent = label
+    b.onclick = run
+    slip.lastChild.append(b)
+  }
+  if (passing) slipTimer = setTimeout(hideSlip, passing)
+  if (buttons.length) render(shownState)
+}
+function hideSlip() {
+  if (looking || slip.hidden) return
+  slip.hidden = true
+  clearTimeout(slipTimer)
+  if (slip.querySelector('.row')) render(shownState)
+}
+const tell = text => note(`<p>${text}</p>`, [], 3200)
+
+function refuse(card, why) {
+  const el = cards[card]
+  el.classList.remove('no')
+  void el.offsetWidth
+  el.classList.add('no')
+  tell(why)
+}
+function whyNot(card, to, n) {
+  const rank = rankOf(card)
+  if (to[0] === 'h') {
+    if (n > 1) return 'Only one card at a time goes home.'
+    const next = game.s.home[suitOf(card)] + 1
+    return `The ${SUITS[suitOf(card)]} at home need the ${rankName(next)} next.`
+  }
+  const under = topOf(game.s.columns[+to[1]])
+  if (under === undefined) return 'Only a king can start an empty column.'
+  if (rankOf(under) === 1) return 'Nothing goes on an ace.'
+  return `Only a ${isRed(under) ? 'black' : 'red'} ${rankName(rankOf(under) - 1)} can go on the ${nameOf(under)}.`
+}
+
+function stuck() {
+  note('<h2>Nothing more will move.</h2><p>That happens. Some hands are like that.</p>', [
+    ['Show me where it turned', lookAgain, 'strong'], ['Take a move back', undo], ['New deal', () => newGame()]])
+}
+
+let worker
+function lookAgain() {
+  const states = [...game.history.map(h => h.s), game.s], draw = kept.draw
+  looking = true
+  const stop = () => { worker?.terminate(); worker = null; looking = false; render(); stuck() }
+  note('<p>Going back over your game…</p>', [['Never mind', stop]])
+  const source = $('rules').textContent + 'onmessage = e => postMessage(lookBack(e.data))'
+  worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+  worker.onmessage = ({ data }) => { worker.terminate(); worker = null; showTurn(data, states) }
+  worker.postMessage({ states, draw })
+}
+function showTurn({ at: when, path, sure }, states) {
+  const leave = () => { looking = false; hideSlip(); mark(); render() }
+  if (when < 0) {
+    return note(`<h2>Not your fault.</h2><p>${sure ? "I can't find any way this deal comes out." : "I couldn't find a way to win this deal, even from the start."}</p>`,
+      [['New deal', () => { leave(); newGame() }, 'strong'], ['Back', () => { leave(); stuck() }]])
+  }
+  const s = states[when], taken = game.history[when].m
+  render(s)
+  let ahead = s, i = 0
+  while (path[i]?.from === 'stock') ahead = play(ahead, path[i++], kept.draw)
+  const better = path[i], turning = i ? 'turn the deck, then ' : ''
+  const did = describe(taken, s), could = better ? turning + describe(better, ahead) : 'turn up the last cards'
+  mark(taken, s, 'blame')
+  if (better) mark(i ? { from: 'stock' } : better, s, 'hint')
+  note(`<p><b>Move ${when + 1} was the turn.</b> You chose to ${did}. From here you could still win: ${could}.</p>`, [
+    ['Play on from here', () => { game.history.length = when; game.s = s; leave(); keep() }, 'strong'],
+    ['Back to the end', () => { leave(); stuck() }]])
+}
+
+/* rings the card a move picks up and the place it goes */
+function mark(move, s, kind) {
+  if (!move) return board.querySelectorAll('.hint, .blame').forEach(el => el.classList.remove('hint', 'blame'))
+  if (move.from === 'stock') return (s.stock.length ? cards[topOf(s.stock)] : slots.stock).classList.add(kind)
+  const k = +move.from[1], column = move.from[0] === 't' && s.columns[k]
+  const card = move.from === 'waste' ? topOf(s.waste) : column ? column[column.length - move.n] : cardAt(k, s.home[k])
+  cards[card].classList.add(kind)
+  placeFor(s, move.to === 'home' ? 'h' + suitOf(card) : move.to).classList.add(kind)
+}
+let hintTimer
+function hint() {
+  if (looking || won()) return
+  const m = nextStep(game.s, kept.draw)
+  if (!m) return stuck()
+  mark()
+  mark(m, game.s, 'hint')
+  tell(capital(describe(m, game.s)) + '.')
+  clearTimeout(hintTimer)
+  hintTimer = setTimeout(() => !looking && mark(), 3200)
+}
+
+/* one tap: home if it can, otherwise the best column */
+function tap(el) {
+  if (looking || finishing) return
+  const pile = el.dataset.pile || at[+el.dataset.card].pile, s = game.s
+  cursor.pile = pile
+  cursor.back = 0
+  if (pile === 'stock') {
+    if (pool(s)) act({ from: 'stock' })
+    return
+  }
+  if (el.dataset.pile) return
+  const card = +el.dataset.card
+  if (!at[card].up) return refuse(card, 'That one is still face down.')
+  if (rankOf(card) > 10) show(card, true)
+  if (pile[0] === 'h') return tell('Drag it back down if you want it, or press Space to pick it up.')
+  const column = pile[0] === 't' && s.columns[+pile[1]]
+  if (pile === 'waste' && card !== topOf(s.waste)) return
+  const n = column ? column.length - column.indexOf(card) : 1
+  const options = movesFrom(s).filter(m => m.from === pile && m.n === n)
+  const move = options.find(m => m.to === 'home') || options.find(m => s.columns[+m.to[1]].length) || options[0]
+  if (column) cursor.back = 0
+  if (move) act(move)
+  else refuse(card, `Nothing will take the ${nameOf(card)} just now.`)
+}
+
+/* ---------- dragging ---------- */
+let press = null
+board.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.card, .slot')
+  if (!el || e.button || press || looking || finishing) return
+  e.preventDefault()
+  const card = el.dataset.card && +el.dataset.card, p = el.dataset.card && at[card]
+  let run = null
+  if (p?.up) {
+    const s = game.s
+    if (p.pile[0] === 't') { const column = s.columns[+p.pile[1]]; run = column.slice(column.indexOf(card)) }
+    else if (p.pile === 'waste' ? card === topOf(s.waste) : rankOf(card) === s.home[suitOf(card)]) run = [card]
+  }
+  press = { el, card, run, from: p?.pile, x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }
+  board.setPointerCapture(e.pointerId)
+})
+board.addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id || !press.run) return
+  const dx = e.clientX - press.x, dy = e.clientY - press.y
+  if (!press.dragging) {
+    if (Math.hypot(dx, dy) < 7) return
+    press.dragging = true
+    mark()
+    hideSlip()
+    if (rankOf(press.card) > 10) show(press.card)
+  }
+  const lean = Math.max(-5, Math.min(5, e.movementX * .5))
+  const { legal } = under(press, dx, dy)
+  mark()
+  if (legal) placeFor(game.s, legal.to[0] === 'h' ? 'h' + suitOf(press.card) : legal.to).classList.add('hint')
+  press.run.forEach((c, i) => {
+    cards[c].classList.add('held')
+    cards[c].style.zIndex = 2000 + i
+    cards[c].style.transform = `translate3d(${at[c].x + dx}px, ${at[c].y + dy}px, 0) rotate(${lean}deg) scale(1.04)`
+  })
+})
+/* the piles under a dragged run, most covered first, and the first of them that will take it */
+function under(p, dx, dy) {
+  const x = at[p.card].x + dx, y = at[p.card].y + dy
+  const overlap = (tx, ty, th) => Math.max(0, Math.min(x, tx) + L.cw - Math.max(x, tx)) * Math.max(0, Math.min(y + L.ch, ty + th) - Math.max(y, ty))
+  const targets = [
+    ...L.home.map((h, k) => ({ to: 'h' + k, area: overlap(h.x, h.y, L.ch) })),
+    ...L.columns.map((cx, k) => { const column = game.s.columns[k]; return { to: 't' + k, area: overlap(cx, L.tableY, column.length ? at[topOf(column)].y - L.tableY + L.ch : L.ch) } })
+  ].filter(t => t.area > L.cw * L.ch * .12 && t.to !== p.from).sort((a, b) => b.area - a.area)
+  return { targets, legal: targets.find(t => t.to[0] === 'h' ? p.run.length === 1 && fitsHome(game.s, p.card) : fitsColumn(game.s, p.card, +t.to[1])) }
+}
+function placeFor(s, pile) {
+  const k = +pile[1]
+  if (pile[0] === 'h') return s.home[k] ? cards[cardAt(k, s.home[k])] : slots[pile]
+  return s.columns[k].length ? cards[topOf(s.columns[k])] : slots[pile]
+}
+function release(e, cancelled) {
+  if (!press || e.pointerId !== press.id) return
+  const p = press
+  press = null
+  if (!p.dragging) { if (!cancelled) tap(p.el); return }
+  p.run.forEach(c => cards[c].classList.remove('held'))
+  mark()
+  const { targets, legal: found } = under(p, e.clientX - p.x, e.clientY - p.y), legal = !cancelled && found
+  if (legal) return act({ from: p.from, to: legal.to[0] === 'h' ? 'home' : legal.to, n: p.run.length })
+  p.run.forEach(c => { cards[c].style.transform = ''; cards[c].style.transform = `translate3d(${at[c].x + e.clientX - p.x}px, ${at[c].y + e.clientY - p.y}px, 0)` })
+  void board.offsetWidth
+  render()
+  if (!cancelled && targets[0]) refuse(p.card, whyNot(p.card, targets[0].to, p.run.length))
+}
+board.addEventListener('pointerup', e => release(e))
+board.addEventListener('pointercancel', e => release(e, true))
+board.addEventListener('click', e => { const el = e.target.closest('.card, .slot'); if (el && e.detail === 0) tap(el) })
+
+/* ---------- keys ---------- */
+const UP = { t0: 'stock', t1: 'waste', t2: 'waste', t3: 'h0', t4: 'h1', t5: 'h2', t6: 'h3' }
+const DOWN = { stock: 't0', waste: 't1', h0: 't3', h1: 't4', h2: 't5', h3: 't6' }
+function letGo() { holding?.run.forEach(c => cards[c].classList.remove('lifted')); holding = null }
+function pickUp() {
+  const el = cursorElement(), card = el.dataset.card && +el.dataset.card
+  if (card === false || card === undefined || !at[card].up) return
+  const column = cursor.pile[0] === 't' && game.s.columns[+cursor.pile[1]]
+  holding = { card, from: cursor.pile, run: column ? column.slice(column.indexOf(card)) : [card] }
+  holding.run.forEach(c => cards[c].classList.add('lifted'))
+  $('say').textContent = `Holding the ${nameOf(card)}. Choose a place, then press Enter.`
+}
+function putDown() {
+  const to = cursor.pile, { card, from, run } = holding
+  letGo()
+  if (to === from) return
+  const home = to[0] === 'h'
+  if (home ? run.length === 1 && fitsHome(game.s, card) : to[0] === 't' && fitsColumn(game.s, card, +to[1])) act({ from, to: home ? 'home' : to, n: run.length })
+  else if (home || to[0] === 't') refuse(card, whyNot(card, to, run.length))
+}
+board.addEventListener('keydown', e => {
+  if (!e.target.matches('.card, .slot') || looking) return
+  const upper = cursor.pile[0] !== 't', row = PILES.slice(upper ? 0 : 6, upper ? 6 : 13)
+  const step = d => { cursor.pile = row[(row.indexOf(cursor.pile) + d + row.length) % row.length]; cursor.back = 0 }
+  if (e.key === 'ArrowLeft') step(-1)
+  else if (e.key === 'ArrowRight') step(1)
+  else if (e.key === 'ArrowDown') { if (upper) cursor.pile = DOWN[cursor.pile]; else cursor.back-- }
+  else if (e.key === 'ArrowUp' && !upper) {
+    const k = +cursor.pile[1]
+    if (cursor.back < game.s.columns[k].length - game.s.hidden[k] - 1 && !holding) cursor.back++
+    else { cursor.pile = UP[cursor.pile]; cursor.back = 0 }
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    if (holding) putDown()
+    else if (e.key === ' ' && cursor.pile !== 'stock') pickUp()
+    else tap(cursorElement())
+    return setCursor(true)
+  } else if (e.key === 'Escape') letGo()
+  else return
+  e.preventDefault()
+  setCursor(true)
+})
+addEventListener('keydown', e => {
+  if (e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+  const key = e.key.toLowerCase()
+  if (key === 'z' || key === 'u') undo()
+  else if (e.ctrlKey) return
+  else if (key === 'h') hint()
+  else if (key === 'd') pool(game.s) && !looking && act({ from: 'stock' })
+  else if (key === 'n') newGame()
+})
+
+/* ---------- the family turning up ---------- */
+let showing, showTimer
+function show(card, stay) {
+  const [name, ...facts] = FAMILY[card], level = kept.known[card] || 1
+  showing = card
+  who.innerHTML = `<figure class="print">${portrait(card)}<b>${name}</b></figure><div class="note"><small>${capital(nameOf(card))}<span class="sr">, ${name}</span></small>${facts[level - 1]}</div>`
+  who.classList.remove('fresh')
+  void who.offsetWidth
+  who.classList.add('fresh', 'show')
+  clearTimeout(showTimer)
+  showTimer = setTimeout(() => who.classList.remove('show'), stay ? 3600 : 3000)
+}
+function welcome() {
+  who.innerHTML = `<figure class="print"><svg viewBox="0 0 100 145" aria-hidden="true">${backImage().replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><b>Who's in?</b></figure><div class="note">Twelve of the family are in this deck. You meet them as they turn up, and hear more when you get them home.</div>`
+}
+const faceUp = s => new Set([...s.columns.flatMap((c, k) => c.slice(s.hidden[k])), ...s.waste.slice(-1), ...s.home.flatMap((h, suit) => Array.from({ length: h }, (_, i) => cardAt(suit, i + 1)))])
+/* note who has just turned up or got home */
+function meet(before) {
+  const now = faceUp(game.s), then = before ? faceUp(before) : new Set()
+  let someone
+  for (const c of COURT) {
+    if (!now.has(c)) continue
+    const home = game.s.home[suitOf(c)] >= rankOf(c)
+    if (!kept.known[c]) { kept.known[c] = 1; someone = c }
+    if (home && !game.taught.includes(c)) { game.taught.push(c); kept.known[c] = Math.min(3, kept.known[c] + 1); someone = c }
+    if (!then.has(c) && someone === undefined) someone = c
+  }
+  if (someone !== undefined) show(someone)
+}
+function album() {
+  $('people').innerHTML = COURT.map(c => {
+    const [name, ...facts] = FAMILY[c], level = kept.known[c]
+    if (!level) return `<li><div class="unmet"></div><h3>Not met yet</h3><p>${capital(nameOf(c))}</p></li>`
+    return `<li>${portrait(c)}<h3>${name}</h3><p>${capital(nameOf(c))}</p>${facts.slice(0, level).map(f => `<p>${f}</p>`).join('')}${level < 3 ? '<p class="more">Get them home for more.</p>' : ''}</li>`
+  }).join('')
+  $('family').showModal()
+}
+
+/* ---------- clock, tea and the score pad ---------- */
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+let ticking = 0
+function clock() {
+  const run = started() && !won() && !document.hidden
+  if (run && !ticking) ticking = setInterval(() => { game.seconds++; tally() }, 1000)
+  if (!run && ticking) { clearInterval(ticking); ticking = 0 }
+}
+function tally() {
+  $('time').textContent = kept.clock ? mmss(game.seconds) : 'off'
+  $('moves').textContent = game.history.length
+  $('homed').textContent = `${sum(shownState.home)} of 52`
+  const best = kept.best[game.draws || kept.draw]
+  $('best').textContent = best ? kept.clock ? mmss(best.seconds) : `${best.moves} moves` : 'none yet'
+  $('number').textContent = game.seed
+  const heat = game.seconds < 240 ? 'hot' : game.seconds < 540 ? 'warm' : 'cold'
+  $('tea').className = 'tea ' + heat
+  $('tea').firstElementChild.setAttribute('aria-label', { hot: 'Your tea is still hot', warm: 'Your tea is getting cool', cold: "Your tea has gone cold" }[heat])
+  $('undo').disabled = !started() || looking
+  $('finish').hidden = won() || looking || !canFinishNow()
+  document.querySelectorAll('[data-draw]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.draw === kept.draw))
+  document.querySelectorAll('[data-clock]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.clock === 'on') === kept.clock))
+}
+let finishCheck = { s: null }
+function canFinishNow() {
+  if (finishCheck.s !== game.s) finishCheck = { s: game.s, yes: canFinish(game.s) }
+  return finishCheck.yes
+}
+document.addEventListener('visibilitychange', () => { clock(); keep() })
+addEventListener('pagehide', keep)
+
+/* ---------- starting and winning ---------- */
+function setTilts() {
+  const random = seeded(game.seed * 7)
+  tilts = cards.map(() => +((random() - .5) * 1.6).toFixed(2))
+}
+function newGame(seed = 1 + Math.floor(Math.random() * 99999), instant) {
+  const last = game && started() && !won() ? game : null
+  clearTimeout(finishing)
+  clearTimeout(thinking)
+  finishing = 0
+  looking = false
+  letGo()
+  mark()
+  hideSlip()
+  $('menu').close()
+  $('won').close()
+  game = { seed, s: deal(seed), history: [], seconds: 0, taught: [] }
+  setTilts()
+  clock()
+  keep()
+  welcome()
+  if (instant || calm.matches) render()
+  else dealOut()
+  meet()
+  if (last) note('<p>Fresh deal.</p>', [['Bring the last game back', () => { game = last; setTilts(); hideSlip(); welcome(); render(); meet(); keep(); clock() }]], 6000)
+}
+function dealOut() {
+  cards.forEach(el => {
+    el.style.transition = 'none'
+    el.style.transform = `translate3d(${L.stock.x}px, ${L.stock.y}px, 0)`
+    el.classList.remove('up')
+  })
+  void board.offsetWidth
+  let n = 0
+  for (let row = 0; row < 7; row++) for (let k = row; k < 7; k++) cards[game.s.columns[k][row]].style.setProperty('--wait', n++ * 28 + 'ms')
+  cards.forEach(el => el.style.transition = '')
+  render()
+  setTimeout(() => cards.forEach(el => el.style.removeProperty('--wait')), 1200)
+}
+
+function finishGame() {
+  clock()
+  if (!game.counted) {
+    game.counted = true
+    const mode = game.draws || kept.draw, best = kept.best[mode]
+    game.record = !best || game.seconds < best.seconds
+    kept.best[mode] = { seconds: Math.min(game.seconds, best?.seconds ?? Infinity), moves: Math.min(game.history.length, best?.moves ?? Infinity) }
+    keep()
+    tally()
+  }
+  setTimeout(celebrate, calm.matches ? 0 : 700)
+}
+function celebrate() {
+  if (!won() || $('won').open) return
+  who.classList.remove('show')
+  $('photo').innerHTML = familyPhoto()
+  const time = kept.clock ? `${mmss(game.seconds)} on the clock, ` : ''
+  $('won-line').textContent = `${time}${game.history.length} moves.${game.record && kept.clock ? ' Your best time yet.' : ''}`
+  $('won').showModal()
+  $('won-new').focus()
+}
+
+/* ---------- buttons ---------- */
+$('undo').onclick = undo
+$('hint').onclick = hint
+$('finish').onclick = finish
+$('new').onclick = () => newGame()
+$('again').onclick = () => newGame(game.seed)
+$('won-new').onclick = () => newGame()
+$('album').onclick = () => { $('menu').close(); album() }
+$('more').onclick = () => $('menu').showModal()
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close())
+document.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { kept.draw = +b.dataset.draw; if (game.history.length) game.draws = Math.min(game.draws || kept.draw, kept.draw); finishCheck = { s: null }; measure(); render(); keep(); afterwards() })
+document.querySelectorAll('[data-clock]').forEach(b => b.onclick = () => { kept.clock = b.dataset.clock === 'on'; tally(); keep() })
+
+/* ---------- the afternoon ---------- */
+function paintTable() {
+  const g = $('light').getContext('2d')
+  const shade = g.createLinearGradient(0, 0, 144, 90)
+  shade.addColorStop(.35, 'rgba(70,24,8,0)')
+  shade.addColorStop(1, 'rgba(70,24,8,.34)')
+  g.fillStyle = shade
+  g.fillRect(0, 0, 144, 90)
+  g.transform(1, .3, -.46, 1, 30, -20)
+  g.fillStyle = 'rgba(255,224,146,.052)'
+  for (const x of [14, 46]) for (const y of [-6, 28, 62]) for (let soft = -3; soft <= 2; soft++) g.fillRect(x - soft, y - soft, 29 + soft * 2, 31 + soft * 2)
+  const tile = document.createElement('canvas'), t = tile.getContext('2d'), random = seeded(5)
+  tile.width = tile.height = 120
+  for (let i = 0; i < 1500; i++) {
+    const long = 2 + random() * 5, along = i % 2
+    t.fillStyle = i % 4 < 2 ? 'rgba(255,250,236,.13)' : 'rgba(96,44,20,.06)'
+    t.fillRect(random() * 120 | 0, random() * 120 | 0, along ? long : 1, along ? 1 : long)
+  }
+  table.style.setProperty('--weave', `url(${tile.toDataURL()})`)
+}
+
+let resizing
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { measure(); render(shownState) }, 120) })
+
+paintTable()
+measure()
+const asked = +new URLSearchParams(location.search).get('deal')
+if (game?.s && (!asked || game.seed === asked)) {
+  setTilts()
+  welcome()
+  render()
+  const last = COURT.find(c => faceUp(game.s).has(c))
+  if (last !== undefined && !table.classList.contains('compact')) show(last)
+  clock()
+  if (won()) finishGame()
+  else afterwards()
+} else newGame(asked || undefined)
+document.fonts.ready.then(() => { measure(); render() })
+</script>
+</body>
+</html>

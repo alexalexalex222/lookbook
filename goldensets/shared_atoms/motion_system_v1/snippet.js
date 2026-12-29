@@ -1,58 +1,28 @@
-// Scroll-aware header: hide on scroll down, reveal on scroll up
-(function () {
-  var header = document.querySelector('.site-header');
-  if (!header) return;
-  var lastY = 0;
-  var ticking = false;
-  var threshold = 20;
+// moved(items, change): do any change to the page, and the items slide from where they were to where they are now.
+//
+//   moved(document.querySelectorAll('.job'), () => list.append(doneJob));
+//
+// Sort a list, open a panel, move a card to another column: the eye keeps hold of each thing.
+// With reduced motion on, the change just happens. Nothing here runs while the page is still.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  window.addEventListener('scroll', function () {
-    if (!ticking) {
-      requestAnimationFrame(function () {
-        var y = window.scrollY;
-        if (y > lastY + threshold && y > 80) {
-          header.classList.add('header-hidden');
-        } else if (y < lastY - threshold) {
-          header.classList.remove('header-hidden');
-        }
-        lastY = y;
-        ticking = false;
-      });
-      ticking = true;
-    }
-  });
-})();
-
-// Section entrance: IntersectionObserver-driven reveal
-(function () {
-  var targets = document.querySelectorAll('.reveal-on-scroll');
-  if (!targets.length) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    targets.forEach(function (el) {
-      el.classList.add('in-view');
-    });
-    return;
+export function moved(items, change, { time = 260 } = {}) {
+  const all = [...items];
+  if (calm.matches) { change(); return Promise.resolve([]); }
+  const before = new Map(all.map((el) => [el, el.getBoundingClientRect()]));
+  change();
+  const goings = [];
+  for (const el of all) {
+    const was = before.get(el);
+    const now = el.getBoundingClientRect();
+    if (!el.isConnected || !was.width || !now.width) continue;
+    const x = was.left - now.left;
+    const y = was.top - now.top;
+    if (!x && !y) continue;
+    el.classList.add('moving');
+    const going = el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: time, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+    going.onfinish = going.oncancel = () => el.classList.remove('moving');
+    goings.push(going.finished.catch(() => {}));
   }
-  if (!('IntersectionObserver' in window)) {
-    targets.forEach(function (el) {
-      el.classList.add('in-view');
-    });
-    return;
-  }
-
-  var observer = new IntersectionObserver(
-    function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in-view');
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { rootMargin: '0px 0px -60px 0px', threshold: 0.1 }
-  );
-
-  targets.forEach(function (el) {
-    observer.observe(el);
-  });
-})();
+  return Promise.all(goings);
+}

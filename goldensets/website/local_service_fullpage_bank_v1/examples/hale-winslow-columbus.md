@@ -1,5 +1,7 @@
-# Hale & Winslow Columbus
+# Injury lawyers in Columbus: thirty days of proof
 
-- niche: high-stakes litigation and consequential-case framing.
-- use when the task needs disciplined dark editorial hierarchy, proof-led lower sections, and a more formal premium rhythm.
-- strongest for law and other authority-heavy professional-service pages.
+A road at dawn after a truck crash, and thirty days to drag. The skid marks wash off and the shop's video is recorded over. Stop any clock and that proof is still there on day thirty.
+
+- **Take:** Urgency is honest when you can watch it happen. Give the family a short list they can do today.
+- **Pick it for:** legal deadlines, claims, evidence, time-limited help.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

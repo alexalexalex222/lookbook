@@ -1,996 +1,1561 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>SAMPLE — Synthetic OHLC Candlestick · Pattern 74</title>
-<meta name="description" content="A candlestick / OHLC financial chart with a volume subplot, MA overlays, dataZoom and a cross-hair tooltip. All data is synthetic (seeded random walk) — not real market data." />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One day, one candle</title>
+<meta name="description" content="Paint one day of rice prices, watch it become a candle, then read a hundred of them. Every price is made up.">
 <style>
-  /* ============================================================
-     DESIGN TOKENS  (define before building — build only from tokens)
-     ============================================================ */
-  :root {
-    /* Neutral ramp (dark) — 4+ steps */
-    --n-950:#080b10;
-    --n-900:#0d1117;
-    --n-850:#11161d;
-    --n-800:#161d26;
-    --n-750:#1b2330;
-    --n-700:#243042;
-    --n-600:#33415a;
-    --n-500:#4a5871;
-    --n-400:#6b788f;
-    --n-300:#9aa6b4;
-    --n-200:#c3ccd8;
-    --n-100:#e6ecf3;
+@font-face { font-family: Zilla; src: url(assets/zilla-slab-latin-500-normal.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: Zilla; src: url(assets/zilla-slab-latin-700-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+:root {
+  --cloth: #19233d;
+  --paper: #ece7d9;
+  --sumi: #1d1b18;
+  --soft: #4f4a40;
+  --ai: #22427c;
+  --shu: #c23a22;
+  --shu-deep: #a52f19;
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--cloth) var(--weave, none); color: var(--sumi);
+  font: 500 16px/1.4 Zilla, Georgia, serif;
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+}
+h1, h2, p, dl, dd { margin: 0; }
+button {
+  font: inherit; font-weight: 700; color: var(--sumi); background: transparent; cursor: pointer;
+  min-height: 44px; min-width: 44px; padding: 6px 14px; border: 1.5px solid var(--sumi); border-radius: 3px 5px 4px 6px;
+}
+button:hover { background: rgba(29, 27, 24, .08); }
+button.primary { background: var(--shu-deep); border-color: var(--shu-deep); color: #f6f1e4; }
+button.primary:hover { background: #8c2714; }
+button.waiting { color: var(--soft); border-style: dashed; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 3px solid #d99a1c; outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-    /* Semantic surface + text roles */
-    --bg:            var(--n-950);
-    --panel:         var(--n-850);
-    --panel-2:       var(--n-800);   /* elevated surface */
-    --border:        var(--n-700);
-    --border-soft:   #1a2230;
-    --text:          var(--n-100);
-    --text-muted:    var(--n-300);
-    --text-faint:    #8b97a8;        /* AA-safe faint */
+header { display: flex; align-items: center; gap: 14px; padding: 12px 24px; color: var(--paper); }
+.seal {
+  flex: none; width: 42px; height: 42px; display: grid; place-items: center;
+  background: var(--shu); color: #f6f1e4; font: 600 27px/1 var(--mincho); border-radius: 5px 7px 6px 8px; rotate: -3deg;
+}
+h1 { font-size: 27px; font-weight: 700; letter-spacing: .005em; }
+header p { margin-left: auto; color: #c9cfe0; text-align: right; }
 
-    /* Brand / focus */
-    --accent:        #4ea1ff;
-    --focus:         #7cc0ff;
+main { flex: 1; display: grid; grid-template-columns: minmax(430px, 35fr) minmax(0, 65fr); grid-template-rows: minmax(620px, 1fr); gap: 20px; padding: 0 24px 24px; }
+.print {
+  background: var(--paper) var(--washi, none); padding: 13px; border-radius: 2px; min-width: 0; min-height: 0; display: flex;
+  box-shadow: 0 2px 4px rgba(4, 8, 22, .4), 0 20px 40px rgba(4, 8, 22, .42);
+}
+.frame { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1.5px solid var(--sumi); position: relative; }
 
-    /* Semantic up / down — COLORBLIND-SAFE pair (blue vs amber, Okabe-Ito family).
-       Direction is ALSO conveyed by ▲/▼ glyph + the word "Up"/"Down" everywhere,
-       so meaning never rests on hue alone. */
-    --up:            #4ea1ff;        /* bullish (close >= open) */
-    --down:          #ffa94d;        /* bearish (close <  open) */
-    --up-weak:       rgba(78,161,255,0.16);
-    --down-weak:     rgba(255,169,77,0.16);
+.cartouche {
+  writing-mode: vertical-rl; font: 600 17px/1 var(--mincho); letter-spacing: .12em; padding: 8px 5px;
+  border: 2px solid var(--shu); box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--shu); background: var(--paper);
+}
 
-    /* Moving-average palette — distinct from up/down and from each other */
-    --ma5:           #cdb4ff;
-    --ma10:          #ff9ed8;
-    --ma20:          #7ee0c8;
-    --ma30:          #ffe08a;
+.day-head { padding: 14px 16px 12px; border-bottom: 1.5px solid var(--sumi); min-height: 116px; }
+h2 { font-size: 27px; line-height: 1.12; font-weight: 700; text-wrap: balance; }
+.day-head p { margin-top: 5px; font-size: 17px; line-height: 1.35; color: var(--soft); text-wrap: pretty; }
+.day-head p b { color: var(--shu-deep); font-weight: 700; }
+.day-head p b.down { color: var(--ai); }
 
-    /* Type scale — ratio-locked (~1.25) fluid clamp(); body >= 16px */
-    --fs-xs:   clamp(0.75rem, 0.72rem + 0.16vw, 0.8125rem);
-    --fs-sm:   clamp(0.8125rem, 0.78rem + 0.18vw, 0.875rem);
-    --fs-base: clamp(1rem, 0.97rem + 0.18vw, 1.0625rem);
-    --fs-md:   clamp(1.0625rem, 1rem + 0.4vw, 1.1875rem);
-    --fs-lg:   clamp(1.3125rem, 1.18rem + 0.65vw, 1.625rem);
-    --fs-xl:   clamp(1.85rem, 1.5rem + 1.7vw, 2.75rem);
+.stage { flex: 1; min-height: 300px; position: relative; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.stage canvas, .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .cartouche { position: absolute; left: 8px; top: 8px; pointer-events: none; font-size: 15px; padding: 6px 4px; }
+.stage:focus-visible, .plot:focus-visible { outline-offset: -5px; }
+.closed { position: absolute; right: 12px; top: 12px; writing-mode: vertical-rl; font: 600 19px/1 var(--mincho); letter-spacing: .06em; padding: 8px 6px; color: #f6f1e4; background: var(--shu); border-radius: 5px 8px 6px 7px; rotate: 5deg; pointer-events: none; animation: stamp .34s cubic-bezier(.2, .9, .3, 1.3); }
+.keys { position: absolute; left: 50%; bottom: 30px; translate: -50% 0; width: max-content; max-width: 92%; padding: 5px 10px; background: var(--paper); border: 1.5px solid var(--sumi); font-size: 14px; text-align: center; pointer-events: none; opacity: 0; }
+.stage:focus-visible .keys { opacity: 1; }
+.tag { position: absolute; line-height: 1.05; pointer-events: none; white-space: nowrap; }
+.tag small { display: block; font-size: 13px; font-weight: 700; }
+.tag small i { font: 500 11px var(--mincho); margin-left: 4px; color: var(--soft); }
+.tag span { font-size: 20px; font-weight: 700; }
+.tag.in { animation: stamp .28s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes stamp { from { scale: 1.45; opacity: 0; } }
+.stage.nudge { animation: nudge .32s; }
+@keyframes nudge { 25% { translate: -7px 0; } 75% { translate: 7px 0; } }
 
-    /* Spacing — 4px scale */
-    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px;
-    --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px; --sp-16:64px;
+.acts { display: flex; gap: 10px; padding: 12px; border-top: 1.5px solid var(--sumi); }
+.acts button { flex: 1; }
 
-    /* Radii */
-    --r-sm:7px; --r-md:11px; --r-lg:18px; --r-pill:999px;
+.read { position: relative; display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-bottom: 1.5px solid var(--sumi); min-height: 116px; }
+.read .cartouche { flex: none; }
+.read .words { flex: 1; min-width: 0; }
+.read .words p { color: var(--soft); line-height: 1.3; margin-top: 3px; text-wrap: pretty; }
+.ohlc { display: grid; grid-template-columns: repeat(4, auto); gap: 0 18px; }
+.ohlc dt { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ohlc dd { font-size: 24px; line-height: 1.15; font-weight: 700; }
 
-    /* Elevation (<=3 tiers) */
-    --e-1: 0 1px 2px rgba(0,0,0,0.4);
-    --e-2: 0 18px 48px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.4);
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 12px 0 16px; }
+.key { display: flex; gap: 16px; font-size: 15px; }
+.key span { display: flex; align-items: center; gap: 7px; }
+.key i { width: 12px; height: 18px; background: var(--ai); }
+.key i.up { background: transparent; border: 3px solid var(--shu); }
+.toggles { margin-left: auto; display: flex; align-items: center; gap: 2px; font-size: 15px; }
+.toggles > span { margin-right: 6px; }
+.toggles button { border: 0; border-bottom: 4px solid transparent; border-radius: 0; padding: 6px 8px; color: var(--soft); font-weight: 500; }
+.toggles button[aria-pressed="true"] { border-bottom-color: var(--c); color: var(--sumi); font-weight: 700; }
 
-    /* Motion */
-    --dur-1:150ms; --dur-2:220ms;
-    --ease: cubic-bezier(0.2,0.6,0.2,1);
+.plot { flex: 1; min-height: 240px; position: relative; margin-top: 8px; background: linear-gradient(rgba(34, 66, 124, .3), rgba(34, 66, 124, .08) 9%, rgba(34, 66, 124, 0) 20%); touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px 56px; cursor: default; }
+.empty p { color: var(--soft); margin-bottom: 8px; }
 
-    /* Typography stacks (tuned system stacks — perf-critical, offline-safe surface) */
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace;
-  }
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; }
+.over { flex: 1; min-width: 120px; height: 44px; position: relative; touch-action: none; cursor: grab; border: 1.5px solid var(--sumi); }
+.over canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.foot button.plain { white-space: nowrap; border: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; font-weight: 500; padding: 6px 8px; }
+.foot .square { font-size: 22px; line-height: 1; padding: 0; }
 
-  *, *::before, *::after { box-sizing: border-box; }
+.views { display: none; }
+#fly { position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; z-index: 30; }
+.toast {
+  position: fixed; left: 50%; top: 8px; translate: -50% 0; z-index: 40; display: flex; align-items: center; gap: 14px;
+  width: max-content; max-width: calc(100% - 24px); padding: 8px 8px 8px 18px; background: var(--sumi); color: #f6f1e4; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+.toast button { color: #f6f1e4; border-color: #f6f1e4; }
+.toast button:hover { background: rgba(255, 255, 255, .14); }
 
-  html, body { max-width: 100%; overflow-x: hidden; }
+@media (max-width: 1320px) {
+  .ohlc { gap: 0 12px; }
+  .ohlc dd { font-size: 20px; }
+  .read { flex-wrap: wrap; gap: 8px 14px; }
+  .read .words { flex-basis: 100%; }
+  .read .cartouche, .foot .long { display: none; }
+}
 
-  html { -webkit-text-size-adjust: 100%; }
+@media (max-width: 899px) {
+  header { padding: 10px 12px; gap: 10px; }
+  .seal { width: 36px; height: 36px; font-size: 22px; }
+  h1 { font-size: clamp(18px, 5.4vw, 21px); line-height: 1.1; white-space: nowrap; }
+  header p { font-size: 13px; line-height: 1.25; max-width: 8.5em; }
+  header p span { display: none; }
+  .views { display: grid; grid-template-columns: 1fr 1fr; margin: 0 8px; }
+  .views button { color: #d9ddea; border: 0; border-radius: 4px 4px 0 0; }
+  .views button[aria-pressed="true"] { background: var(--paper) var(--washi, none); color: var(--sumi); }
+  main { display: flex; flex-direction: column; padding: 0 8px 14px; }
+  body[data-view="day"] .chart-print, body[data-view="chart"] .day-print { display: none; }
+  .print { flex: 1; padding: 8px; border-radius: 0 0 2px 2px; }
+  .day-head { padding: 10px 12px; min-height: 108px; }
+  h2 { font-size: 22px; }
+  .day-head p { font-size: 15.5px; }
+  .stage { min-height: 340px; }
+  .keys { display: none; }
+  .tag span { font-size: 15px; }
+  .tag small { font-size: 12px; }
+  .acts { gap: 8px; padding: 8px; }
+  .acts button { padding: 6px 8px; line-height: 1.15; }
+  .read { padding: 8px 12px 10px; min-height: 0; gap: 6px; }
+  .read h2 { padding-right: 148px; line-height: 44px; }
+  .read .words p { min-height: 42px; font-size: 15px; margin: 0; }
+  .ohlc { flex: 1 0 100%; grid-template-columns: repeat(4, 1fr); gap: 0 6px; }
+  .ohlc dd { font-size: 19px; }
+  .read > button { position: absolute; right: 8px; top: 8px; font-size: 15px; padding: 6px 12px; }
+  .tools { padding: 8px 8px 0; gap: 2px; }
+  .key { flex: 1 0 100%; justify-content: center; font-size: 14px; }
+  .toggles { margin: 0 auto; }
+  .toggles > span { font-size: 14px; margin-right: 2px; }
+  .toggles button { font-size: 14px; padding: 4px 6px; white-space: nowrap; }
+  .plot { min-height: 250px; margin-top: 4px; }
+  .foot { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 8px 8px; }
+  .foot button.plain { padding: 6px; font-size: 15px; }
+  .over { flex: 1 0 100%; }
+  .toast { top: auto; bottom: 10px; }
+}
 
-  body {
-    margin: 0;
-    background:
-      radial-gradient(1100px 620px at 82% -8%, rgba(78,161,255,0.10), transparent 60%),
-      radial-gradient(900px 560px at 6% 108%, rgba(255,169,77,0.07), transparent 58%),
-      var(--bg);
-    color: var(--text);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    font-feature-settings: "kern" 1;
-  }
-
-  .num { font-family: var(--font-mono); font-feature-settings: "tnum" 1, "zero" 1; font-variant-numeric: tabular-nums; }
-
-  /* Skip link */
-  .skip {
-    position: absolute; left: var(--sp-3); top: -48px;
-    background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: var(--r-sm);
-    padding: var(--sp-2) var(--sp-4); z-index: 50;
-    transition: top var(--dur-1) var(--ease);
-  }
-  .skip:focus-visible { top: var(--sp-3); }
-
-  /* Focus ring */
-  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
-
-  .wrap {
-    max-width: 1180px;
-    margin-inline: auto;
-    padding: clamp(var(--sp-5), 2.5vw, var(--sp-12)) clamp(var(--sp-4), 3vw, var(--sp-8)) var(--sp-12);
-  }
-
-  /* ---- Page header ---- */
-  .pagehead { margin-bottom: clamp(var(--sp-5), 2.5vw, var(--sp-8)); max-width: 64ch; }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: var(--sp-2);
-    font-size: var(--fs-xs); letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--text-muted); font-weight: 600;
-    margin: 0 0 var(--sp-3);
-  }
-  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
-  h1 {
-    font-size: var(--fs-xl); line-height: 1.05; letter-spacing: -0.02em;
-    margin: 0 0 var(--sp-3); font-weight: 700;
-  }
-  h1 .accent { color: var(--accent); }
-  .lead { margin: 0; color: var(--text-muted); font-size: var(--fs-md); max-width: 60ch; }
-
-  /* ============================================================
-     CHART PANEL  (the focal point)
-     ============================================================ */
-  .panel {
-    position: relative;
-    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 140%);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--e-2);
-    overflow: hidden;
-  }
-  .panel::before { /* hairline top highlight */
-    content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent);
-    pointer-events: none;
-  }
-
-  .panel-head {
-    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
-    gap: var(--sp-4);
-    padding: clamp(var(--sp-4), 2.4vw, var(--sp-6)) clamp(var(--sp-4), 2.4vw, var(--sp-6)) var(--sp-4);
-  }
-  .pair { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .pair-top { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-  .symbol { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
-  .pair-sub { font-size: var(--fs-sm); color: var(--text-muted); }
-
-  .badge {
-    display: inline-flex; align-items: center; gap: var(--sp-2);
-    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-    color: #ffd9a8;
-    background: var(--down-weak);
-    border: 1px solid rgba(255,169,77,0.42);
-    border-radius: var(--r-pill);
-    padding: 5px var(--sp-3);
-    white-space: nowrap;
-  }
-  .badge svg { display: block; }
-
-  .quote { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); text-align: right; }
-  .last { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
-  .change {
-    display: inline-flex; align-items: center; gap: var(--sp-2);
-    font-size: var(--fs-sm); font-weight: 600;
-    border-radius: var(--r-pill); padding: 4px var(--sp-3);
-    border: 1px solid transparent;
-  }
-  .change.up   { color: var(--up);   background: var(--up-weak);   border-color: rgba(78,161,255,0.35); }
-  .change.down { color: var(--down); background: var(--down-weak); border-color: rgba(255,169,77,0.35); }
-  .change.flat { color: var(--text-muted); background: rgba(255,255,255,0.05); border-color: var(--border); }
-  .change .arrow { font-size: 0.85em; line-height: 1; }
-  .change .sr { font-weight: 700; }
-
-  /* ---- Toolbar: legend + controls ---- */
-  .toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: var(--sp-3) var(--sp-4);
-    padding: 0 clamp(var(--sp-4), 2.4vw, var(--sp-6)) var(--sp-4);
-    border-bottom: 1px solid var(--border-soft);
-  }
-  .legend { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .chip {
-    display: inline-flex; align-items: center; gap: var(--sp-2);
-    font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--text);
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-pill);
-    padding: 7px var(--sp-3); min-height: 34px;
-    cursor: pointer;
-    transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-                color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  }
-  .chip:hover { border-color: var(--n-600); background: var(--n-750); }
-  .chip:active { transform: translateY(1px); }
-  .chip .swatch { display: inline-flex; }
-  .chip[aria-pressed="false"] { opacity: 0.46; color: var(--text-muted); }
-  .chip[aria-pressed="false"] .swatch { filter: grayscale(0.85) opacity(0.8); }
-
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
-
-  .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 3px; }
-  .seg button {
-    font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted);
-    background: transparent; border: 0; border-radius: var(--r-pill);
-    padding: 6px var(--sp-3); min-height: 32px; cursor: pointer;
-    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  }
-  .seg button:hover { color: var(--text); }
-  .seg button[aria-pressed="true"] { background: var(--accent); color: #06121f; }
-
-  .btn {
-    display: inline-flex; align-items: center; gap: var(--sp-2);
-    font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--text);
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-pill);
-    padding: 6px var(--sp-3); min-height: 34px; cursor: pointer;
-    transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
-  }
-  .btn:hover:not(:disabled) { border-color: var(--n-600); background: var(--n-750); }
-  .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn svg { display: block; }
-  .seed { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
-  .seed .num { color: var(--text-muted); }
-
-  /* ---- Chart canvas + overlays ---- */
-  .chart-stage { position: relative; padding: var(--sp-2) var(--sp-2) 0; }
-  #chart {
-    width: 100%;
-    height: 520px;
-    outline: none;
-  }
-  #chart:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-md); }
-
-  .overlay {
-    position: absolute; inset: 0;
-    display: grid; place-content: center; justify-items: center; gap: var(--sp-3);
-    text-align: center; padding: var(--sp-6);
-    background: linear-gradient(180deg, rgba(13,17,23,0.35), rgba(13,17,23,0.66));
-    backdrop-filter: blur(1px);
-  }
-  .overlay[hidden] { display: none; }
-  .overlay .ov-icon { color: var(--text-faint); }
-  .overlay .ov-title { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
-  .overlay .ov-sub { font-size: var(--fs-sm); color: var(--text-muted); max-width: 38ch; }
-  .overlay.error .ov-icon { color: var(--down); }
-
-  /* ---- Panel footer note ---- */
-  .panel-foot {
-    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4);
-    padding: var(--sp-4) clamp(var(--sp-4), 2.4vw, var(--sp-6));
-    border-top: 1px solid var(--border-soft);
-    font-size: var(--fs-xs); color: var(--text-faint);
-  }
-  .panel-foot strong { color: var(--text-muted); font-weight: 700; }
-  .panel-foot .sep { width: 4px; height: 4px; border-radius: 50%; background: var(--n-600); }
-
-  /* Page footer */
-  .pagefoot { margin-top: var(--sp-6); color: var(--text-faint); font-size: var(--fs-xs); line-height: 1.6; }
-  .pagefoot a { color: var(--text-muted); }
-
-  .vh { /* visually hidden, available to AT */
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-
-  /* ---- Responsive ---- */
-  @media (max-width: 760px) {
-    .quote { align-items: flex-start; text-align: left; }
-    .toolbar { flex-direction: column; align-items: stretch; }
-    .controls { justify-content: space-between; }
-  }
-  @media (max-width: 560px) {
-    #chart { height: 460px; }
-    .panel-head { gap: var(--sp-3); }
-  }
-  @media (max-width: 380px) {
-    .controls { gap: var(--sp-2); }
-    .btn .btn-label { display: none; } /* icon-only buttons on very small screens */
-    .btn { padding: 7px; }
-  }
-
-  /* ---- Reduced motion ---- */
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
+@media (prefers-reduced-motion: reduce) {
+  .tag.in, .stage.nudge, .closed { animation: none; }
+}
 </style>
 </head>
-<body>
-  <a class="skip" href="#chart">Skip to the chart</a>
+<body data-view="day">
+<header>
+  <span class="seal" lang="ja" aria-hidden="true">米</span>
+  <h1>One day, one candle</h1>
+  <p><span>Charts like this are said to come from Japan's rice markets. </span>Every price here is made up.</p>
+</header>
 
-  <main class="wrap" id="main">
-    <header class="pagehead">
-      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Dataviz · Pattern 74 / 100</p>
-      <h1>Candlestick&nbsp;<span class="accent">/ OHLC</span> financial chart</h1>
-      <p class="lead">Read any period's open, high, low, close and volume — hover for the cross-hair tooltip, drag the range to zoom. Every value below is <strong>synthetic</strong>, generated by a seeded random walk in your browser.</p>
-    </header>
+<nav class="views" aria-label="Choose what to look at">
+  <button type="button" data-go="day" aria-pressed="true">One day</button>
+  <button type="button" data-go="chart" aria-pressed="false">All the days</button>
+</nav>
 
-    <!-- ===================== CHART PANEL ===================== -->
-    <section class="panel" aria-label="Synthetic OHLC candlestick chart">
-      <div class="panel-head">
-        <div class="pair">
-          <div class="pair-top">
-            <span class="symbol num">SYNTH&#8202;/&#8202;USD</span>
-            <span class="badge" title="This series is synthetic, not real market data">
-              <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 9v4"/><path d="M12 17h.01"/>
-                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
-              </svg>
-              Synthetic data
-            </span>
-          </div>
-          <span class="pair-sub">Sample instrument · seeded random walk · daily bars · not investment advice</span>
+<main>
+  <section class="print day-print" aria-labelledby="say">
+    <div class="frame">
+      <div class="day-head">
+        <h2 id="say"></h2>
+        <p id="hint"></p>
+      </div>
+      <div class="stage" id="stage" tabindex="0" role="application" aria-label="One day of prices. Up and down arrows move the price, right arrow lets time pass, Enter rings the closing bell.">
+        <canvas id="dayCanvas"></canvas>
+        <span class="cartouche" lang="ja" aria-hidden="true">一日</span>
+        <span class="closed" id="closed" lang="ja" aria-hidden="true" hidden>大引</span>
+        <div id="tags" aria-hidden="true"></div>
+        <p class="keys">↑ ↓ move the price · → lets time pass · Enter rings the bell</p>
+      </div>
+      <div class="acts">
+        <button type="button" id="auto">Paint one for me</button>
+        <button type="button" id="bell">Ring the closing bell</button>
+        <button type="button" id="again">Start over</button>
+        <button type="button" id="before">← Day before</button>
+        <button type="button" id="after">Day after →</button>
+        <button type="button" id="fresh" class="primary">Paint a new day</button>
+        <button type="button" id="next" class="primary">Paint the next day</button>
+        <button type="button" id="takeBack">Take it back</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="print chart-print" aria-labelledby="readDay">
+    <div class="frame">
+      <div class="read">
+        <span class="cartouche" lang="ja" aria-hidden="true">百日</span>
+        <div class="words">
+          <h2 id="readDay"></h2>
+          <p id="readWords"></p>
         </div>
-
-        <div class="quote">
-          <span class="last num" id="lastPrice" aria-live="polite">—</span>
-          <span class="change flat" id="changePill">
-            <span class="arrow" aria-hidden="true">•</span>
-            <span class="num" id="changeText">—</span>
-            <span class="sr vh" id="changeSr"></span>
-          </span>
+        <dl class="ohlc">
+          <div><dt>Open</dt><dd id="readO"></dd></div>
+          <div><dt>High</dt><dd id="readH"></dd></div>
+          <div><dt>Low</dt><dd id="readL"></dd></div>
+          <div><dt>Close</dt><dd id="readC"></dd></div>
+        </dl>
+        <button type="button" id="unroll">Unroll this day</button>
+      </div>
+      <div class="tools">
+        <div class="key"><span><i class="up"></i>closed higher</span><span><i></i>closed lower</span></div>
+        <div class="toggles" role="group" aria-label="Lines and bars on the chart">
+          <span>Averages</span>
+          <button type="button" data-show="5" style="--c:#a8740a" aria-label="5 day average">5</button>
+          <button type="button" data-show="10" style="--c:#4d6e2c" aria-label="10 day average">10</button>
+          <button type="button" data-show="20" style="--c:#2b2824" aria-label="20 day average">20</button>
+          <button type="button" data-show="30" style="--c:#86305f" aria-label="30 day average">30</button>
+          <button type="button" data-show="vol" style="--c:#22427c">Bales sold</button>
         </div>
       </div>
-
-      <div class="toolbar">
-        <div class="legend" id="legend" role="group" aria-label="Toggle chart series"></div>
-
-        <div class="controls">
-          <div class="seg" role="group" aria-label="Choose dataset">
-            <button type="button" id="modeSample" aria-pressed="true">Sample data</button>
-            <button type="button" id="modeEmpty" aria-pressed="false">Empty</button>
-          </div>
-          <button type="button" class="btn" id="btnRegen" title="Generate a new synthetic series">
-            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/>
-              <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>
-            </svg>
-            <span class="btn-label">Regenerate</span>
-          </button>
-          <button type="button" class="btn" id="btnReset" title="Reset the zoom range">
-            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 7V4h3"/><path d="M21 7V4h-3"/><path d="M3 17v3h3"/><path d="M21 17v3h-3"/>
-              <rect x="7" y="8" width="10" height="8" rx="1.5"/>
-            </svg>
-            <span class="btn-label">Reset zoom</span>
-          </button>
-          <span class="seed">seed <span class="num" id="seedVal">—</span></span>
+      <div class="plot" id="plot" tabindex="0" role="application" aria-label="Chart of days. Left and right arrows walk along the days, plus and minus zoom, Enter unrolls a day.">
+        <canvas id="inkCanvas"></canvas>
+        <canvas id="crossCanvas"></canvas>
+        <div class="empty" id="empty" hidden>
+          <h2>No days on the chart yet.</h2>
+          <p>Paint one and it will be the first candle.</p>
+          <button type="button" id="paintFirst" class="primary">Paint a day</button>
+          <button type="button" id="bringBack">Bring back a hundred days</button>
         </div>
       </div>
-
-      <div class="chart-stage">
-        <!-- ECharts mounts here. role=img + label so screen readers get a summary; tabindex makes it keyboard-focusable. -->
-        <div id="chart" tabindex="0" role="img"
-             aria-label="Candlestick chart of a synthetic OHLC price series with a volume subplot and moving-average overlays. Use the tooltip or the data table for exact values."></div>
-
-        <!-- EMPTY STATE -->
-        <div class="overlay empty" id="ovEmpty" hidden>
-          <svg class="ov-icon" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 3v18h18"/><path d="M7 16l3-3 3 2 4-5" stroke-dasharray="2 2.5" opacity="0.6"/>
-          </svg>
-          <div class="ov-title">No data to display</div>
-          <div class="ov-sub">The empty dataset was loaded. The axes remain, but there are no bars to plot. Switch to <strong>Sample data</strong> to render the chart.</div>
-        </div>
-
-        <!-- ERROR STATE (charting library failed to load) -->
-        <div class="overlay error" id="ovError" hidden>
-          <svg class="ov-icon" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><path d="M12 16h.01"/>
-          </svg>
-          <div class="ov-title">Couldn't load the chart library</div>
-          <div class="ov-sub">The Apache ECharts CDN script didn't load. Check your network connection and reload the page.</div>
-        </div>
+      <div class="foot">
+        <div class="over" id="over" tabindex="0" role="group" aria-label="Which days are showing. Arrows slide, plus and minus zoom."><canvas id="overCanvas"></canvas></div>
+        <button type="button" class="square" id="wider" aria-label="Show more days">−</button>
+        <button type="button" class="square" id="closer" aria-label="Show fewer days, bigger">+</button>
+        <button type="button" id="all">All</button>
+        <button type="button" class="plain" id="market">New market</button>
+        <button type="button" class="plain" id="wipe">Empty<span class="long"> the chart</span></button>
       </div>
+    </div>
+  </section>
+</main>
 
-      <!-- Accessible data fallback: latest bars as a real table (also a no-JS / non-visual path) -->
-      <table class="vh" id="dataTable">
-        <caption>Latest synthetic OHLCV bars (most recent first)</caption>
-        <thead><tr><th>Date</th><th>Direction</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead>
-        <tbody id="dataTableBody"></tbody>
-      </table>
+<canvas id="fly" aria-hidden="true" hidden></canvas>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+<p class="vh" id="live" aria-live="polite"></p>
 
-      <div class="panel-foot">
-        <strong>Synthetic data</strong>
-        <span class="sep" aria-hidden="true"></span>
-        <span>generated client-side by a seeded mulberry32 random walk</span>
-        <span class="sep" aria-hidden="true"></span>
-        <span>not a real instrument · not real prices · not investment advice</span>
-        <span class="sep" aria-hidden="true"></span>
-        <span>rendered with Apache ECharts 5.5.1</span>
-      </div>
-    </section>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+const price = v => v.toFixed(2);
+const cents = v => Math.round(v * 100) / 100;
+const count = n => n.toLocaleString('en-US');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const slim = matchMedia('(max-width: 899px)');
+const DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+const INK = { up: '#c23a22', down: '#22427c', sumi: '#1d1b18', soft: '#4f4a40', paper: '#ece7d9' };
+const AVERAGES = { 5: '#a8740a', 10: '#4d6e2c', 20: '#2b2824', 30: '#86305f' };
+const REACH = .05;            // the day's paper runs 5% above and below yesterday's close
+const MARKET_DAYS = 100;
+const STORE = 'one-day-one-candle';
 
-    <footer class="pagefoot">
-      <p>Build target: spec [74/100] Candlestick / OHLC Financial Chart. Data integrity: the OHLC series shown is <strong>not</strong> real market data and is <strong>not</strong> tied to any real company or ticker — it is a deterministic synthetic walk seeded in code and clearly labeled as such throughout the UI.</p>
-    </footer>
-  </main>
+function random(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
 
-  <!-- Apache ECharts — pinned version, jsDelivr CDN. onerror flags a load failure for the error state. -->
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"
-          crossorigin="anonymous"
-          onerror="window.__chartLibFailed = true;"></script>
+/* ---------- the made-up market ---------- */
 
-  <script>
-  (function () {
-    "use strict";
+// A day is the path the price took; the candle keeps only four numbers from it.
+function dayFrom(path, prev, bales) {
+  let h = -Infinity, l = Infinity;
+  for (const [, p] of path) { if (p > h) h = p; if (p < l) l = p; }
+  return { path, prev, o: path[0][1], h, l, c: path[path.length - 1][1], v: bales ?? Math.round(1500 + (h - l) / path[0][1] * 90000) };
+}
 
-    /* ---------- token mirror (ECharts needs JS values) ---------- */
-    var C = {
-      up:'#4ea1ff', down:'#ffa94d',
-      volUp:'rgba(78,161,255,0.50)', volDown:'rgba(255,169,77,0.50)',
-      text:'#e6ecf3', muted:'#9aa6b4', faint:'#8b97a8',
-      panel:'#11161d', panel2:'#161d26', border:'#243042',
-      split:'rgba(255,255,255,0.045)', axis:'rgba(255,255,255,0.14)',
-      ma:{ 5:'#cdb4ff', 10:'#ff9ed8', 20:'#7ee0c8', 30:'#ffe08a' }
-    };
-    var FONT_SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    var FONT_MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace';
+function makeMarket(seed) {
+  const r = random(seed), list = [], steps = 40;
+  let prev = 138 + r() * 24, mood = 0;
+  for (let n = 0; n < MARKET_DAYS; n++) {
+    mood = mood * .9 + (r() - .5) * .006 - (prev - 150) * .000012;
+    const open = prev * (1 + (r() - .5) * .007);
+    const aim = open * (1 + mood + (r() - .5) * .028);
+    const wild = .0022 + r() * r() * .0085;
+    const walk = [0];
+    for (let k = 1; k <= steps; k++) walk.push(walk[k - 1] + (r() - .5) * 2);
+    const path = walk.map((w, k) => {
+      const t = k / steps;
+      return [t, cents(clamp(open + (aim - open) * t + (w - walk[steps] * t) * open * wild, prev * (1 - REACH * .96), prev * (1 + REACH * .96)))];
+    });
+    const day = dayFrom(path, prev);
+    day.v = Math.round(day.v * (.75 + r() * .5));
+    list.push(day);
+    prev = day.c;
+  }
+  return list;
+}
 
-    var MA_PERIODS = [5, 10, 20, 30];
-    var N_BARS = 200;
-    var ZOOM_START = 45;          // default visible window: last ~55%
-    var REDUCE = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- saved state ---------- */
 
-    /* ---------- state ---------- */
-    var chart = null;
-    var current = null;           // {dates, candles, volumes, ma:{5:[],...}}
-    var seed = 73074;             // deterministic default seed (pattern 73-074, mnemonic only)
-    var mode = 'data';            // 'data' | 'empty'
-    var legendSel = { Candles:true, MA5:true, MA10:true, MA20:true, MA30:true };
+const fresh = () => ({ seed: 1730, mine: [], empty: false, show: { 5: true, 10: false, 20: true, 30: false, vol: true } });
 
-    var EMPTY = { dates:[], candles:[], volumes:[], ma:{ 5:[],10:[],20:[],30:[] } };
-
-    /* ============================================================
-       DATA — seeded synthetic OHLC (random walk). No real prices.
-       ============================================================ */
-    function mulberry32(a) {
-      return function () {
-        a |= 0; a = (a + 0x6D2B79F5) | 0;
-        var t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && Number.isInteger(s.seed) && Array.isArray(s.mine) && s.mine.every(d => Array.isArray(d.path) && d.path.length > 1 && Number.isFinite(d.c))) {
+      return { ...fresh(), ...s, show: { ...fresh().show, ...s.show } };
     }
-    function r2(x) { return Math.round(x * 100) / 100; }
-    function pad2(n) { return (n < 10 ? '0' : '') + n; }
-    function isoOf(d) { return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  } catch { /* a damaged save starts over */ }
+  return fresh();
+}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private window */ } };
 
-    function generate(seedVal, n) {
-      var rnd = mulberry32(seedVal >>> 0);
-      var dates = [], candles = [], volumes = [];
-      var prevClose = 120 + rnd() * 50;                 // synthetic start 120–170
-      var day = new Date(Date.UTC(2024, 0, 1));
-      while (candles.length < n) {
-        var wd = day.getUTCDay();
-        if (wd !== 0 && wd !== 6) {                      // weekdays only, to read like trading days
-          var open = prevClose;
-          var cycle = Math.sin(candles.length / 21) * 0.25;   // gentle multi-week swings
-          var shock = rnd() - 0.5;                              // mean-zero noise
-          var ret = shock * 0.022 + cycle * 0.0045;            // daily log-ish return
-          var close = Math.max(2, open * (1 + ret));
-          var bodyHalf = open * (0.004 + rnd() * 0.012);       // wick reach beyond body
-          var high = Math.max(open, close) + rnd() * bodyHalf * 1.8;
-          var low  = Math.min(open, close) - rnd() * bodyHalf * 1.8;
-          var vol  = Math.round(1.2e6 + rnd() * 4.0e6 + Math.abs(ret) * 8.0e7); // spikes on big moves
-          dates.push(isoOf(day));
-          candles.push([r2(open), r2(close), r2(low), r2(high)]); // [open, close, low, high]
-          volumes.push(vol);
-          prevClose = close;
-        }
-        day = new Date(day.getTime() + 86400000);
-      }
-      return { dates: dates, candles: candles, volumes: volumes };
+let state = load();
+let market = makeMarket(state.seed);
+let days = [], averages = {};
+
+function rebuild() {
+  days = (state.empty ? [] : market).concat(state.mine);
+  for (const n of Object.keys(AVERAGES).map(Number)) {
+    let sum = 0;
+    averages[n] = days.map((d, i) => {
+      sum += d.c;
+      if (i >= n) sum -= days[i - n].c;
+      return i >= n - 1 ? sum / n : null;
+    });
+  }
+}
+const isMine = i => i >= (state.empty ? 0 : market.length);
+const dayName = i => isMine(i) ? `Day ${i + 1}, yours` : `Day ${i + 1}`;
+const lastClose = () => days.length ? days[days.length - 1].c : market[market.length - 1].c;
+
+function describe(d) {
+  const range = d.h - d.l || 1, body = Math.abs(d.c - d.o), up = d.c >= d.o;
+  const above = d.h - Math.max(d.o, d.c), below = Math.min(d.o, d.c) - d.l;
+  if (body < range * .12) return 'It went both ways and ended about where it began.';
+  if (below > body && below > above * 1.6) return up ? 'It fell a long way, climbed back and finished higher.' : 'It fell a long way, then won most of it back.';
+  if (above > body && above > below * 1.6) return up ? 'It shot up, then gave back much of the gain.' : 'It climbed, then lost it all and finished lower.';
+  if (body > range * .72) return up ? 'It climbed nearly all day.' : 'It slid nearly all day.';
+  return up ? 'It finished higher than it started.' : 'It finished lower than it started.';
+}
+
+/* ---------- paper, wood and cloth, each made once ---------- */
+
+function blank(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
+function washiTile() {
+  const s = 360, c = blank(s, s), g = c.getContext('2d'), r = random(7);
+  for (let i = 0; i < 44; i++) {
+    const x = 40 + r() * (s - 80), y = 40 + r() * (s - 80), R = 16 + r() * 24, cloud = g.createRadialGradient(x, y, 0, x, y, R);
+    cloud.addColorStop(0, r() < .5 ? 'rgba(255,253,244,.2)' : 'rgba(150,128,86,.04)');
+    cloud.addColorStop(1, 'rgba(236,231,217,0)');
+    g.fillStyle = cloud;
+    g.fillRect(x - R, y - R, R * 2, R * 2);
+  }
+  for (let i = 0; i < 620; i++) {
+    const x = r() * s, y = r() * s, a = r() * 7, bend = a + r() - .5, len = 3 + r() * r() * 20;
+    g.strokeStyle = r() < .4 ? `rgba(255,253,244,${.3 + r() * .4})` : `rgba(105,88,55,${.05 + r() * .12})`;
+    g.lineWidth = .4 + r() * .5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(bend) * len * .5, y + Math.sin(bend) * len * .5, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  return c;
+}
+
+// Where the block's grain did not take ink. Cut out of every printed shape.
+function grainTile() {
+  const s = 320, c = blank(s, s), g = c.getContext('2d'), r = random(21);
+  for (let y = 2; y < s; y += 3 + r() * 6) {
+    const a1 = 1 + r() * 2.6, a2 = r() * 1.6, p1 = r() * 6, p2 = r() * 6, k = 1 + (r() * 2 | 0);
+    g.strokeStyle = `rgba(0,0,0,${.1 + r() * r() * .7})`;
+    g.lineWidth = .5 + r() * 1.3;
+    g.beginPath();
+    for (let x = 0; x <= s; x += 8) {
+      const t = x / s * Math.PI * 2, yy = y + Math.sin(t * k + p1) * a1 + Math.sin(t * 3 + p2) * a2;
+      x ? g.lineTo(x, yy) : g.moveTo(x, yy);
     }
+    g.stroke();
+  }
+  for (let i = 0; i < 1500; i++) {
+    g.fillStyle = `rgba(0,0,0,${.25 + r() * .65})`;
+    g.beginPath();
+    g.arc(r() * s, r() * s, .3 + r() * r() * 1.1, 0, 7);
+    g.fill();
+  }
+  for (let i = 0; i < 30; i++) {
+    const x = r() * s, y = r() * s, R = 14 + r() * 36, soft = g.createRadialGradient(x, y, 0, x, y, R);
+    soft.addColorStop(0, 'rgba(0,0,0,.22)');
+    soft.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = soft;
+    g.fillRect(x - R, y - R, R * 2, R * 2);
+  }
+  return c;
+}
 
-    // Trailing simple moving average of CLOSE; null until the window fills (no spurious leading zero).
-    function calcMA(period, candles) {
-      var out = [];
-      for (var i = 0; i < candles.length; i++) {
-        if (i < period - 1) { out.push(null); continue; }
-        var sum = 0;
-        for (var j = 0; j < period; j++) { sum += candles[i - j][1]; }
-        out.push(r2(sum / period));
-      }
-      return out;
+function weaveTile() {
+  const s = 240, c = blank(s, s), g = c.getContext('2d'), r = random(5);
+  for (let i = 0; i < 2800; i++) {
+    g.fillStyle = r() < .5 ? `rgba(140,168,226,${r() * .1})` : `rgba(0,4,20,${r() * .24})`;
+    const x = r() * s, y = r() * s, len = 5 + r() * 20;
+    r() < .5 ? g.fillRect(x, y, len, 1) : g.fillRect(x, y, 1, len);
+  }
+  return c;
+}
+
+const grain = grainTile();
+document.documentElement.style.setProperty('--washi', `url(${washiTile().toDataURL()})`);
+document.documentElement.style.setProperty('--weave', `url(${weaveTile().toDataURL()})`);
+
+// Size a canvas to its box, wipe it, and hand back a context in CSS pixels.
+function surface(c) {
+  const w = c.clientWidth, h = c.clientHeight, W = Math.round(w * DPR), H = Math.round(h * DPR);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const g = c.getContext('2d');
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+
+function carve(g, w, h, depth = 1) {
+  g.save();
+  g.globalAlpha = depth;
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = g.createPattern(grain, 'repeat');
+  g.fillRect(0, 0, w, h);
+  g.restore();
+}
+
+/* ---------- the candle itself ---------- */
+
+// A carved block: a rectangle whose edges are not quite true.
+function block(g, x, y, w, h, r, k) {
+  const j = () => (r() - .5) * k;
+  g.moveTo(x + j(), y + j());
+  g.quadraticCurveTo(x + w / 2, y + j(), x + w + j(), y + j());
+  g.quadraticCurveTo(x + w + j(), y + h / 2, x + w + j(), y + h + j());
+  g.quadraticCurveTo(x + w / 2, y + h + j(), x + j(), y + h + j());
+  g.quadraticCurveTo(x + j(), y + h / 2, x + j(), y + j());
+  g.closePath();
+}
+
+// A wick is one brush stroke: full in the belly, lifting off at the tip.
+function wick(g, x, from, to, thick, r) {
+  const bend = (r() - .5) * thick * .8, tip = Math.max(thick * .3, .55), mid = (from + to) / 2;
+  g.beginPath();
+  g.moveTo(x - thick * .42, from);
+  g.quadraticCurveTo(x - thick * .56 + bend, mid, x - tip, to);
+  g.quadraticCurveTo(x, to + (to < from ? -tip : tip) * 1.6, x + tip, to);
+  g.quadraticCurveTo(x + thick * .56 + bend, mid, x + thick * .42, from);
+  g.fill();
+}
+
+function candle(g, x, w, Y, d, seed) {
+  const r = random(seed), up = d.c >= d.o;
+  const top = Y(Math.max(d.o, d.c)), bottom = Y(Math.min(d.o, d.c));
+  const h = Math.max(bottom - top, 2), thick = clamp(w * .22, 1.6, 8), rough = Math.min(w * .1, 2.6);
+  g.fillStyle = up ? INK.up : INK.down;
+  if (top - Y(d.h) > .5) wick(g, x, top + 1, Y(d.h), thick, r);
+  if (Y(d.l) - bottom > .5) wick(g, x, bottom - 1, Y(d.l), thick, r);
+  g.beginPath();
+  block(g, x - w / 2, top, w, h, r, rough);
+  if (up && w >= 3.4 && h > 3.5) {
+    const s = clamp(w * .2, 1.05, 7.5);
+    block(g, x - w / 2 + s, top + s, w - s * 2, Math.max(h - s * 2, 1), r, rough * .7);
+  }
+  g.fill('evenodd');
+}
+
+/* ---------- the day: one sheet you paint on ---------- */
+
+const sheet = { mode: 'idle', path: [], prev: 0, index: null, reveal: 1, flying: false };
+const stage = $('stage'), dayCanvas = $('dayCanvas');
+let geo, backdrop, inkLayer = blank(1, 1), turn = 0;
+
+function dayGeometry() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const tight = w < 420, zone = tight ? 112 : clamp(w * .34, 150, 190);
+  const x0 = tight ? 40 : 48, x1 = w - zone, top = 56, bottom = h - 28;
+  const prev = sheet.mode === 'unrolled' || sheet.mode === 'done' ? days[sheet.index].prev : sheet.mode === 'idle' ? lastClose() : sheet.prev;
+  const lo = prev * (1 - REACH), hi = prev * (1 + REACH), run = x1 - x0 - 10;
+  return {
+    w, h, x0, x1, top, bottom, prev, lo, hi, tight,
+    bw: tight ? 30 : 46, cx: x1 + (tight ? 26 : 40),
+    X: t => x0 + t * run,
+    T: x => clamp((x - x0) / run, 0, 1),
+    Y: p => bottom - (p - lo) / (hi - lo) * (bottom - top),
+    P: y => clamp(lo + (bottom - y) / (bottom - top) * (hi - lo), lo, hi)
+  };
+}
+
+// The scene behind the day: a wiped sky, a far mountain, mist and the rice fields.
+function paintBackdrop(w, h) {
+  const c = blank(Math.round(w * DPR), Math.round(h * DPR)), g = c.getContext('2d');
+  g.scale(DPR, DPR);
+  const wipe = (top, tall, stops) => {
+    const fade = g.createLinearGradient(0, top, 0, top + tall);
+    stops.forEach(([at, alpha]) => fade.addColorStop(at, `rgba(34,66,124,${alpha})`));
+    return fade;
+  };
+  g.fillStyle = wipe(0, h * .34, [[0, .92], [.14, .62], [.42, .26], [1, 0]]);
+  g.fillRect(0, 0, w, h * .34);
+
+  const land = h - 24, tall = clamp(h * .26, 84, 160), px = w * .4, peak = land - tall, wide = clamp(w * .6, 200, 360);
+  const flanks = () => {
+    g.beginPath();
+    g.moveTo(px - wide, land);
+    g.bezierCurveTo(px - wide * .52, land - tall * .16, px - wide * .24, land - tall * .56, px - 22, peak);
+    g.quadraticCurveTo(px - 9, peak + 5, px - 1, peak);
+    g.quadraticCurveTo(px + 11, peak + 6, px + 22, peak);
+    g.bezierCurveTo(px + wide * .24, land - tall * .56, px + wide * .52, land - tall * .16, px + wide, land);
+  };
+  g.fillStyle = wipe(peak, tall, [[0, .7], [.55, .34], [1, .1]]);
+  flanks();
+  g.fill();
+  // snow, left as bare paper, running down the gullies
+  g.save();
+  flanks();
+  g.clip();
+  g.fillStyle = INK.paper;
+  g.beginPath();
+  g.moveTo(px - 70, peak - 8);
+  g.lineTo(px + 70, peak - 8);
+  const snow = [[56, 30], [46, 24], [35, 46], [25, 25], [12, 36], [3, 20], [-10, 52], [-20, 26], [-32, 40], [-44, 24], [-58, 30]].map(([dx, dy]) => [px + dx, peak + dy]);
+  g.lineTo(...snow[0]);
+  for (let i = 1; i < snow.length - 1; i++) g.quadraticCurveTo(...snow[i], (snow[i][0] + snow[i + 1][0]) / 2, (snow[i][1] + snow[i + 1][1]) / 2);
+  g.lineTo(...snow[snow.length - 1]);
+  g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(34,66,124,.72)';
+  g.lineWidth = 1.4;
+  flanks();
+  g.stroke();
+
+  const field = (lift, a, b, colour) => {
+    g.fillStyle = colour;
+    g.beginPath();
+    g.moveTo(-10, land - lift);
+    g.bezierCurveTo(w * .25, land - lift - a, w * .6, land - lift + b, w + 10, land - lift - a * .4);
+    g.lineTo(w + 10, land + 4);
+    g.lineTo(-10, land + 4);
+    g.fill();
+  };
+  g.lineCap = 'round';
+  field(24, 20, 8, 'rgba(77,110,44,.34)');
+  field(14, -8, -12, 'rgba(168,116,10,.3)');
+  field(5, 8, 4, 'rgba(77,110,44,.38)');
+  const r = random(11);
+  g.strokeStyle = 'rgba(52,70,26,.6)';
+  g.lineWidth = 1.1;
+  for (let x = 6; x < w; x += 9 + r() * 9) {
+    const y = land - 1 - r() * 12;
+    g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x, y); g.lineTo(x + 1, y - 7); g.moveTo(x, y); g.lineTo(x + 4, y - 4); g.stroke();
+  }
+  carve(g, w, h, .6);
+  return c;
+}
+
+// The part of a path that has happened by time t.
+function upTo(path, t) {
+  if (t >= 1) return path;
+  const out = [];
+  for (let i = 0; i < path.length; i++) {
+    if (path[i][0] <= t) { out.push(path[i]); continue; }
+    const a = path[i - 1];
+    if (a) out.push([t, a[1] + (path[i][1] - a[1]) * (t - a[0]) / (path[i][0] - a[0])]);
+    break;
+  }
+  return out;
+}
+
+function brush(g, pts, G) {
+  g.strokeStyle = INK.sumi;
+  g.lineCap = g.lineJoin = 'round';
+  let width = 7;
+  for (let i = 1; i < pts.length; i++) {
+    const ax = G.X(pts[i - 1][0]), ay = G.Y(pts[i - 1][1]), bx = G.X(pts[i][0]), by = G.Y(pts[i][1]);
+    width += (clamp(8 - Math.hypot(bx - ax, by - ay) * .16, 3, 7.5) - width) * .3;
+    g.lineWidth = width;
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  }
+}
+
+// What the sheet is showing right now: the path so far and the candle it makes.
+function showing() {
+  if (sheet.mode === 'idle') return null;
+  if (sheet.mode === 'unrolled' || sheet.mode === 'done') {
+    const d = days[sheet.index];
+    return { d, path: upTo(d.path, sheet.reveal), seed: sheet.index * 97 + 3 };
+  }
+  const path = sheet.mode === 'auto' ? upTo(sheet.path, sheet.reveal) : sheet.path;
+  return { d: dayFrom(path, sheet.prev), path, seed: days.length * 97 + 3 };
+}
+
+const TAGS = [['high', 'High', '高値'], ['open', 'Open', '始値'], ['close', 'Close', '終値'], ['low', 'Low', '安値']];
+const tags = Object.fromEntries(TAGS.map(([key, word, kanji]) => {
+  const el = document.createElement('div');
+  el.className = 'tag';
+  el.hidden = true;
+  el.innerHTML = `<small><b>${word}</b><i lang="ja">${kanji}</i></small><span></span>`;
+  $('tags').append(el);
+  return [key, el];
+}));
+
+function placeTags(g, G, list) {
+  list.sort((a, b) => G.Y(a.p) - G.Y(b.p));
+  const gap = G.tight ? 36 : 40;
+  let y = -1e4;
+  for (const t of list) { t.y = Math.max(G.Y(t.p), y + gap, 22); y = t.y; }
+  let floor = G.h - 24;
+  for (let i = list.length - 1; i >= 0; i--) { list[i].y = Math.min(list[i].y, floor); floor = list[i].y - gap; }
+  const left = G.cx + G.bw / 2 + (G.tight ? 9 : 18);
+  for (const [key] of TAGS) if (!list.some(t => t.key === key)) { tags[key].hidden = true; tags[key].classList.remove('in'); }
+  g.strokeStyle = INK.sumi;
+  g.lineWidth = 1.2;
+  for (const t of list) {
+    const el = tags[t.key];
+    if (el.hidden) { el.hidden = false; el.classList.add('in'); }
+    el.style.left = `${left}px`;
+    el.style.top = `${t.y - (G.tight ? 16 : 19)}px`;
+    el.querySelector('b').textContent = t.word;
+    el.querySelector('span').textContent = price(t.p);
+    g.beginPath();
+    g.moveTo(G.cx + (t.tip ? 3 : G.bw / 2 + 2), G.Y(t.p));
+    g.lineTo(left - 10, G.Y(t.p));
+    g.lineTo(left - 3, t.y);
+    g.stroke();
+  }
+}
+
+function drawDay() {
+  if (!stage.clientWidth) return;
+  $('closed').hidden = !(sheet.mode === 'done' || (sheet.mode === 'unrolled' && sheet.reveal >= 1));
+  const [g, w, h] = surface(dayCanvas);
+  const G = geo = dayGeometry();
+  if (!backdrop || backdrop.width !== dayCanvas.width || backdrop.height !== dayCanvas.height) backdrop = paintBackdrop(w, h);
+  g.drawImage(backdrop, 0, 0, w, h);
+
+  const now = showing();
+  const last = now && now.path[now.path.length - 1];
+  if (inkLayer.width !== dayCanvas.width || inkLayer.height !== dayCanvas.height) { inkLayer.width = dayCanvas.width; inkLayer.height = dayCanvas.height; }
+  const ink = inkLayer.getContext('2d');
+  ink.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ink.clearRect(0, 0, w, h);
+
+  // the sun keeps the time
+  const t = last ? last[0] : 0;
+  ink.fillStyle = INK.up;
+  ink.beginPath();
+  ink.arc(Math.max(G.X(t), G.x0 + 26), 34 - Math.sin(Math.PI * t) * 14, G.tight ? 10 : 13, 0, 7);
+  ink.fill();
+  if (now) {
+    brush(ink, now.path, G);
+    if (!sheet.flying) candle(ink, G.cx, G.bw, G.Y, now.d, now.seed);
+  }
+  carve(ink, w, h);
+  g.drawImage(inkLayer, 0, 0, w, h);
+
+  // price marks and the hours
+  g.fillStyle = INK.sumi;
+  g.font = '500 13px Zilla, Georgia, serif';
+  g.textBaseline = 'middle';
+  const step = G.h < 420 ? 4 : 2;
+  for (let p = Math.ceil(G.lo / step) * step; p < G.hi; p += step) {
+    const y = G.Y(p);
+    if (y < 62 || y > G.bottom - 8) continue;
+    g.fillText(p, 8, y);
+    g.fillRect(G.x0 - 9, y, 5, 1);
+  }
+  g.textBaseline = 'alphabetic';
+  g.font = '700 13px Zilla, Georgia, serif';
+  for (const [at, word, align] of [[0, 'first bell', 'left'], [.5, 'noon', 'center'], [1, 'last bell', 'right']]) {
+    g.textAlign = align;
+    g.fillText(word, G.X(at), h - 7);
+  }
+  g.textAlign = 'left';
+
+  // yesterday's close, to measure today against
+  g.setLineDash([7, 5]);
+  g.strokeStyle = 'rgba(29,27,24,.45)';
+  g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(G.x0, G.Y(G.prev)); g.lineTo(G.x1 - 6, G.Y(G.prev)); g.stroke();
+  g.setLineDash([]);
+  if (!now) {
+    g.fillStyle = INK.soft;
+    g.fillText(`yesterday closed at ${price(G.prev)}`, G.x0 + 34, G.Y(G.prev) - 8);
+    startMark(g, G);
+    placeTags(g, G, []);
+    return;
+  }
+
+  const { d, path } = now, finished = sheet.mode === 'done' || (sheet.mode === 'unrolled' && sheet.reveal >= 1);
+  // dotted lines carry each of the four prices from the day to the candle
+  g.setLineDash([2, 4]);
+  g.strokeStyle = INK.sumi;
+  g.lineWidth = 1.3;
+  const carry = (from, p, to) => { g.beginPath(); g.moveTo(from, G.Y(p)); g.lineTo(to, G.Y(p)); g.stroke(); };
+  const edge = G.cx - G.bw / 2 - 2;
+  const highAt = path.find(q => q[1] === d.h), lowAt = path.find(q => q[1] === d.l);
+  const unrolling = sheet.mode === 'unrolled' && !finished;
+  if (!sheet.flying) {
+    carry(G.X(0), d.o, edge);
+    if (!unrolling) carry(G.X(last[0]) + 7, d.c, edge);
+    if (highAt && d.h > d.o) carry(G.X(highAt[0]), d.h, G.cx - 3);
+    if (lowAt && d.l < d.o) carry(G.X(lowAt[0]), d.l, G.cx - 3);
+  }
+  g.setLineDash([]);
+
+  // where the day began and where the brush is now
+  g.fillStyle = INK.paper;
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(G.X(0), G.Y(d.o), 6, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = INK.sumi;
+  g.beginPath(); g.arc(G.X(last[0]), G.Y(last[1]), finished ? 6 : 8, 0, 7); g.fill();
+  if (unrolling && !sheet.flying) roller(g, G, last[0]);
+
+  if (sheet.flying) { placeTags(g, G, []); return; }
+  if (finished) partNames(g, G, d);
+  const list = [{ key: 'open', word: 'Open', p: d.o }];
+  if (!unrolling) list.push({ key: 'close', word: finished ? 'Close' : 'Now', p: d.c });
+  if (highAt && d.h > Math.max(d.o, d.c)) list.push({ key: 'high', word: 'High', p: d.h, tip: true });
+  if (lowAt && d.l < Math.min(d.o, d.c)) list.push({ key: 'low', word: 'Low', p: d.l, tip: true });
+  placeTags(g, G, list);
+}
+
+function startMark(g, G) {
+  const x = G.X(0) + 12, y = G.Y(G.prev);
+  g.fillStyle = INK.up;
+  g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
+  g.strokeStyle = INK.up;
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(x, y, 18, 0, 7); g.stroke();
+  g.strokeStyle = INK.soft;
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  g.setLineDash([9, 8]);
+  g.beginPath();
+  g.moveTo(x + 22, y + 22);
+  g.bezierCurveTo(x + 48, y + 86, x + 80, y + 92, x + 112, y + 40);
+  g.lineTo(x + 140, y + 16);
+  g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.moveTo(x + 128, y + 17); g.lineTo(x + 142, y + 15); g.lineTo(x + 139, y + 29); g.stroke();
+  g.fillStyle = INK.sumi;
+  g.font = '700 18px Zilla, Georgia, serif';
+  g.textAlign = 'left';
+  g.fillText('press here and drag', G.X(0) - 4, y - 36);
+  // the empty place where the candle will stand
+  g.setLineDash([5, 5]);
+  g.lineWidth = 1.4;
+  g.strokeStyle = INK.soft;
+  g.strokeRect(G.cx - G.bw / 2, y - 62, G.bw, 124);
+  g.beginPath(); g.moveTo(G.cx, y - 62); g.lineTo(G.cx, y - 108); g.moveTo(G.cx, y + 62); g.lineTo(G.cx, y + 100); g.stroke();
+  g.setLineDash([]);
+  g.textAlign = 'center';
+  g.fillStyle = INK.soft;
+  g.font = '500 15px Zilla, Georgia, serif';
+  g.fillText('your candle', G.cx + 6, y + 122);
+  g.textAlign = 'left';
+}
+
+// The wooden rod that unrolls a day from left to right.
+function roller(g, G, t) {
+  const x = G.X(t) + 12;
+  g.fillStyle = '#6b4526';
+  g.fillRect(x - 4, 44, 9, G.h - 72);
+  g.fillStyle = INK.sumi;
+  g.fillRect(x - 7, 38, 15, 9);
+  g.fillRect(x - 7, G.h - 31, 15, 9);
+}
+
+function partNames(g, G, d) {
+  const top = G.Y(Math.max(d.o, d.c)), bottom = G.Y(Math.min(d.o, d.c)), x = G.cx - G.bw / 2 - 7;
+  g.fillStyle = INK.sumi;
+  g.font = '700 14px Zilla, Georgia, serif';
+  g.textAlign = 'center';
+  const word = (text, y) => { g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillText(text, 0, 0); g.restore(); };
+  if (bottom - top > 34) word('body', (top + bottom) / 2);
+  const above = top - G.Y(d.h), below = G.Y(d.l) - bottom;
+  if (above > 34 && above >= below) word('wick', (top + G.Y(d.h)) / 2);
+  else if (below > 34) word('wick', (bottom + G.Y(d.l)) / 2);
+  g.textAlign = 'left';
+}
+
+/* what the heading and buttons say */
+
+function colourWords(d) {
+  return d.c >= d.o
+    ? `<b>Hollow red:</b> it ended ${price(d.c - d.o)} above where it began.`
+    : `<b class="down">Solid blue:</b> it ended ${price(d.o - d.c)} below where it began.`;
+}
+
+let spoken = '';
+function announce(text) {
+  if (text !== spoken) $('live').textContent = spoken = text;
+}
+
+function speak() {
+  const mode = sheet.mode, now = showing();
+  let head, hint;
+  if (mode === 'idle') {
+    head = 'Drag the price through one day.';
+    hint = 'Press on the paper and draw to the right. Higher up means dearer rice.';
+  } else if (mode === 'painting' || mode === 'auto') {
+    head = now.d.c >= now.d.o ? 'Above where it opened.' : 'Below where it opened.';
+    hint = `Opened at ${price(now.d.o)}, now ${price(now.d.c)}. Carry on to the last bell.`;
+  } else if (mode === 'paused') {
+    head = 'The day is still open.';
+    hint = 'Press again to carry on, or ring the bell to end the day here.';
+  } else if (mode === 'done') {
+    head = isMine(sheet.index) && days.length > 1 ? `Your candle. It follows ${days.length - 1} ${days.length === 2 ? 'other' : 'others'}.` : 'Your first candle.';
+    hint = colourWords(now.d);
+  } else {
+    head = isMine(sheet.index) ? 'Your day, unrolled.' : `${dayName(sheet.index)}, unrolled.`;
+    hint = `${colourWords(days[sheet.index])} Of the whole day, the candle keeps only the four marked prices.`;
+  }
+  $('say').textContent = head;
+  $('hint').innerHTML = hint;
+}
+
+function buttons() {
+  const m = sheet.mode, open = m === 'painting' || m === 'paused' || m === 'auto';
+  $('auto').hidden = m !== 'idle';
+  $('bell').hidden = !(open || m === 'idle');
+  $('bell').className = open ? 'primary' : 'waiting';
+  $('again').hidden = !open;
+  $('before').hidden = $('after').hidden = $('fresh').hidden = m !== 'unrolled';
+  $('next').hidden = $('takeBack').hidden = m !== 'done';
+  if (m === 'unrolled') {
+    $('before').disabled = sheet.index <= 0;
+    $('after').disabled = sheet.index >= days.length - 1;
+  }
+}
+
+function showSheet() { speak(); buttons(); drawDay(); }
+
+/* painting a day */
+
+function stopPlaying() {
+  turn++;
+  if (chart.hidden !== null) { chart.hidden = null; drawChart(); }
+  sheet.flying = false;
+  sheet.reveal = 1;
+  $('fly').hidden = true;
+  $('fly').getAnimations().forEach(a => a.cancel());
+}
+
+function clearSheet() {
+  stopPlaying();
+  Object.assign(sheet, { mode: 'idle', path: [], index: null });
+  showSheet();
+}
+
+function begin(open, t) {
+  stopPlaying();
+  const prev = lastClose();
+  Object.assign(sheet, { mode: 'painting', prev, path: [[0, cents(open)]], index: null });
+  if (t > .02) sheet.path.push([t, cents(open)]);
+}
+
+function paintTo(p, t) {
+  const last = sheet.path[sheet.path.length - 1];
+  t = Math.max(last[0], t);
+  p = cents(p);
+  if (p === last[1] && t - last[0] < .004) return;
+  if (sheet.path.length > 260) {
+    const d = dayFrom(sheet.path);
+    sheet.path = sheet.path.filter((q, i, all) => i % 2 === 0 || i === all.length - 1 || q[1] === d.h || q[1] === d.l);
+  }
+  sheet.path.push([t, p]);
+}
+
+function pointOnStage(e) {
+  const r = stage.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
+
+let painting = null;
+stage.addEventListener('pointerdown', e => {
+  if (painting !== null || e.button > 0) return;
+  const [x, y] = pointOnStage(e);
+  if (x > geo.x1 + 12) return;
+  e.preventDefault();
+  stage.focus({ preventScroll: true, focusVisible: false });
+  painting = e.pointerId;
+  stage.setPointerCapture(e.pointerId);
+  if (sheet.mode === 'paused') {
+    sheet.mode = 'painting';
+    paintTo(geo.P(y), geo.T(x));
+  } else {
+    // the paper re-centres on yesterday's close before the first mark
+    sheet.mode = 'idle';
+    stopPlaying();
+    geo = dayGeometry();
+    begin(geo.P(y), geo.T(x));
+  }
+  showSheet();
+});
+
+stage.addEventListener('pointermove', e => {
+  if (e.pointerId !== painting || sheet.mode !== 'painting') return;
+  for (const c of (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e])) {
+    const [x, y] = pointOnStage(c);
+    paintTo(geo.P(y), geo.T(x));
+  }
+  if (sheet.path[sheet.path.length - 1][0] >= .999) { closeDay(); return; }
+  speak();
+  drawDay();
+});
+
+function lift(e) {
+  if (e.pointerId !== painting) return;
+  painting = null;
+  if (sheet.mode === 'painting') { sheet.mode = 'paused'; showSheet(); }
+}
+stage.addEventListener('pointerup', lift);
+stage.addEventListener('pointercancel', lift);
+
+stage.addEventListener('keydown', e => {
+  const move = { ArrowUp: 1, ArrowDown: -1, ArrowRight: 0 }[e.key];
+  if (move !== undefined) {
+    e.preventDefault();
+    if (sheet.mode !== 'painting' && sheet.mode !== 'paused') { sheet.mode = 'idle'; stopPlaying(); begin(lastClose(), 0); }
+    sheet.mode = 'painting';
+    geo = dayGeometry();
+    const last = sheet.path[sheet.path.length - 1];
+    paintTo(clamp(last[1] + move * (e.shiftKey ? 2.4 : .8), geo.lo, geo.hi), Math.min(last[0] + 1 / 20, 1));
+    const d = dayFrom(sheet.path);
+    announce(`Price ${price(d.c)}. High ${price(d.h)}, low ${price(d.l)}.`);
+    if (sheet.path[sheet.path.length - 1][0] >= .999) closeDay(); else showSheet();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    ring();
+  } else if (e.key === 'Escape') clearSheet();
+});
+
+function ring() {
+  if (sheet.mode === 'painting' || sheet.mode === 'paused') { closeDay(); return; }
+  if (sheet.mode !== 'idle') return;
+  $('hint').textContent = 'Nothing to close yet. Press on the paper first, or let us paint one.';
+  announce($('hint').textContent);
+  stage.classList.remove('nudge');
+  void stage.offsetWidth;
+  stage.classList.add('nudge');
+}
+
+const wait = ms => new Promise(done => setTimeout(done, calm.matches ? 0 : ms));
+
+// Run a short drawing from 0 to 1, then stop.
+function animate(ms, frame, done) {
+  const mine = turn;
+  if (calm.matches) { frame(1); done?.(); return; }
+  let start;
+  const tick = now => {
+    if (mine !== turn) return;
+    start ??= now;
+    const k = Math.min((now - start) / ms, 1);
+    frame(k);
+    if (k < 1) requestAnimationFrame(tick); else done?.();
+  };
+  requestAnimationFrame(tick);
+}
+
+// A day that sinks in the morning and recovers, for anyone who would rather watch.
+function paintOneForMe() {
+  stopPlaying();
+  const prev = lastClose(), r = random(days.length * 31 + state.seed), o = prev * 1.002;
+  const knots = [[0, 1], [.1, 1.006], [.4, .972 - r() * .004], [.5, .981], [.6, .975], [.86, 1.022 + r() * .004], [1, 1.015]];
+  const path = [];
+  for (let i = 0; i <= 56; i++) {
+    const t = i / 56, k = knots.findIndex(q => q[0] >= t) || 1, a = knots[k - 1], b = knots[k];
+    const f = (t - a[0]) / (b[0] - a[0]);
+    path.push([t, cents(o * (a[1] + (b[1] - a[1]) * f + (i && i < 56 ? (r() - .5) * .0032 : 0)))]);
+  }
+  Object.assign(sheet, { mode: 'auto', prev, path, index: null, reveal: 0 });
+  buttons();
+  animate(2600, k => { sheet.reveal = k; speak(); drawDay(); }, closeDay);
+}
+
+async function closeDay() {
+  const path = sheet.path.slice();
+  const end = path[path.length - 1];
+  if (end[0] < 1) path.push([1, end[1]]);
+  const record = dayFrom(path, sheet.prev);
+  stopPlaying();
+  const mine = turn;
+  state.mine.push(record);
+  $('toast').hidden = true;
+  state.mine = state.mine.slice(-60);
+  save();
+  rebuild();
+  const i = days.length - 1;
+  Object.assign(sheet, { mode: 'done', index: i, path: [] });
+  painting = null;
+  chart.chosen = i;
+  chart.cross = null;
+  if (view.count >= i - 1) view.count = span();
+  view.first = span() - view.count;
+  chart.hidden = i;
+  showSheet();
+  drawChart();
+  announce(`Day closed. Open ${price(record.o)}, high ${price(record.h)}, low ${price(record.l)}, close ${price(record.c)}. ${describe(record)}`);
+
+  await wait(1300);
+  if (mine !== turn) return;
+  const from = dayBox(record);
+  if (slim.matches) setView('chart');
+  await fly(record, i * 97 + 3, from, chartBox(i));
+  if (mine !== turn) return;
+  chart.hidden = null;
+  drawChart();
+}
+
+/* ---------- a candle travelling between the two sheets ---------- */
+
+function dayBox(d) {
+  const r = stage.getBoundingClientRect(), G = dayGeometry();
+  return { left: r.left + G.cx - G.bw / 2, top: r.top + G.Y(d.h), width: G.bw, height: Math.max(G.Y(d.l) - G.Y(d.h), 4) };
+}
+
+function chartBox(i) {
+  const r = $('plot').getBoundingClientRect(), C = chartGeometry(), d = days[i];
+  return { left: r.left + C.X(i) - C.bw / 2, top: r.top + C.Y(d.h), width: C.bw, height: Math.max(C.Y(d.l) - C.Y(d.h), 4) };
+}
+
+function fly(d, seed, from, to) {
+  if (calm.matches) return Promise.resolve();
+  const c = $('fly'), big = from.height > to.height ? from : to;
+  c.hidden = false;
+  c.style.width = `${big.width}px`;
+  c.style.height = `${big.height}px`;
+  const [g, w, h] = surface(c);
+  candle(g, w / 2, w, p => h - (p - d.l) / (d.h - d.l || 1) * h, d, seed);
+  carve(g, w, h);
+  const at = b => `translate(${b.left}px, ${b.top}px) scale(${b.width / big.width}, ${b.height / big.height})`;
+  const lifted = { left: (from.left + to.left) / 2, top: Math.max(Math.min(from.top, to.top) - 50, 4), width: (from.width + to.width) / 2, height: (from.height + to.height) / 2 };
+  const run = c.animate([{ transform: at(from) }, { transform: at(lifted), offset: .5 }, { transform: at(to) }], { duration: 800, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' });
+  return run.finished.then(() => { c.hidden = true; run.cancel(); }).catch(() => {});
+}
+
+async function unroll(i) {
+  if (!days[i]) return;
+  const from = chartBox(i);
+  stopPlaying();
+  const mine = turn;
+  chart.chosen = i;
+  chart.cross = null;
+  Object.assign(sheet, { mode: 'unrolled', index: i, path: [], reveal: 0, flying: !calm.matches });
+  if (slim.matches) setView('day');
+  showSheet();
+  drawChart();
+  announce(`${dayName(i)} unrolled. ${describe(days[i])}`);
+  await fly(days[i], i * 97 + 3, from, dayBox(days[i]));
+  if (mine !== turn) return;
+  sheet.flying = false;
+  animate(1500, k => { sheet.reveal = k; drawDay(); });
+}
+
+/* ---------- the hundred days ---------- */
+
+const plot = $('plot'), inkCanvas = $('inkCanvas'), crossCanvas = $('crossCanvas');
+const view = { first: 0, count: 100 };
+const span = () => days.length + 1.5;   // room after the newest day for its seal
+const chart = { chosen: null, cross: null, pointerY: null, mouse: false, hidden: null };
+
+function settle() {
+  view.count = clamp(view.count, 12, Math.max(12, span()));
+  const spare = span() - view.count;
+  view.first = spare < 0 ? -1.5 : clamp(view.first, 0, spare);
+}
+
+function showAll() {
+  view.count = Math.max(12, span());
+  view.first = span() - view.count;
+}
+
+function firstLook() {
+  const wide = (plot.clientWidth || window.innerWidth - 40) - 46, each = slim.matches ? 9 : 7;
+  view.count = Math.min(span(), Math.max(12, Math.floor(wide / each)));
+  view.first = span() - view.count;
+}
+
+const shownAverages = () => Object.keys(AVERAGES).filter(n => state.show[n]);
+
+function chartGeometry() {
+  const w = plot.clientWidth, h = plot.clientHeight;
+  const right = 46, wide = w - right, volume = state.show.vol ? Math.round(h * .12) : 0;
+  const top = 18, floor = h - 20, bottom = floor - volume - 14;
+  const a = Math.max(0, Math.floor(view.first)), b = Math.min(days.length, Math.ceil(view.first + view.count));
+  let lo = Infinity, hi = -Infinity, most = 1;
+  const reach = v => { if (v < lo) lo = v; if (v > hi) hi = v; };
+  for (let i = a; i < b; i++) {
+    reach(days[i].l); reach(days[i].h);
+    most = Math.max(most, days[i].v);
+    for (const n of shownAverages()) if (averages[n][i] !== null) reach(averages[n][i]);
+  }
+  if (lo > hi) { lo = 140; hi = 160; }
+  const room = Math.max((hi - lo) * .07, 1);
+  lo -= room; hi += room;
+  const slot = wide / view.count;
+  return {
+    w, h, wide, top, bottom, floor, volume, a, b, lo, hi, most, slot,
+    bw: clamp(slot * .7, 1.2, 30),
+    X: i => (i - view.first + .5) * slot,
+    I: x => clamp(Math.floor(x / slot + view.first), 0, days.length - 1),
+    Y: p => bottom - (p - lo) / (hi - lo) * (bottom - top),
+    P: y => lo + (bottom - y) / (bottom - top) * (hi - lo)
+  };
+}
+
+function niceStep(range, lines) {
+  return [.5, 1, 2, 5, 10, 20, 50].find(s => range / s <= lines) || 100;
+}
+
+function drawChart() {
+  if (!plot.clientWidth) return;
+  settle();
+  const [g, w, h] = surface(inkCanvas);
+  const C = chartGeometry();
+
+  const step = niceStep(C.hi - C.lo, 6), marks = [];
+  for (let p = Math.ceil(C.lo / step) * step; p < C.hi; p += step) marks.push(p);
+  g.fillStyle = 'rgba(34,66,124,.22)';
+  for (const p of marks) g.fillRect(0, C.Y(p), C.wide, 1);
+
+  const a = Math.max(0, C.a - 1), b = Math.min(days.length, C.b + 1);
+  g.save();
+  g.beginPath(); g.rect(0, 0, C.wide, h); g.clip();
+  if (C.volume) {
+    for (let i = a; i < b; i++) {
+      const d = days[i], tall = d.v / C.most * C.volume;
+      if (i === chart.hidden) continue;
+      g.fillStyle = d.c >= d.o ? 'rgba(194,58,34,.5)' : 'rgba(34,66,124,.68)';
+      g.fillRect(C.X(i) - C.bw / 2, C.floor - tall, C.bw, tall);
     }
+    g.fillStyle = INK.sumi;
+    g.fillRect(0, C.floor, C.wide, 1.5);
+  }
+  for (let i = a; i < b; i++) if (i !== chart.hidden) candle(g, C.X(i), C.bw, C.Y, days[i], i * 97 + 3);
 
-    function buildData(seedVal) {
-      var d = generate(seedVal, N_BARS);
-      d.ma = {};
-      for (var k = 0; k < MA_PERIODS.length; k++) { d.ma[MA_PERIODS[k]] = calcMA(MA_PERIODS[k], d.candles); }
-      return d;
+  g.lineJoin = g.lineCap = 'round';
+  for (const n of shownAverages()) {
+    g.strokeStyle = AVERAGES[n];
+    g.lineWidth = 2.1;
+    g.beginPath();
+    let pen = false;
+    for (let i = a; i < b; i++) {
+      const v = averages[n][i];
+      if (v === null || i === chart.hidden) continue;
+      pen ? g.lineTo(C.X(i), C.Y(v)) : g.moveTo(C.X(i), C.Y(v));
+      pen = true;
     }
+    g.stroke();
+  }
+  g.restore();
+  carve(g, w, h);
 
-    /* ============================================================
-       FORMATTERS
-       ============================================================ */
-    var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    var WEEK   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  g.fillStyle = INK.sumi;
+  g.font = '500 13px Zilla, Georgia, serif';
+  g.textBaseline = 'middle';
+  for (const p of marks) g.fillText(p, C.wide + 8, C.Y(p));
+  if (C.volume) {
+    g.font = '500 12px Zilla, Georgia, serif';
+    g.fillStyle = INK.soft;
+    g.fillText('bales', C.wide + 8, C.floor - 7);
+  }
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  g.font = '500 13px Zilla, Georgia, serif';
+  g.fillStyle = INK.soft;
+  const every = [1, 2, 5, 10, 20, 25, 50].find(n => n * C.slot > 62) || 100;
+  for (let i = every - 1; i < days.length; i += every) {
+    const x = C.X(i);
+    if (x > 24 && x < C.wide - 22) g.fillText(`day ${i + 1}`, x, h - 4);
+  }
 
-    function fmtPrice(v) { return (v == null) ? '—' : Number(v).toFixed(2); }
-    function fmtAxisDate(s) {
-      var p = String(s).split('-');
-      if (p.length < 3) return String(s);
-      return MONTHS[(+p[1]) - 1] + ' ' + (+p[2]);
+  // a red seal over the days you painted
+  for (let i = Math.max(a, days.length - state.mine.length); i < b; i++) {
+    if (i === chart.hidden) continue;
+    const x = C.X(i), y = Math.max(C.Y(days[i].h) - 12, 8), s = clamp(C.slot, 7, 12);
+    if (x > C.wide) continue;
+    g.fillStyle = INK.up;
+    g.fillRect(x - s / 2, y - s / 2, s, s);
+    if (i === days.length - 1) {
+      g.fillStyle = '#a52f19';
+      g.font = '700 14px Zilla, Georgia, serif';
+      const before = x > 60;
+      g.textAlign = before ? 'right' : 'left';
+      g.fillText('yours', before ? x - s / 2 - 5 : x + s / 2 + 5, y + 5);
     }
-    function fmtFullDate(s) {
-      var d = new Date(s + 'T00:00:00Z');
-      if (isNaN(d.getTime())) return String(s);
-      return WEEK[d.getUTCDay()] + ', ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
-    }
-    function fmtVol(n) {
-      if (n == null) return '—';
-      var a = Math.abs(n);
-      if (a >= 1e9) return (n / 1e9).toFixed(2) + 'B';
-      if (a >= 1e6) return (n / 1e6).toFixed(2) + 'M';
-      if (a >= 1e3) return (n / 1e3).toFixed(1) + 'K';
-      return String(n);
-    }
+  }
+  g.textAlign = 'left';
 
-    /* ============================================================
-       TOOLTIP  — reads from `current` by dataIndex => always matches the bar.
-       States direction in WORDS (not colour alone). Shows only visible MAs.
-       ============================================================ */
-    function tooltipFormatter(params) {
-      if (!params || !params.length || !current || !current.candles.length) return '';
-      var i = params[0].dataIndex;
-      var c = current.candles[i];
-      if (!c) return '';
-      var open = c[0], close = c[1], low = c[2], high = c[3];
-      var vol = current.volumes[i];
-      var up = close >= open;
-      var dirWord = up ? 'Up' : 'Down';
-      var dirArrow = up ? '▲' : '▼';
-      var dirCol = up ? C.up : C.down;
+  $('empty').hidden = days.length > 0;
+  drawCross();
+  drawOver();
+  read();
+}
 
-      var prevClose = (i > 0) ? current.candles[i - 1][1] : open;
-      var chg = close - prevClose;
-      var chgPct = prevClose ? (chg / prevClose * 100) : 0;
-      var chgUp = chg >= 0;
-      var chgCol = chgUp ? C.up : C.down;
-      var chgArrow = chgUp ? '▲' : '▼';
+function slip(g, text, x, y, align) {
+  g.font = '700 13px Zilla, Georgia, serif';
+  const w = g.measureText(text).width + 12;
+  const left = align === 'center' ? x - w / 2 : x;
+  g.fillStyle = INK.sumi;
+  g.fillRect(left, y - 10, w, 20);
+  g.fillStyle = INK.paper;
+  g.textBaseline = 'middle';
+  g.fillText(text, left + 6, y + 1);
+}
 
-      function row(label, val, col) {
-        return '<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">' +
-          '<span style="color:' + C.muted + '">' + label + '</span>' +
-          '<span style="font-family:' + FONT_MONO + ';font-variant-numeric:tabular-nums;color:' + (col || C.text) + '">' + val + '</span>' +
-          '</div>';
-      }
+const readingIndex = () => chart.cross ?? chart.chosen ?? days.length - 1;
 
-      var html = '' +
-        '<div style="min-width:204px;padding:11px 13px;font-size:12px">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px">' +
-            '<span style="color:' + C.text + ';font-weight:700">' + fmtFullDate(current.dates[i]) + '</span>' +
-            '<span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;color:' + dirCol + '">' +
-              '<span style="font-size:10px">' + dirArrow + '</span>' + dirWord +
-            '</span>' +
-          '</div>' +
-          '<div style="height:1px;background:' + C.border + ';margin:0 0 8px"></div>' +
-          row('Open', fmtPrice(open)) +
-          row('High', fmtPrice(high)) +
-          row('Low', fmtPrice(low)) +
-          row('Close', fmtPrice(close), dirCol) +
-          row('Change', chgArrow + ' ' + (chgUp ? '+' : '') + chg.toFixed(2) + ' (' + (chgUp ? '+' : '') + chgPct.toFixed(2) + '%)', chgCol) +
-          '<div style="height:1px;background:' + C.border + ';margin:8px 0"></div>' +
-          row('Volume', fmtVol(vol));
+function drawCross() {
+  if (!plot.clientWidth) return;
+  const [g, , h] = surface(crossCanvas);
+  const C = chartGeometry();
+  const i = chart.cross ?? chart.chosen;
+  if (i === null || !days[i] || i === chart.hidden) return;
+  const x = C.X(i);
+  if (x < 0 || x > C.wide) return;
+  g.fillStyle = 'rgba(190,140,30,.22)';
+  g.fillRect(x - Math.max(C.slot, 6) / 2, 0, Math.max(C.slot, 6), C.floor);
+  if (chart.cross === null) return;
+  const y = chart.pointerY !== null ? clamp(chart.pointerY, C.top, C.bottom) : C.Y(days[i].c);
+  g.strokeStyle = INK.sumi;
+  g.lineWidth = 1;
+  g.setLineDash([4, 4]);
+  g.beginPath();
+  g.moveTo(Math.round(x) + .5, 0); g.lineTo(Math.round(x) + .5, C.floor);
+  g.moveTo(0, Math.round(y) + .5); g.lineTo(C.wide, Math.round(y) + .5);
+  g.stroke();
+  g.setLineDash([]);
+  slip(g, price(C.P(y)), C.wide + 1, y, 'left');
+  const mouse = chart.mouse && chart.pointerY !== null;
+  slip(g, mouse ? `day ${i + 1}, click to unroll` : `day ${i + 1}`, clamp(x, mouse ? 76 : 30, C.wide - (mouse ? 76 : 30)), h - 10, 'center');
+}
 
-      // moving averages — only those currently toggled on, only where defined
-      var maRows = '';
-      for (var m = 0; m < MA_PERIODS.length; m++) {
-        var p = MA_PERIODS[m];
-        if (legendSel['MA' + p] === false) continue;
-        var v = current.ma[p][i];
-        if (v == null) continue;
-        maRows += '<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">' +
-            '<span style="display:inline-flex;align-items:center;gap:7px;color:' + C.muted + '">' +
-              '<span style="width:14px;height:2px;border-radius:2px;background:' + C.ma[p] + '"></span>MA' + p +
-            '</span>' +
-            '<span style="font-family:' + FONT_MONO + ';color:' + C.text + '">' + fmtPrice(v) + '</span>' +
-          '</div>';
-      }
-      if (maRows) html += '<div style="height:1px;background:' + C.border + ';margin:8px 0"></div>' + maRows;
+function read() {
+  const i = readingIndex(), d = days[i];
+  $('unroll').disabled = !d;
+  if (!d) {
+    $('readDay').textContent = 'No day to read';
+    $('readWords').textContent = 'The chart is empty.';
+    for (const k of 'OHLC') $(`read${k}`).textContent = '–';
+    return;
+  }
+  $('readDay').textContent = dayName(i);
+  $('readWords').textContent = `${describe(d)} ${count(d.v)} bales sold.`;
+  $('readO').textContent = price(d.o);
+  $('readH').textContent = price(d.h);
+  $('readL').textContent = price(d.l);
+  $('readC').textContent = price(d.c);
+  $('readC').style.color = d.c >= d.o ? '#a52f19' : INK.down;
+}
 
-      html += '</div>';
-      return html;
-    }
+/* the strip underneath: every day at once, with a window on the ones showing */
 
-    /* ============================================================
-       ECHARTS OPTION
-       ============================================================ */
-    function maSeries(period) {
-      return {
-        name: 'MA' + period,
-        type: 'line',
-        data: current ? current.ma[period] : [],
-        smooth: false,
-        showSymbol: false,
-        symbol: 'circle',
-        sampling: 'lttb',
-        lineStyle: { width: 1.4, color: C.ma[period] },
-        itemStyle: { color: C.ma[period] },
-        emphasis: { focus: 'series', lineStyle: { width: 2.2 } },
-        z: 3
-      };
-    }
+const over = $('over'), overCanvas = $('overCanvas');
 
-    function buildOption(data) {
-      current = data;
-      var dates   = data.dates;
-      var candles = data.candles;
-      var volumes = data.volumes;
+function drawOver() {
+  const [g, w, h] = surface(overCanvas);
+  if (!days.length) return;
+  const total = Math.max(view.count, span()), shift = total - span();
+  const lo = Math.min(...days.map(d => d.c)), hi = Math.max(...days.map(d => d.c));
+  const X = i => (i + shift + .5) / total * w;
+  g.fillStyle = 'rgba(34,66,124,.55)';
+  g.beginPath();
+  g.moveTo(X(0), h);
+  days.forEach((d, i) => g.lineTo(X(i), h - 8 - (d.c - lo) / (hi - lo || 1) * (h - 16)));
+  g.lineTo(X(days.length - 1), h);
+  g.fill();
+  carve(g, w, h);
+  const left = (view.first + shift) / total * w, right = left + view.count / total * w;
+  g.fillStyle = 'rgba(236,231,217,.76)';
+  g.fillRect(0, 0, left, h);
+  g.fillRect(right, 0, w - right, h);
+  g.fillStyle = INK.sumi;
+  g.fillRect(left, 0, 4, h);
+  g.fillRect(right - 4, 0, 4, h);
+}
 
-      // Per-bar volume colour matches its candle's direction (close >= open => up).
-      var volData = volumes.map(function (v, i) {
-        var up = candles[i][1] >= candles[i][0];
-        return { value: v, itemStyle: { color: up ? C.volUp : C.volDown } };
-      });
+function zoom(factor, anchor = view.first + view.count) {
+  const k = (anchor - view.first) / view.count;
+  view.count = clamp(view.count * factor, 12, Math.max(12, span()));
+  view.first = anchor - k * view.count;
+  drawChart();
+}
+const zoomButton = factor => zoom(factor, chart.chosen !== null && chart.chosen >= view.first && chart.chosen < view.first + view.count ? chart.chosen + .5 : undefined);
 
-      return {
-        backgroundColor: 'transparent',
-        animation: !REDUCE,
-        animationDuration: REDUCE ? 0 : 360,
-        animationEasing: 'cubicOut',
-        textStyle: { fontFamily: FONT_SANS, color: C.text },
+function keepInView(i) {
+  if (i < view.first) view.first = i;
+  if (i + 1 > view.first + view.count) view.first = i + 1 - view.count;
+}
 
-        // Hidden ECharts legend = the state machine; the visible legend is our styled HTML chips,
-        // which drive it via dispatchAction (legendSelect/legendUnSelect) — no full re-render.
-        legend: { show: false, data: ['Candles','MA5','MA10','MA20','MA30'], selected: Object.assign({}, legendSel) },
+/* pointing, dragging, pinching */
 
-        axisPointer: {
-          link: [{ xAxisIndex: 'all' }],
-          label: { backgroundColor: C.panel2, borderColor: C.border, borderWidth: 1, color: C.text, fontFamily: FONT_MONO }
-        },
+const fingers = new Map();
+let drag = null;
 
-        tooltip: {
-          trigger: 'axis',
-          confine: true,
-          axisPointer: {
-            type: 'cross',
-            snap: true,
-            label: { backgroundColor: C.panel2, borderColor: C.border, color: C.text, fontFamily: FONT_MONO },
-            crossStyle: { color: C.faint, width: 1 },
-            lineStyle: { color: C.faint, width: 1, type: 'dashed' }
-          },
-          backgroundColor: 'rgba(22,29,38,0.97)',
-          borderColor: C.border,
-          borderWidth: 1,
-          padding: 0,
-          textStyle: { color: C.text, fontSize: 12 },
-          extraCssText: 'border-radius:12px; box-shadow:0 14px 36px rgba(0,0,0,0.55);',
-          formatter: tooltipFormatter
-        },
+function spot(e, el = plot) {
+  const r = el.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
 
-        grid: [
-          { left: 12, right: 64, top: 16, height: '55%' },          // price (candles)
-          { left: 12, right: 64, top: '70%', height: '15%' }         // volume
-        ],
+function point(x, y, mouse = false) {
+  if (!days.length) return;
+  chart.mouse = mouse;
+  chart.cross = chartGeometry().I(x);
+  chart.pointerY = y;
+  drawCross();
+  read();
+}
 
-        xAxis: [
-          {
-            type: 'category', data: dates, gridIndex: 0,
-            boundaryGap: true, min: 'dataMin', max: 'dataMax',
-            axisLine: { lineStyle: { color: C.axis } },
-            axisTick: { show: false },
-            axisLabel: { show: false },
-            splitLine: { show: false },
-            axisPointer: { z: 60 }
-          },
-          {
-            type: 'category', data: dates, gridIndex: 1,
-            boundaryGap: true, min: 'dataMin', max: 'dataMax',
-            axisLine: { lineStyle: { color: C.axis } },
-            axisTick: { show: false },
-            axisLabel: { show: true, color: C.muted, fontFamily: FONT_MONO, fontSize: 11, margin: 12, hideOverlap: true, formatter: fmtAxisDate },
-            splitLine: { show: false }
-          }
-        ],
+plot.addEventListener('pointerdown', e => {
+  if (e.target.closest('.empty') || e.button > 0 || !days.length) return;
+  const [x, y] = spot(e);
+  plot.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, x);
+  if (fingers.size === 2) {
+    clearTimeout(drag?.hold);
+    const [p, q] = [...fingers.values()];
+    drag = { pinch: Math.abs(p - q) || 1, count: view.count, anchor: view.first + (p + q) / 2 / chartGeometry().slot };
+    return;
+  }
+  drag = { x, y, first: view.first, moved: false, scrub: false };
+  if (e.pointerType === 'touch') drag.hold = setTimeout(() => { drag.scrub = true; point(x, y); }, 320);
+});
 
-        yAxis: [
-          {
-            scale: true, gridIndex: 0, position: 'right', splitNumber: 4,
-            axisLine: { show: false }, axisTick: { show: false },
-            axisLabel: { color: C.muted, fontFamily: FONT_MONO, fontSize: 11, margin: 12, formatter: function (v) { return v.toFixed(2); } },
-            splitLine: { show: true, lineStyle: { color: C.split } }
-          },
-          {
-            gridIndex: 1, position: 'right', min: 0, splitNumber: 2,
-            axisLine: { show: false }, axisTick: { show: false },
-            axisLabel: { color: C.muted, fontFamily: FONT_MONO, fontSize: 10, margin: 12, formatter: fmtVol },
-            splitLine: { show: false }
-          }
-        ],
+plot.addEventListener('pointermove', e => {
+  if (!days.length || e.target.closest('.empty')) return;
+  const [x, y] = spot(e);
+  if (!fingers.has(e.pointerId)) { if (e.pointerType === 'mouse') point(x, y, true); return; }
+  fingers.set(e.pointerId, x);
+  if (drag.pinch) {
+    if (fingers.size < 2) return;
+    const [p, q] = [...fingers.values()];
+    const k = (drag.anchor - view.first) / view.count;
+    view.count = clamp(drag.count * drag.pinch / (Math.abs(p - q) || 1), 12, Math.max(12, span()));
+    view.first = drag.anchor - k * view.count;
+    drawChart();
+    return;
+  }
+  if (drag.scrub) { point(x, y); return; }
+  if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 7) return;
+  clearTimeout(drag.hold);
+  drag.moved = true;
+  chart.cross = null;
+  view.first = drag.first - (x - drag.x) / chartGeometry().slot;
+  drawChart();
+});
 
-        dataZoom: [
-          { type: 'inside', xAxisIndex: [0, 1], start: ZOOM_START, end: 100, minValueSpan: 8, zoomOnMouseWheel: true, moveOnMouseMove: true },
-          {
-            type: 'slider', xAxisIndex: [0, 1], start: ZOOM_START, end: 100, minValueSpan: 8,
-            bottom: 12, height: 22,
-            borderColor: 'transparent',
-            backgroundColor: 'rgba(255,255,255,0.02)',
-            fillerColor: 'rgba(78,161,255,0.12)',
-            dataBackground: { lineStyle: { color: C.border, width: 1 }, areaStyle: { color: 'rgba(255,255,255,0.04)' } },
-            selectedDataBackground: { lineStyle: { color: C.up, width: 1 }, areaStyle: { color: 'rgba(78,161,255,0.10)' } },
-            handleStyle: { color: C.panel2, borderColor: C.up, borderWidth: 1.5 },
-            moveHandleStyle: { color: C.border },
-            emphasis: { handleStyle: { borderColor: C.focus } },
-            handleSize: '110%',
-            textStyle: { color: C.muted, fontFamily: FONT_MONO, fontSize: 10 },
-            labelFormatter: function (val) {
-              var s;
-              if (typeof val === 'number') { s = current && current.dates[val]; } else { s = val; }
-              return s ? fmtAxisDate(s) : '';
-            }
-          }
-        ],
+function release(e, cancelled) {
+  if (!fingers.delete(e.pointerId) || !drag) return;
+  clearTimeout(drag.hold);
+  if (!cancelled && !drag.pinch && !drag.moved && !drag.scrub) unroll(chartGeometry().I(spot(e)[0]));
+  if (!fingers.size) drag = null;
+}
+plot.addEventListener('pointerup', e => release(e, false));
+plot.addEventListener('pointercancel', e => release(e, true));
+plot.addEventListener('pointerleave', e => {
+  if (e.pointerType === 'mouse' && !fingers.size && !plot.matches(':focus-visible')) { chart.cross = null; drawCross(); read(); }
+});
+plot.addEventListener('contextmenu', e => e.preventDefault());
 
-        series: [
-          {
-            name: 'Candles',
-            type: 'candlestick',
-            data: candles,
-            barMaxWidth: 16,
-            itemStyle: {
-              color: C.up, color0: C.down,            // color = bullish (up), color0 = bearish (down)
-              borderColor: C.up, borderColor0: C.down,
-              borderWidth: 1
-            },
-            emphasis: { itemStyle: { borderWidth: 1.6 } },
-            z: 5
-          },
-          {
-            name: 'Volume',
-            type: 'bar',
-            xAxisIndex: 1, yAxisIndex: 1,
-            data: volData,
-            barWidth: '60%',
-            z: 2
-          },
-          maSeries(5), maSeries(10), maSeries(20), maSeries(30)
-        ]
-      };
-    }
+plot.addEventListener('wheel', e => {
+  if (!days.length) return;
+  e.preventDefault();
+  const C = chartGeometry();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { view.first += e.deltaX / C.slot; drawChart(); }
+  else zoom(Math.exp(clamp(e.deltaY, -60, 60) * .004), view.first + spot(e)[0] / C.slot);
+}, { passive: false });
 
-    /* ============================================================
-       LEGEND CHIPS (custom, styled, accessible)
-       ============================================================ */
-    function candleSwatch() {
-      return '<svg class="swatch" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
-        '<line x1="4.5" y1="1.5" x2="4.5" y2="14.5" stroke="' + C.up + '" stroke-width="1.2"/>' +
-        '<rect x="2.5" y="4" width="4" height="6" rx="0.6" fill="' + C.up + '"/>' +
-        '<line x1="11.5" y1="2.5" x2="11.5" y2="15" stroke="' + C.down + '" stroke-width="1.2"/>' +
-        '<rect x="9.5" y="6" width="4" height="6" rx="0.6" fill="' + C.down + '"/>' +
-        '</svg>';
-    }
-    function lineSwatch(color) {
-      return '<svg class="swatch" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
-        '<path d="M1 11 Q5 4 8 8 T15 5" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>' +
-        '</svg>';
-    }
+plot.addEventListener('keydown', e => {
+  if (!days.length || e.target !== plot) return;
+  const at = readingIndex(), far = e.shiftKey ? 10 : 1;
+  const to = { ArrowLeft: at - far, ArrowRight: at + far, Home: 0, End: days.length - 1 }[e.key];
+  if (to !== undefined) {
+    chart.cross = clamp(chart.cross === null && chart.chosen === null ? days.length - 1 : to, 0, days.length - 1);
+    chart.chosen = chart.cross;
+    chart.pointerY = null;
+    keepInView(chart.cross);
+    drawChart();
+    const d = days[chart.cross];
+    announce(`${dayName(chart.cross)}. Open ${price(d.o)}, high ${price(d.h)}, low ${price(d.l)}, close ${price(d.c)}. ${describe(d)}`);
+  } else if (e.key === '+' || e.key === '=') zoomButton(.7);
+  else if (e.key === '-') zoomButton(1.4);
+  else if (e.key === 'Enter') unroll(at);
+  else if (e.key === 'Escape') { chart.cross = chart.chosen = null; drawChart(); }
+  else return;
+  e.preventDefault();
+});
 
-    var CHIP_DEFS = [
-      { name: 'Candles', label: 'Candles', swatch: candleSwatch() },
-      { name: 'MA5',  label: 'MA5',  swatch: lineSwatch(C.ma[5]) },
-      { name: 'MA10', label: 'MA10', swatch: lineSwatch(C.ma[10]) },
-      { name: 'MA20', label: 'MA20', swatch: lineSwatch(C.ma[20]) },
-      { name: 'MA30', label: 'MA30', swatch: lineSwatch(C.ma[30]) }
-    ];
+let slide = null;
+function overDay(e) {
+  const total = Math.max(view.count, span());
+  return spot(e, over)[0] / over.clientWidth * total - (total - span());
+}
+over.addEventListener('pointerdown', e => {
+  if (!days.length) return;
+  over.setPointerCapture(e.pointerId);
+  const d = overDay(e), near = 20 / over.clientWidth * days.length, end = view.first + view.count;
+  if (Math.abs(d - view.first) < near) slide = { edge: 'left', end };
+  else if (Math.abs(d - end) < near) slide = { edge: 'right' };
+  else {
+    if (d < view.first || d > end) { view.first = d - view.count / 2; drawChart(); }
+    slide = { grip: d - view.first };
+  }
+});
+over.addEventListener('pointermove', e => {
+  if (!slide) return;
+  const d = overDay(e);
+  if (slide.edge === 'left') { view.first = Math.min(d, slide.end - 12); view.count = slide.end - view.first; }
+  else if (slide.edge === 'right') view.count = d - view.first;
+  else view.first = d - slide.grip;
+  drawChart();
+});
+over.addEventListener('pointerup', () => { slide = null; });
+over.addEventListener('pointercancel', () => { slide = null; });
+over.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { view.first += (e.key === 'ArrowLeft' ? -1 : 1) * view.count / 5; drawChart(); }
+  else if (e.key === '+' || e.key === '=') zoom(.7);
+  else if (e.key === '-') zoom(1.4);
+  else return;
+  e.preventDefault();
+  announce(`Showing days ${Math.max(1, Math.round(view.first) + 1)} to ${Math.min(days.length, Math.round(view.first + view.count))}.`);
+});
 
-    function buildLegend() {
-      var host = document.getElementById('legend');
-      host.innerHTML = '';
-      CHIP_DEFS.forEach(function (def) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'chip';
-        b.setAttribute('aria-pressed', String(legendSel[def.name] !== false));
-        b.dataset.name = def.name;
-        b.innerHTML = def.swatch + '<span>' + def.label + '</span>';
-        b.addEventListener('click', function () {
-          var on = !(legendSel[def.name] !== false);   // flip
-          legendSel[def.name] = on;
-          b.setAttribute('aria-pressed', String(on));
-          if (chart && mode === 'data') {
-            chart.dispatchAction({ type: on ? 'legendSelect' : 'legendUnSelect', name: def.name });
-          }
-        });
-        host.appendChild(b);
-      });
-    }
+/* ---------- buttons ---------- */
 
-    /* ============================================================
-       HEADER QUOTE + DATA TABLE
-       ============================================================ */
-    function updateQuote(data) {
-      var lastEl = document.getElementById('lastPrice');
-      var pill   = document.getElementById('changePill');
-      var txt    = document.getElementById('changeText');
-      var sr     = document.getElementById('changeSr');
-      var arrow  = pill.querySelector('.arrow');
+let undoStep = null, toastTimer;
+function offerUndo(text) {
+  const before = JSON.stringify(state);
+  return () => {
+    $('toastText').textContent = text;
+    $('toast').hidden = false;
+    undoStep = before;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 9000);
+  };
+}
 
-      if (!data || !data.candles.length) {
-        lastEl.textContent = '—';
-        pill.className = 'change flat';
-        arrow.textContent = '•';
-        txt.textContent = '—';
-        sr.textContent = 'No data loaded';
-        return;
-      }
-      var n = data.candles.length;
-      var last = data.candles[n - 1][1];
-      var prev = n > 1 ? data.candles[n - 2][1] : data.candles[n - 1][0];
-      var chg = last - prev;
-      var pct = prev ? (chg / prev * 100) : 0;
-      var up = chg >= 0;
+function startOver() {
+  save();
+  market = makeMarket(state.seed);
+  rebuild();
+  chart.chosen = chart.cross = null;
+  firstLook();
+  clearSheet();
+  drawChart();
+}
 
-      lastEl.textContent = last.toFixed(2);
-      pill.className = 'change ' + (chg === 0 ? 'flat' : (up ? 'up' : 'down'));
-      arrow.textContent = chg === 0 ? '•' : (up ? '▲' : '▼');
-      txt.textContent = (up ? '+' : '') + chg.toFixed(2) + '  (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
-      sr.textContent = (up ? 'Up' : 'Down') + ' ' + Math.abs(chg).toFixed(2) + ', ' + Math.abs(pct).toFixed(2) + ' percent versus the previous bar';
-    }
+function change(message, edit) {
+  const tell = offerUndo(message);
+  edit();
+  startOver();
+  tell();
+}
 
-    function updateTable(data) {
-      var body = document.getElementById('dataTableBody');
-      body.innerHTML = '';
-      if (!data || !data.candles.length) return;
-      var rows = Math.min(12, data.candles.length);
-      for (var k = 0; k < rows; k++) {
-        var i = data.candles.length - 1 - k;
-        var c = data.candles[i];
-        var up = c[1] >= c[0];
-        var tr = document.createElement('tr');
-        tr.innerHTML = '<td>' + data.dates[i] + '</td><td>' + (up ? 'Up' : 'Down') + '</td>' +
-          '<td>' + c[0].toFixed(2) + '</td><td>' + c[3].toFixed(2) + '</td>' +
-          '<td>' + c[2].toFixed(2) + '</td><td>' + c[1].toFixed(2) + '</td>' +
-          '<td>' + data.volumes[i] + '</td>';
-        body.appendChild(tr);
-      }
-    }
+$('undo').onclick = () => {
+  state = JSON.parse(undoStep);
+  $('toast').hidden = true;
+  startOver();
+  announce('Undone.');
+};
+$('market').onclick = () => change('A new market: a hundred new made-up days.', () => Object.assign(state, { seed: 1 + Math.random() * 1e6 | 0, mine: [], empty: false }));
+$('wipe').onclick = () => change('The chart is empty.', () => Object.assign(state, { mine: [], empty: true }));
+$('bringBack').onclick = () => change('The hundred days are back.', () => { state.empty = false; });
+$('takeBack').onclick = () => change('Your day is off the chart.', () => state.mine.pop());
 
-    /* ============================================================
-       OVERLAYS + CONTROL ENABLEMENT
-       ============================================================ */
-    function showOverlay(kind) {
-      document.getElementById('ovEmpty').hidden = (kind !== 'empty');
-      document.getElementById('ovError').hidden = (kind !== 'error');
-    }
-    function setDataControlsDisabled(disabled) {
-      document.getElementById('btnRegen').disabled = disabled;
-      document.getElementById('btnReset').disabled = disabled;
-      var chips = document.querySelectorAll('#legend .chip');
-      for (var i = 0; i < chips.length; i++) {
-        chips[i].disabled = disabled;
-        chips[i].style.opacity = disabled ? '' : '';
-      }
-    }
+function toPainting() {
+  clearSheet();
+  if (slim.matches) setView('day');
+  stage.focus({ preventScroll: true, focusVisible: false });
+}
+$('next').onclick = $('fresh').onclick = $('paintFirst').onclick = toPainting;
+$('auto').onclick = paintOneForMe;
+$('bell').onclick = ring;
+$('again').onclick = clearSheet;
+$('before').onclick = () => stepDay(-1);
+$('after').onclick = () => stepDay(1);
 
-    /* ============================================================
-       RENDER
-       ============================================================ */
-    var loadingOpts = {
-      text: 'Generating synthetic series…',
-      color: C.up, textColor: C.muted,
-      maskColor: 'rgba(13,17,23,0.55)',
-      fontSize: 13, fontFamily: FONT_SANS,
-      spinnerRadius: 9, lineWidth: 3, showSpinner: !REDUCE
-    };
+function stepDay(by) {
+  const i = clamp(sheet.index + by, 0, days.length - 1);
+  stopPlaying();
+  sheet.index = chart.chosen = i;
+  chart.cross = null;
+  keepInView(i);
+  showSheet();
+  drawChart();
+  announce(`${dayName(i)}. ${describe(days[i])}`);
+}
 
-    var renderGen = 0;   // guards against a stale loading-timer overwriting newer state
+$('unroll').onclick = () => unroll(readingIndex());
+$('wider').onclick = () => zoomButton(1.45);
+$('closer').onclick = () => zoomButton(.69);
+$('all').onclick = () => { showAll(); drawChart(); };
 
-    function render(withLoading) {
-      var gen = ++renderGen;
+for (const b of document.querySelectorAll('[data-show]')) {
+  b.setAttribute('aria-pressed', !!state.show[b.dataset.show]);
+  b.onclick = () => {
+    const k = b.dataset.show;
+    state.show[k] = !state.show[k];
+    b.setAttribute('aria-pressed', state.show[k]);
+    save();
+    drawChart();
+  };
+}
 
-      if (mode === 'empty') {
-        chart.hideLoading();
-        chart.setOption(buildOption(EMPTY), true);
-        showOverlay('empty');
-        updateQuote(null);
-        updateTable(null);
-        setDataControlsDisabled(true);
-        return;
-      }
+function setView(name) {
+  document.body.dataset.view = name;
+  for (const b of document.querySelectorAll('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === name);
+  window.scrollTo(0, 0);
+  if (name === 'day') drawDay(); else drawChart();
+}
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => setView(b.dataset.go);
 
-      setDataControlsDisabled(false);
-      showOverlay('none');
+slim.addEventListener('change', () => { firstLook(); drawChart(); drawDay(); });
+let resizing;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizing);
+  resizing = requestAnimationFrame(() => { drawDay(); drawChart(); });
+}).observe(document.querySelector('main'));
 
-      var apply = function () {
-        if (gen !== renderGen) return;                // superseded by a newer render — newer one owns the state
-        var data = buildData(seed);
-        chart.setOption(buildOption(data), true);     // notMerge: legend.selected is baked from legendSel
-        updateQuote(data);
-        updateTable(data);
-        document.getElementById('seedVal').textContent = seed;
-        chart.hideLoading();
-      };
-
-      if (withLoading && !REDUCE) {
-        chart.showLoading('default', loadingOpts);
-        setTimeout(apply, 600);
-      } else {
-        apply();
-      }
-    }
-
-    /* ============================================================
-       WIRING
-       ============================================================ */
-    function debounce(fn, ms) {
-      var t;
-      return function () { clearTimeout(t); t = setTimeout(fn, ms); };
-    }
-
-    function setMode(next) {
-      mode = next;
-      document.getElementById('modeSample').setAttribute('aria-pressed', String(next === 'data'));
-      document.getElementById('modeEmpty').setAttribute('aria-pressed', String(next === 'empty'));
-      render(next === 'data');   // shimmer only when (re)loading sample data
-    }
-
-    function init() {
-      var el = document.getElementById('chart');
-
-      if (window.__chartLibFailed || typeof echarts === 'undefined') {
-        showOverlay('error');
-        setDataControlsDisabled(true);
-        document.getElementById('modeSample').disabled = true;
-        document.getElementById('modeEmpty').disabled = true;
-        return;
-      }
-
-      buildLegend();
-
-      try {
-        chart = echarts.init(el, null, { renderer: 'canvas' });
-      } catch (err) {
-        showOverlay('error');
-        setDataControlsDisabled(true);
-        return;
-      }
-
-      // controls
-      document.getElementById('modeSample').addEventListener('click', function () { if (mode !== 'data') setMode('data'); });
-      document.getElementById('modeEmpty').addEventListener('click', function () { if (mode !== 'empty') setMode('empty'); });
-      document.getElementById('btnRegen').addEventListener('click', function () {
-        seed = Math.floor(Math.random() * 900000) + 100000;   // new seed (still a seeded, reproducible walk)
-        render(true);
-      });
-      document.getElementById('btnReset').addEventListener('click', function () {
-        if (!chart || mode !== 'data') return;
-        chart.dispatchAction({ type: 'dataZoom', batch: [
-          { dataZoomIndex: 0, start: ZOOM_START, end: 100 },
-          { dataZoomIndex: 1, start: ZOOM_START, end: 100 }
-        ]});
-      });
-
-      // responsive resize
-      var doResize = debounce(function () { if (chart) chart.resize(); }, 120);
-      window.addEventListener('resize', doResize);
-      if (window.ResizeObserver) { new ResizeObserver(doResize).observe(el); }
-
-      render(true);   // first paint with brief loading shimmer
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
-    } else {
-      init();
-    }
-  })();
-  </script>
+rebuild();
+firstLook();
+showSheet();
+drawChart();
+document.fonts.ready.then(() => { drawDay(); drawChart(); });
+</script>
 </body>
 </html>

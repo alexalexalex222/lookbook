@@ -1,6 +1,7 @@
-# Tumble — a physics toybox
+# Tumble: a kitchen shelf
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- Tumble — a physics toybox is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Real things on a shelf. Stack them, tip it, soap it, then hold the button and shake the house.
+
+- **Take:** Familiar objects make physics readable, because everyone knows how a mug falls.
+- **Pick it for:** physics toys, drag and drop with weight, teaching friction.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

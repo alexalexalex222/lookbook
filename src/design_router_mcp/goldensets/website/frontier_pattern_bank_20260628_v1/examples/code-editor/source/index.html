@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#e9edf6">
+<meta name="description" content="Drag back through the last hour of a file and bring one old line forward.">
+<title>Meridian: scroll back through your code</title>
+<style>
+@font-face { font-family: 'JBM'; src: url(assets/jetbrains-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap }
+@font-face { font-family: 'JBM'; src: url(assets/jetbrains-mono-latin-wght-italic.woff2) format('woff2'); font-weight: 100 800; font-style: italic; font-display: swap }
+
+:root {
+  --page: #e9edf6; --sheet: #fdfeff; --ink: #17244a; --soft: #505a78; --rule: #d7ddeb; --wash: #f0f3fa; --margin: #e6c6c0;
+  --key: #2540a6; --str: #11604f; --num: #7a3095; --fn: #0a4a85; --com: #56617e;
+  --orange: #e8590c; --orange-ink: #a23c00; --orange-wash: #ffeade; --orange-deep: #ffd2b0; --bad: #a82a20; --good: #11604f;
+  --select: rgba(70, 110, 235, .24); --lift: 0 1px 2px rgba(23, 36, 74, .08), 0 14px 34px -18px rgba(23, 36, 74, .32);
+  --fs: 14.5px; --lh: 24px; --gut: 62px; --mono: 'JBM', ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --page: #090d18; --sheet: #111829; --ink: #dce3f7; --soft: #9aa5c5; --rule: #242e49; --wash: #18213a; --margin: #4a3140;
+  --key: #95acff; --str: #7bd4c0; --num: #d8a2ef; --fn: #8fc8f6; --com: #8f9bbd;
+  --orange: #ff8a3d; --orange-ink: #ffab74; --orange-wash: #35221a; --orange-deep: #5a2d11; --bad: #ff9d95; --good: #7bd4c0;
+  --select: rgba(120, 150, 255, .32); --lift: 0 1px 2px rgba(0, 0, 0, .5), 0 18px 40px -18px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden; background: var(--page); color: var(--ink) }
+body, button, input { font: 13px/1.45 var(--mono); font-variant-ligatures: none }
+button, input { color: inherit }
+button { background: none; border: 0; cursor: pointer; min-width: 44px; min-height: 44px; border-radius: 8px; touch-action: manipulation }
+button:hover { background: var(--wash) }
+button:disabled { cursor: default; opacity: .4 }
+:focus-visible { outline: 2px solid var(--key); outline-offset: -2px }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.skip { position: absolute; left: -999px; z-index: 30; background: var(--sheet); padding: 13px 16px }
+.skip:focus { left: 8px; top: 8px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+.app { height: var(--vh, 100dvh); display: grid; grid-template: "top top" 60px "side sheet" minmax(0, 1fr) "time time" auto / 272px minmax(0, 1fr) }
+.top { grid-area: top; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 20px; min-width: 0 }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 750; letter-spacing: -.02em }
+.brand svg { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.6 }
+.brand span { font-weight: 400; font-size: 13px; color: var(--soft); border-left: 1px solid var(--rule); padding-left: 12px; margin-left: 2px; letter-spacing: 0 }
+.grow { flex: 1 }
+.tool { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; white-space: nowrap }
+.tool kbd { font: inherit; font-size: 11px; color: var(--soft) }
+#save.due { background: var(--sheet); box-shadow: var(--lift); font-weight: 750 }
+#save.due::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); flex: none }
+.phone-only { display: none !important }
+
+.side { grid-area: side; overflow: auto; padding: 0 12px 4px 14px; min-height: 0 }
+.side h2 { font-size: 13px; font-weight: 750; padding: 3px 8px; display: flex; justify-content: space-between }
+.side ul { list-style: none }
+.side li button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 8px }
+.tree li button.on { background: var(--sheet); box-shadow: var(--lift); font-weight: 700 }
+.tree .deep button { padding-left: 28px }
+.tree .dir { color: var(--soft) }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); margin-left: auto; flex: none }
+.checks { margin-top: 8px; border-top: 1px solid var(--rule); padding-top: 6px }
+.checks li button { align-items: center; padding: 6px 8px; line-height: 1.4; font-size: 12.5px }
+.checks i { align-self: center; font-style: normal; font-weight: 800; color: var(--good); width: 12px; flex: none }
+.checks .no i { color: var(--bad) }
+.checks .no button { background: var(--sheet); box-shadow: inset 3px 0 0 var(--bad) }
+.checks small { display: block; color: var(--bad); font-size: 12px }
+.won { animation: won 2.4s ease-out }
+@keyframes won { 0%, 35% { background: color-mix(in srgb, var(--good) 24%, var(--sheet)) } }
+.cta { width: 100%; margin-top: 6px; border: 1px solid var(--ink); font-weight: 650; padding: 0 10px }
+
+.sheet { grid-area: sheet; display: flex; flex-direction: column; min-height: 0; min-width: 0; margin-right: 16px }
+.tabs { display: flex; gap: 2px; min-height: 44px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none }
+.tab { display: flex; background: transparent; border-radius: 10px 10px 0 0; flex: none }
+.tab button { border-radius: inherit; color: var(--soft) }
+.tab [role=tab] { padding: 0 2px 0 14px; display: flex; align-items: center; gap: 8px }
+.tab.on { background: var(--sheet); box-shadow: 0 -1px 2px rgba(23, 36, 74, .07) }
+.tab.on button { color: var(--ink) }
+.tab.on [role=tab] { font-weight: 700 }
+.tab .dot { margin: 0 }
+.paper { flex: 1; min-height: 0; background: var(--sheet); border-radius: 0 10px 10px 10px; box-shadow: var(--lift); display: flex; flex-direction: column; position: relative; overflow: hidden }
+.pastbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 20px; background: var(--orange-wash); border-top: 3px solid var(--orange); border-bottom: 1px solid var(--rule); flex: none }
+.pastbar p { flex: 1; min-width: 0 }
+.pastbar b { font-size: 15px; color: var(--orange-ink) }
+.pastbar button { border: 1px solid var(--ink); background: var(--sheet); padding: 0 14px; font-weight: 650; white-space: nowrap }
+.pastbar #backnow { background: var(--ink); color: var(--sheet) }
+.pastbar button:focus-visible { outline-offset: 2px }
+.editor { flex: 1; min-height: 0; display: flex; position: relative }
+.scroller { flex: 1; min-width: 0; overflow: auto; position: relative; overscroll-behavior: contain }
+.content { position: relative; width: max-content; min-width: 100%; padding: 10px 0 96px; min-height: 100% }
+.content::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--gut) - 10px); width: 1px; background: var(--margin) }
+.ln, #input, .more { font: 400 var(--fs)/var(--lh) var(--mono); font-variant-ligatures: none; tab-size: 2; letter-spacing: 0 }
+.ln { display: flex; min-height: var(--lh); position: relative }
+.ln b { width: var(--gut); flex: none; position: sticky; left: 0; z-index: 2; font-weight: 400; font-size: 12px; text-align: right; padding-right: 22px; color: var(--soft); background: var(--sheet); user-select: none }
+.ln b::after { content: ''; position: absolute; top: 0; bottom: 0; right: 9px; width: 1px; background: var(--margin) }
+.ln s { top: 0; width: 13px; height: var(--lh); z-index: 3; text-decoration: none; text-align: center; color: var(--soft); cursor: pointer; font-size: 11px; position: sticky; margin-left: -21px; margin-right: 8px; flex: none }
+.ln code { flex: 1; min-width: 0; font: inherit; white-space: pre; padding-right: 28px }
+#input { position: absolute; top: 10px; left: var(--gut); width: calc(100% - var(--gut)); border: 0; padding: 0 28px 0 0; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--ink); resize: none; overflow: hidden; white-space: pre; outline: 0; z-index: 1; border-radius: 0; -webkit-appearance: none }
+#input::selection { background: var(--select) }
+.wrap .content { width: auto }
+.wrap .ln code, .wrap #input { white-space: pre-wrap; overflow-wrap: anywhere }
+.ln.here { background: var(--wash) }
+.ln.here b { background: var(--wash); color: var(--ink); font-weight: 700 }
+.ln.unsaved b { box-shadow: inset 3px 0 0 var(--orange) }
+.ln.diff, .ln.diff b { background: var(--orange-wash) }
+.ln.diff b { box-shadow: inset 4px 0 0 var(--orange); color: var(--orange-ink); font-weight: 700 }
+.ln.diff code { cursor: pointer }
+.ln.picked, .ln.picked b { background: var(--orange-deep) }
+.ln.picked b { color: var(--ink) }
+.ln.picked b::before { content: '✓'; position: absolute; left: 12px; font-weight: 800 }
+.ln.hot { animation: glow 1.4s ease-out }
+.ln.flash { animation: glow 2.6s ease-out }
+@keyframes glow { from { background: var(--orange-deep); box-shadow: 0 0 0 1px var(--orange), 0 0 18px 2px var(--orange) } }
+.ln em { position: absolute; right: 10px; bottom: -9px; font-size: 11px; line-height: 17px; padding: 0 7px; border-radius: 9px; background: var(--sheet); border: 1px dashed var(--orange); color: var(--orange-ink); z-index: 1; font-style: italic }
+.ln:has(em)::after { content: ''; position: absolute; left: var(--gut); right: 0; bottom: 0; border-bottom: 1px dashed var(--orange) }
+.ln u { position: absolute; right: 100px; top: 0; bottom: 0; width: 2px; background: var(--orange); opacity: .5 }
+.ln time { position: absolute; right: 8px; top: 0; width: 86px; line-height: var(--lh); font-size: 11.5px; font-style: italic; color: var(--orange-ink); z-index: 2; cursor: pointer }
+.ln time:hover { text-decoration: underline; font-weight: 700 }
+.past .ln time, .past .ln u { display: none }
+.broke-note { position: absolute; margin-left: 20px; padding: 0 9px; white-space: nowrap; font: italic 600 12px/var(--lh) var(--mono); color: var(--bad); border-left: 2px solid var(--bad); z-index: 2; cursor: pointer }
+.broke-note:hover { text-decoration: underline }
+.ln em i { font-style: inherit }
+.more { position: absolute; margin-left: 10px; color: var(--soft); background: var(--wash); border-radius: 4px; padding: 0 6px; white-space: nowrap; font-size: 12px }
+.k { color: var(--key); font-weight: 650 }
+.s { color: var(--str) }
+.n { color: var(--num) }
+.f { color: var(--fn); font-weight: 500 }
+.c { color: var(--com); font-style: italic }
+.p { color: var(--fn) }
+.o { color: var(--soft) }
+.h { color: var(--key); font-weight: 800 }
+.d { background: var(--orange-deep) }
+.picked .d { background: var(--sheet) }
+.picked .c, .picked .o, .picked .k { color: var(--ink) }
+.m { background: rgba(232, 160, 12, .28); border-radius: 2px }
+.m.cur { background: var(--ink); color: var(--sheet) }
+.gc { display: inline-block; width: 2px; margin-right: -2px; height: 1.25em; vertical-align: -.25em; background: var(--orange); box-shadow: 0 0 8px 2px var(--orange) }
+
+.mini { width: 92px; flex: none; border-left: 1px solid var(--rule); position: relative; cursor: pointer; touch-action: none }
+.mini canvas { display: block; width: 100%; height: 100% }
+.mini i { position: absolute; left: 0; right: 0; top: 0; background: rgba(80, 100, 170, .1); border-block: 1px solid rgba(80, 100, 170, .35); pointer-events: none }
+.no-mini .mini { display: none }
+.bring { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 6px; background: var(--sheet); border: 1px solid var(--orange); border-radius: 12px; padding: 5px 5px 5px 16px; box-shadow: var(--lift); white-space: nowrap; max-width: calc(100% - 20px) }
+.bring p { padding: 8px 10px 8px 0; white-space: normal }
+.bring .go { background: var(--orange); color: #17100b; font-weight: 750; padding: 0 16px }
+.bring .go:hover { background: var(--orange); filter: brightness(1.08) }
+
+.find { position: absolute; top: 8px; right: 104px; z-index: 7; background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--lift); padding: 6px; display: grid; gap: 4px; width: min(480px, calc(100% - 16px)); grid-template-columns: minmax(0, 1fr) }
+.no-mini .find { right: 8px }
+.find div { display: flex; gap: 4px; align-items: center; min-width: 0 }
+.find input { flex: 1; min-width: 0; width: 0; height: 44px; padding: 0 10px; background: var(--wash); border: 1px solid var(--rule); border-radius: 8px }
+.find output { font-size: 12px; color: var(--soft); min-width: 68px; text-align: center }
+.find button { flex: none; padding: 0 8px }
+.find button[aria-pressed=true] { background: var(--ink); color: var(--sheet) }
+.find .wide { border: 1px solid var(--rule); min-width: 86px }
+
+.empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 20px; z-index: 5; background: var(--sheet) }
+.empty p { max-width: 34ch; color: var(--soft) }
+.empty button { border: 1px solid var(--ink); padding: 0 18px; font-weight: 650 }
+
+.time { grid-area: time; display: grid; grid-template: "clock strip steps" 144px / 252px minmax(0, 1fr) auto; align-items: stretch; margin: 10px 16px 12px 20px; background: var(--sheet); border-radius: 12px; box-shadow: var(--lift) }
+.clock { grid-area: clock; display: flex; flex-direction: column; justify-content: center; padding: 0 8px 0 22px; border-right: 1px solid var(--rule) }
+.clock output { font-size: 50px; line-height: 1.05; font-style: italic; font-weight: 250; letter-spacing: -.05em }
+.clock span { font-size: 13px; color: var(--soft) }
+.past .clock output { color: var(--orange-ink); font-weight: 400 }
+.past .clock span { color: var(--orange-ink); font-weight: 700 }
+.strip { grid-area: strip; position: relative; cursor: ew-resize; touch-action: none; min-width: 0; margin: 0 4px; border-radius: 8px }
+.strip svg { display: block; width: 100%; height: 100%; overflow: visible }
+.strip text { font-size: 11px; fill: var(--soft) }
+.strip .grid { stroke: var(--rule); stroke-width: 1; fill: none }
+.strip .code { stroke: var(--key); opacity: .4 }
+.strip .note { stroke: var(--key); opacity: .2 }
+.strip .wet { stroke: var(--orange) }
+.strip .cut { stroke: var(--orange); stroke-width: 2; stroke-dasharray: 2 1.5 }
+.strip .flag { fill: var(--ink); stroke: var(--ink) }
+.strip .pass { stroke: var(--good); stroke-width: 4 }
+.strip .fail { stroke: var(--bad); stroke-width: 4; stroke-dasharray: 2 3; opacity: .6 }
+.strip .broke { stroke: var(--bad); stroke-width: 1.5; fill: none }
+.strip .tag { fill: var(--bad); font-weight: 750 }
+.veil { position: absolute; top: 16px; bottom: 26px; right: 16px; width: 0; background: var(--sheet); opacity: .74; pointer-events: none }
+.ghost { position: absolute; top: 2px; bottom: 22px; left: 0; width: 0; border-left: 1.5px dashed var(--ink); pointer-events: none; opacity: .75 }
+.ghost b { position: absolute; bottom: 4px; left: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--sheet); border: 1px solid var(--ink); white-space: nowrap }
+.head { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; pointer-events: none }
+.head::before { content: ''; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--ink) }
+.head svg { position: absolute; left: -22px; top: 50%; width: 44px; height: 28px; margin-top: -14px; border-radius: 14px; background: var(--ink); fill: none; stroke: var(--sheet); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; box-shadow: var(--lift) }
+.hint { position: absolute; right: 52px; top: 50%; margin-top: -15px; height: 30px; line-height: 30px; padding: 0 12px; background: var(--ink); color: var(--sheet); border-radius: 8px; font-size: 12px; font-weight: 600; pointer-events: none; white-space: nowrap; box-shadow: var(--lift) }
+.hint::after { content: ''; position: absolute; right: -6px; top: 9px; border: 6px solid transparent; border-right: 0; border-left-color: var(--ink) }
+.steps { grid-area: steps; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1px solid var(--rule) }
+.steps button { border: 1px solid var(--rule); font-weight: 650 }
+.steps #now { padding: 0 14px }
+.checkline, .keys { display: none }
+
+.toast { position: fixed; left: 50%; bottom: 196px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--sheet); border-radius: 10px; padding: 4px 6px 4px 16px; box-shadow: var(--lift); width: max-content; max-width: calc(100% - 24px) }
+.past .toast { bottom: 250px }
+.toast p { padding: 9px 8px 9px 0 }
+.toast button { border: 1px solid currentColor; padding: 0 14px; font-weight: 700; flex: none }
+.toast button:hover { background: rgba(127, 140, 190, .3) }
+
+dialog { color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--lift); padding: 0; margin: auto; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px) }
+dialog::backdrop { background: rgba(12, 18, 40, .45) }
+#ask form { padding: 22px; display: grid; gap: 12px }
+#ask h2 { font-size: 17px; line-height: 1.35 }
+#ask p { color: var(--soft) }
+#ask div { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px }
+#ask button { border: 1px solid var(--rule); padding: 0 14px; font-weight: 650 }
+#ask button.main { background: var(--ink); color: var(--sheet); border-color: var(--ink) }
+#pal { margin-top: 10vh }
+#pal input { width: 100%; height: 56px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; font-size: 16px; outline: 0 }
+#pal input:focus { border-bottom: 2px solid var(--key) }
+#pal ul { list-style: none; max-height: min(380px, 55vh); overflow: auto; padding: 6px }
+#pal li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; cursor: pointer }
+#pal li[aria-selected=true] { background: var(--ink); color: var(--sheet) }
+#pal li kbd { font: inherit; font-size: 11.5px; opacity: .8; white-space: nowrap }
+#pal .none { padding: 16px 18px 20px; color: var(--soft) }
+#files { padding: 10px }
+#files .side { padding: 0; overflow: visible }
+#files > button { width: 100%; border: 1px solid var(--rule); margin-top: 8px; font-weight: 650 }
+
+@media (max-height: 760px) and (min-width: 761px) {
+  .time { grid-template-rows: 112px }
+  .clock output { font-size: 40px }
+  .past .toast { bottom: 218px }
+}
+@media (max-width: 1100px) {
+  .brand span, .tool span, .tool kbd { display: none }
+  .app { grid-template-columns: 232px minmax(0, 1fr) }
+  .time { grid-template-columns: 212px minmax(0, 1fr) auto }
+}
+@media (max-width: 760px) {
+  :root { --fs: 16px; --lh: 25px; --gut: 38px }
+  .app { grid-template: "top" 52px "sheet" minmax(0, 1fr) "checkline" auto "time" auto "keys" auto / minmax(0, 1fr) }
+  .top { padding: 0 6px; gap: 2px }
+  .brand, .app > .side, .tabs, .mini, #goto { display: none }
+  .phone-only { display: inline-flex !important }
+  .tool { padding: 0; min-width: 44px }
+  .tool span, .tool kbd { display: none }
+  #save span { display: none }
+  #save.due { position: relative }
+  #save.due::after { position: absolute; top: 8px; right: 7px }
+  #filebtn { padding: 0 2px 0 10px; gap: 4px; font-weight: 750; font-size: 14px; background: var(--sheet); border-radius: 8px 0 0 8px; max-width: 46vw }
+  #close { background: var(--sheet); border-radius: 0 8px 8px 0; margin-left: -2px }
+  #filebtn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .sheet { margin: 0 }
+  .paper { border-radius: 0 }
+  .ln b { padding-right: 13px; font-size: 11px }
+  .ln b::after { right: 5px }
+  .ln s { display: none }
+  .content::before { left: calc(var(--gut) - 6px) }
+  .ln code { padding-right: 10px }
+  #input { padding-right: 10px }
+  .pastbar { flex-wrap: wrap; padding: 8px; gap: 6px }
+  .pastbar p { flex: 1 0 100%; padding: 0 4px; font-size: 12.5px }
+  .pastbar button { flex: 1 }
+  .bring { bottom: 8px; width: calc(100% - 16px); justify-content: space-between; white-space: normal }
+  .find { top: auto; bottom: 0; right: 0; left: 0; width: auto; border-radius: 12px 12px 0 0 }
+  .no-mini .find { right: 0 }
+  .find input { font-size: 16px }
+  .find output { min-width: 46px }
+  .find .wide { min-width: 64px }
+  .checkline { grid-area: checkline; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; font-size: 12px; border-top: 1px solid var(--rule); background: var(--sheet) }
+  .checkline p { flex: 1; min-width: 0; line-height: 1.35 }
+  .checkline .bad { color: var(--bad); font-weight: 700 }
+  .checkline .good { color: var(--good); font-weight: 700 }
+  .checkline button { border: 1px solid var(--ink); font-weight: 700; padding: 0 10px; flex: none }
+  .time { grid-template: "clock steps" 50px "strip strip" 96px / minmax(0, 1fr) auto; margin: 0; border-radius: 0; border-top: 1px solid var(--rule); box-shadow: none; padding-bottom: env(safe-area-inset-bottom) }
+  .clock { flex-direction: row; justify-content: flex-start; align-items: baseline; align-self: center; gap: 8px; border: 0; padding-left: 14px }
+  .clock output { font-size: 30px }
+  .clock span { font-size: 12px }
+  .steps { border: 0; padding: 4px 6px }
+  .toast { bottom: 196px; width: calc(100% - 16px) }
+  .past .toast { bottom: 262px }
+  .typing .toast { bottom: auto; top: 60px }
+  #ask div { flex-direction: column }
+  #pal li kbd, .ln em i { display: none }
+  .toast p { flex: 1; font-size: 12.5px }
+  .typing .time, .typing .checkline { display: none }
+  .typing .keys { grid-area: keys; display: flex; overflow-x: auto; gap: 4px; padding: 5px 4px; border-top: 1px solid var(--rule); background: var(--page); scrollbar-width: none }
+  .keys button { flex: none; background: var(--sheet); box-shadow: 0 1px 0 var(--rule); font-size: 17px; padding: 0 8px }
+  .keys button.word { font-size: 12.5px; font-weight: 700 }
+}
+@media (prefers-reduced-motion: reduce) { .ln.hot, .ln.flash { animation: none; outline: 1px solid var(--orange); outline-offset: -1px } }
+.time, .time *, #strip, #strip * { -webkit-user-select: none; user-select: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#input">Skip to the code</a>
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M12 1v22" style="stroke:var(--orange);stroke-width:2"/></svg>Meridian<span>larkspur-checkout</span></div>
+    <button id="filebtn" class="tool phone-only" aria-haspopup="dialog"><b></b><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+    <button id="close" class="tool phone-only" aria-label="Close this file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    <h1 class="sr">Meridian code editor</h1>
+    <div class="grow"></div>
+    <button id="save" class="tool" aria-label="Save"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span></span><kbd>⌘S</kbd></button>
+    <button id="findbtn" class="tool" aria-label="Find and replace"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Find</span><kbd>⌘F</kbd></button>
+    <button id="goto" class="tool" aria-label="Go to line"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12m-4-4 4 4-4 4M20 5v14"/></svg><span>Line</span><kbd>⌃G</kbd></button>
+    <button id="theme" class="tool" aria-label="Dark theme" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
+    <button id="cmd" class="tool" aria-label="All commands"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Commands</span><kbd>⌘K</kbd></button>
+  </header>
+
+  <nav class="side" id="side" aria-label="Files and checks">
+    <h2>Files</h2>
+    <ul class="tree" id="tree"></ul>
+    <div class="checks">
+      <h2 id="checkhead">Checks</h2>
+      <ul id="checks" aria-live="polite"></ul>
+      <button class="cta" id="lastpass" hidden>Show when it last passed</button>
+    </div>
+  </nav>
+
+  <main class="sheet">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Open files"></div>
+    <div class="paper">
+      <div class="pastbar" id="pastbar" hidden>
+        <p><b id="pastwhen"></b> <span id="pasttext"></span></p>
+        <button id="usewhole">Use this version</button>
+        <button id="backnow">Back to now</button>
+      </div>
+      <div class="editor" id="editor">
+        <div class="scroller" id="scroller">
+          <div class="content" id="content">
+            <div id="paint" aria-hidden="true"></div>
+            <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+          </div>
+        </div>
+        <div class="mini" id="mini" aria-hidden="true"><canvas></canvas><i></i></div>
+        <div class="bring" id="bring" hidden></div>
+        <form class="find" id="find" hidden role="search" aria-label="Find and replace">
+          <div><input id="q" aria-label="Find" placeholder="Find"><output id="count" aria-live="polite"></output><button type="button" id="case" aria-label="Match capitals" aria-pressed="false">Aa</button><button type="button" id="prev" aria-label="Previous match">↑</button><button id="next" aria-label="Next match">↓</button><button type="button" id="unfind" aria-label="Close find">✕</button></div>
+          <div><input id="r" aria-label="Replace with" placeholder="Replace with"><button type="button" class="wide" id="rep">Replace</button><button type="button" class="wide" id="repall">All</button></div>
+        </form>
+        <div class="empty" id="empty" hidden><b>No file open</b><p>Your files and their history are all still here.</p><button id="reopen">Open cart.js</button></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="checkline" id="checkline"></div>
+
+  <section class="time" aria-label="History of this file">
+    <div class="clock"><output id="clock"></output><span id="ago"></span></div>
+    <div class="strip" id="strip" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="60" aria-label="History of this file. Arrows step through changes.">
+      <svg id="marks" aria-hidden="true"></svg>
+      <div class="veil" id="veil"></div>
+      <div class="ghost" id="ghost" hidden><b></b></div>
+      <div class="head" id="head"><svg viewBox="0 0 44 28" aria-hidden="true"><path d="m17 9-5 5 5 5M27 9l5 5-5 5"/></svg></div>
+      <div class="hint" id="hint" aria-hidden="true">Drag to go back</div>
+    </div>
+    <div class="steps">
+      <button id="earlier" aria-label="One change earlier">‹</button>
+      <button id="later" aria-label="One change later">›</button>
+      <button id="now">Now</button>
+    </div>
+  </section>
+
+  <div class="keys" id="keys" role="toolbar" aria-label="Code symbols"></div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="ask" aria-labelledby="asktitle"><form method="dialog"></form></dialog>
+<dialog id="pal" aria-label="Commands"><input id="palq" role="combobox" aria-expanded="true" aria-controls="pallist" aria-label="Command, file, :line or @function" placeholder="Command, file, :line or @function" autocomplete="off" autocapitalize="off" spellcheck="false"><ul id="pallist" role="listbox"></ul></dialog>
+<dialog id="files" aria-label="Files and checks"></dialog>
+
+<!-- The sample project. -->
+<script type="text/plain" data-file="src/cart.js">
+// The basket: what is in it, and what it costs.
+import { dollars } from './money.js';
+import shop from '../shop.json';
+
+export function total(items, code) {
+  return 0;
+}
+
+/** One line of the receipt for each thing in the basket. */
+export function receipt(items, code) {
+  const rows = items.map((item) => ({
+    label: `${item.qty} × ${item.name}`,
+    amount: dollars(item.price * item.qty),
+  }));
+  rows.push({ label: 'To pay', amount: dollars(total(items, code)) });
+  return rows;
+}
+</script>
+<script type="text/plain" data-file="src/money.js">
+// Money stays in whole cents, so 0.1 + 0.2 never bites us.
+export const dollars = (cents) => '$' + (cents / 100).toFixed(2);
+</script>
+<script type="text/plain" data-file="test/cart.test.js">
+// What the till has to get right. These run as you type.
+import { total } from '../src/cart.js';
+
+const loaf = { name: 'Country loaf', price: 900, qty: 1 };
+const cake = { name: 'Lemon cake', price: 4500, qty: 1 };
+
+check('A loaf costs $9 plus $6', total([loaf]), 1500);
+check('Big orders ship free', total([cake]), 4500);
+check('Coupons keep free delivery', total([cake], 'WELCOME'), 3500);
+</script>
+<script type="text/plain" data-file="README.md">
+# Larkspur checkout
+
+Orders for pickup and delivery.
+
+## Delivery
+- $6 inside the town line.
+- Free from $40, counted before coupons.
+
+## Coupons
+- `WELCOME` takes $10 off a first order.
+- `SORRY` is $20 back for a burnt batch.
+</script>
+<script type="text/plain" data-file="order.css">
+/* The order page. */
+.basket {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.basket td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay {
+  min-height: 3rem;
+  background: #17244a;
+  color: white;
+}
+</script>
+<script type="text/plain" data-file="shop.json">
+{
+  "name": "Larkspur Bakery",
+  "delivery": 600,
+  "freeFrom": 4000,
+  "coupons": {
+    "WELCOME": 1000,
+    "SORRY": 2000
+  }
+}
+</script>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const MIN = 60000, KEY = 'meridian.paper.1';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const short = (name) => name.split('/').pop();
+const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const ago = (t) => { const m = Math.round((Date.now() - t) / MIN); return m < 1 ? 'a moment ago' : m < 90 ? `${m} min ago` : `${Math.round(m / 60)} hours ago`; };
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const phone = matchMedia('(max-width: 760px)');
+
+/* text and changes */
+// A change is a list of edits [position, removed, inserted], applied in order.
+const apply = (text, edits) => edits.reduce((s, [p, x, i]) => s.slice(0, p) + i + s.slice(p + x.length), text);
+function trim(p, x, i) {
+  let a = 0, b = 0;
+  while (a < x.length && a < i.length && x[a] === i[a]) a++;
+  while (b < x.length - a && b < i.length - a && x[x.length - 1 - b] === i[i.length - 1 - b]) b++;
+  return [p + a, x.slice(a, x.length - b), i.slice(a, i.length - b)];
+}
+// Runs of lines that differ between two files.
+function hunks(A, B) {
+  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0, h = null;
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { h = null; i++; j++; continue; }
+    if (!h) out.push(h = { a0: i, a1: i, b0: j, b1: j });
+    if (j >= m || (i < n && L[i + 1][j] >= L[i][j + 1])) h.a1 = ++i; else h.b1 = ++j;
+  }
+  return out;
+}
+const words = (s) => s.match(/\w+|[^\w\s]/g) || [];
+function alike(a, b) {
+  const x = new Set(words(a)), y = new Set(words(b));
+  let same = 0;
+  x.forEach((w) => y.has(w) && same++);
+  return 2 * same / (x.size + y.size || 1);
+}
+// Which old line became which new line inside one hunk.
+function pairs(A, B, h) {
+  const out = new Map();
+  let from = h.b0;
+  for (let i = h.a0; i < h.a1; i++) {
+    let best = -1, score = .55;
+    for (let j = from; j < h.b1; j++) { const s = alike(A[i], B[j]); if (s > score) { score = s; best = j; } }
+    if (best >= 0) { out.set(i, best); from = best + 1; }
+  }
+  return out;
+}
+// Old lines against today's: pairs inside each run first, then lines that were rewritten and moved.
+function match(old, cur) {
+  const runs = hunks(old, cur), pr = new Map();
+  for (const h of runs) pairs(old, cur, h).forEach((j, i) => pr.set(i, j));
+  const used = new Set(pr.values());
+  for (const h of runs) {
+    for (let i = h.a0; i < h.a1; i++) {
+      if (pr.has(i) || old[i].trim().length < 9) continue;
+      for (const other of runs) for (let j = other.b0; j < other.b1; j++) {
+        if (!pr.has(i) && !used.has(j) && alike(old[i], cur[j]) > .75) { pr.set(i, j); used.add(j); }
+      }
+    }
+  }
+  return { runs, pr, used };
+}
+// The part of line a that is not in line b, as [start, end] columns.
+function middle(a, b) {
+  const x = a.match(/\w+|./g) || [], y = b.match(/\w+|./g) || [];
+  let s = 0, e = 0;
+  while (s < x.length && x[s] === y[s]) s++;
+  while (e < x.length - s && e < y.length - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  return [x.slice(0, s).join('').length, a.length - x.slice(x.length - e).join('').length];
+}
+function editsBetween(a, b) {
+  const A = a.split('\n').map((l) => l + '\n'), B = b.split('\n').map((l) => l + '\n'), out = [];
+  let p = 0, done = 0, length = a.length;
+  for (const h of hunks(A, B)) {
+    while (done < h.b0) p += B[done++].length;
+    let x = A.slice(h.a0, h.a1).join(''), i = B.slice(h.b0, h.b1).join(''), q = p;
+    if (q + x.length > length) { // the last line has no newline after it
+      if (x && i) { x = x.slice(0, -1); i = i.slice(0, -1); }
+      else if (i) { q--; i = '\n' + i.slice(0, -1); }
+      else { q--; x = '\n' + x.slice(0, -1); }
+    }
+    const e = trim(q, x, i);
+    out.push(e);
+    length += e[2].length - e[1].length;
+  }
+  return out;
+}
+// The file as it was at time t. A change still being typed then is shown half typed.
+function at(f, t) {
+  let text = f.base, typing = null;
+  for (const op of f.ops) {
+    if (op.t > t) break;
+    if (t >= op.t + op.d) { text = apply(text, op.e); continue; }
+    let shift = 0;
+    for (const [p, x, i] of op.e) {
+      const step = Math.round((t - op.t) / op.d * (x.length + i.length)), q = p + shift;
+      const now = step < x.length ? x.slice(0, x.length - step) : i.slice(0, step - x.length);
+      text = text.slice(0, q) + now + text.slice(q + x.length);
+      shift += now.length - x.length;
+      typing = q + now.length;
+    }
+    break;
+  }
+  return { text, typing };
+}
+
+// Every version of a file: its lines, which of them are newly written, and what was taken out.
+const made = new Map();
+function versions(name) {
+  const f = S.files[name], last = f.ops[f.ops.length - 1], key = `${f.ops.length} ${last && last.d} ${f.text.length} ${f.base.length}`;
+  const had = made.get(name);
+  if (had && had.key === key) return had.list;
+  let text = f.base, lines = text.split('\n'), born = lines.map(() => 0);
+  const list = [{ lines, born, fresh: new Set(), cuts: [], from: 0, to: 0 }];
+  for (const op of f.ops) {
+    text = apply(text, op.e);
+    const next = text.split('\n'), when = next.map(() => 0), fresh = new Set(), cuts = [];
+    let i = 0, j = 0;
+    for (const h of [...hunks(lines, next), { a0: lines.length, a1: lines.length, b0: next.length, b1: next.length }]) {
+      while (j < h.b0) when[j++] = born[i++];
+      while (j < h.b1) { fresh.add(j); when[j++] = op.t; }
+      if (h.a1 - h.a0 > h.b1 - h.b0) cuts.push([h.b1, h.a1 - h.a0 - (h.b1 - h.b0)]);
+      i = h.a1;
+    }
+    lines = next; born = when;
+    list.push({ lines, born, fresh, cuts, from: op.t, to: op.t + op.d });
+  }
+  made.set(name, { key, list });
+  return list;
+}
+
+/* the sample project and saved work */
+function sample(now) {
+  const files = {};
+  document.querySelectorAll('script[data-file]').forEach((el) => {
+    const text = el.textContent.replace(/^\n/, '').replace(/\n$/, '');
+    files[el.dataset.file] = { base: text, text, disk: text, ops: [], saves: [] };
+  });
+  const cart = 'src/cart.js', test = 'test/cart.test.js';
+  const flyer = '  // Free delivery is judged before the coupon. We promised that on the flyer.\n';
+  // [minutes ago, file, what was there, what was typed over it]
+  const story = [
+    [57, cart, 'export function total', 'export function subtotal(items) {\n  let sum = 0;\n  for (const item of items) {\n    sum += item.price * item.qty;\n  }\n  return sum;\n}\n\nexport function total'],
+    [53, cart, '  return 0;', '  const sub = subtotal(items);\n  return sub;'],
+    [49, cart, 'export function total', 'export function discount(code) {\n  return shop.coupons[code] || 0;\n}\n\nexport function total'],
+    [46, cart, '  return sub;', '  const delivery = sub >= shop.freeFrom ? 0 : shop.delivery;\n  return sub + delivery - discount(code);'],
+    [43, cart, '  const delivery', flyer + '  const delivery'],
+    [39, test, "'WELCOME'), 3500);", "'WELCOME'), 3500);\ncheck('No total goes below zero', total([loaf], 'SORRY'), 600);"],
+    [36, cart, 'return sub + delivery - discount(code);', 'return Math.max(0, sub + delivery - discount(code));'],
+    [32, cart, 'return Math.max(0, sub + delivery - discount(code));', 'const due = sub - discount(code);\n  return due + delivery;'],
+    [29, cart, 'discount(code) {\n  return shop.coupons[code] || 0;', 'discount(code, sub) {\n  const off = shop.coupons[code] || 0;\n  return off;'],
+    [27, cart, 'discount(code);', 'discount(code, sub);'],
+    [24, cart, '  return off;', "  // A coupon can't be worth more than the basket.\n  return Math.min(off, sub);"],
+    [19, cart, flyer + '  const delivery = sub >= shop.freeFrom ? 0 : shop.delivery;\n  const due = sub - discount(code, sub);\n', '  const due = sub - discount(code, sub);\n  const delivery = due >= shop.freeFrom ? 0 : shop.delivery;\n'],
+    [14, cart, 'export function subtotal', '/** Prices are in cents. */\nexport function subtotal'],
+    [9, cart, '  let sum = 0;\n  for (const item of items) {\n    sum += item.price * item.qty;\n  }\n  return sum;', '  return items.reduce((sum, item) => sum + item.price * item.qty, 0);'],
+    [5, cart, 'Prices are in cents. */', 'Prices are in cents. Quantities are whole. */'],
+  ];
+  for (const [mins, name, find, put] of story) {
+    const f = files[name], edit = trim(f.text.indexOf(find), find, put);
+    f.ops.push({ t: now - mins * MIN, d: clamp((edit[1].length + edit[2].length) * 500, 8000, 100000), e: [edit] });
+    f.text = apply(f.text, [edit]);
+    f.disk = f.text;
+  }
+  files[cart].saves = [now - 41 * MIN, now - 22 * MIN];
+  files[test].saves = [now - 37 * MIN];
+  files[cart].disk = at(files[cart], now - 22 * MIN).text;
+  return { files, tabs: [cart, test, 'shop.json'], active: cart, theme: 'light', wrap: phone.matches, mini: true, folds: {}, shut: [] };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.files && s.files['src/cart.js']) return s;
+  } catch (e) { /* storage is closed or damaged: start from the sample */ }
+  return sample(Date.now());
+}
+let S = load(), saving, stored = true;
+function write() {
+  clearTimeout(saving);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { if (stored) toast('This browser would not keep a copy, so a reload will lose these changes.'); stored = false; }
+}
+const persist = () => { clearTimeout(saving); saving = setTimeout(write, 200); };
+addEventListener('pagehide', write);
+document.addEventListener('visibilitychange', () => document.hidden && write());
+
+/* changing files */
+const history = {}; // undo and redo, per file, for this visit
+const stacks = (name) => history[name] || (history[name] = { undo: [], redo: [] });
+const dirty = (name) => S.files[name].text !== S.files[name].disk;
+const file = () => (S.active ? S.files[S.active] : null);
+
+function commit(name, edits, kind) {
+  const f = S.files[name], t = Date.now(), last = f.ops[f.ops.length - 1], before = f.text;
+  if (!edits.length) return;
+  f.text = apply(f.text, edits);
+  let merged = false;
+  // Typing that runs on becomes one mark on the strip.
+  if (kind === 'type' && last && last.k === 'type' && t - last.t - last.d < 1200 && last.d < 20000 && edits.length === 1) {
+    const [P, X, I] = last.e[0], [p, x, i] = edits[0];
+    if (p >= P && p + x.length <= P + I.length && !i.startsWith('\n')) { last.e[0] = [P, X, I.slice(0, p - P) + i + I.slice(p - P + x.length)]; merged = true; }
+    else if (p < P && p + x.length === P + I.length) { last.e[0] = [p, x.slice(0, P - p) + X, i]; merged = true; }
+    if (merged) last.d = t - last.t;
+  }
+  if (!merged) f.ops.push({ t: last ? Math.max(t, last.t + last.d + 1) : t, d: 0, e: edits, k: kind });
+  if (kind !== 'undo' && kind !== 'redo') { const h = stacks(name); if (!merged || !h.undo.length) h.undo.push(before); h.redo = []; }
+  while (f.ops.length > 900) { f.base = apply(f.base, f.ops.shift().e); }
+  persist();
+}
+const change = (name, text, kind) => commit(name, editsBetween(S.files[name].text, text), kind);
+function undo(redo) {
+  if (!file()) return;
+  const h = stacks(S.active), from = redo ? h.redo : h.undo, to = redo ? h.undo : h.redo;
+  if (T != null) return setTime(null);
+  if (!from.length) return toast(redo ? 'Nothing to redo.' : 'Nothing to undo from this visit. Drag the strip to go further back.');
+  const text = from.pop(), before = file().text, edits = editsBetween(before, text);
+  to.push(before);
+  commit(S.active, edits, redo ? 'redo' : 'undo');
+  const last = edits[edits.length - 1];
+  render();
+  if (last) caret(last[0] + last[2].length);
+  refresh();
+}
+
+/* colouring */
+const WORDS = new Set('import export from function return const let var for of in if else new this class extends async await while typeof true false null undefined switch case break default throw try catch'.split(' '));
+const RULES = {
+  js: /(\/\/.*)|(\/\*.*?(?:\*\/|$))|('(?:\\.|[^'\\])*'?|"(?:\\.|[^"\\])*"?|`(?:\\.|[^`\\])*`?)|(\d[\d_.]*)|([A-Za-z_$][\w$]*)|(\s+)|(.)/g,
+  css: /(\/\*.*?(?:\*\/|$))|([\w-]+(?=\s*:[^{]*;))|(#[0-9a-fA-F]{3,8}|\d[\d.]*[a-z%]*)|([.#]?[A-Za-z][\w-]*(?=[^;]*\{))|([\w-]+)|(\s+)|(.)/g,
+};
+function colour(line, lang, state) {
+  const out = [], add = (c, t) => { const last = out[out.length - 1]; if (last && last[0] === c) last[1] += t; else out.push([c, t]); };
+  if (lang === 'md') {
+    if (/^#/.test(line)) return [['h', line]];
+    line.split(/(`[^`]*`)/).forEach((part) => part && add(part[0] === '`' ? 's' : '', part));
+    return out;
+  }
+  let from = 0;
+  if (state.comment) {
+    const end = line.indexOf('*/');
+    from = end < 0 ? line.length : end + 2;
+    if (from) add('c', line.slice(0, from));
+    state.comment = end < 0;
+  }
+  const re = new RegExp(lang === 'css' ? RULES.css : RULES.js);
+  re.lastIndex = from;
+  let m;
+  while ((m = re.exec(line))) {
+    const t = m[0], after = line.slice(re.lastIndex);
+    const comment = lang === 'css' ? m[1] : m[1] || m[2];
+    if (comment) { add('c', t); if (t.startsWith('/*') && !(t.length > 3 && t.endsWith('*/'))) state.comment = true; }
+    else if (lang === 'css') add(m[2] ? 'p' : m[3] ? 'n' : m[4] ? 'k' : m[7] ? 'o' : '', t);
+    else if (m[3]) add(lang === 'json' && /^\s*:/.test(after) ? 'p' : 's', t);
+    else if (m[4]) add('n', t);
+    else if (m[5]) add(WORDS.has(t) ? 'k' : after[0] === '(' ? 'f' : line[m.index - 1] === '.' ? 'p' : '', t);
+    else add(m[7] ? 'o' : '', t);
+  }
+  return out;
+}
+// One line as HTML, with marks over columns and the typing caret.
+function paintLine(parts, marks, caretAt) {
+  let html = '', col = 0;
+  for (const [cls, text] of parts) {
+    const cuts = [0, text.length];
+    for (const m of marks) for (const c of [m[0] - col, m[1] - col]) if (c > 0 && c < text.length) cuts.push(c);
+    if (caretAt > col && caretAt < col + text.length) cuts.push(caretAt - col);
+    cuts.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i], b = cuts[i + 1];
+      if (a === b) continue;
+      const over = marks.filter((m) => m[0] <= col + a && m[1] >= col + b).map((m) => m[2]);
+      const c = [cls, ...over].join(' ').trim(), piece = esc(text.slice(a, b));
+      if (caretAt === col + a) html += '<i class="gc"></i>';
+      html += c ? `<span class="${c}">${piece}</span>` : piece;
+    }
+    col += text.length;
+  }
+  return html + (caretAt === col ? '<i class="gc"></i>' : '');
+}
+// Which lines can fold: header line -> last hidden line.
+function blocks(lines) {
+  const open = [], out = new Map();
+  let comment = false;
+  lines.forEach((line, n) => {
+    if (comment) { if (line.includes('*/')) comment = false; return; }
+    const code = line.replace(/(['"`])(?:\\.|(?!\1).)*\1|\/\/.*|\/\*.*?\*\//g, '');
+    if (code.includes('/*')) comment = true;
+    for (const ch of code) {
+      if ('{[('.includes(ch)) open.push(n);
+      else if ('}])'.includes(ch)) { const h = open.pop(); if (h != null && n - h > 1 && !(out.get(h) >= n - 1)) out.set(h, n - 1); }
+    }
+  });
+  return out;
+}
+
+/* the page */
+const ta = $('#input'), paint = $('#paint'), scroller = $('#scroller'), mini = $('#mini'), canvas = $('canvas', mini), strip = $('#strip');
+let T = null;                  // null is now, otherwise the moment being read
+const picked = new Set();      // old lines chosen to bring forward
+let lines = [''], shown = '', vis = [0], folds = new Set(), map = new Map(), changed = new Set(), coloured = [];
+let flash = null, hotLine = null;
+const find = { open: false, hits: [], i: 0, cs: false };
+
+const lang = () => (S.active.endsWith('.json') ? 'json' : S.active.endsWith('.css') ? 'css' : S.active.endsWith('.md') ? 'md' : 'js');
+const lineOf = (text, pos) => text.slice(0, pos).split('\n').length - 1;
+// Positions in the textarea skip folded lines; positions in the file do not.
+function toFile(off) {
+  const start = [0];
+  lines.forEach((l) => start.push(start[start.length - 1] + l.length + 1));
+  let seen = 0;
+  for (const n of vis) {
+    if (off <= seen + lines[n].length) return start[n] + off - seen;
+    seen += lines[n].length + 1;
+  }
+  return lines.join('\n').length;
+}
+function toShown(pos) {
+  let start = 0, seen = 0, k = 0;
+  for (let n = 0; n < lines.length; n++) {
+    const here = vis[k] === n;
+    if (pos <= start + lines[n].length) return here ? seen + pos - start : Math.max(0, seen - 1);
+    start += lines[n].length + 1;
+    if (here) { seen += lines[n].length + 1; k++; }
+  }
+  return shown.length;
+}
+const lineAtCaret = () => vis[shown.slice(0, ta.selectionStart).split('\n').length - 1] || 0;
+
+function render() {
+  const f = file();
+  document.body.classList.toggle('past', T != null);
+  $('#empty').hidden = !!f;
+  $('#editor').classList.toggle('wrap', S.wrap);
+  $('#editor').classList.toggle('no-mini', !S.mini);
+  ta.wrap = S.wrap ? 'soft' : 'off';
+  renderTabs(); renderTree(); renderSave();
+  if (!f) { ta.value = shown = ''; paint.innerHTML = ''; lines = ['']; vis = [0]; }
+  else paintFile(f);
+  ta.tabIndex = f ? 0 : -1;
+  markBroken();
+  ta.style.height = paint.offsetHeight + 'px';
+  renderPast(); drawMini();
+}
+
+function paintFile(f) {
+  const past = T != null, snap = past ? at(f, T) : null, view = past ? snap.text : f.text;
+  lines = view.split('\n');
+  map = blocks(lines);
+  folds = new Set(past ? [] : (S.folds[S.active] || []).filter((n) => map.has(n)));
+  vis = [];
+  for (let n = 0; n < lines.length; n++) { vis.push(n); if (folds.has(n)) n = map.get(n); }
+  shown = vis.map((n) => lines[n]).join('\n');
+  if (ta.value !== shown) {
+    const at_ = ta.selectionStart;
+    ta.value = shown;
+    ta.setSelectionRange(Math.min(at_, shown.length), Math.min(at_, shown.length));
+  }
+  ta.readOnly = past;
+  ta.setAttribute('aria-label', past ? `${S.active} at ${clock(T)}, read only. Enter picks an orange line.` : `${S.active}. Escape then Tab leaves the editor.`);
+
+  const info = new Map(), of = (n) => info.get(n) || info.set(n, { cls: [], marks: [], later: 0 }).get(n);
+  changed = new Set();
+  let caretAt = -1;
+  hotLine = null;
+  if (past) {
+    const cur = f.text.split('\n'), { runs, pr, used } = match(lines, cur);
+    for (const h of runs) {
+      for (let i = h.a0; i < h.a1; i++) {
+        if (!lines[i].trim()) continue;
+        changed.add(i);
+        of(i).cls.push('diff');
+        if (picked.has(i)) of(i).cls.push('picked');
+        const part = pr.has(i) && middle(lines[i], cur[pr.get(i)]);
+        if (part && part[1] - part[0] < lines[i].trim().length * .5) of(i).marks.push([...part, 'd']);
+      }
+      let extra = 0;
+      for (let j = h.b0; j < h.b1; j++) if (!used.has(j) && cur[j].trim()) extra++;
+      if (extra > 0 && h.a1 > 0) of(h.a1 - 1).later += extra;
+    }
+    // Glow where the file was being changed at this moment.
+    const next = f.ops.find((op) => op.t > T), pos = snap.typing ?? (next && next.e[0][0]);
+    if (pos != null) {
+      hotLine = lineOf(view, pos);
+      of(hotLine).cls.push('hot');
+      if (snap.typing != null) caretAt = pos - view.lastIndexOf('\n', pos - 1) - 1;
+    }
+  } else {
+    for (const h of hunks(f.disk.split('\n'), lines)) for (let i = h.b0; i < h.b1; i++) { of(i).cls.push('unsaved'); changed.add(i); }
+    if (flash && flash.name === S.active && Date.now() < flash.until) flash.lines.forEach((n) => of(n).cls.push('flash'));
+  }
+  search(view);
+  find.hits.forEach((hit, k) => of(hit.line).marks.push([hit.col, hit.col + hit.len, k === find.i ? 'm cur' : 'm']));
+
+  const state = {}, language = lang();
+  coloured = lines.map((l) => colour(l, language, state));
+  const born = past || phone.matches || S.wrap ? [] : versions(S.active).slice(-1)[0].born;
+  const room = scroller.clientWidth - 190, charW = 8.7;
+  const note = (n) => {
+    if (!born[n] || Date.now() - born[n] > 31 * MIN || !lines[n].trim() || lines[n].length * charW > room) return '';
+    return born[n - 1] === born[n] && lines[n - 1].trim() ? '<u></u>' : `<u></u><time data-t="${born[n]}">${ago(born[n])}</time>`;
+  };
+  paint.innerHTML = vis.map((n) => {
+    const x = info.get(n) || { cls: [], marks: [], later: 0 }, fold = map.has(n) && !past;
+    return `<div class="ln ${x.cls.join(' ')}" data-n="${n}"><b>${n + 1}</b>${fold ? `<s data-fold="${n}" title="${folds.has(n) ? 'Open' : 'Fold'} this block">${folds.has(n) ? '▸' : '▾'}</s>` : ''}<code>${paintLine(coloured[n], x.marks, n === hotLine ? caretAt : -1)}${folds.has(n) ? `<span class="more">… ${count(map.get(n) - n, 'line')}</span>` : ''}</code>${x.later ? `<em title="${count(x.later, 'line')} added later">+${x.later}<i> added later</i></em>` : ''}${note(n)}</div>`;
+  }).join('');
+}
+
+// Write the first failing check next to the function it calls.
+function markBroken() {
+  const old = $('.broke-note', paint);
+  if (old) old.remove();
+  const c = latest && latest.out.find((x) => !x.ok);
+  if (!c || !file() || T != null || phone.matches) return;
+  const test = S.files['test/cart.test.js'].text.split('\n').find((l) => l.includes(c.name));
+  const called = test && test.match(/,\s*([A-Za-z_$][\w$]*)\(/);
+  if (!called) return;
+  const n = lines.findIndex((l) => new RegExp(`function ${called[1].replace('$', '\\$')}\\b`).test(l));
+  const code = n >= 0 && $(`[data-n="${n}"] code`, paint);
+  const room = code ? scroller.clientWidth - 110 - lines[n].length * 8.7 : 0;
+  if (room > 130) code.insertAdjacentHTML('beforeend', `<span class="broke-note" data-do="lastpass">✕ gets ${esc(money(c.got))}${room > 260 ? `, should be ${esc(money(c.want))}` : ''}</span>`);
+}
+
+function renderPast() {
+  const past = T != null && !!file();
+  $('#pastbar').hidden = !past;
+  const bar = $('#bring');
+  bar.hidden = !past;
+  if (!past) return;
+  $('#pastwhen').textContent = `${clock(T)}, ${ago(T)}.`;
+  $('#pasttext').textContent = 'You are reading an older version. The newest one is safe.';
+  const n = picked.size;
+  const html = n ? `<p>${count(n, 'line')} picked</p><button class="go" data-do="bring">Bring ${n === 1 ? 'it' : 'them'} to now</button>`
+    : `<p>${changed.size ? (phone.matches ? 'Tap an orange line to pick it.' : 'Click an orange line to pick it.') : 'Every line here is still in your file.'}</p>`;
+  if (bar.dataset.html !== html) bar.innerHTML = bar.dataset.html = html;
+}
+
+function renderTabs() {
+  $('#tabs').innerHTML = S.tabs.map((name) => {
+    const on = name === S.active;
+    return `<div class="tab ${on ? 'on' : ''}" role="presentation"><button role="tab" aria-selected="${on}" data-open="${name}">${short(name)}${dirty(name) ? '<i class="dot" title="Unsaved changes"></i><span class="sr">, unsaved</span>' : ''}</button><button data-close="${name}" aria-label="Close ${short(name)}">✕</button></div>`;
+  }).join('');
+}
+function renderTree() {
+  const item = (name, deep) => `<li class="${deep ? 'deep' : ''}"><button data-open="${name}" class="${name === S.active ? 'on' : ''}" ${name === S.active ? 'aria-current="true"' : ''}>${short(name)}${dirty(name) ? '<i class="dot" title="Unsaved changes"></i><span class="sr">, unsaved</span>' : ''}</button></li>`;
+  const names = Object.keys(S.files);
+  const html = ['src', 'test'].map((dir) => {
+    const shut = S.shut.includes(dir);
+    return `<li><button class="dir" data-dir="${dir}" aria-expanded="${!shut}">${shut ? '▸' : '▾'} ${dir}/</button></li>` + (shut ? '' : names.filter((n) => n.startsWith(dir + '/')).map((n) => item(n, true)).join(''));
+  }).join('') + names.filter((n) => !n.includes('/')).map((n) => item(n)).join('');
+  $('#tree').innerHTML = html;
+}
+function renderSave() {
+  const f = file(), due = !!f && dirty(S.active), save = $('#save');
+  save.classList.toggle('due', due);
+  save.disabled = !f;
+  $('span', save).textContent = due ? 'Save' : 'Saved';
+  save.setAttribute('aria-label', due ? 'Save. There are unsaved changes' : 'Saved');
+  $('b', $('#filebtn')).textContent = f ? short(S.active) : 'Files';
+  $('#close').disabled = !f;
+}
+/* minimap */
+function drawMini() {
+  if (!S.mini || phone.matches) return;
+  const w = mini.clientWidth, h = mini.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  if (!w || !h) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d'), css = getComputedStyle(document.documentElement), ink = {};
+  for (const [k, v] of [['k', '--key'], ['s', '--str'], ['n', '--num'], ['f', '--fn'], ['c', '--com'], ['p', '--fn'], ['o', '--soft'], ['h', '--key'], ['', '--ink']]) ink[k] = css.getPropertyValue(v);
+  g.scale(dpr, dpr);
+  if (!file()) return;
+  const step = Math.min(5, (h - 16) / vis.length);
+  vis.forEach((n, row) => {
+    const y = 10 + row * step;
+    if (changed.has(n)) { g.fillStyle = css.getPropertyValue('--orange'); g.globalAlpha = .3; g.fillRect(4, y - 1, w - 8, step); g.globalAlpha = 1; g.fillRect(0, y - 1, 3, step); }
+    let x = 10;
+    for (const [cls, text] of coloured[n]) {
+      if (text.trim()) { g.fillStyle = ink[cls]; g.globalAlpha = .7; g.fillRect(x, y, Math.min(text.length * 1.15, w - 6 - x), Math.max(1.5, step - 2)); g.globalAlpha = 1; }
+      x += text.length * 1.15;
+      if (x > w - 8) break;
+    }
+  });
+  mini.dataset.step = step;
+  placeMini();
+}
+function placeMini() {
+  const step = +mini.dataset.step || 4, row = parseFloat(getComputedStyle(paint).lineHeight) || 24, box = $('i', mini);
+  const lh = paint.firstElementChild ? paint.offsetHeight / Math.max(1, paint.childElementCount) : row;
+  box.style.top = 10 + scroller.scrollTop / lh * step + 'px';
+  box.style.height = Math.min(scroller.clientHeight / lh, vis.length) * step + 'px';
+}
+function miniJump(e) {
+  const y = e.clientY - mini.getBoundingClientRect().top, lh = paint.offsetHeight / Math.max(1, vis.length);
+  scroller.scrollTop = (y - 10) / (+mini.dataset.step || 4) * lh - scroller.clientHeight / 2;
+}
+mini.addEventListener('pointerdown', (e) => { mini.setPointerCapture(e.pointerId); miniJump(e); });
+mini.addEventListener('pointermove', (e) => mini.hasPointerCapture(e.pointerId) && miniJump(e));
+scroller.addEventListener('scroll', placeMini, { passive: true });
+
+/* moving around */
+function reveal(n, always) {
+  const row = $(`[data-n="${n}"]`, paint);
+  if (!row) return;
+  const top = row.offsetTop + 10, h = scroller.clientHeight;
+  if (always || top < scroller.scrollTop + 8 || top > scroller.scrollTop + h - 90) scroller.scrollTo({ top: top - h * .4, behavior: 'auto' });
+}
+function caret(pos, focus) {
+  const n = lineOf(lines.join('\n'), pos);
+  if (!vis.includes(n)) { openFolds(n); render(); }
+  const off = toShown(pos);
+  if (focus) ta.focus({ preventScroll: true });
+  ta.setSelectionRange(off, off);
+  reveal(n);
+  markHere();
+}
+function openFolds(n) { S.folds[S.active] = (S.folds[S.active] || []).filter((h) => !(h < n && map.get(h) >= n)); }
+function markHere() {
+  const old = $('.here', paint);
+  if (old) old.classList.remove('here');
+  if (document.activeElement === ta) { const row = $(`[data-n="${lineAtCaret()}"]`, paint); if (row) row.classList.add('here'); }
+}
+function goLine(n) {
+  const text = lines.join('\n').split('\n');
+  caret(text.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0), true);
+  reveal(n - 1, true);
+  markHere();
+}
+function open(name, line) {
+  if (!S.tabs.includes(name)) S.tabs.push(name);
+  if (S.active !== name) { S.active = name; T = null; picked.clear(); scroller.scrollTo(0, 0); }
+  persist();
+  render(); refresh();
+  if (line != null) goLine(line);
+}
+
+/* time */
+let span = { from: 0, to: 1, gap: false };
+function timeWindow() {
+  const now = Date.now();
+  const last = Math.max(now - 30 * MIN, ...Object.values(S.files).map((f) => { const o = f.ops[f.ops.length - 1]; return o ? o.t + o.d : 0; }));
+  const to = Math.min(now, last + 4 * MIN);
+  return { from: to - 62 * MIN, to, gap: now - to > MIN };
+}
+const PAD = 22;
+const X = (t) => PAD + clamp((t - span.from) / (span.to - span.from), 0, 1) * (strip.clientWidth - PAD * 2);
+
+function setTime(t) {
+  if (!file()) return;
+  span = timeWindow();
+  if (t != null && t >= span.to) t = null;
+  if (t != null) t = Math.max(span.from, t);
+  if (t !== T) { picked.clear(); $('#toast').hidden = true; }
+  const top = scroller.scrollTop;
+  T = t;
+  S.scrubbed = $('#hint').hidden = true;
+  showGhost(null);
+  persist();
+  render();
+  scroller.scrollTop = top;
+  if (hotLine != null) reveal(hotLine);
+  moveHead();
+  refresh();
+}
+function moveHead() {
+  const f = file(), t = T ?? Date.now();
+  $('#head').style.transform = `translateX(${X(T ?? span.to)}px)`;
+  $('#veil').style.width = T == null ? '0' : Math.max(0, X(span.to) - X(T)) + 6 + 'px';
+  $('#clock').textContent = clock(t);
+  $('#ago').textContent = `${T == null ? 'now' : ago(T)}${f && !phone.matches ? ' · ' + short(S.active) : ''}`;
+  $('#now').disabled = T == null;
+  $('#earlier').disabled = !f || !f.ops.length || (T != null && T <= Math.max(span.from, f.ops[0].t - 1));
+  $('#later').disabled = T == null;
+  strip.setAttribute('aria-valuenow', Math.round(clamp((t - span.from) / MIN, 0, 60)));
+  strip.setAttribute('aria-valuetext', T == null ? 'Now' : `${clock(T)}, ${ago(T)}`);
+}
+function step(dir) {
+  const f = file();
+  if (!f) return;
+  if (dir < 0) {
+    const op = [...f.ops].reverse().find((o) => T == null || o.t < T);
+    if (op) setTime(op.t - 1);
+  } else if (T != null) {
+    const op = f.ops.find((o) => o.t + o.d >= T);
+    setTime(op && op !== f.ops[f.ops.length - 1] ? op.t + op.d + 1 : null);
+  }
+}
+
+// The strip: every line of the file flowing through time, orange while the ink is wet.
+function drawStrip() {
+  span = timeWindow();
+  const f = file(), W = strip.clientWidth, H = strip.clientHeight, top = 17, band = H - 23, deep = band - top - 5;
+  const svg = $('#marks');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let out = '';
+  const every = W < 500 ? 20 : 10;
+  for (let t = Math.ceil(span.from / (every * MIN)) * every * MIN; t < span.to; t += every * MIN) {
+    const x = X(t);
+    if (x > PAD + 6 && x < W - PAD - 48) out += `<path class="grid" d="M${x} 8V${band + 4}"/><text x="${x}" y="${H - 5}" text-anchor="middle">${clock(t)}</text>`;
+  }
+  out += `<text x="${W - PAD}" y="${H - 5}" text-anchor="middle">now</text>`;
+  if (span.gap) out += `<path class="grid" d="M${W - PAD - 16} ${top}l5 ${deep / 3}-5 ${deep / 3} 5 ${deep / 3}"/>`;
+  if (f) {
+    const list = versions(S.active), high = Math.max(...list.map((v) => v.lines.length)), row = Math.min(4.5, deep / high);
+    const d = { code: '', note: '', wet: '' };
+    let cut = '';
+    list.forEach((v, i) => {
+      const a = i ? v.from : span.from, b = i + 1 < list.length ? list[i + 1].from : span.to;
+      if (b <= span.from) return;
+      const x1 = X(a), x2 = Math.max(x1 + .5, X(b)), wet = Math.min(x2, Math.max(x1 + 10, X(v.to)));
+      v.lines.forEach((line, n) => {
+        const t = line.trim();
+        if (!t) return;
+        const y = (top + (n + .5) * row).toFixed(1), kind = /^(\/\/|\/\*|\*|#)/.test(t) ? 'note' : 'code';
+        const fresh = v.fresh.has(n) && v.from > span.from;
+        if (fresh) d.wet += `M${x1} ${y}H${wet}`;
+        d[kind] += `M${fresh ? wet : x1} ${y}H${x2}`;
+      });
+      if (v.from > span.from) for (const [n, rows] of v.cuts) cut += `M${x1 + 1} ${top + n * row}v${Math.max(4, rows * row)}`;
+    });
+    for (const k of ['code', 'note', 'wet']) out += `<path class="${k}" d="${d[k]}" stroke-width="${(row * .74).toFixed(2)}"/>`;
+    out += `<path class="cut" d="${cut}"/>`;
+    for (const t of f.saves) if (t > span.from) out += `<g class="flag"><path d="M${X(t)} 3h9l-3 4 3 4h-9z"/><path d="M${X(t)} 3v${top - 3}"/></g>`;
+    out += `<text x="${PAD - 6}" y="${band + 6}" text-anchor="end">✓</text>`;
+    band_.forEach((b) => { out += `<path class="${b.ok ? 'pass' : 'fail'}" d="M${X(b.a)} ${band + 2}H${Math.max(X(b.a) + 1, X(b.b))}"/>`; });
+    const n = band_.length, broke = n > 1 && !band_[n - 1].ok && band_[n - 2].ok && band_[n - 1].a;
+    if (broke) out += `<path class="broke" d="M${X(broke)} 4V${band + 4}"/><text class="tag" x="${X(broke) + 6}" y="12">✕ broke here</text>`;
+  }
+  svg.innerHTML = out;
+  moveHead();
+}
+
+let dragging = false, wanted, frame = 0;
+function scrub(x) {
+  const box = strip.getBoundingClientRect(), k = (x - box.left - PAD) / (box.width - PAD * 2);
+  wanted = k >= .995 ? null : span.from + clamp(k, 0, 1) * (span.to - span.from);
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; setTime(wanted); });
+}
+strip.addEventListener('pointerdown', (e) => { dragging = true; showGhost(null); strip.setPointerCapture(e.pointerId); strip.focus({ preventScroll: true }); scrub(e.clientX); });
+const ghost = $('#ghost');
+function showGhost(t) {
+  ghost.hidden = t == null;
+  if (t == null) return;
+  ghost.style.transform = `translateX(${X(t)}px)`;
+  ghost.firstElementChild.textContent = clock(t);
+}
+strip.addEventListener('pointermove', (e) => {
+  if (dragging) return scrub(e.clientX);
+  const box = strip.getBoundingClientRect(), k = (e.clientX - box.left - PAD) / (box.width - PAD * 2);
+  if (e.pointerType === 'mouse') showGhost(k > 0 && k < .99 ? span.from + k * (span.to - span.from) : null);
+});
+strip.addEventListener('pointerleave', () => showGhost(null));
+paint.addEventListener('pointerleave', () => showGhost(null));
+// A note in the margin points at its moment on the strip.
+paint.addEventListener('pointerover', (e) => { const when = e.target.closest('time'); showGhost(when ? +when.dataset.t : null); });
+for (const type of ['pointerup', 'pointercancel']) strip.addEventListener(type, () => { dragging = false; });
+strip.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  setTime((T ?? span.to) + d * 4000);
+}, { passive: false });
+strip.addEventListener('keydown', (e) => {
+  const t = T ?? span.to;
+  const go = { ArrowLeft: () => step(-1), ArrowDown: () => step(-1), ArrowRight: () => step(1), ArrowUp: () => step(1), PageDown: () => setTime(t - 10 * MIN), PageUp: () => setTime(t + 10 * MIN), Home: () => setTime(span.from), End: () => setTime(null) }[e.key];
+  if (go) { e.preventDefault(); go(); }
+});
+
+/* bring forward */
+function pick(n) {
+  if (T == null || !changed.has(n)) return;
+  if (!picked.delete(n)) picked.add(n);
+  const top = scroller.scrollTop;
+  render();
+  scroller.scrollTop = top;
+}
+// Picked old lines go into today's file: rewritten ones are swapped, deleted ones go back.
+function bring(only) {
+  const chosen = only != null ? [only] : [...picked].sort((a, b) => a - b);
+  if (!chosen.length) return;
+  const cur = file().text.split('\n'), swap = new Map(), add = new Map(), from = T;
+  const { runs, pr } = match(lines, cur);
+  for (const h of runs) {
+    for (const i of chosen.filter((n) => n >= h.a0 && n < h.a1)) {
+      if (pr.has(i)) { swap.set(pr.get(i), lines[i]); continue; }
+      let place = null;
+      for (let k = i + 1; k < h.a1 && place == null; k++) if (pr.has(k)) place = pr.get(k);
+      for (let k = i - 1; k >= h.a0 && place == null; k--) if (pr.has(k)) place = pr.get(k) + 1;
+      place = place ?? h.b0;
+      add.set(place, [...(add.get(place) || []), lines[i]]);
+    }
+  }
+  const next = [], landed = [];
+  for (let j = 0; j <= cur.length; j++) {
+    for (const l of add.get(j) || []) { landed.push(next.length); next.push(l); }
+    if (j === cur.length) break;
+    if (swap.has(j)) landed.push(next.length);
+    next.push(swap.has(j) ? swap.get(j) : cur[j]);
+  }
+  change(S.active, next.join('\n'), 'bring');
+  S.folds[S.active] = [];
+  flash = { name: S.active, lines: landed, until: Date.now() + 2600 };
+  setTime(null);
+  if (landed.length) reveal(landed[0]);
+  toast(`Brought ${count(chosen.length, 'line')} from ${clock(from)}. Everything else stayed as it was.`, 'Undo', () => undo());
+}
+function useWhole() {
+  const from = T, text = at(file(), T).text;
+  change(S.active, text, 'restore');
+  setTime(null);
+  toast(`The file is as it was at ${clock(from)}. The newer one is still on the strip.`, 'Undo', () => undo());
+}
+
+/* checks: the test file really runs, in a worker */
+const WORKER = `onmessage = (e) => { const out = []; try { new Function('check', e.data)((name, got, want) => out.push({ name: String(name), got: String(got), want: String(want), ok: Object.is(got, want) })); postMessage({ out }); } catch (err) { postMessage({ out, err: err.name + ': ' + err.message }); } };`;
+const workerURL = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+const results = new Map();
+let worker = null, queue = Promise.resolve();
+function program(t) {
+  for (const f of Object.values(S.files)) { const half = t != null && f.ops.find((o) => o.t <= t && t < o.t + o.d); if (half) t = half.t - 1; }
+  const get = (name) => (t == null ? S.files[name].text : at(S.files[name], t).text);
+  const bare = (s) => s.replace(/^\s*import\b.*$/gm, '').replace(/^export\s+(default\s+)?/gm, '');
+  let shop;
+  try { shop = JSON.stringify(JSON.parse(get('shop.json'))); } catch (e) { return null; }
+  return `const shop = ${shop};\n` + ['src/money.js', 'src/cart.js', 'test/cart.test.js'].map((n) => bare(get(n))).join('\n;\n');
+}
+function run(code) {
+  if (code == null) return Promise.resolve({ out: [], err: "shop.json isn't valid JSON yet." });
+  if (results.has(code)) return Promise.resolve(results.get(code));
+  const job = () => results.get(code) || new Promise((done) => {
+    worker = worker || new Worker(workerURL);
+    const end = (r) => { clearTimeout(timer); if (results.size > 300) results.clear(); results.set(code, r); done(r); };
+    const timer = setTimeout(() => { worker.terminate(); worker = null; end({ out: [], err: 'Stopped: the code ran for too long.' }); }, 700);
+    worker.onmessage = (e) => end(e.data);
+    worker.onerror = () => end({ out: [], err: 'The checks could not run.' });
+    worker.postMessage(code);
+  });
+  return (queue = queue.then(job));
+}
+const passing = (r) => !r.err && r.out.length > 0 && r.out.every((c) => c.ok);
+const moments = () => [...new Set(Object.values(S.files).flatMap((f) => f.ops.map((o) => o.t + o.d)))].sort((a, b) => a - b);
+let band_ = [], round = 0, later, latest = null, wasGreen = null;
+function refresh() {
+  clearTimeout(later);
+  const mine = ++round;
+  drawStrip();
+  later = setTimeout(async () => {
+    const r = await run(program(T));
+    if (mine !== round) return;
+    latest = r;
+    renderChecks(r);
+    if (dragging) return;
+    const times = [timeWindow().from, ...moments().filter((t) => t > span.from)], next = [];
+    for (let i = 0; i < times.length; i++) {
+      const ok = passing(await run(program(times[i])));
+      if (mine !== round) return;
+      const b = i + 1 < times.length ? times[i + 1] : span.to;
+      if (next.length && next[next.length - 1].ok === ok) next[next.length - 1].b = b; else next.push({ a: times[i], b, ok });
+    }
+    band_ = next;
+    drawStrip();
+  }, dragging ? 0 : 140);
+}
+const money = (v) => (/^-?\d+$/.test(v) ? (v < 0 ? '-' : '') + '$' + (Math.abs(v) / 100).toFixed(2) : v);
+function renderChecks(r) {
+  markBroken();
+  const failed = r.out.filter((c) => !c.ok), when = T == null ? '' : ` at ${clock(T)}`;
+  $('#checkhead').textContent = 'Checks' + when;
+  const item = (c) => `<li class="${c.ok ? '' : 'no'}"><button data-check="${esc(c.name)}"><i aria-hidden="true">${c.ok ? '✓' : '✕'}</i><span>${esc(c.name)}<span class="sr">, ${c.ok ? 'passing' : 'failing'}</span>${c.ok ? '' : `<small>gets ${esc(money(c.got))}, should be ${esc(money(c.want))}</small>`}</span></button></li>`;
+  $('#checks').innerHTML = r.err ? `<li class="no"><button data-open="test/cart.test.js"><i>✕</i><span>Can't run yet<small>${esc(r.err)}</small></span></button></li>` : r.out.map(item).join('');
+  const canLook = T == null && (failed.length > 0 || !!r.err);
+  $('#lastpass').hidden = !canLook;
+  const c = failed[0];
+  const head = r.err ? `<span class="bad">✕ Checks can't run${when}</span><br>${esc(r.err)}`
+    : c ? `<span class="bad">✕ ${esc(c.name)}</span><br>gets ${esc(money(c.got))}, should be ${esc(money(c.want))}${when}`
+    : `<span class="good">✓ All ${r.out.length} checks pass</span>${when}`;
+  $('#checkline').innerHTML = `<p>${head}</p>` + (canLook ? '<button data-do="lastpass">Last passed</button>' : '');
+  if (T != null) return;
+  const green = passing(r);
+  if (green && wasGreen === false) for (const el of [$('.checks'), $('#checkline')]) { el.classList.remove('won'); void el.offsetWidth; el.classList.add('won'); }
+  wasGreen = green;
+}
+async function lastPass() {
+  const r = latest || await run(program(null));
+  const broken = r.out.find((c) => !c.ok);
+  const good = (x) => (broken ? x.out.some((c) => c.name === broken.name && c.ok) : passing(x));
+  const times = moments();
+  for (let i = times.length - 2; i >= 0; i--) {
+    if (!good(await run(program(times[i])))) continue;
+    const after = times[i + 1];
+    const name = Object.keys(S.files).find((n) => S.files[n].ops.some((o) => o.t + o.d === after));
+    const op = S.files[name].ops.find((o) => o.t + o.d === after);
+    if (name !== S.active) open(name);
+    closeDialogs();
+    setTime(op.t - 1);
+    if (hotLine != null) reveal(hotLine, true);
+    toast(`It last passed at ${clock(op.t)}. The next change broke it.`);
+    return;
+  }
+  toast('It has not passed at any point on this strip.');
+}
+
+/* typing */
+function onInput() {
+  if (!file() || T != null) return;
+  const before = shown, after = ta.value, end = ta.selectionEnd;
+  let a = 0, b = 0;
+  while (b < before.length && b < after.length - end && before[before.length - 1 - b] === after[after.length - 1 - b]) b++;
+  while (a < before.length - b && a < after.length - b && before[a] === after[a]) a++;
+  const p = toFile(a), q = toFile(before.length - b), was = file().text, put = after.slice(a, after.length - b), gone = was.slice(p, q);
+  if (!gone && !put) return;
+  // Keep folds on the right lines, and open any fold the edit touched.
+  const l0 = lineOf(was, p), l1 = lineOf(was, q), grew = put.split('\n').length - gone.split('\n').length;
+  S.folds[S.active] = (S.folds[S.active] || []).filter((h) => h < l0 || h > l1).map((h) => (h > l1 ? h + grew : h));
+  commit(S.active, [[p, gone, put]], 'type');
+  flash = null;
+  const top = scroller.scrollTop, left = scroller.scrollLeft;
+  render();
+  scroller.scrollTo(left, top);
+  const off = toShown(p + put.length);
+  if (ta.selectionStart !== off) ta.setSelectionRange(off, off);
+  follow(); markHere(); refresh();
+}
+function follow() {
+  const row = $(`[data-n="${lineAtCaret()}"]`, paint);
+  if (!row) return;
+  const y = row.offsetTop + 10, h = scroller.clientHeight;
+  if (y < scroller.scrollTop) scroller.scrollTop = y - 10;
+  else if (y + row.offsetHeight > scroller.scrollTop + h - 30) scroller.scrollTop = y + row.offsetHeight - h + 30;
+  if (S.wrap) return;
+  const col = ta.selectionStart - ta.value.lastIndexOf('\n', ta.selectionStart - 1) - 1;
+  const ch = parseFloat(getComputedStyle(ta).fontSize) * .6, x = col * ch, room = scroller.clientWidth - row.firstElementChild.offsetWidth - 40;
+  if (x < scroller.scrollLeft) scroller.scrollLeft = x - 20;
+  else if (x > scroller.scrollLeft + room) scroller.scrollLeft = x - room;
+}
+// Types text at the caret.
+function type(text) {
+  if (ta.readOnly) return;
+  ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+  onInput();
+}
+function indent(out) {
+  const s = ta.selectionStart, e = ta.selectionEnd;
+  if (!out && s === e) return type('  ');
+  const from = shown.lastIndexOf('\n', s - 1) + 1, block = shown.slice(from, e);
+  const next = out ? block.replace(/^ {1,2}/gm, '') : block.replace(/^/gm, '  ');
+  if (next === block) return;
+  ta.setRangeText(next, from, e, 'end');
+  const newEnd = from + next.length;
+  onInput();
+  ta.setSelectionRange(s === e ? Math.max(from, s - (block.length - next.length)) : from, s === e ? Math.max(from, s - (block.length - next.length)) : newEnd);
+}
+let leaving = false;
+ta.addEventListener('input', onInput);
+ta.addEventListener('beforeinput', (e) => {
+  if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); undo(e.inputType === 'historyRedo'); }
+});
+ta.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  if (T != null) {
+    if (e.key === 'Enter') { e.preventDefault(); if (e.metaKey || e.ctrlKey) bring(picked.size ? undefined : lineAtCaret()); else pick(lineAtCaret()); }
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); toast(`This is ${clock(T)}. Go back to now to type.`, 'Back to now', () => setTime(null)); }
+    return;
+  }
+  if (e.key === 'Tab' && !leaving) { e.preventDefault(); indent(e.shiftKey); }
+  else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    const line = shown.slice(shown.lastIndexOf('\n', ta.selectionStart - 1) + 1, ta.selectionStart);
+    type('\n' + line.match(/^ */)[0] + (/[{([]\s*$/.test(line) ? '  ' : ''));
+  }
+  if (e.key !== 'Shift') leaving = false;
+});
+ta.addEventListener('click', () => { if (T != null && ta.selectionStart === ta.selectionEnd) pick(lineAtCaret()); else markHere(); });
+ta.addEventListener('keyup', markHere);
+ta.addEventListener('select', markHere);
+ta.addEventListener('focus', () => { if (phone.matches && T == null) document.body.classList.add('typing'); markHere(); });
+ta.addEventListener('blur', () => { document.body.classList.remove('typing'); drawStrip(); markHere(); });
+
+/* save, close, fold */
+function save(name = S.active) {
+  if (!name) return;
+  const f = S.files[name];
+  if (!dirty(name)) return toast(`${short(name)} is already saved.`);
+  f.disk = f.text;
+  f.saves.push(Date.now());
+  persist(); render(); drawStrip();
+  toast(`Saved ${short(name)}. There is a flag for it on the strip.`);
+}
+function drop(name) {
+  const i = S.tabs.indexOf(name);
+  if (i < 0) return;
+  S.tabs.splice(i, 1);
+  if (S.active === name) { S.active = S.tabs[Math.min(i, S.tabs.length - 1)] || null; T = null; picked.clear(); find.open = false; $('#find').hidden = true; }
+  persist(); render(); refresh();
+}
+function closeFile(name) {
+  if (!name) return;
+  if (!dirty(name)) return drop(name);
+  ask(`${short(name)} has changes you haven't saved`, 'If you close without saving, the file goes back to your last save. These changes stay on the time strip, so you can still get them.', [
+    ['Save and close', () => { save(name); drop(name); }],
+    ['Close without saving', () => { change(name, S.files[name].disk, 'restore'); drop(name); toast(`Closed ${short(name)}. What you had is still on its strip.`, 'Reopen', () => { open(name); undo(); }); }],
+    ['Keep it open', () => {}],
+  ]);
+}
+function ask(title, body, choices) {
+  const dlg = $('#ask'), form = $('form', dlg);
+  form.innerHTML = `<h2 id="asktitle">${esc(title)}</h2><p>${esc(body)}</p><div>${choices.map((c, i) => `<button value="${i}" class="${i ? '' : 'main'}">${c[0]}</button>`).join('')}</div>`;
+  dlg.returnValue = '';
+  dlg.onclose = () => { const c = choices[dlg.returnValue]; if (dlg.returnValue !== '' && c) c[1](); };
+  dlg.showModal();
+}
+function fold(n) {
+  if (T != null || !file()) return;
+  const set = new Set(S.folds[S.active] || []);
+  if (!set.delete(n)) set.add(n);
+  S.folds[S.active] = [...set];
+  const top = scroller.scrollTop;
+  persist(); render();
+  scroller.scrollTop = top;
+}
+function foldHere() {
+  const n = lineAtCaret();
+  const head = map.has(n) ? n : [...map.keys()].reverse().find((h) => h < n && map.get(h) >= n);
+  if (head == null) return toast('Put the cursor inside a block first.');
+  fold(head);
+  caret(toFile(vis.includes(head) ? shown.split('\n').slice(0, vis.indexOf(head)).join('\n').length + 1 : 0), true);
+}
+const foldAll = (on) => { S.folds[S.active] = on ? [...map.keys()] : []; persist(); render(); };
+paint.addEventListener('click', (e) => {
+  const when = e.target.closest('time');
+  if (when) return setTime(+when.dataset.t - 1);
+  const s = e.target.closest('[data-fold]');
+  if (s) return fold(+s.dataset.fold);
+  const row = e.target.closest('.ln');
+  if (row) pick(+row.dataset.n);
+});
+
+/* find and replace */
+function search(text) {
+  const q = $('#q').value;
+  find.hits = [];
+  if (!find.open || !q) { $('#count').textContent = ''; return; }
+  text.split('\n').forEach((line, n) => {
+    const hay = find.cs ? line : line.toLowerCase(), needle = find.cs ? q : q.toLowerCase();
+    for (let c = hay.indexOf(needle); c >= 0; c = hay.indexOf(needle, c + needle.length)) find.hits.push({ line: n, col: c, len: q.length });
+  });
+  find.i = find.hits.length ? (find.i + find.hits.length) % find.hits.length : 0;
+  $('#count').textContent = find.hits.length ? `${find.i + 1} of ${find.hits.length}` : 'No match';
+}
+function showHit() {
+  let hit = find.hits[find.i];
+  if (!hit) return render();
+  if (folds.size) openFolds(hit.line);
+  render();
+  reveal(hit.line);
+  const off = toShown(lines.slice(0, hit.line).join('\n').length + (hit.line ? 1 : 0) + hit.col);
+  ta.setSelectionRange(off, off + hit.len);
+}
+function openFind(replace) {
+  if (!file()) return;
+  const sel = shown.slice(ta.selectionStart, ta.selectionEnd);
+  find.open = true;
+  $('#find').hidden = false;
+  if (sel && !sel.includes('\n')) $('#q').value = sel;
+  find.i = 0;
+  showHit();
+  const box = replace ? $('#r') : $('#q');
+  box.focus(); box.select();
+}
+function closeFind() { find.open = false; $('#find').hidden = true; render(); ta.focus({ preventScroll: true }); }
+function move(d) { if (find.hits.length) { find.i += d; showHit(); } }
+function replace(all) {
+  if (T != null) return toast('Go back to now to replace.', 'Back to now', () => setTime(null));
+  if (!find.hits.length) return toast($('#q').value ? `There is no “${$('#q').value}” in this file.` : 'Type what to find first.');
+  const rows = lines.slice(), put = $('#r').value, hits = all ? find.hits : [find.hits[find.i]];
+  for (const h of [...hits].reverse()) rows[h.line] = rows[h.line].slice(0, h.col) + put + rows[h.line].slice(h.col + h.len);
+  change(S.active, rows.join('\n'), 'replace');
+  render(); showHit(); refresh();
+  if (all) toast(`Replaced ${hits.length}. It is one mark on the strip.`, 'Undo', () => undo());
+}
+$('#find').addEventListener('submit', (e) => { e.preventDefault(); move(1); });
+$('#q').addEventListener('input', () => { find.i = 0; showHit(); });
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); move(-1); } });
+$('#r').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); replace(e.metaKey || e.ctrlKey); } });
+
+/* commands, lines, functions */
+const COMMANDS = [
+  ['Show when the checks last passed', '', lastPass],
+  ['One change earlier', 'Alt PgUp', () => step(-1)],
+  ['One change later', 'Alt PgDn', () => step(1)],
+  ['Back to now', 'Esc', () => setTime(null)],
+  ['Save', '⌘S', () => save()],
+  ['Find', '⌘F', () => openFind()],
+  ['Replace', '⌘H', () => openFind(true)],
+  ['Go to line', '⌃G', () => palette(':')],
+  ['Go to function', '@', () => palette('@')],
+  ['Fold or open this block', '⌥⌘[', foldHere],
+  ['Fold every block', '', () => foldAll(true)],
+  ['Open every block', '', () => foldAll(false)],
+  ['Wrap long lines', '⌥Z', () => { S.wrap = !S.wrap; persist(); render(); }],
+  ['Show or hide the minimap', '', () => { S.mini = !S.mini; persist(); render(); }],
+  ['Light or dark', '', () => setTheme(S.theme === 'light' ? 'dark' : 'light')],
+  ['Close this file', '', () => closeFile(S.active)],
+  ['Start over with the sample project', '', () => ask('Start over?', 'This clears your changes and their history in this browser.', [['Keep my work', () => {}], ['Start over', () => { S = sample(Date.now()); T = null; picked.clear(); Object.keys(history).forEach((k) => delete history[k]); band_ = []; setTheme(S.theme); write(); render(); refresh(); }]])],
+];
+const pal = $('#pal'), palq = $('#palq');
+let entries = [], chosen = 0, after = null;
+function fits(q, text) {
+  let i = 0;
+  const t = text.toLowerCase();
+  for (const ch of q.toLowerCase().replace(/\s/g, '')) { i = t.indexOf(ch, i) + 1; if (!i) return false; }
+  return true;
+}
+function listCommands() {
+  const q = palq.value, n = lines.length;
+  let note = '';
+  if (q[0] === ':') {
+    const want = q.slice(1).trim(), ok = /^\d+$/.test(want) && +want >= 1 && +want <= n;
+    entries = ok ? [[`Go to line ${+want}`, lines[want - 1].trim().slice(0, 30), () => goLine(+want)]] : [];
+    note = !file() ? 'Open a file first.' : `${short(S.active)} has ${n} lines. Type 1 to ${n}.`;
+  } else if (q[0] === '@') {
+    entries = lines.map((l, i) => [(l.match(/^\s*(?:export\s+)?(?:async\s+)?(?:function|const|class)\s+([\w$]+)/) || [])[1], i]).filter((x) => x[0] && fits(q.slice(1), x[0])).map(([name, i]) => [name, `line ${i + 1}`, () => goLine(i + 1)]);
+    note = 'No function by that name in this file.';
+  } else {
+    const files = Object.keys(S.files).map((name) => [`Open ${name}`, '', () => open(name)]);
+    entries = [...COMMANDS, ...files].filter((c) => fits(q, c[0]));
+    note = `Nothing matches “${q}”. Try a file name, :12 for a line, or @ for a function.`;
+  }
+  chosen = clamp(chosen, 0, Math.max(0, entries.length - 1));
+  $('#pallist').innerHTML = entries.length ? entries.map((c, i) => `<li role="option" id="opt${i}" data-i="${i}" aria-selected="${i === chosen}"><span>${esc(c[0])}</span><kbd>${esc(c[1])}</kbd></li>`).join('') : `<li class="none" role="presentation">${esc(note)}</li>`;
+  palq.setAttribute('aria-activedescendant', entries.length ? 'opt' + chosen : '');
+  const on = $('[aria-selected=true]', pal);
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function palette(start = '') {
+  closeDialogs();
+  palq.value = start;
+  chosen = 0;
+  listCommands();
+  pal.showModal();
+  palq.focus();
+  palq.setSelectionRange(start.length, start.length);
+}
+function runEntry(i) {
+  const e = entries[i];
+  if (!e) return;
+  after = e[2];
+  pal.close();
+}
+pal.addEventListener('close', () => { const go = after; after = null; if (go) go(); });
+palq.addEventListener('input', () => { chosen = 0; listCommands(); });
+palq.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); chosen = (chosen + (e.key === 'ArrowDown' ? 1 : entries.length - 1)) % (entries.length || 1); listCommands(); }
+  if (e.key === 'Enter') { e.preventDefault(); runEntry(chosen); }
+});
+$('#pallist').addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) runEntry(+li.dataset.i); });
+
+/* messages, theme, phone */
+let toasting;
+function toast(text, label, act) {
+  const el = $('#toast');
+  el.innerHTML = `<p>${esc(text)}</p>` + (label ? `<button>${label}</button>` : '');
+  el.hidden = false;
+  if (label) $('button', el).onclick = () => { el.hidden = true; act(); };
+  clearTimeout(toasting);
+  toasting = setTimeout(function hide() { if (el.contains(document.activeElement)) toasting = setTimeout(hide, 2000); else el.hidden = true; }, label ? 8000 : 4500);
+}
+function setTheme(name) {
+  S.theme = name;
+  document.documentElement.dataset.theme = name;
+  $('#theme').setAttribute('aria-pressed', name === 'dark');
+  $('meta[name=theme-color]').content = name === 'dark' ? '#090d18' : '#e9edf6';
+  persist();
+  if (shown) drawMini();
+}
+const side = $('#side'), filesDlg = $('#files');
+function openFiles() {
+  filesDlg.append(side);
+  filesDlg.insertAdjacentHTML('beforeend', '<button data-do="shut">Close</button>');
+  filesDlg.showModal();
+  const current = $('.tree .on', filesDlg);
+  if (current) current.focus();
+}
+function closeDialogs() { if (filesDlg.open) filesDlg.close(); }
+filesDlg.addEventListener('close', () => { $('.app').insertBefore(side, $('.sheet')); filesDlg.innerHTML = ''; });
+
+for (const k of ['Undo', '⇥', '{', '}', '(', ')', '=', '>', ';', "'", '.', ',', '[', ']', '?', ':', '+', '-', '*', '/', 'Done']) {
+  const b = document.createElement('button');
+  b.textContent = k;
+  if (k.length > 1) b.className = 'word';
+  if (k === '⇥') b.setAttribute('aria-label', 'Indent');
+  $('#keys')[k === 'Done' ? 'prepend' : 'append'](b);
+  b.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the keyboard up
+  b.addEventListener('click', () => (k === 'Done' ? ta.blur() : k === 'Undo' ? undo() : k === '⇥' ? indent() : type(k)));
+}
+
+/* wiring */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-open],[data-close],[data-dir],[data-check],[data-do]');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.open) { closeDialogs(); open(d.open); }
+  else if (d.close) closeFile(d.close);
+  else if (d.dir) { S.shut = S.shut.includes(d.dir) ? S.shut.filter((x) => x !== d.dir) : [...S.shut, d.dir]; persist(); renderTree(); $(`[data-dir="${d.dir}"]`).focus(); }
+  else if (d.check) { closeDialogs(); const n = S.files['test/cart.test.js'].text.split('\n').findIndex((l) => l.includes(d.check.replace(/'/g, "\\'")) || l.includes(d.check)); open('test/cart.test.js', n < 0 ? 1 : n + 1); }
+  else if (d.do === 'bring') bring();
+  else if (d.do === 'lastpass') lastPass();
+  else if (d.do === 'shut') closeDialogs();
+});
+$('#save').onclick = () => save();
+$('#findbtn').onclick = () => (find.open ? closeFind() : openFind());
+$('#goto').onclick = () => palette(':');
+$('#cmd').onclick = () => palette();
+$('#theme').onclick = () => setTheme(S.theme === 'light' ? 'dark' : 'light');
+$('#close').onclick = () => closeFile(S.active);
+$('#filebtn').onclick = openFiles;
+$('#reopen').onclick = () => open('src/cart.js');
+$('#lastpass').onclick = lastPass;
+$('#usewhole').onclick = useWhole;
+$('#backnow').onclick = $('#now').onclick = () => setTime(null);
+$('#earlier').onclick = () => step(-1);
+$('#later').onclick = () => step(1);
+$('#case').onclick = (e) => { find.cs = !find.cs; e.currentTarget.setAttribute('aria-pressed', find.cs); find.i = 0; showHit(); };
+$('#prev').onclick = () => move(-1);
+$('#unfind').onclick = closeFind;
+$('#rep').onclick = () => replace(false);
+$('#repall').onclick = () => replace(true);
+
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  const go = (fn) => { e.preventDefault(); fn(); };
+  if (mod && e.altKey && e.code === 'BracketLeft') go(foldHere);
+  else if (mod && e.altKey && e.code === 'BracketRight') go(() => foldAll(false));
+  else if (mod && e.altKey && e.code === 'KeyF') go(() => openFind(true));
+  else if (mod && k === 's') go(() => save());
+  else if (mod && k === 'f') go(() => openFind());
+  else if (mod && k === 'h') go(() => openFind(true));
+  else if (mod && (k === 'k' || k === 'p')) go(() => palette());
+  else if (e.ctrlKey && k === 'g') go(() => palette(':'));
+  else if (mod && k === 'z' && !e.target.matches('#q, #r')) go(() => undo(e.shiftKey));
+  else if (e.altKey && e.code === 'KeyZ') go(() => { S.wrap = !S.wrap; persist(); render(); });
+  else if (e.altKey && e.key === 'PageUp') go(() => step(-1));
+  else if (e.altKey && e.key === 'PageDown') go(() => step(1));
+  else if (e.key === 'Escape') {
+    if (find.open) go(closeFind);
+    else if (T != null) go(() => setTime(null));
+    else leaving = true;
+  }
+});
+function fit() {
+  if (window.visualViewport) document.documentElement.style.setProperty('--vh', visualViewport.height + 'px');
+  if (shown || file()) { ta.style.height = paint.offsetHeight + 'px'; drawMini(); }
+  drawStrip();
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+addEventListener('resize', fit);
+new ResizeObserver(() => drawStrip()).observe(strip);
+phone.addEventListener('change', () => render());
+setInterval(() => { if (!document.hidden && T == null && !dragging) drawStrip(); }, 30000);
+
+setTheme(S.theme);
+$('#hint').hidden = !!S.scrubbed;
+render();
+ta.setSelectionRange(0, 0);
+if (phone.matches) { const n = lines.findIndex((l) => l.startsWith('export function total')); if (n > 0) scroller.scrollTop = paint.children[n].offsetTop - 60; }
+span = timeWindow();
+refresh();
+document.fonts.ready.then(fit);
+</script>
+</body>
+</html>

@@ -1,30 +1,14 @@
-# Instrument Studio Minimal Interactive — Extracted Full-Site Pattern
+# Phosphor, an instrument you can play: what each part of the page does
 
-## Capture Evidence
-- Source URL: http://localhost:5193/.
-- HTTP status: 200
-- Captured title: PHOSPHOR — browser-native synthesizer
-- Body text length: 157
-- Section count: 7
-- Heading count: 1
-- Resource count: 24
-- Desktop screenshot: screenshots/desktop-1512x812.png
-- Mobile screenshot: screenshots/mobile-390x844.png
+One synthesizer fills the screen. There is nothing to read first: flip the power, press play.
 
-## Reusable Pattern
-- The first screen is the product: a centered interactive object, quiet brand lockup, and only the controls needed to begin.
-- Interaction hints are compact and below the focal control; they should not become onboarding prose.
-- If the target app is not implemented, do not fake functionality. Use disabled states or clearly marked preview controls.
-- Mobile keeps the control object within thumb-friendly reach and resists adding extra marketing sections.
+- **.screen**: An oscilloscope draws the live signal, brighter where the beam moves slowly.
+- **.knobs**: Three knobs named for what you hear: bright, wobble, how long it rings.
+- **.seq**: Eight sliders hold a tune that already sounds right, all inside one scale.
+- **#keys**: A keyboard for mouse, touch and computer keys.
+- **.paper**: A sheet writes down the eight bars you play and plays them back.
+- **dialog#help**: Every shortcut on one card.
 
-## Observed Section Jobs
+Sizes looked at: 1512 by 812, 390 by 844. Nothing scrolls sideways at any of them.
 
-## Responsive Extraction
-- desktop-1512x812: scrollWidth 1512, clientWidth 1512, horizontalOverflow false
-- mobile-390x844: scrollWidth 390, clientWidth 390, horizontalOverflow false
-
-## Donor Hygiene
-- Treat the captured page as calibration material, not copy-ready content.
-- Reuse layout rhythm, information architecture, state treatment, and component relationships.
-- Do not reuse donor brand names, exact headlines, exact product names, exact measurements, prices, chart values, paths, or claims.
-- Replace any business/product facts with supplied brief facts or neutral placeholders.
+Take how the parts work together. The names, words, numbers and drawings belong to this example.

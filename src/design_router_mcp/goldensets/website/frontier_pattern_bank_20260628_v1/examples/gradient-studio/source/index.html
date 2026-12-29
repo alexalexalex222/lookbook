@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meld · mix a sky on wet paper</title>
+<meta name="description" content="Drop real pigments on wet paper, tip it, blot it, let it dry, and take the sky away as a background.">
+<meta name="theme-color" content="#c9c6bf">
+<style>
+@font-face { font-family: Afacad; src: url(assets/afacad.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root { --ink: #2a2b2e; --soft: #55534e; --table: #cbc8c1; --paper: #f4f0e6; --edge: 20px; --top: 56px; --dock: 128px; --bottom: env(safe-area-inset-bottom, 0px); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font: 500 17px/1.3 Afacad, system-ui, sans-serif; color: var(--ink); background: var(--table); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+button, input, select { font: inherit; color: inherit; } button { background: none; border: 0; cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+
+.easel { position: relative; perspective: 1900px; min-height: 0; background: linear-gradient(#0000 70%, #00000014); }
+.sheet { position: absolute; inset: 0; background: var(--paper); box-shadow: 0 3px 5px #3d38302e, 0 14px 30px #3d383038; transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.pool { position: absolute; inset: var(--top) var(--edge) var(--edge); overflow: hidden; }
+.pool canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; cursor: crosshair; }
+.pool canvas:focus-visible { outline: 3px solid var(--ink); outline-offset: -5px; border-radius: 0; }
+.strip { position: absolute; z-index: 2; background: url(assets/tape.webp) 0 0 / 460px; box-shadow: 0 1px 2px #3d38304d; pointer-events: none; }
+.strip.n { left: 0; right: 0; top: 0; height: calc(var(--top) + 3px); } .strip.s { left: 0; right: 0; bottom: 0; height: calc(var(--edge) + 3px); background-position: 40px 60px; }
+.strip.w, .strip.e { top: 0; bottom: 0; width: calc(var(--edge) + 3px); background-size: 300px; } .strip.w { left: 0; } .strip.e { right: 0; }
+.strip b { position: absolute; display: none; background: linear-gradient(90deg, #a8997233, #fffbe9 38%, #cfc19b 70%, #8d7f5c80); box-shadow: 0 4px 9px #3d383059; }
+.strip.off b { display: block; }
+
+.bar { position: absolute; z-index: 4; inset: 0 0 auto; height: var(--top); display: flex; align-items: center; gap: 4px; padding: 0 14px 0 24px; }
+.name { font-size: 25px; font-weight: 700; letter-spacing: -.01em; margin-right: 22px; }
+.say { flex: 1; min-width: 0; text-wrap: balance; line-height: 1.15; }
+.btn { min-height: 44px; min-width: 44px; justify-content: center; padding: 0 13px; font-weight: 600; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+.btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn.go { background: var(--ink); color: #fff; padding: 0 18px; }
+@media (hover: hover) { .btn:not(.go):not(:disabled):hover { background: #2a2b2e17; } .btn.go:hover { background: #45474d; } }
+
+.words { position: absolute; z-index: 3; left: 0; top: 0; max-width: min(88%, 900px); touch-action: none; cursor: grab; }
+.words p { font-size: clamp(38px, 5.2vw, 78px); font-weight: 700; line-height: 1.02; letter-spacing: -.022em; padding: 4px 10px; outline: 0; text-wrap: balance; cursor: text; user-select: text; -webkit-user-select: text; min-width: 1em; }
+.words p:focus-visible { outline: 2px dashed currentColor; outline-offset: 0; }
+.words.white { color: #fff; } .words.ink { color: #1d1f24; }
+.note { display: inline-flex; align-items: center; gap: 2px; margin: 6px 0 0 10px; padding: 0 4px 0 12px; min-height: 44px; color: var(--ink); background: url(assets/tape.webp) 90px 30px / 460px; box-shadow: 0 1px 3px #3d383066; font-weight: 600; cursor: default; }
+.note .btn { padding: 0 9px; text-decoration: underline; text-underline-offset: 3px; }
+.note span { padding-right: 4px; font-variant-numeric: tabular-nums; }
+.note.bad span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #a83a2c; margin-right: 8px; }
+.note.fine span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #3f7a52; margin-right: 8px; }
+
+.dock { position: relative; z-index: 3; min-height: var(--dock); display: grid; align-items: center; overflow: hidden; padding: 6px 20px calc(6px + var(--bottom)); }
+.things { display: flex; gap: 10px; align-items: center; }
+.thing, .dish { position: relative; display: grid; justify-items: center; font-weight: 600; font-size: 16px; line-height: 1.1; border-radius: 10px; }
+.thing img { width: 74px; height: 74px; filter: drop-shadow(0 5px 5px #3d38304d); transition: transform .18s; } .thing { width: 82px; padding: 4px 0 6px; }
+.dishes { position: relative; display: flex; gap: 2px; }
+.dish { width: 78px; padding: 4px 0 6px; }
+.dish canvas { width: 72px; height: 72px; filter: drop-shadow(0 5px 5px #3d38304d); transition: transform .18s; }
+.dish i { position: absolute; right: 5px; top: 53px; width: 19px; height: 17px; border-radius: 58% 42% 55% 45%; box-shadow: 0 0 0 2px #fdfcf9, 0 2px 3px 1px #3d383055; }
+.dish[aria-checked=true] canvas, .thing[aria-checked=true] img { transform: translateY(-9px) scale(1.09); }
+.dish[aria-checked=true] span, .thing[aria-checked=true] span { background: var(--ink); color: #fff; border-radius: 4px; padding: 1px 8px 2px; margin: -1px 0 -2px; }
+.dish input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.level { position: relative; width: 82px; display: grid; justify-items: center; touch-action: none; cursor: grab; font-weight: 600; font-size: 16px; line-height: 1.1; padding: 4px 0 6px; border-radius: 10px; }
+.level img { width: 74px; height: 74px; filter: drop-shadow(0 5px 5px #3d38304d); } .level::before { content: ""; position: absolute; left: 41px; top: 41px; width: 25px; height: 25px; margin: -12.500px; border: 1.500px solid #27351fb3; border-radius: 50%; z-index: 1; }
+.level u { position: absolute; z-index: 2; left: 41px; top: 41px; width: 19px; height: 19px; margin: -9.500px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 12%, #f6fbdc99 28%, #e9f2b566 60%, #5c6b2a80 96%); box-shadow: 0 1px 3px #3a451a66; }
+
+.wetrow, .take { grid-area: 1 / 1; min-width: 0; transition: transform .45s cubic-bezier(.3, .7, .2, 1), visibility 0s; } .wetrow { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.take { display: flex; align-items: center; justify-content: center; gap: 40px; visibility: hidden; transform: translateY(110%); } .dry .take { visibility: visible; transform: none; } .dry .wetrow { visibility: hidden; transform: translateY(110%); transition-delay: 0s, .45s; }
+.prints { display: flex; gap: 22px; } .prints button { display: grid; justify-items: center; align-content: end; line-height: 1.08; border-radius: 4px; padding: 2px 4px; } .prints canvas, .prints i { display: block; height: 66px; margin-bottom: 6px; box-shadow: 0 0 0 4px #fbf9f3, 0 3px 8px 4px #3d383045; transition: transform .18s; } .prints i { width: 117px; background-size: 100% 100%; } .prints b { font-weight: 700; } .prints small { font-size: 15.5px; color: #4b4943; }
+@media (hover: hover) { .prints button:hover :is(canvas, i) { transform: translateY(-4px); } }
+.shelf { display: flex; gap: 12px; align-items: center; } #keep { border: 1.500px solid var(--ink); } .kept { display: flex; gap: 10px; } .kept button { width: 70px; height: 48px; background-size: cover; background-position: center; box-shadow: 0 0 0 3px #fbf9f3, 0 2px 6px 3px #3d383045; }
+.paperbox { position: absolute; z-index: 6; right: 16px; top: calc(var(--top) - 2px); width: 272px; padding: 12px 16px 14px; background: #fbf9f3; box-shadow: 0 2px 4px #3d383040, 0 14px 30px #3d383059; }
+.paperbox fieldset { border: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; } .paperbox legend, .paperbox label.l { font-weight: 700; padding: 0; }
+.paperbox fieldset label { position: relative; min-height: 44px; display: grid; place-items: center; border: 1.500px solid #a49e90; border-radius: 6px; font-weight: 600; cursor: pointer; } .paperbox fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; } .paperbox fieldset label:has(:checked) { background: var(--ink); color: #fff; border-color: var(--ink); } .paperbox fieldset label:has(:focus-visible) { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.paperbox .l { display: flex; justify-content: space-between; margin-top: 14px; } .paperbox .l span { font-weight: 500; color: var(--soft); }
+input[type=range] { appearance: none; width: 100%; height: 44px; background: none; margin: 0; cursor: pointer; } input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8cdb2, #6f94a3); } input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8cdb2, #6f94a3); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); } input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+.ball { position: absolute; z-index: 3; width: 150px; height: 150px; margin: -75px; pointer-events: none; background: url(assets/tissue.webp) center / contain no-repeat; filter: drop-shadow(0 8px 10px #2a2b2e59); }
+.dry .pool canvas { cursor: default; }
+
+@media (max-width: 1180px) and (min-width: 761px) { .dish { width: 62px; } .dish canvas { width: 58px; height: 58px; } .dish i { top: 42px; right: 1px; } .dish span { font-size: 15px; } .thing { width: 70px; } .level { width: 82px; } .wetrow { gap: 10px; } .take { gap: 20px; } .prints { gap: 12px; } .kept button:nth-child(n + 3) { display: none; } }
+@media (max-width: 760px) {
+  :root { --top: 52px; --edge: 12px; }
+  .bar { padding: 0 4px 0 14px; gap: 0; } .name { margin-right: auto; } .btn { padding: 0 11px; } .btn.go { padding: 0 14px; margin: 0 4px; } .btn.pic span { display: none; }
+  .say { position: absolute; left: 22px; right: 22px; top: calc(var(--top) + 8px); flex: none; width: fit-content; margin: 0 auto; padding: 7px 14px; text-align: center; background: #fbf9f3f2; box-shadow: 0 1px 4px #3d383059; } .say:empty { display: none; }
+  .dock { padding: 4px 0 calc(8px + var(--bottom)); } .wetrow { display: grid; gap: 2px; justify-content: stretch; }
+  .take { display: grid; gap: 8px; justify-content: stretch; } .prints { overflow-x: auto; padding: 8px 16px 0; gap: 16px; scrollbar-width: none; } .prints::-webkit-scrollbar { display: none; } .prints button { flex: none; } .shelf { padding: 0 16px; } .kept button { width: 52px; height: 44px; }
+  .things { justify-content: space-around; padding: 0 16px; } .thing img, .level img { width: 60px; height: 60px; } .level::before, .level u { top: 34px; }
+  .dishes { overflow-x: auto; padding: 10px 10px 0; gap: 4px; scrollbar-width: none; } .dishes::-webkit-scrollbar { display: none; } .dish { flex: 0 0 72px; } .dish canvas { width: 62px; height: 62px; } .dish i { top: 46px; right: 5px; }
+  .paperbox { left: 12px; right: 12px; width: auto; }
+  .words p { font-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="easel" id="easel">
+    <div class="sheet" id="sheet">
+      <div class="pool" id="pool">
+        <canvas id="cv" tabindex="0" role="application" aria-label="Wet paper. Arrow keys move the drop, Enter lets it fall."></canvas>
+        <div class="words white" id="words" hidden><p id="line" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Words on the painting">Open until the light goes</p><div class="note fine" id="note"><span id="verdict"></span><button class="btn" id="better">Find a better place</button></div></div>
+      </div>
+      <div class="strip n"><b></b></div><div class="strip s"><b></b></div><div class="strip w"><b></b></div><div class="strip e"><b></b></div>
+      <header class="bar">
+        <h1 class="name">Meld</h1>
+        <p class="say" id="say" role="status"></p>
+        <button class="btn pic wet" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5 3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg><span>Undo</span></button>
+        <button class="btn pic wet" id="paper" aria-label="Paper" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 3.500h10l4 4V20.500H5zM15 3.500v4h4"/></svg><span>Paper</span></button>
+        <button class="btn pic" id="text" aria-label="Words" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9.500 19h5"/></svg><span>Words</span></button>
+        <button class="btn go wet" id="dryIt">Let it dry</button>
+        <button class="btn" id="wetIt" hidden>Wet it again</button><button class="btn" id="fresh" hidden>New sheet</button>
+      </header>
+      <div class="paperbox" id="paperbox" hidden><fieldset><legend>Paper</legend><label><input type="radio" name="grain" value=".25">Smooth</label><label><input type="radio" name="grain" value=".62" checked>Cold</label><label><input type="radio" name="grain" value="1.100">Rough</label></fieldset><label class="l" for="soak">Water <span id="soakSay">very wet</span></label><input type="range" id="soak" min="0" max="100" value="70"><button class="btn" id="clean" style="padding:0;text-decoration:underline;text-underline-offset:3px">Start on clean paper</button></div>
+    </div>
+    <div class="ball" id="ball" hidden></div>
+  </main>
+  <footer class="dock" id="dock">
+    <div class="wetrow"><div class="things" id="things" role="radiogroup" aria-label="Water and tissue"><div class="level" id="level" role="slider" tabindex="0" aria-label="Tip the paper" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="flat"><img src="assets/level.webp" alt=""><u></u><span>Tip</span></div><button class="thing" role="radio" data-t="water"><img src="assets/water.webp" alt=""><span>Water</span></button><button class="thing" role="radio" data-t="blot"><img src="assets/tissue.webp" alt=""><span>Blot</span></button></div>
+    <div class="dishes" id="dishes" role="radiogroup" aria-label="Paint"></div></div>
+    <section class="take" id="take" aria-label="Take it with you"><div class="prints"><button data-x="2560x1440"><canvas></canvas><b>Desk screen</b><small>2560 × 1440</small></button><button data-x="1170x2532"><canvas></canvas><b>Phone</b><small>1170 × 2532</small></button><button data-x="2048x2048"><canvas></canvas><b>Square</b><small>2048 × 2048</small></button><button data-x="svg"><canvas></canvas><b>SVG</b><small id="svgSize"></small></button><button data-x="css"><i id="proof"></i><b>Copy the CSS</b><small id="cssSize"></small></button></div><div class="shelf"><button class="btn" id="keep">Keep this sheet</button><div class="kept" id="kept"></div></div></section>
+  </footer>
+</div>
+<script>
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 760px)"), cv = $("cv"), pool = $("pool"), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+
+/* ---------- pigment: every paint has a colour it soaks up (K) and a colour it throws back (S), so two paints mix as paint does */
+const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, gam = v => 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hex = c => "#" + c.map(v => Math.round(clamp(gam(v), 0, 255)).toString(16).padStart(2, "0")).join("");
+const PAPER = [.905, .872, .79];
+function pigment(h, body) { // from its look over white and over black (Curtis and others, 1997)
+  const K = [], S = []; for (const v of rgb(h)) { const w = clamp(lin(v), .012, .93), b = w * body, a = .5 * (w + (b - w + 1) / b), q = Math.sqrt(a * a - 1), t = (q * q - (a - w) * (a - 1)) / (q * (1 - w)), s = .5 * Math.log((t + 1) / (t - 1)) / q; S.push(s); K.push(s * (a - 1)); } return [...K, ...S];
+}
+function over(K, S, g) { const m = Math.sqrt(K * (K + 2 * S)), c = m < 1e-4 ? 1 : m / Math.tanh(m); return (S + g * (c - K - S)) / (K + S - g * S + c); }
+const DISH = [["primrose", "#e8d06e", .16], ["ochre", "#c9954a", .2], ["rose earth", "#bd7263", .18], ["madder", "#a23c50", .1], ["plum", "#5d4263", .1], ["indigo", "#2b4266", .08], ["slate", "#5a7893", .16], ["cerulean", "#6fb0c8", .16], ["viridian", "#3d8374", .1], ["chalk", "#f6f1e7", .86], ["your own", "#8a6fa0", .18]].map(([n, h, b]) => ({ n, h, b, q: pigment(h, b) }));
+const mixed = (a, b, t = .5) => a.map((v, i) => v * (1 - t) + b[i] * t), look = q => [0, 1, 2].map(i => over(q[i], q[i + 3], PAPER[i]));
+
+/* ---------- wet paper: a small grid of water that carries pigment, asleep as soon as it is still */
+const F = 7, CELLS = 42000, KU = Math.sqrt(CELLS / 23000); let past = [], nx, ny, n, Q, Q2, U, V, U2, V2, P, D, src = [], awake = 0, tip = { x: 0, y: 0 }, soak = .7, grain = .62, dryness = 0, dry = false, seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const ip = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const noise = (x, y) => { const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (ip(a, b) * (1 - u) + ip(a + 1, b) * u) * (1 - v) + (ip(a, b + 1) * (1 - u) + ip(a + 1, b + 1) * u) * v; };
+const cloud = (x, y) => noise(x, y) * .55 + noise(x * 2.1, y * 2.1) * .28 + noise(x * 4.300, y * 4.300) * .17;
+function grid(w, h) {
+  const c = Math.sqrt(w * h / CELLS), a = Math.max(24, Math.round(w / c)), b = Math.max(24, Math.round(h / c)); if (a === nx && b === ny) return; const o = Q && { Q, nx, ny }; nx = a; ny = b; n = a * b;
+  Q = new Float32Array(n * F); Q2 = new Float32Array(n * F); [U, V, U2, V2, P, D] = Array.from({ length: 6 }, () => new Float32Array(n)); if (o) { refill(o); past = past.map(q => fit({ Q: q, nx: o.nx, ny: o.ny })); }
+}
+function fit(o) { const R = new Float32Array(n * F); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = x / (nx - 1) * (o.nx - 1), Y = y / (ny - 1) * (o.ny - 1), a = Math.min(o.nx - 2, X | 0), b = Math.min(o.ny - 2, Y | 0), u = X - a, v = Y - b, i = (b * o.nx + a) * F, j = i + F, k = i + o.nx * F, l = k + F, t = (y * nx + x) * F; for (let c = 0; c < F; c++) R[t + c] = (o.Q[i + c] * (1 - u) + o.Q[j + c] * u) * (1 - v) + (o.Q[k + c] * (1 - u) + o.Q[l + c] * u) * v; } return R; }
+const refill = o => Q.set(fit(o));
+function wash() { // the sheet you arrive to: a sky laid down before you came
+  const p = i => DISH[i].q, lay = (q, a, t) => { for (let c = 0; c < 6; c++) Q[t + c] += q[c] * a; }, bell = (v, m, s) => Math.exp(-((v - m) ** 2) / (2 * s * s)); Q.fill(0);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const X = x / ny, f = y / ny, w = cloud(X * 2.600 + 3, f * 5 + 1) - .5, g = cloud(X * 5 + 9, f * 9) - .5, v = f + w * .34 + g * .1 + (X - .8) * .05, t = (y * nx + x) * F; lay(p(6), .62 * bell(v, -.02, .24), t); lay(p(7), .5 * bell(v, .3, .17), t); lay(p(2), .5 * bell(v, .6, .1), t); lay(p(1), .5 * bell(v, .78, .1), t); lay(p(0), .5 * bell(v, .9, .11), t); lay(p(5), .5 * bell(v, 1.140, .1), t); Q[t + 6] = 1;
+    const hill = .93 - .13 * noise(X * 1.900 + 5.2, 1.5) + .03 * noise(X * 7, 4), s = clamp((f - hill) / .045), e = s * s * (3 - 2 * s); for (let c = 0; c < 6; c++) Q[t + c] *= 1 - .6 * e; lay(p(5), .5 * e, t); lay(p(4), .3 * e * noise(X * 3, 9), t);
+  }
+}
+const drop = (x, y, r, q, a = 1, life = 46) => { src.push({ x, y, r: r * KU, q, a, life, full: life, turn: rnd() * 9 }); awake = Math.max(awake, 260); stir(); };
+function pour() { // each falling drop pushes what is already there out of its way
+  D.fill(0); for (const s of src) { const k = s.life / s.full, R = s.r * 2.4 | 0, x0 = Math.max(1, s.x - R | 0), x1 = Math.min(nx - 2, s.x + R | 0), y0 = Math.max(1, s.y - R | 0), y1 = Math.min(ny - 2, s.y + R | 0); const T = s.turn * 31; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * nx + x, e1 = noise(x * .13 + T, y * .13) - .5, e2 = noise(x * .4 + T, y * .4 + 7) - .5, e = 1 + 1.300 * e1 + .7 * e2, dx = x - s.x, dy = y - s.y, d2 = dx * dx + dy * dy, g = Math.exp(-d2 / (2 * (s.r * .5 * Math.max(.35, e)) ** 2)), wide = Math.exp(-d2 / (2 * (s.r * .95) ** 2)) * k * s.a * (.4 + soak);
+      D[i] += g * .2 * k * s.a * (.5 + soak * .8) * (.55 + 1.800 * Math.max(0, e2 + .25)); U[i] += (noise(x * .17 + T, y * .17 + 50) - .5) * wide * .2 + (noise(x * .37 + T, y * .37 + 90) - .5) * wide * .13; V[i] += (noise(x * .17 + 80, y * .17 + T) - .5) * wide * .2 + (noise(x * .37 + 60, y * .37 + T) - .5) * wide * .13;
+      const m = clamp(g * k * s.a), t = i * F; for (let c = 0; c < 6; c++) Q[t + c] += ((s.q ? s.q[c] : 0) - Q[t + c]) * m * .4; Q[t + 6] = 1;
+    } s.life--; }
+  src = src.filter(s => s.life > 0);
+}
+function step() {
+  pour(); const drag = .9 + soak * .085, gx = tip.x * .045 * KU, gy = tip.y * .045 * KU, leaning = gx || gy; let fast = 0, i, x, y;
+  if (leaning) { let mean = 0; for (i = 0; i < n; i++) mean += Q[i * F] + Q[i * F + 1] + Q[i * F + 2]; mean /= n; for (i = 0; i < n; i++) { const d = clamp((Q[i * F] + Q[i * F + 1] + Q[i * F + 2] - mean) * .8, -1, 1.500) + (noise((i % nx) * .16, (i / nx | 0) * .16) - .5) * .7; U[i] += gx * d; V[i] += gy * d; } }
+  for (y = 1; y < ny - 1; y++) for (x = 1, i = y * nx + 1; x < nx - 1; x++, i++) D[i] = .5 * (U[i + 1] - U[i - 1] + V[i + nx] - V[i - nx]) - D[i];
+  for (let k = 0; k < 18; k++) for (y = 1; y < ny - 1; y++) for (x = 1 + (y + k & 1), i = y * nx + x; x < nx - 1; x += 2, i += 2) P[i] += 1.6 * ((P[i - 1] + P[i + 1] + P[i - nx] + P[i + nx] - D[i]) * .25 - P[i]);
+  for (y = 1; y < ny - 1; y++) for (x = 1, i = y * nx + 1; x < nx - 1; x++, i++) { U[i] = (U[i] - .5 * (P[i + 1] - P[i - 1])) * drag; V[i] = (V[i] - .5 * (P[i + nx] - P[i - nx])) * drag; const s = Math.abs(U[i]) + Math.abs(V[i]); if (s > fast) fast = s; }
+  for (x = 0; x < nx; x++) { U[x] = U[x + nx]; V[x] = V[x + nx]; U[n - nx + x] = U[n - 2 * nx + x]; V[n - nx + x] = V[n - 2 * nx + x]; } for (y = 0; y < ny; y++) { i = y * nx; U[i] = U[i + 1]; V[i] = V[i + 1]; U[i + nx - 1] = U[i + nx - 2]; V[i + nx - 1] = V[i + nx - 2]; }
+  const spread = (.012 + soak * .1) * Math.min(1, awake / 120);
+  for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) {
+    i = y * nx + x; const X = clamp(x - U[i], 0, nx - 1.001), Y = clamp(y - V[i], 0, ny - 1.001), a = X | 0, b = Y | 0, u = X - a, v = Y - b, A = (1 - u) * (1 - v), B = u * (1 - v), C = (1 - u) * v, E = u * v, p = b * nx + a, t = i * F, j = p * F, k = j + F, l = j + nx * F, m = l + F;
+    U2[i] = A * U[p] + B * U[p + 1] + C * U[p + nx] + E * U[p + nx + 1]; V2[i] = A * V[p] + B * V[p + 1] + C * V[p + nx] + E * V[p + nx + 1]; for (let c = 0; c < F; c++) Q2[t + c] = A * Q[j + c] + B * Q[k + c] + C * Q[l + c] + E * Q[m + c];
+  }
+  [U, U2, V, V2] = [U2, U, V2, V]; const f = F, r = nx * F;
+  for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) { const t = (y * nx + x) * f, l = x ? t - f : t, e = x < nx - 1 ? t + f : t, u = y ? t - r : t, d = y < ny - 1 ? t + r : t; for (let c = 0; c < 6; c++) Q[t + c] = Q2[t + c] + spread * (Q2[l + c] + Q2[e + c] + Q2[u + c] + Q2[d + c] - 4 * Q2[t + c]); Q[t + 6] = Q2[t + 6]; }
+  awake--; if (fast < .012 && !src.length && !leaning) awake = Math.min(awake, 20); if (leaning) awake = Math.max(awake, 60); return awake > 0;
+}
+const colourAt = (x, y) => { const t = (clamp(Math.round(y), 0, ny - 1) * nx + clamp(Math.round(x), 0, nx - 1)) * F; return [0, 1, 2].map(c => over(Q[t + c], Q[t + c + 3], PAPER[c])); };
+
+/* ---------- seeing it: the graphics chip only draws when something moved */
+const VS = `#version 300 es
+in vec2 p;out vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}`, FS = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D A,B,H;uniform vec2 g,px,crop;uniform float dry,rough,scale;
+vec4 soft(sampler2D t,vec2 u){vec2 s=u*g-.5,f=fract(s),i=floor(s);vec2 a=f*f,b=a*f,w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3,s0=w0+w1,s1=w2+w3;vec2 c0=(i-.5+w1/s0)/g+0.,c1=(i+1.5+w3/s1)/g;c0+=0./g;return mix(mix(texture(t,vec2(c1.x,c1.y)),texture(t,vec2(c0.x,c1.y)),s0.x),mix(texture(t,vec2(c1.x,c0.y)),texture(t,vec2(c0.x,c0.y)),s0.x),s0.y);}
+float tooth(vec2 p){return (texture(H,mat2(.82,.57,-.57,.82)*p*1.13).r+texture(H,mat2(.34,-.94,.94,.34)*p*.87+.37).r-1.)*.72+.5;}
+void main(){vec2 u=.5+(v-.5)*crop,q=v*px/scale;vec2 f1=vec2(texture(H,q*.21).r,texture(H,q*.21+.5).r)-.5,f2=vec2(texture(H,q*.62+.2).r,texture(H,q*.62+.7).r)-.5;u+=(f1*3.4+f2*3.)*(.45+rough)*1.5/g;vec4 a=soft(A,u),b=soft(B,u);vec3 K=max(a.rgb,0.),S=max(b.rgb,0.);vec2 e=1.6/g;vec3 kx=soft(A,u+vec2(e.x,0.)).rgb-soft(A,u-vec2(e.x,0.)).rgb,ky=soft(A,u+vec2(0.,e.y)).rgb-soft(A,u-vec2(0.,e.y)).rgb;float edge=length(vec2(dot(kx,vec3(.33)),dot(ky,vec3(.33))));
+vec2 hp=v*px/scale;float h=tooth(hp),hx=tooth(hp+vec2(1./300.,0.))-h,hy=tooth(hp+vec2(0.,1./300.))-h;
+float pool=1.+rough*(.52-h)*(.42+.34*dry);pool+=smoothstep(.02,.3,edge)*.2*dry;pool*=mix(1.,.93,dry);K*=max(pool,.2);S*=max(pool,.2);
+vec3 P=vec3(.905,.872,.79),M=sqrt(K*(K+2.*S))+1e-4,C=M/tanh(M),R=(S+P*(C-K-S))/(K+S-P*S+C);
+float lit=(hx+hy)*rough;R*=1.-lit*(.2+.16*dry);float wet=1.-dry;float sheen=smoothstep(.55,1.,texture(H,hp*.09+.3).r*.6+(1.-v.y)*.5)*.035*wet;R+=sheen;
+vec3 c=mix(R*12.92,1.055*pow(max(R,0.),vec3(1./2.4))-.055,step(.0031308,R));float d=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=vec4(c+d/255.,1.);}`;
+let gl, un = {}, TA, TB, flat, W = 1, H = 1, dpr = 1, ta, tb;
+const tooth = (() => { const m = 256, o = new Uint8Array(m * m), w = (x, y, f) => { const a = Math.floor(x * f / m), b = Math.floor(y * f / m); let u = x * f / m - a, v = y * f / m - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const h = (i, j) => ip((i % f) + f * 7, (j % f) + f * 3); return (h(a, b) * (1 - u) + h(a + 1, b) * u) * (1 - v) + (h(a, b + 1) * (1 - u) + h(a + 1, b + 1) * u) * v; }; for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const a = w(x, y, 19), b = w(x, y, 64), c = w(x, y, 118); o[y * m + x] = 255 * clamp(.5 + (a * .28 + b * .85 + c * .6 - .865) * .8); } return o; })();
+function ready() {
+  gl = cv.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: "low-power" }); if (!gl) { flat = document.createElement("canvas"); return; }
+  const make = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, VS)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); gl.useProgram(p); for (const k of ["A", "B", "H", "g", "px", "crop", "dry", "rough", "scale"]) un[k] = gl.getUniformLocation(p, k);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(p, "p"); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+  const tex = (u, w) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, w], [gl.TEXTURE_WRAP_T, w]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; }; TA = tex(0, gl.CLAMP_TO_EDGE); TB = tex(1, gl.CLAMP_TO_EDGE); tex(2, gl.REPEAT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, tooth); gl.uniform1i(un.A, 0); gl.uniform1i(un.B, 1); gl.uniform1i(un.H, 2);
+}
+function paint(w = cv.width, h = cv.height, scale = (small.matches ? 215 : 300) * dpr, crop = [1, 1]) {
+  if (!gl) { const g = flat.getContext("2d"), o = g.createImageData(flat.width = nx, flat.height = ny); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) o.data[i * 4 + c] = gam(over(Q[i * F + c], Q[i * F + c + 3], PAPER[c])); o.data[i * 4 + 3] = 255; } g.putImageData(o, 0, 0); const k = cv.getContext("2d"); k.imageSmoothingQuality = "high"; k.drawImage(flat, (1 - crop[0]) / 2 * nx, (1 - crop[1]) / 2 * ny, nx * crop[0], ny * crop[1], 0, 0, w, h); return; }
+  if (!ta || ta.length !== n * 4) { ta = new Float32Array(n * 4); tb = new Float32Array(n * 4); } for (let i = 0, t = 0, j = 0; i < n; i++, t += F, j += 4) { ta[j] = Q[t]; ta[j + 1] = Q[t + 1]; ta[j + 2] = Q[t + 2]; tb[j] = Q[t + 3]; tb[j + 1] = Q[t + 4]; tb[j + 2] = Q[t + 5]; }
+  gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, nx, ny, 0, gl.RGBA, gl.FLOAT, ta); gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, nx, ny, 0, gl.RGBA, gl.FLOAT, tb);
+  gl.uniform2f(un.g, nx, ny); gl.uniform2f(un.px, w, h); gl.uniform2f(un.crop, ...crop); gl.uniform1f(un.dry, dryness); gl.uniform1f(un.rough, grain); gl.uniform1f(un.scale, scale); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let looping = 0, was = 0, aim = null;
+const stir = () => { if (!looping) { looping = 1; was = 0; requestAnimationFrame(frame); } };
+function frame(now) {
+  looping = 0; const dt = was ? now - was : 16; was = now; if (hold && !dry) pressing(now); let more = awake > 0 || src.length || hold; if (awake > 0 || src.length) { const steps = dt > 26 ? 2 : 1; for (let i = 0; i < steps; i++) more = step() || more; }
+  if (drying) { dryness = clamp((now - drying) / (calm.matches ? 1 : 1900)); if (dryness < 1) more = 1; else { drying = 0; peel(); } } paint(); if (!$("words").hidden && (!was || (now | 0) % 5 < 2 || !more)) judge(); if (more) { looping = 1; requestAnimationFrame(frame); } else save();
+}
+
+/* ---------- hands */
+let cur = 7, tool = "paint", hold = null, started = 0, mark = { x: .5, y: .5 };
+const remember = () => { past.push(Q.slice()); if (past.length > 14) past.shift(); $("undo").disabled = false; };
+function undo() { if (dry || !past.length) return; Q.set(past.pop()); U.fill(0); V.fill(0); P.fill(0); src = []; awake = 0; hold = null; paint(); judge(); $("undo").disabled = !past.length; say(past.length ? "" : "Back to how the sheet was."); save(); }
+const cell = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * nx, y: (e.clientY - b.top) / b.height * ny }; };
+function press(p) { hold = { ...p, lx: p.x, ly: p.y, t: 0, n: 0 }; remember(); started++; stir(); fall(p.x, p.y, 1); teach(); }
+const fall = (x, y, k) => tool === "blot" ? blot(x, y, 9 * k) : drop(x, y, tool === "water" ? 5.500 * k : 5 * k, tool === "water" ? null : DISH[cur].q, 1, tool === "water" ? 60 : 46);
+function pressing(now) { if (tool === "blot") return; hold.t = hold.t || now; if (now - hold.t > 260) { hold.t = now; if (src.length < 40) drop(hold.x, hold.y, Math.min(9, 5 + ++hold.n * .5), tool === "water" ? null : DISH[cur].q, 1, 34); } }
+function slide(p) { const d = Math.hypot(p.x - hold.lx, p.y - hold.ly), gap = (tool === "blot" ? 4 : 3.200) * KU; hold.x = p.x; hold.y = p.y; if (d < gap) return; const k = Math.floor(d / gap); for (let i = 1; i <= k; i++) { const x = hold.lx + (p.x - hold.lx) * i / k, y = hold.ly + (p.y - hold.ly) * i / k; tool === "blot" ? blot(x, y, 7) : drop(x, y, 3.400, tool === "water" ? null : DISH[cur].q, .75, 16); } hold.lx = p.x; hold.ly = p.y; hold.t = performance.now(); }
+function blot(X, Y, r) { r *= KU; for (let y = Math.max(0, Y - r * 1.4 | 0); y < Math.min(ny, Y + r * 1.4); y++) for (let x = Math.max(0, X - r * 1.4 | 0); x < Math.min(nx, X + r * 1.4); x++) { const w = noise(x * .31, y * .31), m = clamp((r * (.72 + w * .6) - Math.hypot(x - X, y - Y)) / 2.6) * (.38 + .4 * noise(x * .66 + 40, y * .66)), t = (y * nx + x) * F; for (let c = 0; c < 6; c++) Q[t + c] *= 1 - m; U[y * nx + x] *= .3; V[y * nx + x] *= .3; } awake = Math.max(awake, 30); stir(); }
+const ball = e => { const b = $("easel").getBoundingClientRect(), o = $("ball"); o.hidden = false; o.style.left = e.clientX - b.left + "px"; o.style.top = e.clientY - b.top + "px"; };
+cv.addEventListener("pointerdown", e => { if (e.button) return; if (dry) return say("It’s dry. Wet it again to paint."); $("paperbox").hidden = true; $("paper").setAttribute("aria-expanded", false); try { cv.setPointerCapture(e.pointerId); } catch {} aim = null; if (tool === "blot") ball(e); press(cell(e)); });
+cv.addEventListener("pointermove", e => { if (tool === "blot" && !dry && (hold || e.pointerType === "mouse")) ball(e); if (hold) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) slide(cell(q)); });
+const up = () => { if (hold) { hold = null; } if (tool !== "blot" || small.matches) $("ball").hidden = true; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("pointerleave", () => { if (!hold) $("ball").hidden = true; });
+cv.addEventListener("keydown", e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (dry) return; if (d) { e.preventDefault(); const k = e.shiftKey ? .01 : .04; mark.x = clamp(mark.x + d[0] * k, .02, .98); mark.y = clamp(mark.y + d[1] * k, .02, .98); aiming(); }
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (e.repeat) return; aiming(); press({ x: mark.x * nx, y: mark.y * ny }); setTimeout(up, 420); }
+});
+function aiming() { if (!aim) { aim = document.createElement("i"); aim.style.cssText = "position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:2.500px solid #fff;box-shadow:0 0 0 2px #2a2b2e;pointer-events:none;z-index:2"; pool.append(aim); cv.addEventListener("blur", () => { aim?.remove(); aim = null; }, { once: true }); } aim.style.left = mark.x * 100 + "%"; aim.style.top = mark.y * 100 + "%"; }
+
+/* ---------- tipping the sheet: the bubble goes uphill, the paint goes down */
+const level = $("level"); let leanT;
+function lean(x, y) { const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } if (m > .08 && !tip.x && !tip.y) { remember(); } tip = m > .08 ? { x, y } : { x: 0, y: 0 }; level.querySelector("u").style.transform = `translate(${-x * 19}px, ${-y * 19}px)`; $("sheet").style.transform = m > .08 ? `rotateX(${-y * 5}deg) rotateY(${x * 5}deg) scale(.985)` : ""; const way = m > .08 ? [y > .38 ? "down" : y < -.38 ? "up" : "", x > .38 ? "right" : x < -.38 ? "left" : ""].filter(Boolean).join(" and ") : ""; level.setAttribute("aria-valuenow", Math.round(Math.min(1, m) * 100)); level.setAttribute("aria-valuetext", way ? "running " + way : "flat"); if (way) say(`Running ${way}. The thick paint goes first.`); if (m > .08) { awake = Math.max(awake, 60); stir(); } else awake = Math.max(awake, 40), stir(); }
+level.addEventListener("pointerdown", e => { e.preventDefault(); level.focus({ focusVisible: false }); level.setPointerCapture(e.pointerId); const b = level.getBoundingClientRect(), c = { x: b.left + b.width / 2, y: b.top + (small.matches ? 34 : 41) }, go = e => lean((e.clientX - c.x) / 60, (e.clientY - c.y) / 60), end = () => { level.removeEventListener("pointermove", go); lean(0, 0); say(""); }; go(e); level.addEventListener("pointermove", go); level.addEventListener("pointerup", end, { once: true }); level.addEventListener("pointercancel", end, { once: true }); });
+level.addEventListener("keydown", e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); lean(...d); clearTimeout(leanT); leanT = setTimeout(() => { lean(0, 0); say(""); }, 1500); });
+
+/* ---------- words on the painting, and whether they can be read there */
+const lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722, INKS = { white: 1, ink: lum([lin(29), lin(31), lin(36)]) }; let place = { x: .06, y: .12 }, ink = "white";
+function worst(x, y, w, h, L) { const v = []; for (let j = y; j <= y + h; j += 2) for (let i = x; i <= x + w; i += 2) { const b = lum(colourAt(i, j)); v.push(L > b ? (L + .05) / (b + .05) : (b + .05) / (L + .05)); } v.sort((a, b) => a - b); return v[Math.floor(v.length * .04)] || 1; }
+const box = () => { const p = $("line"), b = pool.getBoundingClientRect(), r = p.getBoundingClientRect(); return { x: (r.left - b.left) / b.width * nx, y: (r.top - b.top) / b.height * ny, w: r.width / b.width * nx, h: r.height / b.height * ny }; };
+const set = () => { const o = $("words"); o.className = "words " + ink; const w = pool.clientWidth - o.offsetWidth, h = pool.clientHeight - o.offsetHeight; o.style.transform = `translate(${Math.max(0, Math.min(w, place.x * pool.clientWidth))}px, ${Math.max(0, Math.min(h, place.y * pool.clientHeight))}px)`; };
+function judge() { const o = $("words"); if (o.hidden) return; set(); const b = box(), c = worst(b.x, b.y, b.w, b.h, INKS[ink]), ok = c >= 4.5; $("note").className = "note " + (ok ? "fine" : "bad"); $("verdict").textContent = (ok ? "Easy to read here" : c >= 3 ? "Only just readable here" : ink === "white" ? "Too pale here" : "Too dark here") + `, ${c.toFixed(1)} to 1`; $("better").hidden = ok; }
+$("better").onclick = () => { const b = box(); let best = { c: 0 }; for (const k of ["white", "ink"]) for (let y = 2; y < ny - b.h - 9; y += 4) for (let x = 2; x < nx - b.w - 2; x += 5) { const c = worst(x, y, b.w, b.h, INKS[k]) - Math.hypot(x - b.x, y - b.y) * .004; if (c > best.c) best = { c, x, y, k }; } if (!best.k) return; const old = ink; ink = best.k; place = { x: best.x / nx, y: best.y / ny }; $("words").style.transition = "transform .45s cubic-bezier(.2,.8,.3,1)"; judge(); const c = worst(best.x, best.y, b.w, b.h, INKS[ink]); setTimeout(() => { $("words").style.transition = ""; judge(); }, 470); say(c < 3 ? "Nowhere on this sheet is quiet enough. Try some darker paint." : ink === old ? "Here it can be read." : `Here it can be read, in ${ink === "ink" ? "dark ink" : "white"}.`); };
+$("words").addEventListener("pointerdown", e => { if (e.target.closest("button")) return; const o = $("words"), x = e.clientX, y = e.clientY, p = { ...place }; let moved = 0; const go = e => { const dx = e.clientX - x, dy = e.clientY - y; if (!moved && Math.hypot(dx, dy) < 5) return; if (!moved) { moved = 1; $("line").blur(); getSelection().removeAllRanges(); o.setPointerCapture(e.pointerId); } e.preventDefault(); place = { x: clamp(p.x + dx / pool.clientWidth, 0, .95), y: clamp(p.y + dy / pool.clientHeight, 0, .95) }; judge(); }, end = () => { removeEventListener("pointermove", go); }; addEventListener("pointermove", go); addEventListener("pointerup", end, { once: true }); addEventListener("pointercancel", end, { once: true }); });
+$("line").addEventListener("input", judge); $("line").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.target.blur(); } e.stopPropagation(); });
+$("text").onclick = () => { const o = $("words"); o.hidden = !o.hidden; $("text").setAttribute("aria-pressed", !o.hidden); if (!o.hidden) { if (!$("line").textContent.trim()) $("line").textContent = "Open until the light goes"; judge(); say("Drag the words about. Press them to change them."); } else say(""); };
+
+/* ---------- dishes */
+const china = new Image(), HUES = [[20, "red"], [45, "orange"], [68, "yellow"], [165, "green"], [200, "blue-green"], [255, "blue"], [300, "purple"], [345, "pink"], [361, "red"]];
+function called(c) { const [r, g, b] = c.map(v => gam(v) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, s = M === m ? 0 : (M - m) / (1 - Math.abs(2 * l - 1)); if (s < .13) return l > .8 ? "white" : l < .22 ? "near black" : "gray"; const h = 60 * (M === r ? ((g - b) / (M - m) + 6) % 6 : M === g ? (b - r) / (M - m) + 2 : (r - g) / (M - m) + 4), n = HUES.find(x => h < x[0])[1]; return n === "orange" && l < .5 ? "brown" : (l > .72 ? "pale " : l < .3 ? "deep " : s < .28 ? "soft " : "") + n; }
+function fillDish(k, d) { const g = k.getContext("2d"), m = k.width = k.height = 150; g.drawImage(china, 0, 0, m, m); const o = g.getImageData(0, 0, m, m), a = o.data, c = look(d.q.map(v => v * 1.15)).map(gam); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const t = clamp((m * .366 - Math.hypot(x - m * .487, y - m * .489)) / 2 + .5), i = (y * m + x) * 4; if (!t) continue; const v = a[i] / 150; for (let j = 0; j < 3; j++) a[i + j] = a[i + j] * (1 - t) + Math.min(255, c[j] * v + Math.max(0, v - 1.150) * 90) * t; } g.putImageData(o, 0, 0); }
+function dishes() {
+  const box = $("dishes"); if (!box.children.length) box.innerHTML = DISH.map((d, i) => i < 10 ? `<button class="dish" role="radio" data-d="${i}"><canvas></canvas><i></i><span>${d.n}</span></button>` : `<div class="dish" role="radio" tabindex="-1" data-d="10"><canvas></canvas><i></i><span>your own</span><input type="color" value="${d.h}" aria-label="Choose your own color" tabindex="-1"></div>`).join("");
+  [...box.children].forEach((b, i) => { const d = DISH[i], k = b.firstChild; if (k.dataset.h !== d.h && china.naturalWidth) { fillDish(k, d); k.dataset.h = d.h; } const on = tool === "paint" && i === cur, m = look(mixed(DISH[cur].q, d.q)); b.setAttribute("aria-checked", on); b.tabIndex = i === cur ? 0 : -1; const s = b.querySelector("i"); s.hidden = i === cur || tool !== "paint"; s.style.background = hex(m); b.setAttribute("aria-label", d.n + (i === cur ? "" : `, makes ${called(m)} with ${DISH[cur].n}`)); });
+  for (const t of $("things").querySelectorAll("[data-t]")) { t.setAttribute("aria-checked", tool === t.dataset.t); t.tabIndex = 0; }
+}
+function dip(i) { cur = i; tool = "paint"; $("ball").hidden = true; dishes(); if (small.matches) $("dishes").children[i].scrollIntoView({ inline: "center", block: "nearest", behavior: calm.matches ? "auto" : "smooth" }); teach(); }
+function pick(t) { tool = t; dishes(); $("ball").hidden = true; say(t === "water" ? "Clean water pushes the color aside and leaves a bloom." : "Press to lift the paint off."); }
+$("dishes").onclick = e => { const b = e.target.closest("[data-d]"); if (b) dip(+b.dataset.d); }; $("dishes").addEventListener("input", e => { if (e.target.type !== "color") return; const d = DISH[10]; d.h = e.target.value; d.q = pigment(d.h, d.b); dip(10); });
+$("things").onclick = e => { const b = e.target.closest("[data-t]"); if (b) tool === b.dataset.t ? dip(cur) : pick(b.dataset.t); };
+$("dishes").addEventListener("keydown", e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], all = [...$("dishes").children]; if (d) { e.preventDefault(); const i = (cur + d + all.length) % all.length; dip(i); all[i].focus(); } if (e.key === "Enter" && cur === 10) all[10].querySelector("input").click(); });
+
+/* ---------- words from the page */
+let hush; const LESSON = ["Cerulean is on the brush. Press the paper and hold.", "The dab on each dish shows what it makes with yours."];
+function say(t) { clearTimeout(hush); $("say").textContent = t || (dry ? "" : started ? "" : LESSON[0]); if (t) hush = setTimeout(() => say(""), 6000); }
+function teach() { if (started === 0) return say(`${DISH[cur].n[0].toUpperCase() + DISH[cur].n.slice(1)} is on the brush. Press the paper and hold.`); if (started === 1) return say(LESSON[1]); if (tool === "paint" && started < 5) say(started === 2 ? "Tip the paper to make it run." : ""); }
+
+/* ---------- drying, and the tape coming off */
+let drying = 0;
+function dryIt() { if (dry || drying) return; hold = null; src = []; $("ball").hidden = true; $("paperbox").hidden = true; lean(0, 0); awake = 0; say("Drying."); drying = performance.now(); stir(); }
+function peel() {
+  dry = true; const list = [...document.querySelectorAll(".strip")], ms = calm.matches ? 0 : 620; art(); prints(); kept(); document.body.classList.add("dry"); controls(); say("");
+  list.forEach((s, i) => { const tall = /[we]/.test(s.className.slice(-1)), b = s.firstChild, t0 = performance.now() + i * 190; s.classList.add("off"); b.style.cssText = tall ? "left:-3px;right:-3px;height:46px;background:linear-gradient(#a8997233,#fffbe9 38%,#cfc19b 70%,#8d7f5c80)" : "top:-3px;bottom:-3px;width:46px"; (function go(now) { const p = ms ? clamp((now - t0) / ms) : 1, e = p * p * (3 - 2 * p), far = (tall ? s.offsetHeight : s.offsetWidth) * (1 - e); s.style.clipPath = tall ? `inset(-9px -9px ${(e * 100).toFixed(2)}% -9px)` : `inset(-9px ${(e * 100).toFixed(2)}% -9px -9px)`; b.style[tall ? "top" : "left"] = far - 46 + "px"; if (p < 1) requestAnimationFrame(go); else { s.style.visibility = "hidden"; if (i === 3) finished(); } })(performance.now()); });
+}
+function finished() { judge(); save(); }
+function prints() { for (const b of document.querySelectorAll(".prints [data-x]")) { const k = b.querySelector("canvas"); if (!k) continue; const [w, h] = b.dataset.x === "svg" ? [234, 132] : b.dataset.x.split("x").map(v => v * 132 / b.dataset.x.split("x")[1]), p = render(Math.round(w), 132, 150); k.width = p.width; k.height = 132; k.style.width = p.width / 2 + "px"; k.getContext("2d").drawImage(p, 0, 0); } }
+function controls() { for (const b of document.querySelectorAll(".wet")) b.hidden = dry; $("wetIt").hidden = $("fresh").hidden = !dry; }
+function wetIt(quiet) { if (!dry) return; dry = false; dryness = 0; document.body.classList.remove("dry"); for (const s of document.querySelectorAll(".strip")) { s.style.cssText = ""; s.classList.remove("off"); } controls(); awake = 40; stir(); if (!quiet) say("Wet again. Carry on."); }
+$("dryIt").onclick = dryIt; $("wetIt").onclick = () => wetIt(); $("fresh").onclick = () => { wetIt(true); clean(); };
+function clean() { remember(); Q.fill(0); for (let i = 0; i < n; i++) Q[i * F + 6] = 1; U.fill(0); V.fill(0); src = []; awake = 30; stir(); $("paperbox").hidden = true; say("Clean paper, already wet."); }
+$("clean").onclick = clean; $("undo").onclick = undo; $("paper").onclick = () => { const o = $("paperbox"); o.hidden = !o.hidden; $("paper").setAttribute("aria-expanded", !o.hidden); };
+$("paperbox").addEventListener("input", e => { if (e.target.name === "grain") grain = +e.target.value; else { soak = e.target.value / 100; $("soakSay").textContent = soak < .25 ? "barely damp" : soak < .55 ? "damp" : soak < .85 ? "very wet" : "a puddle"; } paint(); });
+
+/* ---------- taking it */
+const enc = s => s.replace(/"/g, "'").replace(/[%#<>]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase()); let made = {};
+function art() { // a tiny picture of the sheet, blurred back up, holds the whole gradient in a few thousand letters
+  const w = nx > ny ? 40 : Math.round(40 * nx / ny), h = nx > ny ? Math.round(40 * ny / nx) : 40, k = document.createElement("canvas"), g = k.getContext("2d"); k.width = w; k.height = h; const o = g.createImageData(w, h), avg = [0, 0, 0]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = [0, 0, 0]; let m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, m++) colourAt((x + .5 + a * .3) / w * nx - .5, (y + .5 + b * .3) / h * ny - .5).forEach((v, i) => c[i] += v); c.forEach((v, i) => { o.data[(y * w + x) * 4 + i] = Math.round(gam(v / m)); avg[i] += v / m / w / h; }); o.data[(y * w + x) * 4 + 3] = 255; } g.putImageData(o, 0, 0);
+  const W = w * 10, H = h * 10, svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><filter id="b" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="7" edgeMode="duplicate"/></filter><image width="${W}" height="${H}" preserveAspectRatio="none" filter="url(#b)" href="${k.toDataURL("image/png")}"/></svg>`, css = `background: ${hex(avg)} url("data:image/svg+xml,${enc(svg)}") center / 100% 100% no-repeat;`; made = { svg, css }; $("proof").style.cssText = css; const kb = s => (s.length / 1024).toFixed(1) + " KB"; $("svgSize").textContent = kb(svg); $("cssSize").textContent = kb(css);
+}
+const give = (b, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+function render(w, h, scale) { const a = w / h, s = pool.clientWidth / pool.clientHeight, crop = a > s ? [1, s / a] : [a / s, 1], ow = cv.width, oh = cv.height; cv.width = w; cv.height = h; paint(w, h, scale, crop); const k = document.createElement("canvas"); k.width = w; k.height = h; k.getContext("2d").drawImage(cv, 0, 0); cv.width = ow; cv.height = oh; paint(); return k; }
+$("take").querySelector(".prints").onclick = async e => { const b = e.target.closest("[data-x]"); if (!b) return; const x = b.dataset.x; if (x === "svg") { give(new Blob([made.svg], { type: "image/svg+xml" }), "meld.svg"); return say("The SVG is in your downloads."); } if (x === "css") { try { await navigator.clipboard.writeText(made.css); say("The CSS is copied."); } catch { say("The browser would not let me copy."); } return; } const [w, h] = x.split("x").map(Number); render(w, h, Math.max(w, h) / 6.500).toBlob(p => { give(p, `meld-${x}.png`); say($("words").hidden ? "The picture is in your downloads." : "The picture is in your downloads, without the words."); }, "image/png"); };
+
+/* ---------- remembering */
+const pack = () => { const o = new Uint8Array(n * 6); for (let i = 0; i < n; i++) for (let c = 0; c < 6; c++) o[i * 6 + c] = Math.min(255, Math.sqrt(Math.max(0, Q[i * F + c]) / 9) * 255 + .5); let s = ""; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode(...o.subarray(i, i + 8192)); return { nx, ny, d: btoa(s) }; };
+const unpack = p => { const s = atob(p.d), o = new Float32Array(p.nx * p.ny * F); if (s.length !== p.nx * p.ny * 6) throw 0; for (let i = 0; i < p.nx * p.ny; i++) { for (let c = 0; c < 6; c++) o[i * F + c] = (s.charCodeAt(i * 6 + c) / 255) ** 2 * 9; o[i * F + 6] = 1; } return { Q: o, nx: p.nx, ny: p.ny }; };
+const save = () => { try { localStorage.setItem("meld-sheet", JSON.stringify(pack())); } catch {} }, shelf = () => { try { return JSON.parse(localStorage.getItem("meld-kept")) || []; } catch { return []; } };
+function kept() { const l = shelf(); $("kept").innerHTML = l.map((k, i) => `<button data-k="${i}" aria-label="Kept sheet ${i + 1}" style="background-image:url(${k.t})"></button>`).join(""); }
+$("keep").onclick = () => { const l = shelf(), k = render(160, 116, 60); l.unshift({ ...pack(), t: k.toDataURL("image/jpeg", .8) }); l.length = Math.min(l.length, 4); try { localStorage.setItem("meld-kept", JSON.stringify(l)); say("Kept."); } catch { say("There is no room to keep more."); } kept(); };
+$("kept").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; remember(); refill(unpack(shelf()[+b.dataset.k])); paint(); art(); prints(); judge(); save(); say("Your kept sheet is back."); };
+
+addEventListener("keydown", e => { if (e.target.matches("p, input")) return; const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); return undo(); } if (e.metaKey || e.ctrlKey || e.altKey) return; if (k === "escape") { $("paperbox").hidden = true; $("paper").setAttribute("aria-expanded", false); } if (dry) return; if (/^[0-9]$/.test(k)) dip((+k + 9) % 10); else if (k === "w") pick("water"); else if (k === "b") pick("blot"); else if (k === "d") dryIt(); });
+let began = 0; new ResizeObserver(() => {
+  W = pool.clientWidth; H = pool.clientHeight; dpr = Math.min(1.5, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (!gl && !flat) ready(); grid(W, H);
+  if (!began) { began = 1; let old = 0; try { const s = JSON.parse(localStorage.getItem("meld-sheet")); if (s) { refill(unpack(s)); old = 1; } } catch {} if (!old) { wash(); const go = [[.575, .205, 2.6, 9], [.62, .19, 3.5, 9], [.672, .2, 4, 9], [.725, .195, 3.4, 9], [.77, .215, 2.4, 9]]; if (calm.matches) { go.forEach(([x, y, r, d]) => drop(x * nx, y * ny, r, DISH[d].q, .55)); for (let i = 0; i < 150; i++) step(); awake = 0; } else go.forEach(([x, y, r, d], i) => setTimeout(() => { if (!started && !dry) drop(x * nx, y * ny, r, DISH[d].q, .55, 60); }, 400 + i * 260)); } }
+  paint(); if (dry) { art(); prints(); } judge();
+}).observe(pool);
+$("undo").disabled = true; china.onload = () => { dishes(); const d = $("dishes"), b = d.children[cur]; d.scrollLeft = b.offsetLeft - d.clientWidth / 2 + b.offsetWidth / 2; }; china.src = "assets/dish.webp"; dishes(); controls(); say("");
+</script>
+</body>
+</html>

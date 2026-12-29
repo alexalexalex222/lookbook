@@ -61,9 +61,9 @@ def test_alternatives_are_rank_ordered_runners_up():
 
 def test_alternatives_render_in_packet_with_borrow_discipline():
     md = resolve_design_packet(MMA_REQ, REPO_ROOT)
-    assert "pattern alternatives" in md, "Selected Route must surface the alternatives block"
+    assert "runners-up" in md, "Selected Route must surface the alternatives block"
     assert md.count("alt anchor:") >= 1
-    assert "never blend two identities" in md, "the borrow-don't-blend clause is load-bearing"
+    assert "Don't blend two" in md, "the borrow-don't-blend clause is load-bearing"
 
 
 # ── 2. full-build mode ────────────────────────────────────────────────────────
@@ -116,8 +116,8 @@ def test_mobile_first_gates_present_in_normal_modes():
             {**MMA_REQ, **({"token_mode": mode} if mode else {})}, REPO_ROOT
         )
         assert "# Mobile-First Gates" in md, f"gates missing in mode={mode or 'compact'}"
-        assert "not a collapsed desktop" in md
-        assert "44x44px" in md
+        assert "is not a phone page" in md
+        assert "nothing under 44 pixels" in md
 
 
 def test_mobile_first_gates_present_in_micro():

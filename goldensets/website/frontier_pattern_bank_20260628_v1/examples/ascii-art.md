@@ -1,6 +1,7 @@
-# PHOSPHOR — Image to ASCII Art
+# Overstrike: your photo, typed
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- PHOSPHOR — Image to ASCII Art is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A typewriter makes the picture letter by letter, strikes twice for the darks and switches to red ribbon where the photo is red. Copy it as plain text.
+
+- **Take:** Give a conversion a real machine with real limits, and let people watch it work.
+- **Pick it for:** image converters, text art, any tool whose output appears step by step.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

@@ -1,3 +1,3 @@
-Use this when the hero needs calm beauty authority, editorial serif rhythm, and one sculpted visual field instead of a generic residential split.
+One close photograph of the material, four blunt words and one question as the button.
 
-Borrow the left-column cadence, the wide serif headline, and the large beauty-native visual block. Translate the copy and proof surfaces to the target treatment lane.
+Use it when an instruction is stronger than a promise. The next section answers the button's question right away.

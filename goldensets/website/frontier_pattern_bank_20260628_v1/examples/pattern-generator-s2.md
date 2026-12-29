@@ -1,6 +1,7 @@
-# Tessa — Seamless SVG Pattern Studio
+# Tessa: print wrapping paper with a potato
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Tessa — Seamless SVG Pattern Studio is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Cut a shape into half a potato, dip it, stamp three times and the paper carries on in your rhythm, wraps the present and prints.
+
+- **Take:** Learn the pattern from the person's own first moves, wobble included.
+- **Pick it for:** generative patterns, print-at-home, crafts.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

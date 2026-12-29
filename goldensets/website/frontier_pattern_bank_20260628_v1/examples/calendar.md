@@ -1,6 +1,7 @@
-# Daylight — Calendar
+# Daylight: a family week
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Daylight — Calendar is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Seven strips of real sky, one lane for each person, and one question it answers: when can all four of us eat?
+
+- **Take:** Draw the day as light instead of a grid. Build around the question people open a calendar with.
+- **Pick it for:** shared calendars, shift planning, booking.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

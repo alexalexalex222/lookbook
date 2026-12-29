@@ -1,6 +1,7 @@
-# Klondike — Solitaire
+# Nell's deck
 
-- archetype: `game`
-- strength_tags: `single_screen_stage`, `navigation_clarity`, `central_control`
-- motif_tags: `interactive_stage`, `command_surface`, `minimal_centerpiece`
-- Klondike — Solitaire is a single-screen interactive game UI. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Klondike on a gingham cloth where the twelve court cards are one family. A stuck game shows the move where it turned.
+
+- **Take:** Explain a loss with the move that caused it. Give the art a family of its own.
+- **Pick it for:** card games, drag and drop, hints.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

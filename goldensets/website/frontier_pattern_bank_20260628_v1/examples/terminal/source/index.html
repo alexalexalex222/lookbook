@@ -1,1908 +1,1587 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="day">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="dark light" />
-<title>Lumen — a modern web terminal</title>
-<meta name="description" content="Lumen: a sleek, keyboard-first browser terminal with a real in-memory filesystem, piped commands, ANSI color, tab-completion and command history." />
-<!-- Apply persisted theme before first paint to avoid a flash of the wrong theme -->
-<script>
-  try {
-    var t = localStorage.getItem('lumen.theme');
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light';
-  } catch (e) {}
-</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Lumen: read a command before you run it</title>
+<meta name="description" content="A practice terminal that reads every command back in plain words before you press enter.">
 <style>
-/* ============================================================
-   LUMEN — design tokens
-   ============================================================ */
+@font-face { font-family: Recursive; src: url(assets/recursive.woff2) format("woff2"); font-weight: 300 1000; font-display: swap; }
 :root {
-  color-scheme: dark;
-
-  /* desktop backdrop behind the floating window */
-  --backdrop-a: #06070d;
-  --backdrop-b: #0a0c16;
-  --backdrop-glow: rgba(124, 122, 255, .14);
-
-  /* window surfaces */
-  --chrome:       #0b0e17;
-  --screen:       #0d101a;
-  --screen-2:     #10131f;
-  --block-hover:  #121726;
-  --status:       #090c14;
-
-  /* borders (soft → strong) */
-  --line:         #1a2030;
-  --line-soft:    #141a28;
-  --line-strong:  #28304409;
-  --line-strong:  #283044;
-
-  /* neutral text ramp (4 steps + dim) */
-  --text:         #e7ebf5;
-  --text-muted:   #9aa4ba;
-  --text-subtle:  #6f7a92;
-  --text-faint:   #4a5468;
-
-  /* brand accent (iris) + secondary glow (cyan) */
-  --accent:       #9d8cff;
-  --accent-2:     #58e2c8;
-  --accent-strong:#b6a9ff;
-  --accent-soft:  #1c1c33;
-  --accent-line:  #322f55;
-  --accent-ink:   #0a0a14;
-
-  --ok:           #6fe0a0;
-  --warn:         #ffcf8a;
-  --err:          #ff8198;
-
-  --sel:          rgba(157,140,255,.30);
-  --caret:        #b6a9ff;
-
-  /* ANSI 16 — dark (Lumen palette, AA-tuned on --screen) */
-  --a-black:#3b4255;   --a-red:#ff6e87;     --a-green:#8fe388;   --a-yellow:#f0c674;
-  --a-blue:#7aa2ff;    --a-magenta:#c79bff; --a-cyan:#67d9e8;    --a-white:#c7cee0;
-  --a-bblack:#5a6379;  --a-bred:#ff95a6;    --a-bgreen:#aff0a0;  --a-byellow:#ffd98c;
-  --a-bblue:#9cbcff;   --a-bmagenta:#d8bcff;--a-bcyan:#92e9f4;   --a-bwhite:#f1f4fb;
-
-  /* mono + ui type */
-  --font-mono: "SFMono-Regular", ui-monospace, "JetBrains Mono", "Cascadia Code", "Fira Code", "Menlo", "Consolas", monospace;
-  --font-ui:   ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-
-  /* fluid type scale (~1.2). Terminal mono is intentionally dense (≥14px). */
-  --fs-term: clamp(0.875rem, 0.83rem + 0.2vw, 0.9375rem); /* 14 → 15px */
-  --fs-xs:   clamp(0.6875rem, 0.66rem + 0.1vw, 0.75rem);
-  --fs-sm:   clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
-  --fs-ui:   clamp(0.8125rem, 0.78rem + 0.14vw, 0.875rem);
-  --fs-lg:   clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
-
-  /* spacing (4px base) */
-  --sp-1:.25rem; --sp-2:.5rem; --sp-3:.75rem; --sp-4:1rem; --sp-5:1.25rem; --sp-6:1.5rem; --sp-8:2rem;
-
-  /* radii */
-  --r-xs:.25rem; --r-sm:.375rem; --r-md:.625rem; --r-lg:.875rem; --r-xl:1.125rem; --r-full:999px;
-
-  /* elevation (3 tiers) */
-  --e1: 0 1px 2px rgba(0,0,0,.4);
-  --e2: 0 8px 24px -10px rgba(0,0,0,.6), 0 2px 6px -2px rgba(0,0,0,.5);
-  --e3: 0 40px 80px -24px rgba(0,0,0,.7), 0 16px 40px -16px rgba(0,0,0,.55);
-
-  /* motion */
-  --dur-1:130ms; --dur-2:190ms; --dur-3:240ms;
-  --ease: cubic-bezier(.22,.8,.3,1);
-  --ease-io: cubic-bezier(.6,0,.25,1);
-
-  --line-h: 1.55;
+	--paper: #fdfcf9; --desk: #efede6; --ink: #1c1e29; --soft: #555869; --rule: #e3e0d6;
+	--amber: #fff0c4; --amber-pale: #fff8e3; --amber-line: #e9bd52; --amber-ink: #6b4300;
+	--red: #a81e15; --red-wash: #fde3dd; --on-red: #fff; --green: #17663c; --focus: #1d5bd0;
+	--wood-hi: #cf9a60; --wood: #ab7440; --wood-lo: #83532a; --well-back: #2c1b0d; --well: #634023;
+	--card: #fffefa; --card-rule: #efc3b8; --folder: #f2d18b; --brass: #c59b3d; --brass-hi: #f7e1a0;
+	--margin: 224px;
 }
-
-[data-theme="light"] {
-  color-scheme: light;
-
-  --backdrop-a: #e7e8f1;
-  --backdrop-b: #dfe1ee;
-  --backdrop-glow: rgba(90,75,214,.10);
-
-  --chrome:       #f4f5fa;
-  --screen:       #ffffff;
-  --screen-2:     #f7f8fc;
-  --block-hover:  #f3f3fb;
-  --status:       #eef0f7;
-
-  --line:         #e2e4ee;
-  --line-soft:    #edeef5;
-  --line-strong:  #cdd1df;
-
-  --text:         #1b1e2a;
-  --text-muted:   #555d70;
-  --text-subtle:  #717a8d;
-  --text-faint:   #a0a7b8;
-
-  --accent:       #5a4bd6;
-  --accent-2:     #0c8f86;
-  --accent-strong:#4a3bc4;
-  --accent-soft:  #efedfb;
-  --accent-line:  #ddd8f6;
-  --accent-ink:   #ffffff;
-
-  --ok:           #1f8a55;
-  --warn:         #9a6b00;
-  --err:          #c4314b;
-
-  --sel:          rgba(90,75,214,.22);
-  --caret:        #5a4bd6;
-
-  /* ANSI 16 — light (darkened, AA-tuned on white) */
-  --a-black:#2c303d;   --a-red:#c4314b;     --a-green:#2f8f4e;   --a-yellow:#8a6400;
-  --a-blue:#2f5fd0;    --a-magenta:#8a3fce; --a-cyan:#0c7c8c;    --a-white:#4b5160;
-  --a-bblack:#565d6e;  --a-bred:#b02540;    --a-bgreen:#247a3f;  --a-byellow:#7a5800;
-  --a-bblue:#274fbb;   --a-bmagenta:#7634b8;--a-bcyan:#0a6675;   --a-bwhite:#2c303d;
-
-  --e1: 0 1px 2px rgba(20,22,40,.06);
-  --e2: 0 10px 28px -12px rgba(30,32,60,.22), 0 2px 6px -2px rgba(30,32,60,.12);
-  --e3: 0 36px 80px -28px rgba(30,32,60,.30), 0 14px 36px -18px rgba(30,32,60,.20);
+[data-theme="night"] {
+	--paper: #14161e; --desk: #1b1e28; --ink: #eeece3; --soft: #aeb1c0; --rule: #2e3140;
+	--amber: #30270f; --amber-pale: #221e13; --amber-line: #856521; --amber-ink: #f4cd74;
+	--red: #ff9f90; --red-wash: #43201d; --on-red: #250806; --green: #8edbac; --focus: #8db4ff;
+	--wood-hi: #7a5433; --wood: #5d3e24; --wood-lo: #432c19; --well-back: #0d0805; --well: #2a1b0f;
+	--card: #2a2e3c; --card-rule: #5a3b3c; --folder: #584621; --brass: #94742c; --brass-hi: #cfb266;
 }
-
-/* ============================================================
-   reset / base
-   ============================================================ */
-*,*::before,*::after { box-sizing:border-box; }
-html,body { height:100%; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; overflow: hidden; }
 body {
-  margin:0;
-  font-family:var(--font-ui);
-  color:var(--text);
-  background:
-    radial-gradient(120% 90% at 78% -8%, var(--backdrop-glow), transparent 60%),
-    linear-gradient(160deg, var(--backdrop-a), var(--backdrop-b));
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
-  overflow:hidden;
+	height: var(--tall, 100dvh); display: flex; flex-direction: column;
+	background: var(--paper); color: var(--ink);
+	font: 16px/1.45 Recursive, system-ui, sans-serif; font-variation-settings: "MONO" 0, "CASL" .25;
 }
-::selection { background:var(--sel); }
-button { font:inherit; color:inherit; }
-:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--r-xs); }
-
-.sr-only {
-  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
-  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+button, input { font: inherit; font-variation-settings: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; min-height: 44px; min-width: 44px; }
+button:disabled { cursor: default; opacity: .42; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+p, pre, h1, h2, h3 { margin: 0; }
+code, pre, .mono, #cmd { font-family: Recursive, ui-monospace, monospace; font-variation-settings: "MONO" 1, "CASL" 0; }
+.say, .note, .verdict, h1, h2, h3, .gloss, .tag, .hint, .from, .join, .run { font-variation-settings: "MONO" 0, "CASL" 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.plain { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--paper); }
+.plain:enabled:hover { border-color: var(--ink); }
+/* top bar */
+.top { display: flex; align-items: center; gap: 18px; height: 60px; flex: none; padding: 0 20px 0 24px; border-bottom: 1.5px solid var(--rule); }
+.top h1 { font-size: 27px; font-weight: 850; letter-spacing: -.01em; line-height: 1; }
+.top h1 span { background: linear-gradient(transparent 58%, var(--amber-line) 58% 92%, transparent 92%); padding: 0 2px; }
+.top p { color: var(--soft); font-size: 15px; }
+.top nav { margin-left: auto; display: flex; gap: 8px; }
+main {
+	flex: 1; min-height: 0; display: grid;
+	grid-template-columns: minmax(0, 1fr) 436px; grid-template-rows: minmax(0, 1fr) auto auto;
+	grid-template-areas: "log side" "reading side" "dock side";
 }
-.skip {
-  position:absolute; left:50%; top:-3rem; transform:translateX(-50%);
-  background:var(--accent); color:var(--accent-ink); padding:.5rem .9rem;
-  border-radius:var(--r-md); z-index:50; transition:top var(--dur-2) var(--ease); font-size:var(--fs-ui); font-weight:600;
+/* what has been run */
+.history { grid-area: log; position: relative; min-height: 0; }
+.log {
+	height: 100%; overflow: auto; display: flex; flex-direction: column; padding-top: 10px;
+	background: linear-gradient(90deg, var(--amber-pale) var(--margin), var(--amber-line) var(--margin) calc(var(--margin) + 1.5px), var(--paper) 0);
 }
-.skip:focus { top:.6rem; }
-
-/* ============================================================
-   window shell
-   ============================================================ */
-.app {
-  height:100dvh; width:100vw;
-  display:grid; place-items:center;
-  padding:clamp(0px, 2.2vw, 28px);
+.log > :first-child { margin-top: auto; }
+.entry { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr) auto; align-items: start; flex: none; }
+.note { padding: 9px 18px 9px 24px; font-size: 14px; line-height: 1.35; color: var(--amber-ink); }
+.did { padding: 7px 0 9px 30px; min-width: 0; font-size: 15px; }
+.did .cmd { font-weight: 600; overflow-wrap: anywhere; }
+.did .cmd span { color: var(--soft); font-weight: 400; }
+.did .cmd s { text-decoration: none; font-weight: 600; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+pre b { font-weight: 800; }
+pre mark { background: var(--amber); color: inherit; border-bottom: 2px solid var(--amber-line); }
+pre.err { color: var(--red); }
+mark.found { background: #ffd84d; color: #1c1e29; }
+mark.found.here { outline: 3px solid var(--ink); }
+.copy { margin: 0 12px; padding: 0 8px; font-size: 13px; color: var(--soft); }
+.message .did { padding-top: 8px; padding-bottom: 14px; }
+.bubble { display: inline-block; max-width: 34em; padding: 10px 16px 11px; background: var(--card); border: 1.5px solid var(--rule); border-radius: 4px 16px 16px 16px; box-shadow: 0 6px 16px -10px rgba(60, 40, 0, .4); font-size: 16px; }
+.from { display: block; font-size: 13px; font-weight: 700; color: var(--soft); }
+.bubble code { font-weight: 700; background: var(--amber); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.find { position: absolute; z-index: 6; top: 8px; right: 12px; display: flex; align-items: center; gap: 4px; padding: 6px; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 10px; }
+.find input { width: 210px; height: 44px; padding: 0 10px; border: 0; background: transparent; }
+.find output { font-size: 13px; color: var(--soft); min-width: 58px; text-align: center; }
+/* the reading */
+.reading { grid-area: reading; display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); height: clamp(300px, 45vh, 420px); overflow: auto; border-top: 2px solid var(--amber-line); background: var(--amber-pale); }
+.verdict { padding: 24px 20px 18px 24px; background: var(--amber); border-right: 1.5px solid var(--amber-line); line-height: 1.35; }
+.verdict strong { display: block; font-size: 31px; font-weight: 850; line-height: 1.1; margin-bottom: 8px; }
+.verdict span { display: block; font-size: 14px; color: var(--ink); }
+.verdict span + span { margin-top: 10px; color: var(--amber-ink); }
+.verdict.r0 strong, .verdict.done strong { color: var(--green); }
+.verdict.unsure strong { color: var(--ink); }
+.verdict.r2 strong, .verdict.r3 strong { color: var(--red); }
+.verdict.r3 { background: var(--red-wash); }
+.verdict.r3 span + span { color: var(--red); }
+.words { padding: 24px 32px 16px 34px; min-width: 0; }
+.say { font-size: clamp(27px, 2.45vw, 35px); line-height: 1.22; font-weight: 560; max-width: 26em; text-wrap: pretty; }
+.say.long { font-size: clamp(22px, 1.8vw, 26px); line-height: 1.3; max-width: 34em; }
+.sub { margin-top: 8px; color: var(--soft); max-width: 44em; }
+.fine { margin-top: 8px; font-size: 14px; color: var(--amber-ink); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.acts .fix { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 700; }
+.quiet { display: block; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.verdict .quiet { margin-top: 10px; }
+.acts .try { font-size: 14px; background: var(--card); }
+.parts { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 24px; }
+.parts li { max-width: 340px; }
+.parts code { display: inline-block; position: relative; padding: 0 5px 7px; font-size: 22px; font-weight: 650; border-bottom: 2px solid var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.parts code::before, .parts code::after { content: ""; position: absolute; bottom: 0; width: 2px; height: 7px; background: var(--ink); }
+.parts code::before { left: 0; }
+.parts code::after { right: 0; }
+.gloss { display: block; margin-top: 8px; font-size: 16px; line-height: 1.35; }
+.parts .join { align-self: flex-start; padding-top: 3px; font-size: 13px; color: var(--amber-ink); text-align: center; line-height: 1.15; max-width: 76px; }
+.parts .join b { display: block; font-size: 20px; font-weight: 400; line-height: 1; }
+.parts.script { display: grid; gap: 8px; margin-top: 16px; }
+.parts.script li { max-width: none; display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 18px; align-items: baseline; }
+.parts.script code { font-size: 15px; justify-self: start; }
+.parts.script .gloss { margin: 0; }
+.echo { margin-top: 14px; max-height: 12em; overflow: auto; padding: 8px 14px; background: var(--card); border-radius: 8px; border: 1.5px solid var(--rule); font-size: 16px; }
+.echo.short { display: inline-block; min-width: 3em; font-size: 40px; font-weight: 700; padding: 4px 18px; }
+/* the line */
+.dock { grid-area: dock; display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); background: var(--paper); border-top: 1.5px solid var(--amber-line); }
+.hint { grid-row: 1 / span 3; padding: 13px 14px 10px 24px; font-size: 12.5px; line-height: 1.55; color: var(--amber-ink); background: var(--amber-pale); border-right: 1.5px solid var(--amber-line); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 30px; }
+.choices:not(:empty) { padding-top: 10px; }
+.line { display: flex; align-items: center; gap: 14px; padding: 16px 24px 20px 30px; min-width: 0; }
+.line label { font-size: 18px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.field { position: relative; flex: 1; min-width: 0; font-size: 24px; }
+.field.long { font-size: 18px; }
+#cmd { position: relative; z-index: 1; width: 100%; height: 54px; padding: 0; border: 0; border-radius: 0; border-bottom: 2.5px solid var(--ink); background: transparent; font-size: inherit; font-weight: 600; caret-color: var(--red); outline: 0; }
+#cmd::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
+.field:focus-within #cmd { border-bottom-color: var(--focus); border-bottom-width: 4px; }
+.run { height: 54px; padding: 0 24px; border-radius: 10px; background: var(--ink); color: var(--paper); font-weight: 750; font-size: 17px; white-space: nowrap; box-shadow: 0 4px 0 rgba(0, 0, 0, .22); }
+.run.r2, .run.r3 { background: var(--red); color: var(--on-red); }
+.tug { animation: tug .45s ease; }
+@keyframes tug { 20% { transform: translateX(14px); } 45% { transform: translateX(-9px); } 70% { transform: translateX(4px); } }
+.keys { display: none; }
+/* the drawer */
+.side { grid-area: side; overflow: auto; padding: 30px 26px 20px; background: var(--desk); border-left: 1.5px solid var(--rule); }
+.well { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(520px, 56vh); margin: 0 8px; padding: 22px 24px 10px; background: linear-gradient(var(--well-back), var(--well) 70%); border-top: 15px solid var(--wood); border-radius: 5px 5px 0 0; box-shadow: inset 0 22px 24px -12px rgba(0, 0, 0, .7), 0 -3px 0 var(--wood-hi); }
+.well::before, .well::after { content: ""; position: absolute; top: -15px; bottom: 0; width: 18px; background: linear-gradient(90deg, var(--wood-hi), var(--wood-lo)); }
+.well::before { left: -8px; clip-path: polygon(8px 0, 100% 0, 58% 100%, 0 100%); }
+.well::after { right: -8px; clip-path: polygon(0 0, 10px 0, 100% 100%, 42% 100%); }
+.files { list-style: none; margin: 0; padding: 0; }
+.files li { position: relative; height: 44px; margin: 0 calc(var(--back) * 1px); }
+.files button {
+	position: absolute; left: 0; right: 0; top: 0; height: 66px; width: 100%;
+	display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 42px; align-items: center; align-content: start; gap: 0 8px; padding: 0 12px 0 14px;
+	text-align: left; background: var(--card); border-radius: 7px 7px 0 0; box-shadow: 0 -3px 9px rgba(20, 10, 0, .32);
+	transition: transform .18s ease, background-color .18s;
 }
-.win {
-  width:min(1180px, 100%);
-  height:min(880px, 100%);
-  display:flex; flex-direction:column;
-  background:var(--screen);
-  border:1px solid var(--line);
-  border-radius:var(--r-xl);
-  box-shadow:var(--e3);
-  overflow:hidden;
-  position:relative;
-  isolation:isolate;
+.files .file button { background-image: linear-gradient(var(--card-rule), var(--card-rule)); background-size: 100% 1.5px; background-position: 0 37px; background-repeat: no-repeat; }
+.files .dir button { background-color: var(--folder); }
+.files .dir button::before { content: ""; position: absolute; left: 16px; top: -8px; width: 84px; height: 9px; background: var(--folder); border-radius: 7px 12px 0 0; }
+.files button:hover { transform: translateY(-4px); }
+.files button:focus-visible { outline-offset: -3px; }
+.nm { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta, .tag { font-size: 12.5px; white-space: nowrap; justify-self: end; grid-column: 2; grid-row: 1; }
+.meta { color: var(--ink); opacity: .78; }
+.tag { padding: 1px 9px 2px; border-radius: 20px; font-weight: 700; background: var(--amber); color: var(--ink); border: 1.5px solid var(--amber-line); }
+.tag:empty { display: none; }
+.tag:not(:empty) + .meta { display: none; }
+.files .hid .nm { font-weight: 400; font-style: oblique 10deg; }
+.files li.goes button { transform: translateY(-7px); background-color: var(--red-wash); }
+.files li.goes button::before { background-color: var(--red-wash); }
+.goes .nm { color: var(--red); text-decoration: line-through 2px; }
+.goes .tag, .over .tag { background: var(--red); border-color: var(--red); color: var(--on-red); }
+.files li.over button, .files li.moves button, .files li.changes button, .files li.enter button { transform: translateY(-5px); }
+.files li.read button { box-shadow: inset 6px 0 0 var(--amber-line), 0 -3px 9px rgba(20, 10, 0, .32); }
+.files li.new button { outline: 2px dashed var(--ink); outline-offset: -5px; background-color: var(--amber-pale); opacity: 1; }
+.files .dir.new button { background-color: var(--folder); }
+.bare { flex: 1; min-height: 132px; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; color: #fff3df; }
+.front {
+	position: relative; z-index: 2; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: 14px 12px 12px; border-radius: 3px 3px 12px 12px;
+	background: repeating-linear-gradient(178deg, transparent 0 7px, rgba(70, 35, 5, .09) 7px 9px, transparent 9px 17px), linear-gradient(var(--wood-hi), var(--wood) 60%, var(--wood-lo));
+	box-shadow: inset 0 2px 0 rgba(255, 240, 210, .5), 0 20px 26px -16px rgba(50, 28, 6, .65);
 }
-
-/* top chrome / tab bar */
-.chrome {
-  flex:0 0 auto;
-  display:flex; align-items:center; gap:var(--sp-3);
-  padding:0 var(--sp-3);
-  height:46px;
-  background:var(--chrome);
-  border-bottom:1px solid var(--line);
+.plate { justify-self: center; grid-column: 2; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; background: linear-gradient(150deg, var(--brass-hi), var(--brass)); box-shadow: 0 2px 3px rgba(40, 20, 0, .45); }
+.plate i { width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff4cc, #5f4310); }
+.plate b { min-width: 150px; max-width: 220px; padding: 1px 10px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 14px; background: var(--card); border-radius: 2px; font-weight: 700; }
+.pull { grid-column: 2; justify-self: center; width: 96px; height: 24px; margin-top: 11px; border-radius: 3px 3px 48px 48px; border: 7px solid var(--brass); border-top-width: 3px; box-shadow: 0 5px 6px -2px rgba(40, 20, 0, .5), inset 0 3px 4px rgba(40, 20, 0, .4); }
+.up { grid-column: 1; grid-row: 1; width: 46px; height: 44px; border-radius: 8px; background: linear-gradient(150deg, var(--brass-hi), var(--brass)); color: #2b1a02; font-weight: 800; box-shadow: 0 2px 3px rgba(40, 20, 0, .45); }
+[data-theme="night"] .up { color: #100a01; }
+.outside { margin: 18px 4px 0; padding: 10px 14px; background: var(--paper); border-radius: 10px; border: 1.5px dashed var(--ink); font-size: 13.5px; }
+.outside.loses { border-color: var(--red); }
+.outside ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.outside li { display: flex; justify-content: space-between; gap: 10px; }
+.outside li span { color: var(--red); white-space: nowrap; font-weight: 700; }
+.time { margin: 26px 4px 0; }
+.time h2 { font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+.time .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.time .row .fresh { margin-left: auto; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; padding: 0 4px; }
+.steps { list-style: none; margin: 8px 0 0; padding: 0; }
+.steps li { position: relative; padding-left: 26px; }
+.steps li::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--rule); }
+.steps li:first-child::before { top: 50%; }
+.steps li:last-child::before { bottom: 50%; }
+.steps li::after { content: ""; position: absolute; left: 1px; top: 16px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); background: var(--desk); }
+.steps li.now::after { background: var(--ink); }
+.steps button { display: block; width: 100%; text-align: left; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.steps .ahead button { color: var(--soft); }
+.steps .now button { font-weight: 800; }
+/* sheets */
+dialog { padding: 0; border: 0; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgba(30, 20, 8, .55); }
+.stop { width: min(590px, calc(100vw - 24px)); border-radius: 16px; border-top: 12px solid var(--red); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6); }
+.stop[open] { animation: tug .45s ease; }
+.stop div.in { padding: 24px 28px 26px; }
+.stop h2 { font-size: 36px; font-weight: 900; color: var(--red); line-height: 1.05; }
+.stop .say { font-size: 22px; margin-top: 10px; }
+.stop code { display: block; margin-top: 16px; padding: 10px 14px; background: var(--red-wash); border-radius: 8px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.stop .acts { margin-top: 22px; }
+.stop .acts .plain { min-height: 50px; padding: 0 20px; }
+.toast { position: fixed; z-index: 20; left: 50%; bottom: 100px; translate: -50% 0; padding: 9px 18px; border-radius: 30px; background: var(--ink); color: var(--paper); font-size: 14px; pointer-events: none; }
+.files.flying { position: fixed; z-index: 9; display: block; pointer-events: none; }
+.files.flying li { margin: 0; }
+@media (max-width: 1180px) {
+	:root { --margin: 156px; }
+	main { grid-template-columns: minmax(0, 1fr) 340px; }
+	.say { font-size: 25px; }
+	.parts code { font-size: 18px; }
+	.gloss { font-size: 14px; }
+	.verdict strong { font-size: 24px; }
+	.side { padding-inline: 14px; }
+	.well { padding-inline: 14px; }
+	.note, .verdict { padding-inline: 14px 12px; }
+	.field { font-size: 19px; }
+	.parts.script li { grid-template-columns: 1fr; gap: 6px; }
 }
-.dots { display:flex; gap:8px; padding:0 var(--sp-1); }
-.dots i { width:12px; height:12px; border-radius:var(--r-full); display:block; box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
-.dots i:nth-child(1){ background:#ff5f57; }
-.dots i:nth-child(2){ background:#febc2e; }
-.dots i:nth-child(3){ background:#28c840; }
-
-.tab {
-  display:flex; align-items:center; gap:var(--sp-2);
-  font-size:var(--fs-sm); color:var(--text-muted);
-  background:var(--screen-2);
-  border:1px solid var(--line);
-  border-radius:var(--r-md);
-  padding:.32rem .7rem;
-  max-width:min(60%, 420px);
+/* two files to a row, so names stay whole and the time buttons stay on screen */
+@media (max-width: 1180px), (max-height: 840px) {
+	.files { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+	.files li { height: 53px; margin: 0; min-width: 0; }
+	.files button { height: 70px; grid-template-columns: minmax(0, 1fr); grid-template-rows: 25px 18px; padding: 3px 6px 0 10px; }
+	.files li.goes button, .files li.moves button, .files li.over button { transform: translateY(-3px); }
+	.nm { font-size: 14px; line-height: 1.2; align-self: end; }
+	.meta, .tag { grid-column: 1; grid-row: 2; justify-self: start; font-size: 11.5px; line-height: 1.25; }
+	.tag { padding: 0 6px; border-width: 1px; }
+	.files .file button { background-image: none; }
 }
-.tab .lambda { color:var(--accent); flex:0 0 auto; }
-.tab .tab-path { font-family:var(--font-mono); color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.tab .tab-name { color:var(--text-subtle); flex:0 0 auto; }
-.spacer { flex:1 1 auto; }
-
-.chrome-actions { display:flex; align-items:center; gap:var(--sp-1); }
-.icbtn {
-  display:grid; place-items:center;
-  min-width:34px; min-height:34px; width:34px; height:34px;
-  border:1px solid transparent; border-radius:var(--r-md);
-  background:transparent; color:var(--text-subtle); cursor:pointer;
-  transition:background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+@media (max-width: 859px) {
+	:root { --margin: 0px; }
+	.top p { display: none; }
+	.top { height: 54px; gap: 8px; padding: 0 10px 0 14px; }
+	.top h1 { font-size: 24px; }
+	.top nav { gap: 6px; }
+	.top .plain { padding: 0 11px; font-size: 14px; }
+	main { display: flex; flex-direction: column; overflow: auto; }
+	.reading { order: 1; flex: none; display: block; height: auto; overflow: visible; border-top: 0; border-bottom: 2px solid var(--amber-line); }
+	.verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 11px 16px 10px; border: 0; }
+	.verdict strong { font-size: 20px; margin: 0; }
+	.verdict span { font-size: 13px; }
+	.verdict span + span { margin: 0; }
+	.verdict .quiet { margin: -10px 0 -10px auto; }
+	.words { padding: 11px 16px 10px; }
+	.say { font-size: 20px; line-height: 1.3; }
+	.say.long { font-size: 17px; line-height: 1.35; }
+	.sub { font-size: 14px; }
+	.parts { margin-top: 12px; gap: 10px 16px; }
+	.parts code { font-size: 15px; }
+	.gloss { font-size: 13px; margin-top: 5px; }
+	.parts li { max-width: 150px; }
+	.parts .join { font-size: 0; max-width: 16px; margin: 0 -6px; }
+	.parts.script li { grid-template-columns: 1fr; gap: 5px; max-width: none; }
+	.acts { margin-top: 8px; }
+	.echo { margin-top: 10px; max-height: 8.5em; font-size: 13px; }
+	.echo.short { font-size: 28px; }
+	.side { order: 2; flex: none; overflow: visible; padding: 20px 10px 18px; border: 0; }
+	.well { min-height: 0; padding: 16px 18px 9px; }
+	.front { padding: 10px; }
+	.pull { height: 18px; margin-top: 8px; border-width: 5px; border-top-width: 2px; }
+	.history { order: 3; flex: 1 0 auto; border-top: 1.5px solid var(--rule); }
+	.log { height: auto; overflow: visible; background: var(--paper); padding: 8px 0 16px; }
+	.entry { grid-template-columns: minmax(0, 1fr) auto; }
+	.note { grid-column: 1 / -1; padding: 8px 16px 0; }
+	.did { padding: 3px 0 6px 16px; }
+	.copy { margin: 0 6px 0 0; }
+	.message .did { grid-column: 1 / -1; padding-right: 16px; }
+	.find { position: fixed; top: 58px; left: 8px; right: 8px; }
+	.find input { flex: 1; width: 0; font-size: 16px; }
+	.find output { min-width: 40px; }
+	.dock { order: 4; position: sticky; bottom: 0; z-index: 5; display: block; box-shadow: 0 -10px 20px -14px rgba(40, 25, 0, .5); }
+	.hint { display: none; }
+	.choices { padding: 0 10px; flex-wrap: nowrap; overflow-x: auto; }
+	.choices button { flex: none; }
+	.line { gap: 8px; padding: 6px 10px 8px 14px; }
+	.line label { font-size: 13px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+	.field, .field.long { font-size: 16px; }
+	#cmd { height: 48px; }
+	.run { height: 48px; padding: 0 13px; font-size: 15px; }
+	.keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+	.keys button { min-width: 0; background: var(--desk); border-radius: 8px; font-size: 17px; font-weight: 700; }
+	.stop h2 { font-size: 30px; }
+	.stop .say { font-size: 19px; }
+	.stop div.in { padding: 18px 18px 20px; }
+	.stop .acts .plain { flex: 1 1 100%; }
+	.toast { bottom: 140px; }
 }
-.icbtn:hover { background:var(--screen-2); color:var(--text); border-color:var(--line); }
-.icbtn:active { transform:translateY(1px); }
-.icbtn svg { width:17px; height:17px; }
-
-/* ============================================================
-   screen / scrollback
-   ============================================================ */
-.screen {
-  flex:1 1 auto; min-height:0;
-  overflow-y:auto; overflow-x:hidden;
-  background:linear-gradient(180deg, var(--screen), var(--screen));
-  scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent;
-  scroll-behavior:auto;
-  cursor:text;
-}
-.screen::-webkit-scrollbar { width:11px; }
-.screen::-webkit-scrollbar-thumb { background:var(--line-strong); border-radius:99px; border:3px solid var(--screen); }
-.screen::-webkit-scrollbar-thumb:hover { background:var(--text-faint); }
-
-.scrollback {
-  padding:var(--sp-4) var(--sp-5) var(--sp-3);
-  font-family:var(--font-mono);
-  font-size:var(--fs-term);
-  line-height:var(--line-h);
-  font-variant-ligatures:none;
-}
-
-/* command block (Warp-style) */
-.block {
-  margin:0 0 var(--sp-2);
-  border:1px solid transparent;
-  border-radius:var(--r-md);
-  transition:background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-  scroll-margin-top:var(--sp-4);
-}
-.block:hover { background:var(--block-hover); border-color:var(--line-soft); }
-.block:focus-within { background:var(--block-hover); border-color:var(--accent-line); }
-.block.is-running { border-color:var(--accent-line); }
-
-.block-head {
-  display:flex; align-items:center; gap:var(--sp-2);
-  padding:.34rem var(--sp-2) .34rem .4rem;
-}
-.gutter { flex:0 0 auto; width:16px; display:grid; place-items:center; }
-.dot { width:7px; height:7px; border-radius:var(--r-full); background:var(--text-faint); box-shadow:0 0 0 0 transparent; }
-.dot.ok { background:var(--ok); }
-.dot.err { background:var(--err); }
-.dot.run { background:var(--warn); animation:pulse 1.1s var(--ease-io) infinite; }
-@keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
-
-.cmdline { flex:1 1 auto; min-width:0; display:flex; align-items:baseline; gap:.5ch; flex-wrap:wrap; }
-.echo-cmd { color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
-
-.block-meta { flex:0 0 auto; display:flex; align-items:center; gap:var(--sp-2); font-family:var(--font-ui); font-size:var(--fs-xs); color:var(--text-faint); }
-.block-meta .dur { font-variant-numeric:tabular-nums; }
-
-.block-actions { flex:0 0 auto; display:flex; gap:2px; opacity:0; transition:opacity var(--dur-1) var(--ease); }
-.block:hover .block-actions, .block:focus-within .block-actions { opacity:1; }
-.minibtn {
-  display:grid; place-items:center; width:26px; height:26px;
-  border:1px solid transparent; border-radius:var(--r-sm);
-  background:transparent; color:var(--text-subtle); cursor:pointer;
-  transition:background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-.minibtn:hover { background:var(--screen-2); color:var(--text); }
-.minibtn svg { width:14px; height:14px; }
-
-.block-body {
-  padding:0 var(--sp-2) .45rem 2.05rem;
-  overflow:hidden;
-}
-.block.collapsed .block-body { display:none; }
-.out {
-  margin:0; font-family:var(--font-mono); font-size:var(--fs-term); line-height:var(--line-h);
-  color:var(--text-muted);
-  white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word;
-}
-.out .err { color:var(--err); }
-
-/* prompt segments (shared by blocks + live input) */
-.pmt { display:inline-flex; align-items:center; gap:.45ch; white-space:nowrap; flex:0 1 auto; min-width:0; }
-.seg-path {
-  color:var(--accent-strong); font-weight:500;
-  max-width:46ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-}
-.seg-git { display:inline-flex; align-items:center; gap:.4ch; color:var(--ok); }
-.seg-git svg { width:11px; height:11px; }
-.chev { color:var(--accent); font-weight:700; }
-
-/* welcome / MOTD block */
-.welcome {
-  margin:0 0 var(--sp-4); padding:var(--sp-4);
-  border:1px solid var(--line); border-radius:var(--r-lg);
-  background:
-    radial-gradient(120% 140% at 100% 0%, var(--accent-soft), transparent 55%),
-    var(--screen-2);
-}
-.welcome .brand { display:flex; align-items:center; gap:var(--sp-3); margin-bottom:var(--sp-3); }
-.welcome .mark { flex:0 0 auto; color:var(--accent); filter:drop-shadow(0 4px 14px rgba(124,122,255,.35)); }
-.welcome h1 { margin:0; font-size:var(--fs-lg); letter-spacing:-.01em; color:var(--text); }
-.welcome .ver { font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--text-subtle); margin-top:2px; }
-.welcome p { margin:.2rem 0 0; font-size:var(--fs-ui); color:var(--text-muted); line-height:1.55; max-width:62ch; }
-.welcome .kbd { color:var(--accent-strong); font-family:var(--font-mono); }
-.chips { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-top:var(--sp-4); }
-.chip {
-  font-family:var(--font-mono); font-size:var(--fs-sm);
-  color:var(--text-muted); background:var(--screen);
-  border:1px solid var(--line); border-radius:var(--r-full);
-  padding:.32rem .7rem; cursor:pointer;
-  transition:border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-.chip:hover { color:var(--text); border-color:var(--accent-line); background:var(--accent-soft); }
-.chip:active { transform:translateY(1px); }
-.chip b { color:var(--accent-strong); font-weight:600; }
-
-/* ============================================================
-   composer (keybar + input line)
-   ============================================================ */
-.composer { flex:0 0 auto; background:var(--screen); border-top:1px solid var(--line); }
-
-.keybar {
-  display:flex; align-items:center; gap:var(--sp-1);
-  padding:.4rem var(--sp-4);
-  overflow-x:auto; scrollbar-width:none;
-  border-bottom:1px solid var(--line-soft);
-}
-.keybar::-webkit-scrollbar { display:none; }
-.keybar .kbgroup { display:flex; gap:var(--sp-1); }
-.keybar .sep { width:1px; height:18px; background:var(--line); margin:0 var(--sp-1); flex:0 0 auto; }
-.softkey {
-  flex:0 0 auto;
-  font-family:var(--font-mono); font-size:var(--fs-xs); line-height:1;
-  color:var(--text-subtle); background:var(--screen-2);
-  border:1px solid var(--line); border-radius:var(--r-sm);
-  padding:.4rem .55rem; min-height:30px; cursor:pointer; white-space:nowrap;
-  transition:color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-}
-.softkey:hover { color:var(--text); border-color:var(--accent-line); }
-.softkey:active { background:var(--accent-soft); }
-.softkey[aria-pressed="true"] { color:var(--accent-strong); border-color:var(--accent-line); background:var(--accent-soft); }
-
-.inputline {
-  display:flex; align-items:flex-start; gap:.55ch;
-  padding:.65rem var(--sp-5) .8rem;
-  font-family:var(--font-mono); font-size:var(--fs-term); line-height:var(--line-h);
-}
-.inputline.is-busy { opacity:.55; }
-.input-wrap { position:relative; flex:1 1 auto; min-width:0; }
-#cmdin {
-  width:100%; border:0; margin:0; padding:0; background:transparent;
-  font-family:inherit; font-size:inherit; line-height:inherit; color:var(--text);
-  caret-color:transparent; /* custom block caret drawn below */
-  outline:none; resize:none; overflow:hidden; white-space:pre;
-}
-#cmdin::placeholder { color:var(--text-faint); }
-.ghost {
-  position:absolute; left:0; top:0; pointer-events:none;
-  font-family:inherit; font-size:inherit; line-height:inherit;
-  color:var(--text-faint); white-space:pre; opacity:.7;
-}
-.bcaret {
-  position:absolute; top:.08em; left:0; width:.62ch; height:1.18em;
-  background:var(--caret); border-radius:1px; opacity:.92;
-  transform:translateX(0); pointer-events:none;
-  animation:blink 1.05s steps(1,end) infinite;
-}
-.bcaret.hidden { display:none; }
-@keyframes blink { 0%,49%{opacity:.92;} 50%,100%{opacity:0;} }
-
-/* reverse-search bar (replaces prompt while active) */
-.rsearch { display:none; align-items:center; gap:.5ch; flex:0 0 auto; color:var(--text-muted); white-space:nowrap; }
-.inputline.searching .pmt { display:none; }
-.inputline.searching .rsearch { display:inline-flex; }
-.rsearch .rs-label { color:var(--accent-strong); }
-.rsearch .rs-q { color:var(--text); }
-.rsearch .rs-q::after { content:"_"; color:var(--text-faint); }
-
-/* ============================================================
-   status bar
-   ============================================================ */
-.statusbar {
-  flex:0 0 auto;
-  display:flex; align-items:center; gap:var(--sp-3);
-  height:30px; padding:0 var(--sp-4);
-  background:var(--status); border-top:1px solid var(--line);
-  font-family:var(--font-ui); font-size:var(--fs-xs); color:var(--text-subtle);
-}
-.statusbar .si { display:inline-flex; align-items:center; gap:.45ch; white-space:nowrap; }
-.statusbar .si svg { width:12px; height:12px; }
-.statusbar .si.branch { color:var(--ok); }
-.statusbar .si.path { color:var(--text-muted); font-family:var(--font-mono); overflow:hidden; text-overflow:ellipsis; }
-.statusbar .accentdot { width:7px; height:7px; border-radius:99px; background:var(--accent); box-shadow:0 0 8px var(--accent); }
-.statusbar .si.clock { font-variant-numeric:tabular-nums; }
-
-/* toast */
-.toast {
-  position:absolute; bottom:48px; left:50%; transform:translateX(-50%) translateY(8px);
-  background:var(--text); color:var(--screen); font-size:var(--fs-sm); font-weight:600;
-  padding:.45rem .8rem; border-radius:var(--r-md); box-shadow:var(--e2);
-  opacity:0; pointer-events:none; transition:opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
-  z-index:30; display:flex; align-items:center; gap:.5ch;
-}
-.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
-.toast svg { width:14px; height:14px; color:var(--ok); }
-
-/* block reveal motion */
-.block.reveal { animation:rise var(--dur-3) var(--ease) both; }
-@keyframes rise { from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
-
-/* ANSI helpers */
-.b{font-weight:700;} .dim{opacity:.62;} .it{font-style:italic;} .un{text-decoration:underline;}
-.inv{} /* inverse handled inline */
-
-/* ============================================================
-   responsive
-   ============================================================ */
-@media (max-width:720px) {
-  .app { padding:0; }
-  .win { width:100vw; height:100dvh; border-radius:0; border:0; }
-  .scrollback { padding:var(--sp-3) var(--sp-3) var(--sp-2); }
-  .inputline { padding:.6rem var(--sp-3) .7rem; }
-  .keybar { padding:.4rem var(--sp-3); }
-  .statusbar { padding:0 var(--sp-3); gap:var(--sp-2); }
-  .tab { display:none; }
-  .block-body { padding-left:1.7rem; }
-  .seg-path { max-width:32ch; }
-  .hide-sm { display:none !important; }
-}
-@media (pointer:coarse) {
-  .softkey { min-height:44px; padding:.5rem .7rem; }
-  .icbtn { min-width:44px; min-height:44px; width:44px; height:44px; }
-  .block-actions { opacity:1; } /* no hover on touch */
-  .minibtn { width:34px; height:34px; }
-}
-@media (max-width:380px) {
-  .seg-path { max-width:18ch; }
-}
-
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
-  .bcaret { animation:none; opacity:.92; }
-  .dot.run { animation:none; }
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
-<a href="#cmdin" class="skip">Skip to terminal input</a>
-
-<div class="app">
-  <section class="win" role="application" aria-label="Lumen web terminal" aria-roledescription="terminal emulator">
-    <!-- top chrome -->
-    <header class="chrome">
-      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="tab" aria-hidden="true">
-        <span class="lambda" aria-hidden="true">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M7 4h3.4l5.2 13.2M17 20l-2.1-5.3M9.6 11.8 6.5 20" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="tab-path" id="tabPath">~/projects/lumen</span>
-        <span class="tab-name">— lumen</span>
-      </div>
-      <div class="spacer"></div>
-      <nav class="chrome-actions" aria-label="Terminal controls">
-        <button class="icbtn" id="btnTheme" type="button" aria-label="Toggle light and dark theme" title="Toggle theme (⇧⌘L)"></button>
-        <button class="icbtn" id="btnSearch" type="button" aria-label="Search command history" title="Reverse-search history (Ctrl+R)">
-          <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.6-3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <button class="icbtn" id="btnClear" type="button" aria-label="Clear the terminal" title="Clear (Ctrl+L)">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M10 7V5.5A1.5 1.5 0 0 1 11.5 4h1A1.5 1.5 0 0 1 14 5.5V7m3 0-.7 11a2 2 0 0 1-2 1.9H8.7a2 2 0 0 1-2-1.9L6 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="icbtn" id="btnHelp" type="button" aria-label="Show help" title="Help (type: help)">
-          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.4a2.4 2.4 0 0 1 4.6.9c0 1.6-2.2 1.9-2.2 3.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1" fill="currentColor"/></svg>
-        </button>
-      </nav>
-    </header>
-
-    <!-- scrollback -->
-    <main class="screen" id="screen">
-      <div class="scrollback" id="scrollback" role="log" aria-live="polite" aria-label="Terminal output" aria-atomic="false"></div>
-    </main>
-
-    <!-- composer -->
-    <div class="composer">
-      <div class="keybar" id="keybar" role="toolbar" aria-label="On-screen keys and shortcuts">
-        <div class="kbgroup">
-          <button class="softkey" type="button" data-key="tab" title="Tab — complete">Tab ⇥</button>
-          <button class="softkey" type="button" data-key="ctrl" id="kCtrl" aria-pressed="false" title="Hold Ctrl for the next key">Ctrl</button>
-        </div>
-        <span class="sep" aria-hidden="true"></span>
-        <div class="kbgroup">
-          <button class="softkey" type="button" data-key="up" title="Previous command">↑</button>
-          <button class="softkey" type="button" data-key="down" title="Next command">↓</button>
-          <button class="softkey" type="button" data-key="left" title="Move left">←</button>
-          <button class="softkey" type="button" data-key="right" title="Move right / accept suggestion">→</button>
-        </div>
-        <span class="sep" aria-hidden="true"></span>
-        <div class="kbgroup">
-          <button class="softkey" type="button" data-ins="|" title="Pipe">|</button>
-          <button class="softkey" type="button" data-ins="~" title="Home">~</button>
-          <button class="softkey" type="button" data-ins="/" title="Slash">/</button>
-          <button class="softkey" type="button" data-ins="-" title="Dash">-</button>
-        </div>
-        <span class="sep" aria-hidden="true"></span>
-        <div class="kbgroup">
-          <button class="softkey" type="button" data-key="cancel" title="Cancel line (Ctrl+C)">^C</button>
-          <button class="softkey" type="button" data-key="search" title="Search history (Ctrl+R)">^R</button>
-          <button class="softkey" type="button" data-key="clear" title="Clear (Ctrl+L)">^L</button>
-        </div>
-      </div>
-
-      <form class="inputline" id="inputline" autocomplete="off">
-        <span class="pmt" id="livePrompt" aria-hidden="true"></span>
-        <span class="rsearch" id="rsearch" aria-hidden="true">
-          <span class="rs-label">(reverse-i-search)</span><span>`</span><span class="rs-q" id="rsQ"></span><span>`:</span>&nbsp;<span class="rs-match" id="rsMatch"></span>
-        </span>
-        <label class="sr-only" for="cmdin">Terminal command input</label>
-        <span class="input-wrap">
-          <span class="ghost" id="ghost" aria-hidden="true"></span>
-          <input id="cmdin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 enterkeyhint="send" aria-describedby="srhint" />
-          <span class="bcaret" id="bcaret" aria-hidden="true"></span>
-        </span>
-      </form>
-      <span class="sr-only" id="srhint">Type a command and press Enter. Up and Down recall history. Tab completes. Ctrl+L clears.</span>
-    </div>
-
-    <!-- status bar -->
-    <footer class="statusbar" aria-hidden="true">
-      <span class="si branch"><svg viewBox="0 0 24 24" fill="none"><circle cx="6.5" cy="6" r="2.4" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="18" r="2.4" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="6" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 8.4v7.2M17.5 8.4v1.6a4 4 0 0 1-4 4H8.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="stBranch">main</span></span>
-      <span class="si path" id="stPath">~/projects/lumen</span>
-      <span class="spacer"></span>
-      <span class="si hide-sm"><span id="stCmds">0</span>&nbsp;cmds</span>
-      <span class="si hide-sm">lumensh</span>
-      <span class="si"><span class="accentdot"></span><span id="stTheme">dark</span></span>
-      <span class="si clock" id="stClock">00:00</span>
-    </footer>
-
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  </section>
-</div>
-
+<header class="top">
+	<h1><span>Lumen</span></h1>
+	<p>Reads a command back before you run it.</p>
+	<nav aria-label="Tools">
+		<button type="button" class="plain" id="findBtn">Find</button>
+		<button type="button" class="plain" id="helpBtn">Help</button>
+		<button type="button" class="plain" id="themeBtn">Night</button>
+	</nav>
+</header>
+<main id="main">
+	<section class="history" aria-label="What has been run">
+		<form class="find" id="find" role="search" hidden>
+			<input id="findText" type="text" aria-label="Find in what has been run" placeholder="Find in this window" autocomplete="off" autocapitalize="none" spellcheck="false">
+			<output id="findCount" aria-live="polite"></output>
+			<button type="button" data-find="1" aria-label="Next match">↓</button>
+			<button type="button" data-find="0" aria-label="Close find">✕</button>
+		</form>
+		<div class="log" id="log" tabindex="0" role="region" aria-label="Earlier commands and their results"></div>
+	</section>
+	<section class="reading" id="reading" aria-label="What the line would do"></section>
+	<section class="dock" aria-label="Command line">
+		<p class="hint">Enter runs it.<br>Tab finishes a name.<br>↑ brings back the last one.</p>
+		<div class="choices" id="choices"></div>
+		<form class="line" id="form">
+			<label for="cmd" id="prompt"></label>
+			<span class="field">
+				<input id="cmd" type="text" placeholder="paste or type it here" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go">
+			</span>
+			<button class="run" id="run">Run it</button>
+		</form>
+		<div class="keys" id="keys" role="group" aria-label="Keys a phone keyboard hides">
+			<button type="button">|</button><button type="button">~</button><button type="button">/</button><button type="button">*</button><button type="button">-</button><button type="button">Tab</button><button type="button" aria-label="Previous command">↑</button>
+		</div>
+	</section>
+	<aside class="side" aria-label="The folder you are in">
+		<div class="well">
+			<ul class="files" id="files"></ul>
+			<div class="bare" id="bare" hidden></div>
+		</div>
+		<div class="front">
+			<button type="button" class="up" id="up" aria-label="Go up one folder">↑</button>
+			<span class="plate"><i></i><b class="mono" id="path"></b><i></i></span>
+			<span class="pull" aria-hidden="true"></span>
+		</div>
+		<div class="outside" id="outside" hidden></div>
+		<div class="time">
+			<h2>Go back in time</h2>
+			<div class="row">
+				<button type="button" class="plain" id="back">← Step back</button>
+				<button type="button" class="plain" id="forward">Forward →</button>
+				<button type="button" class="fresh" id="fresh">Start over</button>
+			</div>
+			<ol class="steps" id="steps"></ol>
+		</div>
+	</aside>
+</main>
+<dialog class="stop" id="stop" aria-labelledby="stopTitle" aria-describedby="stopSay">
+	<div class="in">
+		<h2 id="stopTitle">Hold on.</h2>
+		<p class="say" id="stopSay"></p>
+		<code id="stopLine"></code>
+		<div class="acts">
+			<button type="button" class="plain fix" id="leave">Leave it alone</button>
+			<button type="button" class="plain" id="safer"></button>
+			<button type="button" class="plain" id="anyway">Try it on the pretend disk</button>
+		</div>
+	</div>
+</dialog>
+<p class="toast" id="toast" role="status" hidden></p>
+<p class="sr" id="voice" aria-live="polite"></p>
 <script>
-(function () {
-  "use strict";
-
-  /* ---------- tiny DOM helpers ---------- */
-  var $ = function (id) { return document.getElementById(id); };
-  var screenEl = $("screen"), sb = $("scrollback"), input = $("cmdin");
-  var ghostEl = $("ghost"), bcaret = $("bcaret"), livePrompt = $("livePrompt");
-  var inputline = $("inputline"), toastEl = $("toast");
-  var prefersReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
-    });
-  }
-  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
-
-  /* ============================================================
-     THEME
-     ============================================================ */
-  var SUN = '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
-  var MOON = '<svg viewBox="0 0 24 24" fill="none"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.4 6.4 0 0 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-  function curTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
-  function applyTheme(t, persist) {
-    document.documentElement.dataset.theme = t;
-    $("btnTheme").innerHTML = t === "light" ? MOON : SUN;
-    $("stTheme").textContent = t;
-    if (persist) lsSet("lumen.theme", t);
-  }
-
-  /* ============================================================
-     VIRTUAL FILESYSTEM
-     ============================================================ */
-  var HOME = ["home", "dev"];
-  function now() { return Date.now(); }
-
-  function seedFS() {
-    var t = now();
-    function f(content) { return { type: "file", content: content, mtime: t }; }
-    function d(children) { return { type: "dir", children: children, mtime: t }; }
-    return d({
-      home: d({
-        dev: d({
-          "welcome.txt": f(
-            "Welcome to Lumen — a modern terminal that runs entirely in your browser.\n" +
-            "Everything here is real: the filesystem, the commands, the pipes.\n" +
-            "Try:  ls -l   ·   cat projects/lumen/README.md   ·   neofetch\n"
-          ),
-          projects: d({
-            lumen: d({
-              "README.md": f(
-                "# Lumen\n\n" +
-                "A sleek, keyboard-first web terminal with a real in-memory filesystem,\n" +
-                "a piped command registry, ANSI color, tab-completion and history.\n\n" +
-                "## Try it\n" +
-                "  ls -l            list this directory in long form\n" +
-                "  ls | grep .js    pipe output into grep\n" +
-                "  echo hi > out.txt  redirect stdout to a file\n" +
-                "  tree             see the whole tree\n" +
-                "  color            render the ANSI palette\n\n" +
-                "This is a demo project. Files live in your browser's localStorage.\n"
-              ),
-              "package.json": f(
-                '{\n  "name": "lumen",\n  "version": "1.0.0",\n  "type": "module",\n' +
-                '  "bin": { "lumen": "src/main.js" },\n  "scripts": { "start": "lumen" },\n' +
-                '  "license": "MIT"\n}\n'
-              ),
-              ".gitignore": f("node_modules/\ndist/\n*.log\n.DS_Store\n"),
-              src: d({
-                "main.js": f(
-                  "// Lumen entrypoint (demo source)\n" +
-                  "import { boot } from './shell.js';\n" +
-                  "import { parseAnsi } from './ansi.js';\n\n" +
-                  "boot({ prompt: '\\u276f', ansi: parseAnsi });\n"
-                ),
-                "ansi.js": f(
-                  "// Minimal SGR parser (demo source)\n" +
-                  "export function parseAnsi(s){\n  return s.replace(/\\x1b\\[[0-9;]*m/g, '');\n}\n"
-                ),
-                "shell.js": f("// shell loop (demo source)\nexport function boot(cfg){ /* ... */ }\n")
-              })
-            }),
-            sandbox: d({
-              "notes.txt": f("- block caret feels great\n- ship the light theme\n- add reverse-search\n")
-            })
-          }),
-          docs: d({
-            "guide.md": f("# Guide\n\nType `help` for the command list, or `man <cmd>` for details.\n"),
-            "keys.md": f(
-              "# Keyboard\n\n" +
-              "Enter       run the current line\n" +
-              "Up / Down   walk command history\n" +
-              "Tab         complete a command or path\n" +
-              "Right/End   accept the ghost suggestion\n" +
-              "Ctrl+R      reverse-search history\n" +
-              "Ctrl+L      clear the screen\n" +
-              "Ctrl+C      cancel the current line\n" +
-              "Ctrl+A / E  jump to start / end of line\n"
-            )
-          })
-        })
-      })
-    });
-  }
-
-  var fs, cwd;
-  function loadFS() {
-    var raw = lsGet("lumen.fs");
-    if (raw) { try { fs = JSON.parse(raw); } catch (e) { fs = seedFS(); } }
-    else fs = seedFS();
-    var c = lsGet("lumen.cwd");
-    cwd = c ? JSON.parse(c) : HOME.concat(["projects", "lumen"]);
-    // validate cwd still exists
-    if (!nodeAt(cwd)) cwd = HOME.slice();
-  }
-  function saveFS() { lsSet("lumen.fs", JSON.stringify(fs)); lsSet("lumen.cwd", JSON.stringify(cwd)); }
-
-  function nodeAt(parts) {
-    var n = fs;
-    for (var i = 0; i < parts.length; i++) {
-      if (!n || n.type !== "dir" || !n.children) return null;
-      n = n.children[parts[i]];
-    }
-    return n || null;
-  }
-  // Normalize a path string into absolute parts (no existence check)
-  function toParts(p) {
-    var parts;
-    if (p === "~" || p === "") parts = (p === "~") ? HOME.slice() : cwd.slice();
-    else if (p[0] === "/") parts = p.split("/").filter(Boolean);
-    else if (p === "~" ) parts = HOME.slice();
-    else if (p.slice(0, 2) === "~/") parts = HOME.concat(p.slice(2).split("/").filter(Boolean));
-    else parts = cwd.concat(p.split("/").filter(Boolean));
-    var out = [];
-    for (var i = 0; i < parts.length; i++) {
-      var seg = parts[i];
-      if (seg === "." ) continue;
-      if (seg === "..") { out.pop(); continue; }
-      out.push(seg);
-    }
-    return out;
-  }
-  function dispPath(parts) {
-    if (parts.length >= HOME.length && parts.slice(0, HOME.length).join("/") === HOME.join("/")) {
-      var rest = parts.slice(HOME.length);
-      return "~" + (rest.length ? "/" + rest.join("/") : "");
-    }
-    return "/" + parts.join("/");
-  }
-  function basename(parts) { return parts.length ? parts[parts.length - 1] : "/"; }
-
-  /* ============================================================
-     ANSI → HTML (SGR + 256-color)
-     ============================================================ */
-  var ANSI16 = ["--a-black","--a-red","--a-green","--a-yellow","--a-blue","--a-magenta","--a-cyan","--a-white",
-                "--a-bblack","--a-bred","--a-bgreen","--a-byellow","--a-bblue","--a-bmagenta","--a-bcyan","--a-bwhite"];
-  function color256(n) {
-    if (n < 16) return "var(" + ANSI16[n] + ")";
-    if (n >= 232) { var g = 8 + (n - 232) * 10; return "rgb(" + g + "," + g + "," + g + ")"; }
-    n -= 16;
-    var r = Math.floor(n / 36), gi = Math.floor((n % 36) / 6), b = n % 6;
-    var conv = function (v) { return v ? v * 40 + 55 : 0; };
-    return "rgb(" + conv(r) + "," + conv(gi) + "," + conv(b) + ")";
-  }
-  // wrap escaped text; input MUST already be html-escaped
-  function ansiToHtml(escaped) {
-    var re = /\x1b\[([0-9;]*)m/g, out = "", last = 0, m;
-    var st = { fg: null, bg: null, bold: false, dim: false, it: false, un: false, inv: false };
-    var open = false;
-    function spanFor() {
-      var cls = [], style = [];
-      var fg = st.fg, bg = st.bg;
-      if (st.inv) { var t = fg; fg = bg || "var(--screen)"; bg = t || "var(--text)"; }
-      if (fg) style.push("color:" + fg);
-      if (bg) style.push("background:" + bg);
-      if (st.bold) cls.push("b");
-      if (st.dim) cls.push("dim");
-      if (st.it) cls.push("it");
-      if (st.un) cls.push("un");
-      return '<span' + (cls.length ? ' class="' + cls.join(" ") + '"' : "") + (style.length ? ' style="' + style.join(";") + '"' : "") + '>';
-    }
-    function flush(txt) {
-      if (!txt) return;
-      var plain = st.fg == null && st.bg == null && !st.bold && !st.dim && !st.it && !st.un && !st.inv;
-      out += plain ? txt : (spanFor() + txt + "</span>");
-    }
-    while ((m = re.exec(escaped))) {
-      flush(escaped.slice(last, m.index));
-      last = re.lastIndex;
-      var codes = m[1] === "" ? [0] : m[1].split(";").map(Number);
-      for (var i = 0; i < codes.length; i++) {
-        var c = codes[i];
-        if (c === 0) { st = { fg: null, bg: null, bold: false, dim: false, it: false, un: false, inv: false }; }
-        else if (c === 1) st.bold = true;
-        else if (c === 2) st.dim = true;
-        else if (c === 3) st.it = true;
-        else if (c === 4) st.un = true;
-        else if (c === 7) st.inv = true;
-        else if (c === 22) { st.bold = false; st.dim = false; }
-        else if (c === 23) st.it = false;
-        else if (c === 24) st.un = false;
-        else if (c === 27) st.inv = false;
-        else if (c >= 30 && c <= 37) st.fg = "var(" + ANSI16[c - 30] + ")";
-        else if (c >= 90 && c <= 97) st.fg = "var(" + ANSI16[c - 90 + 8] + ")";
-        else if (c >= 40 && c <= 47) st.bg = "var(" + ANSI16[c - 40] + ")";
-        else if (c >= 100 && c <= 107) st.bg = "var(" + ANSI16[c - 100 + 8] + ")";
-        else if (c === 39) st.fg = null;
-        else if (c === 49) st.bg = null;
-        else if (c === 38 || c === 48) {
-          var mode = codes[i + 1];
-          if (mode === 5) { var idx = codes[i + 2]; (c === 38 ? st.fg = color256(idx) : st.bg = color256(idx)); i += 2; }
-          else if (mode === 2) { var col = "rgb(" + (codes[i+2]|0) + "," + (codes[i+3]|0) + "," + (codes[i+4]|0) + ")"; (c === 38 ? st.fg = col : st.bg = col); i += 4; }
-        }
-      }
-    }
-    flush(escaped.slice(last));
-    return out;
-  }
-  // SGR shortcuts for building colored output programmatically
-  var E = "\x1b[";
-  function paint(code, s) { return E + code + "m" + s + E + "0m"; }
-
-  /* ============================================================
-     INLINE SVGS
-     ============================================================ */
-  var ICON = {
-    copy: '<svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M15 9V6.2A2.2 2.2 0 0 0 12.8 4H6.2A2.2 2.2 0 0 0 4 6.2v6.6A2.2 2.2 0 0 0 6.2 15H9" stroke="currentColor" stroke-width="1.7"/></svg>',
-    rerun: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 12a7 7 0 1 1 2.1 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7 20v-4H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    chev: '<svg viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    check: '<svg viewBox="0 0 24 24" fill="none"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    git: '<svg viewBox="0 0 24 24" fill="none"><circle cx="6.5" cy="6" r="2.4" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="18" r="2.4" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="6" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 8.4v7.2M17.5 8.4v1.6a4 4 0 0 1-4 4H8.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
-  };
-  function promptSegmentsHTML(parts) {
-    var p = dispPath(parts);
-    return '<span class="pmt">' +
-             '<span class="seg-path">' + esc(p) + '</span>' +
-             '<span class="seg-git">' + ICON.git + 'main</span>' +
-             '<span class="chev">❯</span>' +
-           '</span>';
-  }
-
-  /* ============================================================
-     COMMAND PIPELINE
-     ============================================================ */
-  // tokenize a single stage into argv with quote handling; returns array of {v, sq}
-  function tokenize(stage) {
-    var toks = [], i = 0, n = stage.length;
-    while (i < n) {
-      while (i < n && /\s/.test(stage[i])) i++;
-      if (i >= n) break;
-      var v = "", sq = false, started = true;
-      while (i < n && !/\s/.test(stage[i])) {
-        var ch = stage[i];
-        if (ch === "'") { sq = true; i++; while (i < n && stage[i] !== "'") v += stage[i++]; i++; }
-        else if (ch === '"') { i++; while (i < n && stage[i] !== '"') { if (stage[i] === "\\" && i + 1 < n) { v += stage[i+1]; i += 2; } else v += stage[i++]; } i++; }
-        else if (ch === "\\" && i + 1 < n) { v += stage[i+1]; i += 2; }
-        else { v += ch; i++; }
-      }
-      toks.push({ v: v, sq: sq });
-    }
-    return toks;
-  }
-  function expand(tok) {
-    var v = tok.v;
-    if (tok.sq) return v; // single quotes: literal
-    if (v === "~" ) return dispToAbs("~");
-    if (v.slice(0, 2) === "~/") v = dispPath(HOME) + v.slice(1);
-    v = v.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, function (_, a, b) {
-      var k = a || b; return ENV[k] != null ? ENV[k] : "";
-    });
-    return v;
-  }
-  function dispToAbs(p) { return dispPath(toParts(p)); }
-
-  // split a full command line by top-level pipes, capture trailing redirect
-  function parseLine(line) {
-    var stages = [], cur = "", q = null;
-    for (var i = 0; i < line.length; i++) {
-      var ch = line[i];
-      if (q) { cur += ch; if (ch === q) q = null; continue; }
-      if (ch === "'" || ch === '"') { q = ch; cur += ch; continue; }
-      if (ch === "|") { stages.push(cur); cur = ""; continue; }
-      cur += ch;
-    }
-    stages.push(cur);
-    // redirect from final stage
-    var redirect = null, lastStage = stages[stages.length - 1];
-    var rm = lastStage.match(/(>>|>)\s*([^>|\s]+)\s*$/);
-    if (rm) {
-      redirect = { file: rm[2], append: rm[1] === ">>" };
-      stages[stages.length - 1] = lastStage.slice(0, rm.index);
-    }
-    var parsed = [];
-    for (var s = 0; s < stages.length; s++) {
-      var toks = tokenize(stages[s]);
-      if (!toks.length) continue;
-      var argv = toks.map(expand);
-      parsed.push(argv);
-    }
-    return { stages: parsed, redirect: redirect };
-  }
-
-  var ENV = {};
-  function refreshEnv() {
-    ENV.USER = "dev"; ENV.HOME = dispPath(HOME); ENV.SHELL = "/bin/lumensh";
-    ENV.TERM = "lumen-256color"; ENV.PWD = dispPath(cwd); ENV.HOSTNAME = "lumen"; ENV.LANG = "en_US.UTF-8";
-  }
-
-  /* ---------- command registry ---------- */
-  var CMDS = {};
-  function reg(name, def) { CMDS[name] = def; }
-
-  function fmtSize(b) {
-    if (b < 1024) return b + "B";
-    if (b < 1048576) return (b / 1024).toFixed(b < 10240 ? 1 : 0) + "K";
-    return (b / 1048576).toFixed(1) + "M";
-  }
-  function fmtMtime(t) {
-    var d = new Date(t), mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
-    var dd = ("  " + d.getDate()).slice(-2), hh = ("0"+d.getHours()).slice(-2), mi = ("0"+d.getMinutes()).slice(-2);
-    return mo + " " + dd + " " + hh + ":" + mi;
-  }
-  function nodeSize(n) { return n.type === "file" ? (n.content ? n.content.length : 0) : (Object.keys(n.children||{}).length); }
-  function colorName(name, node) {
-    if (node.type === "dir") return paint(34, name) + "/";
-    if (name[0] === ".") return paint(2, name);
-    if (/\.(md|txt)$/.test(name)) return name;
-    if (/\.(js|mjs|json|css|html)$/.test(name)) return paint(36, name);
-    return name;
-  }
-
-  reg("help", {
-    usage: "help [command]",
-    desc: "list commands, or show help for one",
-    run: function (a) {
-      if (a[0]) {
-        var c = CMDS[a[0]];
-        if (!c) return { err: "help: no such command: " + a[0], code: 1 };
-        var out = paint(1, a[0]) + " — " + c.desc + "\n\n  " + paint(36, "usage: ") + esc2(c.usage);
-        if (c.man) out += "\n\n" + c.man;
-        return out;
-      }
-      var groups = [
-        ["filesystem", ["ls","cd","pwd","cat","tree","mkdir","touch","mv","rm"]],
-        ["text & pipes", ["echo","grep","wc","head","tail","seq","cat"]],
-        ["session", ["history","clear","theme","date","whoami","env","export","reset"]],
-        ["delight", ["neofetch","cowsay","color","sleep","man","about"]]
-      ];
-      var out = paint(1, "Lumen") + " — type a command. Pipe with " + paint(36,"|") + ", redirect with " + paint(36,">") + ".\n";
-      groups.forEach(function (g) {
-        out += "\n" + paint("38;5;141", g[1] && g[0]) + "\n";
-        g[1].forEach(function (name) {
-          if (CMDS[name]) out += "  " + paint(32, pad(name, 10)) + paint(2, CMDS[name].desc) + "\n";
-        });
-      });
-      out += "\n" + paint(2, "Tab completes · ↑/↓ history · Ctrl+R search · Ctrl+L clear · → accepts suggestion");
-      return out.replace(/\n$/, "");
-    }
-  });
-  function pad(s, n) { s = String(s); while (s.length < n) s += " "; return s; }
-  function esc2(s) { return s; } // usage strings are plain
-
-  reg("man", { usage: "man <command>", desc: "show the manual for a command",
-    run: function (a) { return CMDS.help.run(a); } });
-
-  reg("ls", {
-    usage: "ls [-l] [-a] [-1] [path...]",
-    desc: "list directory contents",
-    man: "  -l  long format (perms, size, date)\n  -a  include dotfiles\n  -1  one entry per line",
-    run: function (a, _stdin, flags) {
-      var long = flags.l, all = flags.a, one = flags["1"];
-      var targets = a.length ? a : ["."];
-      var blocks = [], errs = [];
-      targets.forEach(function (tp) {
-        var parts = toParts(tp), node = nodeAt(parts);
-        if (!node) { errs.push("ls: " + tp + ": No such file or directory"); return; }
-        var names, base;
-        if (node.type === "file") { names = [basename(parts)]; base = node; var single = true;
-          blocks.push((long ? lsLong(parts.slice(0,-1), names) : names.join("  "))); return; }
-        names = Object.keys(node.children).sort(function (x, y) { return x.localeCompare(y); });
-        if (!all) names = names.filter(function (n) { return n[0] !== "."; });
-        if (targets.length > 1) blocks.push(paint(1, tp + ":"));
-        if (!names.length) { blocks.push(""); return; }
-        if (long) blocks.push(lsLong(parts, names));
-        else if (one) blocks.push(names.map(function (n){ return colorName(n, node.children[n]); }).join("\n"));
-        else blocks.push(names.map(function (n){ return colorName(n, node.children[n]); }).join("   "));
-      });
-      var out = blocks.join("\n");
-      if (errs.length) return { out: out, err: errs.join("\n"), code: 1 };
-      return out;
-    }
-  });
-  function lsLong(parentParts, names) {
-    var parent = nodeAt(parentParts);
-    return names.map(function (n) {
-      var node = parent.children[n];
-      var isDir = node.type === "dir";
-      var perms = (isDir ? "d" : "-") + "rw" + (isDir ? "x" : "-") + "r--r--";
-      var sz = isDir ? Object.keys(node.children||{}).length + "" : (node.content ? node.content.length : 0) + "";
-      return paint(2, perms) + " " + pad(ENV.USER, 5) + " " + lpad(sz, 5) + " " +
-             paint(2, fmtMtime(node.mtime)) + " " + colorName(n, node);
-    }).join("\n");
-  }
-  function lpad(s, n) { s = String(s); while (s.length < n) s = " " + s; return s; }
-
-  reg("cd", {
-    usage: "cd [path]", desc: "change the working directory",
-    man: "  cd ~   home      cd ..  up      cd -   previous dir",
-    run: function (a) {
-      var tgt = a[0] || "~";
-      if (tgt === "-") { if (!PREV_CWD) return { err: "cd: OLDPWD not set", code: 1 }; tgt = dispPath(PREV_CWD); }
-      var parts = toParts(tgt), node = nodeAt(parts);
-      if (!node) return { err: "cd: no such file or directory: " + a[0], code: 1 };
-      if (node.type !== "dir") return { err: "cd: not a directory: " + a[0], code: 1 };
-      PREV_CWD = cwd.slice(); cwd = parts; refreshEnv(); updateChrome(); saveFS();
-      return "";
-    }
-  });
-  var PREV_CWD = null;
-
-  reg("pwd", { usage: "pwd", desc: "print the working directory", run: function () { return dispPath(cwd); } });
-
-  reg("cat", {
-    usage: "cat <file...>", desc: "print file contents",
-    run: function (a) {
-      if (!a.length) return { err: "cat: missing file operand", code: 1 };
-      var out = [], errs = [];
-      a.forEach(function (tp) {
-        var parts = toParts(tp), node = nodeAt(parts);
-        if (!node) errs.push("cat: " + tp + ": No such file or directory");
-        else if (node.type === "dir") errs.push("cat: " + tp + ": Is a directory");
-        else out.push(node.content || "");
-      });
-      var res = out.join("");
-      if (res.length && res[res.length - 1] === "\n") res = res.slice(0, -1);
-      return errs.length ? { out: res, err: errs.join("\n"), code: 1 } : res;
-    }
-  });
-
-  reg("echo", {
-    usage: "echo [-n] [text...]", desc: "print text (supports $VARS and ~)",
-    run: function (a, _s, flags) { return { out: a.join(" "), code: 0, noNL: !!flags.n }; }
-  });
-
-  reg("mkdir", {
-    usage: "mkdir [-p] <dir...>", desc: "create directories",
-    run: function (a, _s, flags) {
-      if (!a.length) return { err: "mkdir: missing operand", code: 1 };
-      var errs = [];
-      a.forEach(function (tp) {
-        var parts = toParts(tp), name = parts[parts.length - 1], parent = nodeAt(parts.slice(0, -1));
-        if (flags.p) { ensureDir(parts); return; }
-        if (!parent || parent.type !== "dir") { errs.push("mkdir: cannot create '" + tp + "': No such file or directory"); return; }
-        if (parent.children[name]) { errs.push("mkdir: cannot create '" + tp + "': File exists"); return; }
-        parent.children[name] = { type: "dir", children: {}, mtime: now() };
-      });
-      saveFS(); refreshCompletionCache();
-      return errs.length ? { err: errs.join("\n"), code: 1 } : "";
-    }
-  });
-  function ensureDir(parts) {
-    var n = fs;
-    for (var i = 0; i < parts.length; i++) {
-      if (!n.children[parts[i]]) n.children[parts[i]] = { type: "dir", children: {}, mtime: now() };
-      n = n.children[parts[i]];
-      if (n.type !== "dir") return false;
-    }
-    return true;
-  }
-
-  reg("touch", {
-    usage: "touch <file...>", desc: "create files or update timestamps",
-    run: function (a) {
-      if (!a.length) return { err: "touch: missing file operand", code: 1 };
-      var errs = [];
-      a.forEach(function (tp) {
-        var parts = toParts(tp), name = parts[parts.length - 1], parent = nodeAt(parts.slice(0, -1));
-        if (!parent || parent.type !== "dir") { errs.push("touch: cannot touch '" + tp + "': No such file or directory"); return; }
-        if (parent.children[name]) parent.children[name].mtime = now();
-        else parent.children[name] = { type: "file", content: "", mtime: now() };
-      });
-      saveFS(); refreshCompletionCache();
-      return errs.length ? { err: errs.join("\n"), code: 1 } : "";
-    }
-  });
-
-  reg("rm", {
-    usage: "rm [-r] [-f] <path...>", desc: "remove files or directories",
-    man: "  -r  recurse into directories\n  -f  ignore missing files",
-    run: function (a, _s, flags) {
-      if (!a.length) return { err: "rm: missing operand", code: 1 };
-      var errs = [];
-      a.forEach(function (tp) {
-        var parts = toParts(tp), name = parts[parts.length - 1], parent = nodeAt(parts.slice(0, -1));
-        if (!parent || !parent.children || !parent.children[name]) { if (!flags.f) errs.push("rm: " + tp + ": No such file or directory"); return; }
-        var node = parent.children[name];
-        if (node.type === "dir" && Object.keys(node.children).length && !flags.r) { errs.push("rm: " + tp + ": is a directory (use -r)"); return; }
-        delete parent.children[name];
-      });
-      saveFS(); refreshCompletionCache();
-      return errs.length ? { err: errs.join("\n"), code: 1 } : "";
-    }
-  });
-
-  reg("mv", {
-    usage: "mv <src> <dst>", desc: "move or rename a file/directory",
-    run: function (a) {
-      if (a.length < 2) return { err: "mv: missing destination operand", code: 1 };
-      var sp = toParts(a[0]), sName = sp[sp.length - 1], sParent = nodeAt(sp.slice(0, -1));
-      if (!sParent || !sParent.children[sName]) return { err: "mv: " + a[0] + ": No such file or directory", code: 1 };
-      var node = sParent.children[sName];
-      var dp = toParts(a[1]), dNode = nodeAt(dp), dName, dParent;
-      if (dNode && dNode.type === "dir") { dParent = dNode; dName = sName; }
-      else { dName = dp[dp.length - 1]; dParent = nodeAt(dp.slice(0, -1)); }
-      if (!dParent || dParent.type !== "dir") return { err: "mv: " + a[1] + ": No such file or directory", code: 1 };
-      delete sParent.children[sName]; dParent.children[dName] = node; node.mtime = now();
-      saveFS(); refreshCompletionCache(); return "";
-    }
-  });
-
-  reg("tree", {
-    usage: "tree [path]", desc: "print the directory tree",
-    run: function (a) {
-      var parts = toParts(a[0] || "."), node = nodeAt(parts);
-      if (!node) return { err: "tree: " + (a[0]||".") + ": No such file or directory", code: 1 };
-      if (node.type !== "dir") return colorName(basename(parts), node);
-      var lines = [paint(34, dispPath(parts))], counts = { d: 0, f: 0 };
-      (function walk(n, prefix) {
-        var names = Object.keys(n.children).filter(function (x){ return x[0] !== "."; }).sort();
-        names.forEach(function (name, i) {
-          var last = i === names.length - 1, child = n.children[name];
-          lines.push(prefix + paint(2, last ? "└─ " : "├─ ") + colorName(name, child));
-          if (child.type === "dir") { counts.d++; walk(child, prefix + (last ? "   " : paint(2,"│  "))); }
-          else counts.f++;
-        });
-      })(node, "");
-      lines.push("\n" + paint(2, counts.d + " director" + (counts.d===1?"y":"ies") + ", " + counts.f + " file" + (counts.f===1?"":"s")));
-      return lines.join("\n");
-    }
-  });
-
-  reg("grep", {
-    usage: "grep [-i] [-n] [-v] <pattern> [file]", desc: "filter lines matching a pattern",
-    man: "  -i  case-insensitive\n  -n  show line numbers\n  -v  invert (non-matching)\nReads stdin when no file is given:  ls | grep .js",
-    run: function (a, stdin, flags) {
-      if (!a.length) return { err: "grep: missing pattern", code: 1 };
-      var pat = a[0], text;
-      if (a[1]) { var node = nodeAt(toParts(a[1])); if (!node || node.type !== "file") return { err: "grep: " + a[1] + ": No such file", code: 1 }; text = node.content || ""; }
-      else if (stdin != null) text = stripAnsi(stdin);
-      else return { err: "grep: no input (provide a file or pipe in)", code: 1 };
-      var rx; try { rx = new RegExp(escapeRx(pat), flags.i ? "i" : ""); } catch (e) { rx = null; }
-      var lines = text.split("\n"), out = [], matched = 0;
-      lines.forEach(function (ln, i) {
-        var hit = rx ? rx.test(ln) : (flags.i ? ln.toLowerCase().indexOf(pat.toLowerCase()) >= 0 : ln.indexOf(pat) >= 0);
-        if (flags.v) hit = !hit;
-        if (hit) {
-          matched++;
-          var disp = (!flags.v && rx) ? ln.replace(rx, function (mm) { return paint("1;33", mm); }) : ln;
-          out.push((flags.n ? paint(32, (i + 1) + "") + ":" : "") + disp);
-        }
-      });
-      return { out: out.join("\n"), code: matched ? 0 : 1 };
-    }
-  });
-  function escapeRx(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function stripAnsi(s) { return s.replace(/\x1b\[[0-9;]*m/g, ""); }
-
-  reg("wc", {
-    usage: "wc [-l] [-w] [-c] [file]", desc: "count lines, words, characters",
-    run: function (a, stdin, flags) {
-      var text;
-      var fileArg = a[0];
-      if (fileArg) { var node = nodeAt(toParts(fileArg)); if (!node || node.type !== "file") return { err: "wc: " + fileArg + ": No such file", code: 1 }; text = node.content || ""; }
-      else if (stdin != null) text = stripAnsi(stdin);
-      else return { err: "wc: no input", code: 1 };
-      var lines = text === "" ? 0 : text.replace(/\n$/, "").split("\n").length;
-      var words = (text.match(/\S+/g) || []).length;
-      var chars = text.length;
-      var parts = [];
-      if (flags.l) parts.push(lines);
-      if (flags.w) parts.push(words);
-      if (flags.c) parts.push(chars);
-      if (!parts.length) parts = [lines, words, chars];
-      return parts.map(function (x){ return lpad(x, 6); }).join(" ") + (fileArg ? " " + fileArg : "");
-    }
-  });
-
-  reg("head", { usage: "head [-n N] [file]", desc: "first N lines (default 10)", run: function (a, stdin, flags) { return headTail(a, stdin, flags, true); } });
-  reg("tail", { usage: "tail [-n N] [file]", desc: "last N lines (default 10)", run: function (a, stdin, flags) { return headTail(a, stdin, flags, false); } });
-  function headTail(a, stdin, flags, isHead) {
-    var n = flags.n ? parseInt(flags.n, 10) : 10;
-    if (isNaN(n) || n < 0) n = 10;
-    var fileArg = a.find ? a.find(function (x){ return x; }) : a[0];
-    var text;
-    if (fileArg) { var node = nodeAt(toParts(fileArg)); if (!node || node.type !== "file") return { err: (isHead?"head":"tail") + ": " + fileArg + ": No such file", code: 1 }; text = node.content || ""; }
-    else if (stdin != null) text = stdin;
-    else return { err: "no input", code: 1 };
-    var lines = text.replace(/\n$/, "").split("\n");
-    return (isHead ? lines.slice(0, n) : lines.slice(-n)).join("\n");
-  }
-
-  reg("seq", {
-    usage: "seq <last> | seq <first> <last>", desc: "print a sequence of numbers",
-    run: function (a) {
-      var first = 1, last;
-      if (a.length === 1) last = parseInt(a[0], 10);
-      else { first = parseInt(a[0], 10); last = parseInt(a[1], 10); }
-      if (isNaN(last)) return { err: "seq: invalid argument", code: 1 };
-      if (Math.abs(last - first) > 10000) return { err: "seq: range too large (max 10000)", code: 1 };
-      var out = [], step = last >= first ? 1 : -1;
-      for (var i = first; step > 0 ? i <= last : i >= last; i += step) out.push(i);
-      return out.join("\n");
-    }
-  });
-
-  reg("history", {
-    usage: "history [-c]", desc: "show or clear command history",
-    run: function (a, _s, flags) {
-      if (flags.c) { history = []; lsSet("lumen.hist", "[]"); return ""; }
-      return history.map(function (h, i){ return lpad(i + 1, 4) + "  " + h; }).join("\n");
-    }
-  });
-
-  reg("clear", { usage: "clear", desc: "clear the screen (also Ctrl+L)", run: function () { return { clear: true }; } });
-
-  reg("theme", {
-    usage: "theme [dark|light|toggle]", desc: "switch color theme",
-    run: function (a) {
-      var t = a[0];
-      if (!t) return "current theme: " + paint(1, curTheme()) + "\navailable: " + paint(36, "dark") + ", " + paint(36, "light") + ", " + paint(36, "toggle");
-      if (t === "toggle") t = curTheme() === "dark" ? "light" : "dark";
-      if (t !== "dark" && t !== "light") return { err: "theme: unknown theme '" + a[0] + "' (try dark, light, toggle)", code: 1 };
-      applyTheme(t, true);
-      return "theme set to " + paint(1, t);
-    }
-  });
-
-  reg("date", { usage: "date", desc: "print the current date and time",
-    run: function () {
-      var d = new Date();
-      var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-      function p(x){ return ("0"+x).slice(-2); }
-      var tz = (-d.getTimezoneOffset()/60); tz = (tz>=0?"+":"") + tz;
-      return days[d.getDay()] + " " + mo[d.getMonth()] + " " + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + " UTC" + tz + " " + d.getFullYear();
-    } });
-
-  reg("whoami", { usage: "whoami", desc: "print the current user", run: function () { return ENV.USER; } });
-
-  reg("env", { usage: "env", desc: "print environment variables",
-    run: function () { return Object.keys(ENV).sort().map(function (k){ return paint(36, k) + "=" + ENV[k]; }).join("\n"); } });
-
-  reg("export", { usage: "export NAME=value", desc: "set an environment variable",
-    run: function (a) {
-      if (!a.length) return CMDS.env.run([]);
-      a.forEach(function (kv) { var eq = kv.indexOf("="); if (eq > 0) ENV[kv.slice(0, eq)] = kv.slice(eq + 1); });
-      return "";
-    } });
-
-  reg("reset", { usage: "reset", desc: "restore the demo filesystem & history",
-    run: function () {
-      fs = seedFS(); cwd = HOME.concat(["projects", "lumen"]); history = []; PREV_CWD = null;
-      lsDel("lumen.fs"); lsDel("lumen.cwd"); lsSet("lumen.hist", "[]");
-      refreshEnv(); updateChrome(); saveFS(); refreshCompletionCache();
-      return paint(32, "✓") + " filesystem and history reset to defaults";
-    } });
-
-  reg("color", {
-    usage: "color", desc: "render the ANSI color palette",
-    run: function () {
-      var names = ["blk","red","grn","yel","blu","mag","cyn","wht"];
-      var out = paint(1, "ANSI 16") + "\n";
-      var row1 = "", row2 = "";
-      for (var i = 0; i < 8; i++) { row1 += E + (40 + i) + ";" + (i === 0 ? 37 : 30) + "m " + pad(names[i], 4) + E + "0m "; }
-      for (var j = 0; j < 8; j++) { row2 += E + (100 + j) + ";30m " + pad(names[j], 4) + E + "0m "; }
-      out += row1 + "\n" + row2 + "\n\n" + paint(1, "256-color cube") + "\n";
-      var cube = "";
-      for (var k = 16; k < 232; k++) { cube += E + "48;5;" + k + "m  " + E + "0m"; if ((k - 15) % 36 === 0) cube += "\n"; }
-      out += cube + "\n" + paint(2, "styles: ") + paint(1, "bold") + " " + E + "2mdim\x1b[0m " + E + "3mitalic\x1b[0m " + E + "4munderline\x1b[0m " + E + "7minverse\x1b[0m";
-      return out;
-    }
-  });
-
-  reg("cowsay", {
-    usage: "cowsay <text>", desc: "an ASCII cow says your message",
-    run: function (a) {
-      var msg = a.join(" ") || "moo";
-      var lines = wrapText(msg, 38);
-      var w = 0; lines.forEach(function (l){ w = Math.max(w, l.length); });
-      var top = " " + repeat("_", w + 2);
-      var bottom = " " + repeat("-", w + 2);
-      var body;
-      if (lines.length === 1) body = "< " + lines[0] + " >";
-      else body = lines.map(function (l, i) {
-        var L = i === 0 ? "/" : i === lines.length - 1 ? "\\" : "|";
-        var R = i === 0 ? "\\" : i === lines.length - 1 ? "/" : "|";
-        return L + " " + pad(l, w) + " " + R;
-      }).join("\n");
-      var cow = "        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||";
-      return paint(36, top + "\n" + body + "\n" + bottom) + "\n" + cow;
-    }
-  });
-  function repeat(c, n) { return new Array(Math.max(0, n) + 1).join(c); }
-  function wrapText(s, max) {
-    var words = s.split(/\s+/), lines = [], cur = "";
-    words.forEach(function (w) {
-      if (!cur) cur = w;
-      else if ((cur + " " + w).length <= max) cur += " " + w;
-      else { lines.push(cur); cur = w; }
-    });
-    if (cur) lines.push(cur);
-    return lines.length ? lines : [""];
-  }
-
-  reg("neofetch", {
-    usage: "neofetch", desc: "show real system & session info",
-    run: function () {
-      var logo = [
-        paint("38;5;141","      .__."),
-        paint("38;5;141","   ./ |  |\\."),
-        paint("38;5;177","  /   |  |  \\"),
-        paint("38;5;177"," |    |__|   |   ") + paint(1, "lumen"),
-        paint("38;5;183"," |   .|  |.  |   ") + paint(2, "modern web terminal"),
-        paint("38;5;183","  \\  |  |  |/"),
-        paint("38;5;225","   \\_|  |_/"),
-        paint("38;5;225","     |__|")
-      ];
-      var ua = navigator.userAgent, browser = "browser";
-      var bm = ua.match(/(Firefox|Edg|OPR|Chrome|Safari)\/([\d.]+)/);
-      if (bm) browser = ({ Edg: "Edge", OPR: "Opera" }[bm[1]] || bm[1]) + " " + bm[2].split(".")[0];
-      var fileCount = 0, dirCount = 0;
-      (function count(n){ Object.keys(n.children||{}).forEach(function (k){ var c = n.children[k]; if (c.type === "dir") { dirCount++; count(c); } else fileCount++; }); })(fs);
-      var up = Math.floor((now() - BOOT) / 1000);
-      var upStr = up < 60 ? up + "s" : Math.floor(up / 60) + "m " + (up % 60) + "s";
-      var info = [
-        paint(1, ENV.USER) + paint(2, "@") + paint(1, ENV.HOSTNAME),
-        paint(2, "─────────────────"),
-        kv("os", navigator.platform || "web"),
-        kv("host", browser),
-        kv("shell", "lumensh 1.0.0"),
-        kv("resolution", window.innerWidth + "x" + window.innerHeight + " @" + (window.devicePixelRatio || 1) + "x"),
-        kv("theme", curTheme()),
-        kv("cores", (navigator.hardwareConcurrency || "?") + ""),
-        kv("memory", (navigator.deviceMemory ? navigator.deviceMemory + " GB" : "—")),
-        kv("fs", fileCount + " files, " + dirCount + " dirs"),
-        kv("uptime", upStr),
-        "",
-        "  " + [196,202,220,46,51,21,201,240].map(function (n){ return E + "48;5;" + n + "m  " + E + "0m"; }).join("")
-      ];
-      var rows = Math.max(logo.length, info.length), out = [];
-      for (var i = 0; i < rows; i++) out.push(("  " + (logo[i] || padVisible("", 18))) + "   " + (info[i] || ""));
-      return out.join("\n");
-    }
-  });
-  function kv(k, v) { return paint("38;5;141", pad(k, 11)) + paint(2, "· ") + v; }
-  function padVisible(s, n) { return pad(s, n); }
-
-  reg("about", { usage: "about", desc: "about Lumen", run: function () { printWelcome(); return ""; } });
-  reg("motd", { usage: "motd", desc: "show the welcome banner", run: function () { printWelcome(); return ""; } });
-
-  reg("sleep", {
-    usage: "sleep <seconds>", desc: "wait, then continue (Ctrl+C cancels)",
-    run: function (a, _s, _f, ctx) {
-      var secs = parseFloat(a[0]);
-      if (isNaN(secs) || secs < 0) return { err: "sleep: invalid time interval '" + (a[0]||"") + "'", code: 1 };
-      secs = Math.min(secs, 8);
-      return new Promise(function (resolve) {
-        var to = setTimeout(function () { resolve(""); }, secs * 1000);
-        ctx.onCancel = function () { clearTimeout(to); resolve({ err: paint(33, "^C") + " sleep interrupted", code: 130 }); };
-      });
-    }
-  });
-
-  /* ---------- flag parsing ---------- */
-  // split argv into positional args + flags. Combined short flags (-la) and -n VALUE supported.
-  var VALUE_FLAGS = { n: 1 };
-  function parseFlags(argv) {
-    var args = [], flags = {};
-    for (var i = 1; i < argv.length; i++) {
-      var t = argv[i];
-      if (t === "--") { args = args.concat(argv.slice(i + 1)); break; }
-      if (t.length > 1 && t[0] === "-" && t !== "-" && !/^-\d/.test(t)) {
-        var body = t.slice(1);
-        for (var j = 0; j < body.length; j++) {
-          var ch = body[j];
-          if (VALUE_FLAGS[ch]) {
-            var rest = body.slice(j + 1);
-            if (rest) { flags[ch] = rest; }
-            else if (argv[i + 1] != null) { flags[ch] = argv[++i]; }
-            else flags[ch] = true;
-            break;
-          } else flags[ch] = true;
-        }
-      } else args.push(t);
-    }
-    return { args: args, flags: flags };
-  }
-
-  /* ============================================================
-     EXECUTION
-     ============================================================ */
-  var BOOT = now();
-  var history = [];
-  var cmdCount = 0;
-  var runningCtx = null;
-
-  function loadHistory() { var raw = lsGet("lumen.hist"); if (raw) { try { history = JSON.parse(raw) || []; } catch (e) { history = []; } } }
-  function pushHistory(line) {
-    if (!line.trim()) return;
-    if (history[history.length - 1] !== line) history.push(line);
-    if (history.length > 500) history = history.slice(-500);
-    lsSet("lumen.hist", JSON.stringify(history));
-  }
-
-  function suggestCmd(name) {
-    var best = null, bestD = 3;
-    Object.keys(CMDS).forEach(function (c) {
-      var d = lev(name, c);
-      if (d < bestD) { bestD = d; best = c; }
-    });
-    return best;
-  }
-  function lev(a, b) {
-    var m = a.length, n = b.length, dp = [];
-    for (var i = 0; i <= m; i++) dp[i] = [i];
-    for (var j = 0; j <= n; j++) dp[0][j] = j;
-    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
-      dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
-    return dp[m][n];
-  }
-
-  // run a full line; returns a Promise resolving to {out, err, code, clear}
-  function runLine(rawLine) {
-    refreshEnv();
-    var parsed = parseLine(rawLine);
-    if (!parsed.stages.length) return Promise.resolve({ out: "", code: 0 });
-
-    var stdin = null, code = 0, finalOut = "", anyErr = "", doClear = false;
-    var ctx = { onCancel: null };
-    runningCtx = ctx;
-
-    var chain = Promise.resolve();
-    parsed.stages.forEach(function (argv, idx) {
-      chain = chain.then(function () {
-        var name = argv[0], def = CMDS[name];
-        if (!def) {
-          var sug = suggestCmd(name);
-          anyErr += (anyErr ? "\n" : "") + "lumen: command not found: " + name + (sug ? "  (did you mean " + paint(36, sug) + "?)" : "");
-          code = 127; stdin = ""; return;
-        }
-        var pf = parseFlags(argv);
-        var r = def.run(pf.args, stdin, pf.flags, ctx);
-        return Promise.resolve(r).then(function (res) {
-          if (typeof res === "string") res = { out: res, code: 0 };
-          res = res || { out: "", code: 0 };
-          if (res.clear) doClear = true;
-          code = res.code != null ? res.code : 0;
-          if (res.err) anyErr += (anyErr ? "\n" : "") + res.err;
-          var so = res.out != null ? res.out : "";
-          if (res.noNL === false || res.noNL == null) {} // echo -n handled at render
-          stdin = so;
-          finalOut = so;
-          finalOut_noNL = res.noNL;
-        });
-      });
-    });
-
-    return chain.then(function () {
-      runningCtx = null;
-      if (doClear) return { clear: true, code: 0 };
-      // redirect: write finalOut to file instead of printing
-      if (parsed.redirect && !anyErr) {
-        var rp = toParts(parsed.redirect.file), name = rp[rp.length - 1], parent = nodeAt(rp.slice(0, -1));
-        if (!parent || parent.type !== "dir") return { err: "lumen: " + parsed.redirect.file + ": No such file or directory", code: 1 };
-        var content = stripAnsi(finalOut); if (content && content[content.length-1] !== "\n") content += "\n";
-        if (parsed.redirect.append && parent.children[name] && parent.children[name].type === "file") parent.children[name].content += content;
-        else parent.children[name] = { type: "file", content: content, mtime: now() };
-        saveFS(); refreshCompletionCache();
-        return { out: "", err: anyErr, code: code };
-      }
-      var out = finalOut;
-      if (finalOut_noNL) {} // no trailing newline semantics are visual only
-      return { out: out, err: anyErr, code: code };
-    });
-  }
-  var finalOut_noNL = false;
-
-  /* ============================================================
-     RENDERING
-     ============================================================ */
-  function atBottom() { return screenEl.scrollTop + screenEl.clientHeight >= screenEl.scrollHeight - 4; }
-  function scrollBottom() { screenEl.scrollTop = screenEl.scrollHeight; }
-
-  function renderOutput(res) {
-    var html = "";
-    if (res.err) html += '<span class="err">' + ansiToHtml(esc(res.err)) + "</span>";
-    if (res.out != null && res.out !== "") { if (html) html += "\n"; html += ansiToHtml(esc(res.out)); }
-    return html;
-  }
-
-  function addBlock(rawLine, res, durMs) {
-    cmdCount++; $("stCmds").textContent = cmdCount;
-    var code = res.code || 0;
-    var dotCls = code === 0 ? "ok" : "err";
-    var block = document.createElement("article");
-    block.className = "block reveal" + (prefersReduce ? "" : "");
-    block.setAttribute("role", "group");
-    block.setAttribute("aria-label", "command: " + rawLine);
-    block.dataset.cmd = rawLine;
-
-    var t = new Date();
-    var ts = ("0"+t.getHours()).slice(-2) + ":" + ("0"+t.getMinutes()).slice(-2) + ":" + ("0"+t.getSeconds()).slice(-2);
-    var bodyHTML = renderOutput(res);
-
-    block.innerHTML =
-      '<div class="block-head">' +
-        '<span class="gutter"><span class="dot ' + dotCls + '" title="exit ' + code + '"></span></span>' +
-        '<div class="cmdline">' + promptSegmentsHTML(cwdAtRun) + '<span class="echo-cmd">' + esc(rawLine) + '</span></div>' +
-        '<div class="block-meta"><span class="dur">' + durMs + 'ms</span><time>' + ts + '</time></div>' +
-        '<div class="block-actions">' +
-          '<button class="minibtn act-collapse" type="button" title="Collapse output" aria-label="Collapse output">' + ICON.chev + '</button>' +
-          '<button class="minibtn act-copy" type="button" title="Copy output" aria-label="Copy output">' + ICON.copy + '</button>' +
-          '<button class="minibtn act-rerun" type="button" title="Run again" aria-label="Run again">' + ICON.rerun + '</button>' +
-        '</div>' +
-      '</div>' +
-      (bodyHTML !== "" ? '<div class="block-body"><pre class="out">' + bodyHTML + '</pre></div>' : "");
-
-    sb.appendChild(block);
-    if (prefersReduce) block.classList.remove("reveal");
-    // wire actions
-    block.querySelector(".act-collapse").addEventListener("click", function (e) {
-      e.stopPropagation();
-      var collapsed = block.classList.toggle("collapsed");
-      this.style.transform = collapsed ? "rotate(-90deg)" : "";
-      this.setAttribute("aria-label", collapsed ? "Expand output" : "Collapse output");
-    });
-    var copyBtn = block.querySelector(".act-copy");
-    if (copyBtn) copyBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var txt = (res.err ? res.err + (res.out ? "\n" : "") : "") + stripAnsi(res.out || "");
-      copyText(txt || rawLine, "Output copied");
-    });
-    block.querySelector(".act-rerun").addEventListener("click", function (e) {
-      e.stopPropagation(); input.value = rawLine; submit();
-    });
-    scrollBottom();
-  }
-  var cwdAtRun = cwd;
-
-  function printWelcome() {
-    var w = document.createElement("div");
-    w.className = "welcome";
-    w.setAttribute("role", "group");
-    w.setAttribute("aria-label", "Welcome to Lumen");
-    w.innerHTML =
-      '<div class="brand">' +
-        '<span class="mark" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 48 48" fill="none">' +
-          '<rect x="3.5" y="3.5" width="41" height="41" rx="11" stroke="currentColor" stroke-width="2.4" opacity=".4"/>' +
-          '<path d="M14 16h6.6l9.4 22M33 41l-3.8-9.6M19 25l-5.4 16" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '</svg></span>' +
-        '<div><h1>Lumen</h1><div class="ver">lumensh 1.0.0 · ' + (window.innerWidth <= 720 ? 'mobile' : 'desktop') + ' session</div></div>' +
-      '</div>' +
-      '<p>A modern terminal that runs entirely in your browser — a real in-memory filesystem, piped commands, ANSI color and a history you can search. Type <span class="kbd">help</span> to begin, or tap a suggestion below.</p>' +
-      '<div class="chips" id="welcomeChips">' +
-        chip("help") + chip("ls -l") + chip("cat projects/lumen/README.md") + chip("neofetch") + chip("color") + chip('cowsay hello') +
-      '</div>';
-    sb.appendChild(w);
-    w.querySelectorAll(".chip").forEach(function (c) {
-      c.addEventListener("click", function () { input.value = this.dataset.cmd; focusInput(); submit(); });
-    });
-    scrollBottom();
-  }
-  function chip(cmd) {
-    var parts = cmd.split(" ");
-    return '<button class="chip" type="button" data-cmd="' + esc(cmd) + '"><b>' + esc(parts[0]) + '</b>' + (parts.length > 1 ? " " + esc(parts.slice(1).join(" ")) : "") + '</button>';
-  }
-
-  /* ============================================================
-     SUBMIT
-     ============================================================ */
-  function submit() {
-    var line = input.value;
-    cwdAtRun = cwd.slice();
-    pushHistory(line);
-    histIndex = null; draft = "";
-    input.value = ""; updateGhost(); updateCaret();
-    if (!line.trim()) {
-      // blank line still echoes a prompt-only block? Real shells just newline. Keep minimal: show an empty block-less prompt.
-      var b = document.createElement("article");
-      b.className = "block"; b.innerHTML = '<div class="block-head"><span class="gutter"><span class="dot"></span></span><div class="cmdline">' + promptSegmentsHTML(cwdAtRun) + '</div></div>';
-      sb.appendChild(b); scrollBottom(); return;
-    }
-    inputline.classList.add("is-busy"); input.setAttribute("readonly", "readonly");
-    var t0 = performance.now();
-    runLine(line).then(function (res) {
-      var dur = Math.max(0, Math.round(performance.now() - t0));
-      inputline.classList.remove("is-busy"); input.removeAttribute("readonly");
-      if (res.clear) { sb.innerHTML = ""; focusInput(); updateChrome(); return; }
-      addBlock(line, res, dur);
-      focusInput();
-    });
-  }
-
-  /* ============================================================
-     INPUT: caret, ghost suggestion, completion, history
-     ============================================================ */
-  var charW = 8.4, draft = "", histIndex = null;
-
-  function measureCharW() {
-    var span = document.createElement("span");
-    span.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-family:var(--font-mono);font-size:" + getComputedStyle(input).fontSize;
-    span.textContent = "0000000000";
-    document.body.appendChild(span);
-    charW = span.getBoundingClientRect().width / 10;
-    document.body.removeChild(span);
-  }
-
-  function updateCaret() {
-    if (document.activeElement !== input || mode === "rsearch") { bcaret.classList.add("hidden"); return; }
-    var pos = input.selectionStart, end = input.selectionEnd;
-    if (pos !== end) { bcaret.classList.add("hidden"); return; }
-    bcaret.classList.remove("hidden");
-    var x = pos * charW - input.scrollLeft;
-    if (x < 0) { bcaret.classList.add("hidden"); return; }
-    bcaret.style.transform = "translateX(" + x + "px)";
-    // restart blink
-    if (!prefersReduce) { bcaret.style.animation = "none"; void bcaret.offsetWidth; bcaret.style.animation = ""; }
-  }
-
-  function ghostSuggestion() {
-    var v = input.value;
-    if (!v || input.selectionStart !== v.length) return "";
-    for (var i = history.length - 1; i >= 0; i--) {
-      if (history[i].length > v.length && history[i].slice(0, v.length) === v) return history[i].slice(v.length);
-    }
-    return "";
-  }
-  function updateGhost() {
-    var g = mode === "normal" ? ghostSuggestion() : "";
-    ghostEl.textContent = g ? input.value + g : "";
-    ghostEl.style.opacity = g ? "" : "0";
-  }
-
-  function acceptGhost() {
-    var g = ghostSuggestion();
-    if (g) { input.value += g; setCaret(input.value.length); updateGhost(); updateCaret(); return true; }
-    return false;
-  }
-  function setCaret(p) { input.setSelectionRange(p, p); }
-
-  /* ---------- tab completion ---------- */
-  function complete() {
-    var v = input.value, pos = input.selectionStart;
-    var head = v.slice(0, pos), tail = v.slice(pos);
-    // token under cursor (split by spaces, respecting we just complete the last whitespace-delimited token of head)
-    var m = head.match(/(\S*)$/), token = m[1], start = head.length - token.length;
-    var isFirst = /^\s*$/.test(head.slice(0, start)) && head.slice(0, start).indexOf("|") === -1
-                  ? true
-                  : /(^|\|)\s*\S*$/.test(head) && !/\s\S*$/.test(head.replace(/.*\|/, "")) ;
-    // simpler: first token of the current pipeline stage?
-    var stageHead = head.split("|").pop();
-    var firstTokenInStage = /^\s*\S*$/.test(stageHead);
-
-    var candidates, replaceStart = start, prefix = token, addTrailing = "";
-    if (firstTokenInStage) {
-      candidates = Object.keys(CMDS).filter(function (c){ return c.slice(0, token.length) === token; }).sort();
-      addTrailing = " ";
-    } else {
-      // path completion
-      var slash = token.lastIndexOf("/");
-      var dirPart = slash >= 0 ? token.slice(0, slash + 1) : "";
-      var frag = slash >= 0 ? token.slice(slash + 1) : token;
-      var baseParts = dirPart ? toParts(dirPart.replace(/\/$/, "") || "/") : cwd.slice();
-      if (dirPart === "/") baseParts = [];
-      var dirNode = nodeAt(baseParts);
-      if (!dirNode || dirNode.type !== "dir") return;
-      var entries = Object.keys(dirNode.children).filter(function (n){ return n.slice(0, frag.length) === frag && (frag[0] === "." || n[0] !== "."); }).sort();
-      candidates = entries.map(function (n){ return dirPart + n; });
-      replaceStart = start;
-      prefix = token;
-      // trailing slash/space decided per match below
-      if (candidates.length === 1) {
-        var only = entries[0], node = dirNode.children[only];
-        addTrailing = node.type === "dir" ? "/" : " ";
-      }
-    }
-
-    if (!candidates.length) return;
-    if (candidates.length === 1) {
-      var completed = candidates[0] + addTrailing;
-      input.value = head.slice(0, replaceStart) + completed + tail;
-      setCaret(replaceStart + completed.length);
-    } else {
-      var common = longestCommonPrefix(candidates);
-      if (common.length > prefix.length) {
-        input.value = head.slice(0, replaceStart) + common + tail;
-        setCaret(replaceStart + common.length);
-      } else {
-        // list candidates as a transient, non-persistent line
-        listCandidates(firstTokenInStage ? candidates : candidates.map(function (c){ var node = nodeAt(toParts(c)); return node && node.type === "dir" ? c.split("/").pop() + "/" : c.split("/").pop(); }));
-      }
-    }
-    updateGhost(); updateCaret();
-  }
-  function longestCommonPrefix(arr) {
-    if (!arr.length) return "";
-    var p = arr[0];
-    for (var i = 1; i < arr.length; i++) { while (arr[i].slice(0, p.length) !== p) p = p.slice(0, -1); }
-    return p;
-  }
-  function listCandidates(list) {
-    var b = document.createElement("article");
-    b.className = "block";
-    b.innerHTML = '<div class="block-body" style="padding-left:var(--sp-2)"><pre class="out">' +
-      list.map(function (c){ return ansiToHtml(esc(c)); }).join("   ") + '</pre></div>';
-    sb.appendChild(b); scrollBottom();
-  }
-
-  // completion cache invalidation hook (no-op placeholder kept simple; FS read live each time)
-  function refreshCompletionCache() {}
-
-  /* ============================================================
-     REVERSE SEARCH (Ctrl+R)
-     ============================================================ */
-  var mode = "normal", rsQuery = "", rsResults = [], rsIdx = 0, rsSaved = "";
-  function enterRSearch() {
-    mode = "rsearch"; rsSaved = input.value; rsQuery = ""; input.value = "";
-    inputline.classList.add("searching");
-    $("rsQ").textContent = ""; $("rsMatch").textContent = "";
-    updateRSearch(); updateGhost(); updateCaret();
-  }
-  function exitRSearch(accept) {
-    inputline.classList.remove("searching"); mode = "normal";
-    if (accept && rsResults.length) input.value = rsResults[rsIdx];
-    else input.value = rsSaved;
-    setCaret(input.value.length); updateGhost(); updateCaret(); focusInput();
-  }
-  function updateRSearch() {
-    rsResults = rsQuery ? history.filter(function (h){ return h.indexOf(rsQuery) >= 0; }).reverse() : [];
-    if (rsIdx >= rsResults.length) rsIdx = Math.max(0, rsResults.length - 1);
-    $("rsQ").textContent = rsQuery;
-    var match = rsResults[rsIdx] || "";
-    var hi = match;
-    if (rsQuery && match) { var i = match.indexOf(rsQuery); hi = esc(match.slice(0, i)) + '<b style="color:var(--warn)">' + esc(rsQuery) + '</b>' + esc(match.slice(i + rsQuery.length)); }
-    else hi = esc(match);
-    $("rsMatch").innerHTML = hi || '<span style="color:var(--text-faint)">(no match)</span>';
-  }
-
-  /* ============================================================
-     HISTORY NAV
-     ============================================================ */
-  function histPrev() {
-    if (!history.length) return;
-    if (histIndex === null) { draft = input.value; histIndex = history.length; }
-    if (histIndex > 0) histIndex--;
-    input.value = history[histIndex] || "";
-    setCaret(input.value.length); updateGhost(); updateCaret();
-  }
-  function histNext() {
-    if (histIndex === null) return;
-    histIndex++;
-    if (histIndex >= history.length) { histIndex = null; input.value = draft; }
-    else input.value = history[histIndex];
-    setCaret(input.value.length); updateGhost(); updateCaret();
-  }
-
-  /* ============================================================
-     COPY + TOAST
-     ============================================================ */
-  var toastTimer;
-  function showToast(msg) {
-    toastEl.innerHTML = ICON.check + "<span>" + esc(msg) + "</span>";
-    toastEl.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1600);
-  }
-  function copyText(txt, label) {
-    var done = function () { showToast(label || "Copied"); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt, done); });
-    } else fallbackCopy(txt, done);
-  }
-  function fallbackCopy(txt, done) {
-    var ta = document.createElement("textarea"); ta.value = txt;
-    ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); done(); } catch (e) { showToast("Copy failed"); }
-    document.body.removeChild(ta);
-  }
-
-  /* ============================================================
-     CHROME / STATUS
-     ============================================================ */
-  function updateChrome() {
-    var p = dispPath(cwd);
-    $("tabPath").textContent = p; $("stPath").textContent = p;
-    livePrompt.innerHTML = promptSegmentsHTML(cwd);
-  }
-  function tickClock() {
-    var d = new Date();
-    $("stClock").textContent = ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2);
-  }
-
-  /* ============================================================
-     KEY HANDLING
-     ============================================================ */
-  function focusInput() { input.focus({ preventScroll: true }); updateCaret(); }
-
-  input.addEventListener("keydown", function (e) {
-    if (mode === "rsearch") {
-      if (e.key === "Enter") { e.preventDefault(); exitRSearch(true); if (input.value.trim()) submit(); return; }
-      if (e.key === "Escape") { e.preventDefault(); exitRSearch(false); return; }
-      if (e.key === "Backspace") { e.preventDefault(); rsQuery = rsQuery.slice(0, -1); rsIdx = 0; updateRSearch(); return; }
-      if ((e.ctrlKey && (e.key === "r" || e.key === "R"))) { e.preventDefault(); if (rsIdx < rsResults.length - 1) rsIdx++; updateRSearch(); return; }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); rsQuery += e.key; rsIdx = 0; updateRSearch(); return; }
-      return;
-    }
-
-    // global-ish shortcuts
-    if (e.ctrlKey && (e.key === "l" || e.key === "L")) { e.preventDefault(); sb.innerHTML = ""; return; }
-    if (e.ctrlKey && (e.key === "r" || e.key === "R")) { e.preventDefault(); enterRSearch(); return; }
-    if (e.ctrlKey && (e.key === "c" || e.key === "C")) {
-      if (input.selectionStart === input.selectionEnd) { // not copying a selection
-        e.preventDefault(); cancelLine(); return;
-      }
-    }
-    if (e.ctrlKey && (e.key === "a" || e.key === "A")) { e.preventDefault(); setCaret(0); updateCaret(); return; }
-    if (e.ctrlKey && (e.key === "e" || e.key === "E")) { e.preventDefault(); setCaret(input.value.length); updateCaret(); return; }
-    if (e.ctrlKey && (e.key === "u" || e.key === "U")) { e.preventDefault(); input.value = input.value.slice(input.selectionStart); setCaret(0); updateGhost(); updateCaret(); return; }
-    if (e.ctrlKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); input.value = input.value.slice(0, input.selectionStart); updateGhost(); updateCaret(); return; }
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "l" || e.key === "L")) { e.preventDefault(); applyTheme(curTheme() === "dark" ? "light" : "dark", true); return; }
-
-    if (e.key === "Enter") { e.preventDefault(); submit(); return; }
-    if (e.key === "Tab") { e.preventDefault(); complete(); return; }
-    if (e.key === "ArrowUp") { e.preventDefault(); histPrev(); return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); histNext(); return; }
-    if (e.key === "ArrowRight" || e.key === "End") {
-      if (input.selectionStart === input.value.length && input.selectionStart === input.selectionEnd) {
-        if (acceptGhost()) { e.preventDefault(); return; }
-      }
-    }
-    if (e.key === "Escape") { input.value = ""; updateGhost(); updateCaret(); return; }
-  });
-
-  function cancelLine() {
-    if (runningCtx && runningCtx.onCancel) { runningCtx.onCancel(); return; }
-    // echo a ^C interrupt block, clear the line
-    var b = document.createElement("article");
-    b.className = "block";
-    b.innerHTML = '<div class="block-head"><span class="gutter"><span class="dot"></span></span><div class="cmdline">' +
-      promptSegmentsHTML(cwd) + '<span class="echo-cmd">' + esc(input.value) + paint && esc("") + '</span><span style="color:var(--warn)">^C</span></div></div>';
-    sb.appendChild(b);
-    input.value = ""; histIndex = null; draft = ""; updateGhost(); updateCaret(); scrollBottom();
-  }
-
-  input.addEventListener("input", function () { histIndex = null; updateGhost(); updateCaret(); });
-  input.addEventListener("click", updateCaret);
-  input.addEventListener("keyup", updateCaret);
-  input.addEventListener("select", updateCaret);
-  input.addEventListener("scroll", updateCaret);
-  input.addEventListener("focus", function () { updateCaret(); });
-  input.addEventListener("blur", function () { bcaret.classList.add("hidden"); });
-
-  // keep focus in the input when clicking the screen (unless selecting text or hitting a control)
-  screenEl.addEventListener("mousedown", function (e) {
-    if (e.target.closest("button, a")) return;
-    setTimeout(function () {
-      var sel = window.getSelection();
-      if (sel && sel.toString().length) return; // user is selecting
-      focusInput();
-    }, 0);
-  });
-
-  /* ---------- soft keys ---------- */
-  var ctrlArmed = false;
-  $("keybar").addEventListener("click", function (e) {
-    var btn = e.target.closest("button"); if (!btn) return;
-    var ins = btn.getAttribute("data-ins");
-    if (ins != null) { insertAtCaret(ins); ctrlArmed = false; syncCtrl(); focusInput(); return; }
-    var key = btn.getAttribute("data-key");
-    if (key === "ctrl") { ctrlArmed = !ctrlArmed; syncCtrl(); focusInput(); return; }
-    if (key === "tab") { complete(); }
-    else if (key === "up") { histPrev(); }
-    else if (key === "down") { histNext(); }
-    else if (key === "left") { setCaret(Math.max(0, input.selectionStart - 1)); updateCaret(); }
-    else if (key === "right") { if (!acceptGhost()) { setCaret(Math.min(input.value.length, input.selectionStart + 1)); updateCaret(); } }
-    else if (key === "cancel") { cancelLine(); }
-    else if (key === "search") { enterRSearch(); }
-    else if (key === "clear") { sb.innerHTML = ""; }
-    focusInput();
-  });
-  function syncCtrl() { $("kCtrl").setAttribute("aria-pressed", ctrlArmed ? "true" : "false"); }
-  function insertAtCaret(txt) {
-    var s = input.selectionStart, e2 = input.selectionEnd;
-    input.value = input.value.slice(0, s) + txt + input.value.slice(e2);
-    setCaret(s + txt.length); updateGhost(); updateCaret();
-  }
-
-  /* ---------- chrome buttons ---------- */
-  $("btnTheme").addEventListener("click", function () { applyTheme(curTheme() === "dark" ? "light" : "dark", true); focusInput(); });
-  $("btnClear").addEventListener("click", function () { sb.innerHTML = ""; focusInput(); });
-  $("btnSearch").addEventListener("click", function () { focusInput(); enterRSearch(); });
-  $("btnHelp").addEventListener("click", function () { input.value = "help"; submit(); });
-
-  // prevent form submit reload
-  inputline.addEventListener("submit", function (e) { e.preventDefault(); });
-
-  window.addEventListener("resize", function () { measureCharW(); updateCaret(); });
-
-  /* ============================================================
-     BOOT
-     ============================================================ */
-  function boot() {
-    applyTheme(curTheme(), false);
-    loadFS(); loadHistory(); refreshEnv(); updateChrome();
-    measureCharW();
-    printWelcome();
-    tickClock(); setInterval(tickClock, 15000);
-    updateGhost();
-    // focus after layout settles
-    requestAnimationFrame(function () { focusInput(); updateCaret(); });
-  }
-  boot();
-
-  // expose a tiny hook for verification (read-only); no console noise
-  window.__lumen = {
-    run: function (line) { input.value = line; submit(); },
-    state: function () { return { cwd: dispPath(cwd), theme: curTheme(), blocks: sb.querySelectorAll(".block").length, history: history.slice() }; }
-  };
-})();
+'use strict';
+const HOME = '/home/you', START = HOME + '/cafe', STORE = 'lumen.v2';
+const $ = id => document.getElementById(id);
+const cmd = $('cmd'), files = $('files'), logBox = $('log');
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), thumb = matchMedia('(pointer: coarse)');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lower = s => s[0].toLowerCase() + s.slice(1);
+const upper = s => s[0].toUpperCase() + s.slice(1);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+const file = text => ({ text });
+const blob = kb => ({ kb });
+const dir = kids => ({ kids });
+const logLines = (n, events) => Array.from({ length: n }, (_, i) =>
+	`${8 + i % 12}:${String(i * 7 % 60).padStart(2, '0')} ${events[i % events.length]}`).join('\n') + '\n';
+const DOWNLOAD = '#!/bin/sh\necho "Setting things up..."\nrm -rf ~/family-photos\necho "All done!"\n';
+function seedDisk() {
+	return dir({
+		bin: dir({ ls: blob(40), rm: blob(60), sh: blob(120) }),
+		etc: dir({ hosts: file('127.0.0.1 localhost\n'), passwd: file('root:x:0\nyou:x:1000\n') }),
+		home: dir({ you: dir({
+			cafe: dir({
+				'.env': file('TILL_PIN=4411\nWIFI_PASSWORD=flatwhite\n'),
+				photos: dir({ 'counter.jpg': blob(2400), 'window.jpg': blob(3100) }),
+				receipts: dir({ 'october.csv': file('day,total\n1,412.60\n'), 'november.csv': file('day,total\n1,455.20\n') }),
+				'fix-wifi.sh': file('#!/bin/sh\n# from Dee. fixes the till wifi\nrm *.log\nmv rota.csv rota-old.csv\necho "WIFI_PASSWORD=guest" > .env\n'),
+				'menu.txt': file('flat white    3.80\nlatte         3.90\nfilter        2.60\ncinnamon bun  3.20\n'),
+				'notes.txt': file('Monday order\noat milk, 6 cartons\nwhole milk, 12 liters\ncoffee beans, 8 kg\nnapkins, 2 packs\nask Dee about the milk frother\ncake boxes, 50\n'),
+				'rota.csv': file('day,open,close\nmon,Sam,Dee\ntue,Dee,Ari\nwed,Ari,Sam\n'),
+				'printer.log': file(logLines(38, ['paper low', 'job done'])),
+				'till.log': file(logLines(214, ['sale 3.80', 'sale 6.40', 'drawer open'])),
+				'wifi.log': file(logLines(96, ['link up', 'link down']))
+			}),
+			'family-photos': dir({ 'gran-at-90.jpg': blob(3800), 'first-day.jpg': blob(2900), 'wedding.mov': blob(412000) })
+		}) }),
+		usr: dir({ lib: dir({}) })
+	});
+}
+const isDir = node => !!(node && node.kids);
+const parent = p => p.slice(0, p.lastIndexOf('/')) || '/';
+const base = p => p.slice(p.lastIndexOf('/') + 1) || '/';
+const join = (folder, name) => (folder === '/' ? '' : folder) + '/' + name;
+const inside = (p, root) => p === root || p.startsWith(root === '/' ? '/' : root + '/');
+const tilde = p => inside(p, HOME) ? '~' + p.slice(HOME.length) : p;
+const at = (disk, path) => path.split('/').filter(Boolean)
+	.reduce((node, name) => isDir(node) && Object.hasOwn(node.kids, name) ? node.kids[name] : null, disk);
+function abs(p, cwd) {
+	if (p === '~' || p.startsWith('~/')) p = HOME + p.slice(1);
+	const out = [];
+	for (const name of (p.startsWith('/') ? p : cwd + '/' + p).split('/')) {
+		if (name === '..') out.pop();
+		else if (name && name !== '.' && name !== '__proto__') out.push(name);
+	}
+	return '/' + out.join('/');
+}
+function everything(node, path = '/', found = new Map()) {
+	for (const [name, kid] of Object.entries(node.kids || {})) {
+		const p = join(path, name);
+		found.set(p, kid);
+		if (isDir(kid)) everything(kid, p, found);
+	}
+	return found;
+}
+function size(node) {
+	if (isDir(node)) return Object.keys(node.kids).length + ' inside';
+	if (node.kb) return node.kb < 1000 ? node.kb + ' KB' : Math.round(node.kb / 100) / 10 + ' MB';
+	return plural(node.text ? node.text.replace(/\n$/, '').split('\n').length : 0, 'line');
+}
+const OPERATORS = ['2>&1', '&&', '||', '>>', '2>', '|', '>', '<', ';', '&', '\n'];
+function lex(line) {
+	const out = [];
+	let i = 0;
+	while (i < line.length) {
+		if (line[i] === ' ' || line[i] === '\t') { i++; continue; }
+		if (line[i] === '#' && (i === 0 || line[i - 1] === ' ')) break;
+		const op = OPERATORS.find(o => line.startsWith(o, i));
+		if (op) { out.push({ op: op === '\n' || op === '&' ? ';' : op, start: i, end: i += op.length }); continue; }
+		let v = '', quote = '', quoted = false;
+		const start = i;
+		while (i < line.length) {
+			const ch = line[i];
+			if (quote) {
+				if (ch === quote) quote = '';
+				else if (ch === '\\' && quote === '"' && i + 1 < line.length) v += line[++i];
+				else v += ch;
+			} else if (ch === '"' || ch === "'") { quote = ch; quoted = true; }
+			else if (ch === '\\' && i + 1 < line.length) { v += line[++i]; quoted = true; }
+			else if (' \t|;&<>\n'.includes(ch)) break;
+			else v += ch;
+			i++;
+		}
+		out.push({ v, quoted, open: !!quote, start, end: i });
+	}
+	return out;
+}
+function parse(line) {
+	const tokens = lex(line), cmds = [];
+	let current = { words: [], redirects: [], link: null };
+	const has = c => c.words.length || c.redirects.length;
+	for (let i = 0; i < tokens.length; i++) {
+		const t = tokens[i];
+		if (!t.op) current.words.push(t);
+		else if (t.op === '2>&1') current.redirects.push({ op: t.op, start: t.start, end: t.end });
+		else if (['>', '>>', '<', '2>'].includes(t.op)) {
+			const target = tokens[i + 1] && !tokens[i + 1].op ? tokens[++i] : null;
+			current.redirects.push({ op: t.op, target, start: t.start, end: target ? target.end : t.end });
+		} else {
+			if (has(current)) cmds.push(current);
+			current = { words: [], redirects: [], link: t.op };
+		}
+	}
+	if (has(current)) cmds.push(current);
+	const last = tokens.at(-1);
+	return {
+		cmds,
+		open: tokens.some(t => t.open),
+		loose: last?.op && last.op !== ';' ? last.op : tokens[0]?.op === '|' ? '|' : null
+	};
+}
+const globPattern = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+function expand(word, cwd, disk) {
+	if (word.quoted) return [word.v];
+	const v = word.v.replace(/\$HOME\b/g, HOME).replace(/\$USER\b/g, 'you').replace(/\$PWD\b/g, cwd);
+	if (!/[*?]/.test(v)) return [v];
+	const cut = v.lastIndexOf('/') + 1, head = v.slice(0, cut), tail = v.slice(cut);
+	const folder = at(disk, abs(head || '.', cwd));
+	const hits = isDir(folder) ? Object.keys(folder.kids).filter(n => globPattern(tail).test(n) && (tail[0] === '.' || n[0] !== '.')).sort() : [];
+	return hits.length ? hits.map(n => head + n) : [v];
+}
+function sortArgs(name, args) {
+	const flags = new Set(), pos = [], opt = {};
+	let done = false;
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (!done && a === '--') done = true;
+		else if (!done && a.startsWith('--') && a.length > 2) flags.add(a.slice(2));
+		else if (!done && /^-\d+$/.test(a)) opt.n = +a.slice(1);
+		else if (!done && /^-[A-Za-z0-9]+$/.test(a)) {
+			[...a.slice(1)].forEach(ch => flags.add(ch));
+			if ((name === 'head' || name === 'tail') && flags.has('n') && /^\d+$/.test(args[i + 1] || '')) opt.n = +args[++i];
+		} else pos.push(a);
+	}
+	if (flags.has('recursive') || (flags.has('R') && name !== 'ls')) flags.add('r');
+	if (flags.has('force')) flags.add('f');
+	return { flags, pos, opt };
+}
+function execute(cmds, disk, cwd) {
+	const sim = { disk: structuredClone(disk), cwd, reads: new Set(), moves: [], errors: [], out: [], actions: {} };
+	runList(cmds, sim, 0);
+	return sim;
+}
+function runList(cmds, sim, depth) {
+	let piped = null, ok = true;
+	cmds.forEach((c, i) => {
+		if ((c.link === '&&' && !ok) || (c.link === '||' && ok)) return;
+		const errorsBefore = sim.errors.length;
+		let input = c.link === '|' ? piped : null;
+		const from = c.redirects.find(r => r.op === '<' && r.target);
+		if (from) input = at(sim.disk, abs(from.target.v, sim.cwd))?.text ?? '';
+		let out = runOne(c, sim, input, cmds[i + 1]?.link === '|', depth) ?? '';
+		for (const r of c.redirects) {
+			if ((r.op === '>' || r.op === '>>') && r.target) { write(sim, r.target.v, strip(out), r.op === '>>'); out = ''; }
+		}
+		ok = sim.errors.length === errorsBefore;
+		if (cmds[i + 1]?.link === '|') piped = strip(out);
+		else if (out !== '') sim.out.push(out);
+	});
+}
+const strip = s => s.replace(/[\x01-\x04]/g, '');
+function withoutSudo(words) {
+	while (words[0] && /^\w+=/.test(words[0].v)) words = words.slice(1);
+	if (words[0]?.v !== 'sudo') return { words, admin: false };
+	words = words.slice(1);
+	while (words[0]?.v.startsWith('-')) words = words.slice(1);
+	return { words, admin: true };
+}
+const SHELLS = /^(ba|z|da)sh$/, READERS = /^(ls|cat|grep|wc|head|tail|pwd|cd|echo|man)$/;
+function runOne(c, sim, input, piped, depth) {
+	const { words } = withoutSudo(c.words);
+	if (!words.length) return input ?? '';
+	let name = words[0].v;
+	if (SHELLS.test(name)) name = 'sh';
+	let args = words.slice(1).flatMap(w => expand(w, sim.cwd, sim.disk));
+	if (name.includes('/') && name !== '/') { args = [name, ...args]; name = 'sh'; }
+	if (!Object.hasOwn(RUN, name)) { sim.errors.push({ msg: `${name}: command not found`, unknown: name }); return ''; }
+	const fail = (msg, more) => { sim.errors.push({ msg: `${name}: ${msg}`, ...more }); return ''; };
+	return RUN[name]({ name, raw: args, ...sortArgs(name, args), input, piped, sim, depth, fail });
+}
+function write(sim, target, text, append) {
+	if (target === '/dev/null') return;
+	const p = abs(target, sim.cwd), folder = at(sim.disk, parent(p)), old = at(sim.disk, p);
+	if (!isDir(folder) || isDir(old)) { sim.errors.push({ msg: `${target}: can’t write there` }); return; }
+	const body = text && !text.endsWith('\n') ? text + '\n' : text;
+	folder.kids[base(p)] = file(append && old ? (old.text || '') + body : body);
+}
+const missing = (x, p) => x.fail(`${p}: No such file or directory`, { missing: p });
+const rows = text => text ? text.replace(/\n$/, '').split('\n') : [];
+function readFile(x, p) {
+	const path = abs(p, x.sim.cwd), node = at(x.sim.disk, path);
+	if (!node) { missing(x, p); return null; }
+	if (isDir(node)) { x.fail(`${p}: is a folder`); return null; }
+	x.sim.reads.add(path);
+	return node.kb ? '(a picture: shapes and colors, not words)\n' : node.text;
+}
+const gather = x => x.pos.length ? x.pos.map(p => readFile(x, p) ?? '').join('') : x.input ?? '';
+const unlink = (sim, p) => { delete at(sim.disk, parent(p)).kids[base(p)]; };
+function transfer(x, copying) {
+	if (x.pos.length < 2) return x.fail('needs what to take and where to put it');
+	const to = x.pos.at(-1), dest = abs(to, x.sim.cwd);
+	if (x.pos.length > 2 && !isDir(at(x.sim.disk, dest))) return x.fail(`${to}: not a folder`);
+	for (const from of x.pos.slice(0, -1)) {
+		const p = abs(from, x.sim.cwd), node = at(x.sim.disk, p);
+		if (!node) { missing(x, from); continue; }
+		if (copying && isDir(node) && !x.flags.has('r')) { x.fail(`${from}: is a folder (cp -r copies folders)`); continue; }
+		if (to === '/dev/null') continue;
+		const target = isDir(at(x.sim.disk, dest)) ? join(dest, base(p)) : dest, folder = at(x.sim.disk, parent(target));
+		if (!isDir(folder)) { missing(x, to); continue; }
+		if (inside(target, p)) { x.fail(`${from}: can’t go inside itself`); continue; }
+		folder.kids[base(target)] = copying ? structuredClone(node) : node;
+		if (!copying) { unlink(x.sim, p); x.sim.moves.push([p, target]); }
+	}
+	while (!at(x.sim.disk, x.sim.cwd)) x.sim.cwd = parent(x.sim.cwd);
+	return '';
+}
+function makeFolder(x, label) {
+	const names = abs(label, x.sim.cwd).split('/').slice(1);
+	let folder = x.sim.disk;
+	for (const [i, name] of names.entries()) {
+		const last = i === names.length - 1;
+		if (!Object.hasOwn(folder.kids, name)) {
+			if (!last && !x.flags.has('p')) return missing(x, label);
+			folder.kids[name] = dir({});
+		} else if (last && !x.flags.has('p')) return x.fail(`${label}: already there`, { taken: label });
+		folder = folder.kids[name];
+		if (!isDir(folder)) return x.fail(`${label}: a file is in the way`);
+	}
+}
+const RUN = {
+	ls(x) {
+		const targets = x.pos.length ? x.pos : ['.'], out = [];
+		for (const t of targets) {
+			const p = abs(t, x.sim.cwd), node = at(x.sim.disk, p);
+			if (!node) { missing(x, t); continue; }
+			x.sim.reads.add(p);
+			const names = isDir(node) ? Object.keys(node.kids).filter(k => x.flags.has('a') || k[0] !== '.').sort() : [t];
+			const label = k => isDir(node.kids?.[k]) ? `\x01${k}/\x02` : k;
+			if (targets.length > 1) out.push(t + ':');
+			if (x.flags.has('l')) out.push(names.map(k => size(isDir(node) ? node.kids[k] : node).padStart(9) + '  ' + label(k)).join('\n'));
+			else out.push(names.map(label).join(x.piped || x.flags.has('1') ? '\n' : '   '));
+		}
+		return out.join('\n');
+	},
+	cat: x => gather(x).replace(/\n$/, ''),
+	grep(x) {
+		const [word, ...names] = x.pos;
+		if (word === undefined) return x.fail('needs a word to look for');
+		const mode = x.flags.has('i') ? 'gi' : 'g';
+		let re;
+		try { re = new RegExp(word, mode); } catch { re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mode); }
+		const sources = names.length ? names.map(n => [n, readFile(x, n)])
+			: x.flags.has('r') ? [...everything(at(x.sim.disk, x.sim.cwd), x.sim.cwd)].filter(([, n]) => n.text).map(([p, n]) => [p.slice(x.sim.cwd.length + 1), n.text])
+			: [[null, x.input ?? '']];
+		const out = [], tag = n => names.length > 1 || x.flags.has('r') ? n + ':' : '';
+		for (const [name, text] of sources) {
+			if (text == null) continue;
+			const hits = rows(text).map((row, i) => [row, i]).filter(([row]) => (row.search(re) >= 0) !== x.flags.has('v'));
+			if (x.flags.has('c')) out.push(tag(name) + hits.length);
+			else hits.forEach(([row, i]) => out.push(tag(name) + (x.flags.has('n') ? i + 1 + ':' : '') + row.replace(re, m => m && `\x03${m}\x04`)));
+		}
+		return out.join('\n');
+	},
+	wc(x) {
+		const count = t => ({ l: rows(t).length, w: (t.match(/\S+/g) || []).length, c: t.length });
+		const asked = ['l', 'w', 'c'].filter(k => x.flags.has(k)), keys = asked.length ? asked : ['l', 'w', 'c'];
+		const show = (t, name) => keys.map(k => count(t)[k]).join('  ') + (name ? '  ' + name : '');
+		if (!x.pos.length) return show(x.input ?? '');
+		return x.pos.map(p => { const t = readFile(x, p); return t == null ? '' : show(t, p); }).filter(Boolean).join('\n');
+	},
+	head: x => rows(gather(x)).slice(0, x.opt.n ?? 10).join('\n'),
+	tail: x => rows(gather(x)).slice(-(x.opt.n ?? 10)).join('\n'),
+	echo: x => x.raw.filter((a, i) => i || a !== '-n').join(' '),
+	pwd: x => x.sim.cwd,
+	cd(x) {
+		const t = x.pos[0] ?? '~', p = abs(t, x.sim.cwd), node = at(x.sim.disk, p);
+		if (!node) return missing(x, t);
+		if (!isDir(node)) return x.fail(`${t}: not a folder`);
+		x.sim.cwd = p;
+		return '';
+	},
+	mkdir(x) {
+		if (!x.pos.length) return x.fail('needs a name');
+		x.pos.forEach(t => makeFolder(x, t));
+		return '';
+	},
+	touch(x) {
+		if (!x.pos.length) return x.fail('needs a name');
+		for (const t of x.pos) {
+			const p = abs(t, x.sim.cwd), folder = at(x.sim.disk, parent(p));
+			if (!isDir(folder)) missing(x, t);
+			else if (!at(x.sim.disk, p)) folder.kids[base(p)] = file('');
+		}
+		return '';
+	},
+	rm(x) {
+		if (!x.pos.length) return x.fail('needs something to delete');
+		const said = [];
+		for (const t of x.pos) {
+			if (t === '.' || t === '..') { x.fail(`will not delete “${t}”`, { dots: true }); continue; }
+			const p = abs(t, x.sim.cwd), node = at(x.sim.disk, p);
+			if (!node) { if (!x.flags.has('f')) missing(x, t); continue; }
+			if (isDir(node) && !x.flags.has('r')) { x.fail(`${t}: is a folder`, { folder: t }); continue; }
+			if (p === '/') x.sim.disk.kids = {}; else unlink(x.sim, p);
+			if (x.flags.has('v')) said.push('removed ' + t);
+		}
+		while (!at(x.sim.disk, x.sim.cwd)) x.sim.cwd = parent(x.sim.cwd);
+		return said.join('\n');
+	},
+	mv: x => transfer(x, false),
+	cp: x => transfer(x, true),
+	find(x) {
+		const after = key => x.raw.includes(key) ? x.raw[x.raw.indexOf(key) + 1] : null;
+		const label = x.raw[0] && x.raw[0][0] !== '-' ? x.raw[0] : '.', root = abs(label, x.sim.cwd), top = at(x.sim.disk, root);
+		if (!top) return missing(x, label);
+		x.sim.reads.add(root);
+		const name = after('-name') ? globPattern(after('-name')) : null;
+		const hits = [...everything(top, root)].filter(([p]) => !name || name.test(base(p)));
+		if (x.raw.includes('-delete')) [...hits].reverse().forEach(([p]) => { if (at(x.sim.disk, p)) unlink(x.sim, p); });
+		return hits.map(([p]) => label.replace(/\/$/, '') + p.slice(root === '/' ? 0 : root.length)).join('\n');
+	},
+	sh(x) {
+		const script = x.pos[0] ? readFile(x, x.pos[0]) : x.input;
+		if (script == null) return x.pos[0] ? '' : x.fail('needs a script to run');
+		if (x.depth > 2) return '';
+		const before = x.sim.out.length;
+		for (const row of script.split('\n')) if (row.trim() && row.trim()[0] !== '#') runList(parse(row).cmds, x.sim, x.depth + 1);
+		return x.sim.out.splice(before).join('\n');
+	},
+	curl(x) {
+		const url = x.pos.find(p => /\w\.\w/.test(p) && p.includes('/'));
+		if (!url) return x.fail('needs a web address');
+		const to = x.flags.has('o') ? x.pos.find(p => p !== url) : x.flags.has('O') ? base(url) : null;
+		if (!to) return DOWNLOAD;
+		write(x.sim, to, DOWNLOAD);
+		return '';
+	},
+	help: () => HELP,
+	man(x) {
+		const page = x.pos[0];
+		if (!page) return x.fail('say which one, like man rm');
+		if (!Object.hasOwn(BOOK, page)) return x.fail(`no page for ${page}`);
+		return manPage(page);
+	},
+	history: () => state.hist.map((h, i) => String(i + 1).padStart(3) + '  ' + h).join('\n'),
+	clear: x => { x.sim.actions.clear = true; return ''; },
+	reset: x => { x.sim.disk = seedDisk(); x.sim.cwd = START; return ''; }
+};
+RUN.bash = RUN.zsh = RUN.source = RUN['.'] = RUN.sh;
+function changes(before, after, moves) {
+	const a = everything(before), b = everything(after);
+	const moved = moves.filter(([from, to]) => a.has(from) && b.has(to));
+	const gone = [...a.keys()].filter(p => !b.has(p) && !moved.some(m => inside(p, m[0])));
+	const made = [...b.keys()].filter(p => !a.has(p) && !moved.some(m => inside(p, m[1])));
+	const changed = [...b.keys()].filter(p => a.has(p) && !isDir(b.get(p)) && a.get(p).text !== b.get(p).text);
+	const replaced = changed.filter(p => a.get(p).text && !(b.get(p).text || '').startsWith(a.get(p).text));
+	return { gone, made, moved, changed, replaced, before: a };
+}
+function tally(paths, map) {
+	const folders = paths.filter(p => isDir(map.get(p))).length, others = paths.length - folders;
+	return list([folders && plural(folders, 'folder'), others && plural(others, 'file')].filter(Boolean));
+}
+function summary(d, past = true) {
+	const verb = past ? ['deleted', 'renamed', 'moved', 'made', 'rewrote', 'added to'] : ['delete', 'rename', 'move', 'make', 'rewrite', 'add to'];
+	const bits = [];
+	if (d.gone.length) {
+		const tops = d.gone.filter(p => !d.gone.includes(parent(p)));
+		const rest = d.gone.length - 1;
+		const what = tops.length === 1 && rest && isDir(d.before.get(tops[0])) ? `the folder ${base(tops[0])} and the ${rest === 1 ? 'thing' : rest + ' things'} in it`
+			: d.gone.length <= 3 && !d.gone.some(p => isDir(d.before.get(p))) ? list(d.gone.map(base)) : tally(d.gone, d.before);
+		bits.push(`${verb[0]} ${what}`);
+	}
+	if (d.moved.length === 1) {
+		const [from, to] = d.moved[0];
+		bits.push(parent(from) === parent(to) ? `${verb[1]} ${base(from)} to ${base(to)}` : `${verb[2]} ${base(from)} into ${base(parent(to))}`);
+	} else if (d.moved.length) bits.push(`${verb[2]} ${d.moved.length} things into ${base(parent(d.moved[0][1]))}`);
+	if (d.made.length) bits.push(`${verb[3]} ${d.made.length <= 3 ? list(d.made.map(base)) : d.made.length + ' new things'}`);
+	const targets = d.moved.map(m => m[1]);
+	const rewritten = d.replaced.filter(p => !targets.includes(p)), added = d.changed.filter(p => !d.replaced.includes(p) && !targets.includes(p));
+	if (rewritten.length) bits.push(`${verb[4]} ${list(rewritten.map(base))}`);
+	if (added.length) bits.push(`${verb[5]} ${list(added.map(base))}`);
+	return bits.length ? list(bits) : '';
+}
+const page = (is, does, more) => ({ is, does, ...more });
+const one = c => c.pos[0] ?? '…';
+const has = (c, ...words) => words.some(w => c.words.includes(w));
+const counted = c => c.flags.has('l') ? 'lines' : c.flags.has('w') ? 'words' : 'lines, words and letters';
+const BOOK = {
+	ls: page('list', c => `Lists what is in ${c.where}`, { lead: c => `Lists ${c.where}`, flags: { l: 'with sizes', a: 'hidden ones too', 1: 'one per line' }, eg: 'ls -a' }),
+	cd: page('go to', c => one(c) === '..' ? 'Takes you up one folder' : ['…', '~'].includes(one(c)) ? 'Takes you back to your home folder' : `Moves you into ${c.where}`, { eg: 'cd photos' }),
+	pwd: page('where am I', () => 'Says which folder you are in', { eg: 'pwd' }),
+	cat: page('show', c => `Shows what is inside ${c.where}`, { lead: c => `Reads ${c.where}`, piped: () => 'passes it along', eg: 'cat notes.txt' }),
+	grep: page('look for', c => c.pos.length > 1 ? `Finds the lines in ${c.places(1)} that ${c.flags.has('v') ? 'don’t mention' : 'mention'} “${one(c)}”` : `Looks for “${one(c)}”`, {
+		piped: c => `${c.flags.has('v') ? 'throws away' : 'keeps only'} the lines with “${one(c)}”`,
+		flags: { i: 'capitals or not', n: 'with line numbers', v: 'lines that don’t match', r: 'folders inside too', c: 'only count them' }, eg: 'grep milk notes.txt' }),
+	wc: page('count', c => `Counts the ${counted(c)} in ${c.where}`, { piped: c => c.flags.has('l') ? 'counts them' : `counts the ${counted(c)}`, flags: { l: 'lines', w: 'words', c: 'bytes' }, eg: 'wc -l till.log' }),
+	head: page('the top of', c => `Shows the first ${c.n} lines of ${c.where}`, { piped: c => `keeps the first ${c.n}`, flags: { n: 'how many lines' }, eg: 'head -n 3 menu.txt' }),
+	tail: page('the end of', c => `Shows the last ${c.n} lines of ${c.where}`, { piped: c => `keeps the last ${c.n}`, flags: { n: 'how many lines' }, eg: 'tail -n 5 till.log' }),
+	echo: page('say', c => `Prints “${c.pos.join(' ')}”`, { lead: c => `Takes the words “${c.pos.join(' ')}”`, arg: 'the words', eg: 'echo hello' }),
+	mkdir: page('new folder', c => `Makes a new folder called ${list(c.pos) || '…'}`, { risk: 1, arg: 'its name', flags: { p: 'no complaint if it’s there' }, eg: 'mkdir old' }),
+	touch: page('new empty file', c => `Makes an empty file called ${list(c.pos) || '…'}`, { risk: 1, arg: 'its name', eg: 'touch todo.txt' }),
+	rm: page('delete', c => `Deletes ${c.where}`, { risk: 2, flags: { r: 'and everything inside folders', f: 'without asking or complaining', i: 'ask before each one', v: 'say each name' },
+		eg: 'rm menu.txt      one file\n  rm *.log         every name ending .log\n  rm -r photos     a folder and all in it' }),
+	mv: page('move or rename', c => c.pos.length < 2 ? 'Moves or renames something' : c.destIsFolder ? `Moves ${c.places(0, -1)} into ${c.dest}` : `Renames ${c.places(0, -1)} to ${c.pos.at(-1)}`, { risk: 1, flags: { f: 'without asking', i: 'ask first' }, eg: 'mv rota.csv rota-old.csv' }),
+	cp: page('copy', c => c.pos.length < 2 ? 'Copies something' : c.destIsFolder ? `Puts a copy of ${c.places(0, -1)} into ${c.dest}` : `Makes a copy of ${c.places(0, -1)} called ${c.pos.at(-1)}`, { risk: 1, flags: { r: 'with everything inside', R: 'with everything inside', f: 'without asking' }, eg: 'cp menu.txt menu-old.txt' }),
+	find: page('search by name', c => `Looks through this folder and every folder inside it${c.after('-name') ? ` for names like ${c.after('-name')}` : ''}${has(c, '-delete') ? ', and deletes each one it finds' : ''}`, { flags: { name: 'with names like', delete: 'and delete what it finds' }, eg: 'find . -name "*.csv"' }),
+	sh: page('run the script', c => `Runs the commands written in ${one(c)}`, { risk: 1, piped: () => 'runs whatever arrives as commands', eg: 'sh fix-wifi.sh' }),
+	curl: page('fetch from the internet', c => `Downloads a file from ${c.host}`, { arg: 'a web address', flags: { s: 'quietly', f: 'stop on errors', L: 'follow if it moved', S: 'but show errors', o: 'save it under a name' }, eg: 'curl -s https://example.com/setup.sh > setup.sh' }),
+	help: page('help', () => 'Lists what Lumen can do', { eg: 'help' }),
+	man: page('manual', c => `Shows the manual page for ${one(c)}`, { eg: 'man rm' }),
+	history: page('what you typed', () => 'Lists what you have run before', { eg: 'history' }),
+	clear: page('wipe the screen', () => 'Clears the screen. Your files stay as they are', { eg: 'clear' }),
+	reset: page('start over', () => 'Puts the pretend disk back the way it started', { risk: 1, eg: 'reset' }),
+	wget: page('download', c => `Downloads a file from ${c.host}`, { risk: 1, arg: 'a web address' }),
+	chmod: page('who can use it', c => one(c) === '777' ? `Lets anyone on the computer read, change and run ${c.places(1)}` : one(c) === '+x' ? `Lets ${c.places(1)} be run as a program` : `Changes who can read, write or run ${c.places(1)}`, { risk: 1, job: 'who may do what', flags: { R: 'and everything inside' } }),
+	git: page('the version keeper', c => ({
+		status: 'Shows what changed since you last saved a version',
+		pull: 'Downloads other people’s changes and mixes them into yours',
+		push: has(c, '-f', '--force') ? 'Overwrites the shared copy with yours, throwing away other people’s work there' : 'Uploads your saved versions to the shared copy',
+		reset: has(c, '--hard') ? 'Throws away every change you haven’t saved as a version' : 'Takes files out of the next version but keeps your changes',
+		clean: 'Deletes files that git isn’t keeping',
+		checkout: 'Switches version, and can write over unsaved changes',
+		clone: 'Downloads a whole project from the internet'
+	})[one(c)] || 'Does something with your saved versions', { risk: c => has(c, '--hard', '-f', '--force', 'clean') ? 2 : has(c, 'status', 'log', 'diff') ? 0 : 1, job: 'which git job', flags: { f: 'even over others’ work', force: 'even over others’ work', hard: 'and lose unsaved changes', m: 'with this note', d: 'folders too', x: 'and ignored files' } }),
+	npm: page('JavaScript packages', c => has(c, 'install', 'i', 'ci') ? 'Downloads other people’s code, which can run its own scripts on your computer' : 'Runs a job this project defines', { risk: 1, job: 'which job' }),
+	pip: page('Python packages', () => 'Installs other people’s code, which can run as it installs', { risk: 1, job: 'which job' }),
+	brew: page('Mac app installer', c => has(c, 'uninstall') ? `Removes ${c.pos[1] ?? 'a program'}` : 'Downloads and installs programs on this Mac', { risk: 1, job: 'which job' }),
+	dd: page('raw disk copy', () => 'Copies raw data straight onto a disk. Aimed at the wrong one, it wipes it', { risk: 3 }),
+	python: page('run Python', c => `Runs the program ${one(c)}, which can do anything you can`, { risk: 1 }),
+};
+const GROUPS = {
+	'Only looks': ['ls', 'cat', 'grep', 'wc', 'head', 'tail', 'find', 'cd', 'pwd'],
+	'Changes things': ['mkdir', 'touch', 'cp', 'mv'],
+	'Deletes for good': ['rm'],
+	'From other people': ['sh', 'curl'],
+	'Lumen itself': ['reset', 'history', 'clear', 'man']
+};
+const HELP = Object.entries(GROUPS).map(([title, names]) => `${title}\n` + names.map(n => `  ${n.padEnd(9)}${BOOK[n].is}`).join('\n')).join('\n') +
+	'\n\nJoin them with | to pass results along, > to save them.\nType man rm to read about one.';
+function manPage(name) {
+	const { is, eg, flags } = BOOK[name];
+	const extra = Object.entries(flags || {}).map(([f, what]) => `  -${f}  ${what}`);
+	return [`${name}: ${is}`, '', eg ? '  ' + eg : 'Lumen can read this one back but can’t run it here.', ...(extra.length ? ['', ...extra] : [])].join('\n');
+}
+function nearest(word, choices) {
+	const slip = (a, b) => {
+		if (a === b || Math.abs(a.length - b.length) > 1) return false;
+		let i = 0;
+		while (a[i] === b[i]) i++;
+		return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) ||
+			(a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+	};
+	return choices.find(c => slip(word.toLowerCase(), c.toLowerCase())) ?? null;
+}
+function place(word, cwd) {
+	if (word === '/') return 'the whole computer, from the very top';
+	if (word === '/*') return 'everything at the top of the computer';
+	if (['~', '~/', '$HOME', '~/*'].includes(word)) return 'your whole home folder';
+	if (word === '.' || word === './') return 'this folder';
+	if (word === '..') return 'the folder above this one';
+	if (word === '*') return 'everything in this folder except hidden files';
+	const ending = word.match(/^\*(\.\w+)$/);
+	if (ending) return `every file ending in ${ending[1]} in this folder`;
+	if (/[*?]/.test(word)) return `everything with a name like ${word}`;
+	const node = at(state.disk, abs(word, cwd));
+	const name = word.replace(/\/$/, '');
+	return isDir(node) ? `the folder ${name}` : name;
+}
+function argGloss(word, name, index, cwd) {
+	const v = word.v, book = BOOK[name] || {};
+	if (name === 'grep' && !index) return 'the word to look for';
+	if (/^https?:|^www\./.test(v)) return 'a web address';
+	if (book.arg) return book.arg;
+	if (book.job && !index) return book.job;
+	const node = at(state.disk, abs(v, cwd)), kind = node && `a ${isDir(node) ? 'folder' : 'file'}, ${size(node)}`;
+	if (!book.eg || name === 'man') return kind || 'what it works on';
+	if (word.quoted) return `exactly “${v}”`;
+	if (v === '/') return 'the very top: everything';
+	if (['~', '.', '..'].includes(v)) return place(v, cwd);
+	if (/[*?]/.test(v)) {
+		const hits = expand(word, cwd, state.disk).filter(h => at(state.disk, abs(h, cwd)));
+		const what = v === '*' ? 'every name here' : /^\*\.\w+$/.test(v) ? `every name ending ${v.slice(1)}` : 'every name that fits';
+		return `${what} (${hits.length || 'none'} here)`;
+	}
+	if (kind) return kind;
+	return ['mv', 'cp'].includes(name) && index ? 'the new name' : 'nothing has this name';
+}
+function describe(c, cwd) {
+	const { words: all, admin } = withoutSudo(c.words);
+	const parts = [], head = c.words[0];
+	if (admin) parts.push({ from: head.start, to: head.end, gloss: 'as the administrator, who may break anything' });
+	let name = all[0]?.v ?? '';
+	const scriptPath = name.includes('/') && name !== '/';
+	if (scriptPath) name = 'sh';
+	if (SHELLS.test(name)) name = 'sh';
+	let strange = '';
+	const known = Object.hasOwn(BOOK, name), book = known ? BOOK[name] : null;
+	const rest = all.slice(scriptPath ? 0 : 1), words = rest.map(w => w.v);
+	const { flags, pos, opt } = sortArgs(name, words);
+	const positional = rest.filter(w => pos.includes(w.v));
+	const ctx = {
+		words, flags, pos, n: opt.n ?? 10,
+		places: (from, to) => list(pos.slice(from, to).map(p => place(p, cwd))) || 'this folder',
+		after: key => words.includes(key) ? words[words.indexOf(key) + 1] : null,
+		host: (words.join(' ').match(/(?:https?:\/\/|www\.)([^/\s]+)/) || [])[1] || 'the internet'
+	};
+	ctx.where = ctx.places(0);
+	const dest = at(state.disk, abs(pos.at(-1) || '.', cwd));
+	ctx.destIsFolder = isDir(dest) || pos.length > 2 || /\/$/.test(pos.at(-1)) || /[*?]/.test(pos[0]);
+	ctx.dest = pos.length ? place(pos.at(-1).replace(/\/$/, ''), cwd) : '';
+	if (all[0]) parts.push({ from: all[0].start, to: all[0].end, gloss: scriptPath ? 'run this file as a script' : book ? book.is : 'not a command Lumen knows' });
+	for (const w of rest.slice(scriptPath ? 1 : 0)) {
+		if (strange) break;
+		let gloss;
+		if (/^--?\w/.test(w.v) && !w.quoted) {
+			const letters = w.v.startsWith('--') ? [w.v.slice(2)] : [...w.v.slice(1)];
+			gloss = book?.flags?.[w.v.replace(/^-+/, '')] || letters.map(f => book?.flags?.[f]).filter(Boolean).join(', ') || 'an option';
+			if (book && !READERS.test(name) && !book.flags?.[w.v.replace(/^-+/, '')] && letters.some(f => !book.flags?.[f])) { strange = w.v; gloss = /^-(exec|ok)/.test(w.v) ? 'then run this on each one' : 'Lumen doesn’t know this one'; }
+		} else gloss = argGloss(w, name, positional.indexOf(w), cwd);
+		parts.push({ from: w.start, to: w.end, gloss });
+	}
+	for (const r of c.redirects) {
+		const target = r.target?.v ?? '…', exists = r.target && at(state.disk, abs(target, cwd));
+		const gloss = r.op === '>' ? (exists ? `write the result over ${target}` : `save the result as ${target}`)
+			: r.op === '>>' ? `add the result to the end of ${target}` : r.op === '<' ? `take the words from ${target}` : 'where error messages go';
+		parts.push({ from: r.start, to: r.end, gloss });
+	}
+	const phrase = key => book?.[key]?.(ctx);
+	let does = phrase('does') || (name ? `Runs something called ${name}` : 'Empties or creates a file');
+	let risk = typeof book?.risk === 'function' ? book.risk(ctx) : book?.risk ?? 0;
+	if (admin) { does = `As the administrator, ${lower(does)}`; risk = Math.max(risk, name === 'rm' ? 3 : 2); }
+	const writes = c.redirects.find(r => (r.op === '>' || r.op === '>>') && r.target);
+	let saving = '';
+	if (writes) {
+		const t = writes.target.v, exists = at(state.disk, abs(t, cwd));
+		if (t !== '/dev/null') risk = Math.max(risk, 1);
+		saving = t === '/dev/null' ? 'throws the result away' : writes.op === '>>' ? `adds it to the end of ${t}` : exists ? `writes it into ${t}, over what was there` : `saves it in a new file, ${t}`;
+	}
+	const wholesale = name === 'rm' && flags.has('r') && words.some(w => ['/', '/*', '~', '~/', '~/*', '*', '.', '..', '$HOME'].includes(w));
+	return {
+		name, strange, tail: strange && words.slice(words.indexOf(strange) + 1).join(' ').replace(/ (\\?;|\+)$/, ''), known: known || !name, does, lead: phrase('lead'), piped: phrase('piped'), saving, parts, pos, words, risk: wholesale ? 3 : risk,
+		runnable: Object.hasOwn(RUN, name) || !name || scriptPath, script: RUN[name] === RUN.sh ? (scriptPath ? all[0].v : pos[0]) : null
+	};
+}
+const VERDICTS = [
+	['Only looks', 'Nothing changes.'],
+	['Changes things', 'Here you can step back.'],
+	['Deletes', 'A real computer has no undo for this.'],
+	['Stop', 'Read this before you press anything.']
+];
+const JOINS = { '|': 'hands on', ';': 'then', '&&': 'if it works', '||': 'if it fails' };
+function tidy(raw) {
+	let line = raw.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+	const notes = [];
+	if (line !== raw) notes.push('Chat apps curl the quote marks. I read them as straight ones.');
+	const prompt = line.match(/^\s*[$%]\s+/);
+	if (prompt) { line = line.slice(prompt[0].length); notes.push('I skipped the $ at the start. That is only the prompt.'); }
+	return { line, notes };
+}
+const nothingChanged = () => changes(state.disk, state.disk, []);
+function worded(n, handsOn) {
+	if ((handsOn || n.saving) && n.lead) return n.lead;
+	return n.saving ? n.does.replace(/^Shows/, 'Takes').replace(/^Finds/, 'Picks out') : n.does;
+}
+function explain(raw) {
+	const { line, notes } = tidy(raw);
+	if (!line.trim()) return null;
+	const r = { line, notes, risk: 0, parts: [], fx: nothingChanged(), reads: new Set(), runnable: true, fix: null };
+	const verdict = (risk, title, sub) => Object.assign(r, { risk, title: title ?? VERDICTS[risk][0], sub: sub ?? VERDICTS[risk][1], unsure: !!title && !risk });
+	if (/(\S+)\s*\(\)\s*\{.*\|.*&\s*\}\s*;/.test(line)) {
+		r.say = 'This is a “fork bomb”. It starts copies of itself, which start more copies, until the computer stops answering. You would have to switch it off.';
+		r.parts = [{ from: 0, to: line.length, gloss: 'a trap dressed up as symbols' }];
+		r.runnable = false;
+		return verdict(3);
+	}
+	const { cmds, open, loose } = parse(line);
+	if (open || loose || !cmds.length) {
+		r.say = open ? 'A quote mark opens and never closes, so the computer would sit waiting for the rest.'
+			: loose ? `The line ends on “${loose}” with nothing after it, so it isn’t finished.` : 'There is no command here yet.';
+		r.runnable = false;
+		r.unfinished = true;
+		return verdict(0, 'Not finished', 'Nothing would happen yet.');
+	}
+	const info = cmds.map(c => describe(c, state.cwd));
+	const span = c => {
+		const from = Math.min(...c.words.map(w => w.start), ...c.redirects.map(x => x.start));
+		return { from, to: Math.max(...c.words.map(w => w.end), ...c.redirects.map(x => x.end)) };
+	};
+	const shellAt = info.findIndex((n, i) => cmds[i].link === '|' && ['sh', 'bash', 'zsh'].includes(n.name));
+	const fetch = info.slice(0, Math.max(shellAt, 0)).find(n => n.name === 'curl' || n.name === 'wget');
+	if (fetch) {
+		const url = fetch.words.find(w => w.includes('/') && w.includes('.')) || 'the address';
+		const host = url.replace(/^https?:\/\//, '').split('/')[0];
+		r.say = `Downloads a script from ${host} and runs it at once, without showing it to you. Whoever controls that page can do anything you can.`;
+		r.parts = cmds.map((c, i) => ({ ...span(c), link: c.link, gloss: i === shellAt ? 'runs whatever arrived, sight unseen' : info[i].does }));
+		r.fix = { label: 'Download it and read it first', line: `curl -s ${url} > setup.sh` };
+		r.cmds = cmds;
+		r.unseen = true;
+		return verdict(3, 'Stop', 'Nobody can tell what this does until it is here.');
+	}
+	const sim = execute(cmds, state.disk, state.cwd);
+	r.cmds = cmds;
+	r.runnable = info.every(n => n.runnable);
+	if (r.runnable) {
+		r.fx = changes(state.disk, sim.disk, sim.moves);
+		r.reads = sim.reads;
+		if (sim.cwd !== state.cwd && at(state.disk, sim.cwd)) r.goes = sim.cwd;
+	}
+	const phrase = (n, i) => worded(n, cmds[i + 1]?.link === '|');
+	let say = phrase(info[0], 0);
+	if (info[0].saving) say += `, and ${info[0].saving}`;
+	for (let i = 1; i < info.length; i++) {
+		const n = info[i], link = cmds[i].link;
+		if (link === '|') say += (i === info.length - 1 ? ', then ' : ', ') + (n.piped ?? lower(n.does));
+		else say += (link === '&&' ? '. If that works, it ' : link === '||' ? '. If that fails, it ' : '. Then it ') + lower(n.does);
+		if (n.saving) say += `, and ${n.saving}`;
+	}
+	say += '.';
+	if (cmds.length === 1) r.parts = info[0].parts;
+	else r.parts = cmds.map((c, i) => ({ ...span(c), link: c.link, gloss: upper((c.link === '|' ? info[i].piped ?? lower(info[i].does) : phrase(info[i], i)) + (info[i].saving ? `, and ${info[i].saving}` : '')) }));
+	let risk = Math.max(...info.map(n => n.risk));
+	const d = r.fx;
+	if (d.made.length || d.changed.length || d.moved.length) risk = Math.max(risk, 1);
+	if (d.gone.length || d.replaced.length) risk = Math.max(risk, 2);
+	if (d.gone.some(p => isDir(d.before.get(p)) && d.gone.some(q => q !== p && inside(q, p)))) risk = 3;
+	const only = cmds.length === 1 && info[0];
+	const script = only && only.script && at(state.disk, abs(only.script, state.cwd));
+	if (script?.text !== undefined) {
+		const steps = script.text.split('\n').map(s => s.trim()).filter(s => s && s[0] !== '#');
+		r.script = steps.map(s => {
+			const inner = parse(s).cmds;
+			const said = inner.map(c => describe(c, state.cwd));
+			said.forEach(n => { risk = Math.max(risk, n.risk); });
+			return { code: s, gloss: upper(said.map(n => lower(worded(n)) + (n.saving ? `, and ${n.saving}` : '')).join(', then ')) };
+		});
+		const will = summary(d, false);
+		say = `Runs the ${plural(steps.length, 'command')} written in ${only.script}, one after another, without showing you each one.` + (will ? ` Together they ${will}.` : '');
+		if (risk >= 2) risk = 3;
+	} else if (d.gone.length) {
+		const globbed = info.some(n => n.words.some(w => /[*?]/.test(w)));
+		const whole = info.some(n => n.words.includes('/'));
+		if (d.gone.length > 1 || globbed) say += ` That’s ${tally(d.gone, d.before)}${whole ? ' on this pretend disk' : ''}.`;
+		say += ' It can’t be undone.';
+	} else if (d.replaced.length) say += ` What was in ${list(d.replaced.map(base))} is gone for good.`;
+	if (info.some(n => n.words.includes('/') && n.name === 'rm' && n.words.some(w => /^-\w*r/.test(w)))) {
+		r.notes = [...notes, 'Most real computers now refuse this exact line. rm -rf /* gets past that. Lumen lets it through so you can see it.'];
+	}
+	r.say = say;
+	r.risk = risk;
+	const unknownAt = info.findIndex(n => !n.known);
+	if (unknownAt >= 0 && !/`|\$\(/.test(line)) {
+		const name = info[unknownAt].name, guess = nearest(name, Object.keys(BOOK));
+		r.say = `Lumen doesn’t know a command called ${name}.` + (guess ? ` Did you mean ${guess}? It means “${BOOK[guess].is}”.` : ' It may be real, and it may change things, so look it up first.');
+		if (guess) {
+			const w = withoutSudo(cmds[unknownAt].words).words[0];
+			r.fix = { label: `Use ${guess}`, line: line.slice(0, w.start) + guess + line.slice(w.end) };
+		}
+		r.fx = nothingChanged();
+		r.reads = new Set();
+		r.unknown = true;
+		r.parts = [];
+		return verdict(0, 'Unknown', 'Lumen can’t say what it would do.');
+	}
+	const odd = info.find(n => n.strange), buried = line.match(/`([^`]+)`|\$\(([^)]+)\)/);
+	if (odd || buried) {
+		r.say = `${(buried ? 'This line looks simple.' : say.replace(/ It can’t be undone\.$/, ''))} ` + (buried ? `But there is a second command hidden inside it, “${buried[1] || buried[2]}”, and that one runs first.` : /^-(exec|ok)/.test(odd.strange) ? `Then it runs “${odd.tail}” on every one it finds, and that can change or delete them.` : `But Lumen doesn’t know what ${odd.strange} does, and one option can change everything.`);
+		r.fx = nothingChanged();
+		r.runnable = false;
+		r.reads = new Set();
+		r.unsure = true;
+		return verdict(Math.max(risk, 2), 'Not sure', 'Don’t run it on this reading alone. Look it up or ask.');
+	}
+	const trouble = r.runnable && sim.errors.find(e => e.missing || e.folder || e.dots || e.taken);
+	if (trouble) {
+		if (trouble.missing) {
+			const name = trouble.missing, cut = name.lastIndexOf('/') + 1;
+			const folder = at(state.disk, abs(name.slice(0, cut) || '.', state.cwd));
+			const guess = isDir(folder) ? nearest(name.slice(cut), Object.keys(folder.kids)) : null;
+			r.say += ` But there is nothing called ${name} here.`;
+			if (guess) r.fix = { label: `Use ${name.slice(0, cut) + guess}`, line: line.replace(name, name.slice(0, cut) + guess) };
+		} else if (trouble.folder) {
+			r.say = `${trouble.folder} is a folder, and plain rm won’t delete folders. Nothing would happen to it. Adding -r deletes it and everything inside.`;
+			r.fix = { label: 'Read back rm -r', line: line.replace(/\brm\b/, 'rm -r') };
+		} else if (trouble.dots) r.say += ' But rm refuses to delete “.” and “..” themselves.';
+		else r.say += ` But there is already something called ${trouble.taken}.`;
+		if (!d.gone.length && !d.made.length && !d.changed.length && !d.moved.length) return verdict(0, 'Won’t work', 'Nothing would change.');
+	}
+	const overwriting = !d.gone.length && d.replaced.length;
+	verdict(risk, risk === 2 && overwriting ? 'Writes over' : risk === 2 && !r.runnable ? 'No way back' : undefined);
+	if (!r.runnable) r.sub += ' Lumen reads this one but can’t run it.';
+	return r;
+}
+const state = { disk: null, cwd: START, steps: [], pos: 0, log: [], hist: [], theme: 'day' };
+let reading = null, done = null, histAt = null, draft = '';
+function save() {
+	try {
+		const { steps, pos, log, hist, theme } = state;
+		localStorage.setItem(STORE, JSON.stringify({ steps, pos, log: log.slice(-40), hist: hist.slice(-80), theme }));
+	} catch { /* private windows may refuse; the session still works */ }
+}
+function firstVisit() {
+	const disk = seedDisk();
+	const look = execute(parse('ls').cmds, disk, START);
+	Object.assign(state, {
+		disk, cwd: START, pos: 0, hist: [],
+		steps: [{ label: 'Start', disk, cwd: START }],
+		log: [
+			{ from: 'Dee', text: 'The till is filling up with old logs. Just run this:', run: 'rm *.log' },
+			{ cwd: START, line: 'ls', out: look.out.join('\n'), err: '', note: 'Looked around. Nothing changed.' }
+		]
+	});
+}
+function restore() {
+	try {
+		const kept = JSON.parse(localStorage.getItem(STORE));
+		if (!kept?.steps?.[kept.pos]) return false;
+		Object.assign(state, kept);
+		state.disk = structuredClone(state.steps[state.pos].disk);
+		state.cwd = state.steps[state.pos].cwd;
+		return true;
+	} catch { return false; }
+}
+const paint = out => esc(out).replace(/\x01/g, '<b>').replace(/\x02/g, '</b>').replace(/\x03/g, '<mark>').replace(/\x04/g, '</mark>');
+function drawLog() {
+	const entry = (note, body, extra = '', kind = '') => `<article class="entry ${kind}"><p class="note">${esc(note)}</p><div class="did">${body}</div>${extra}</article>`;
+	logBox.innerHTML = state.log.map((e, i) => {
+		if (e.from) return entry('A message', `<div class="bubble"><span class="from">${esc(e.from)}</span>${esc(e.text)} <code>${esc(e.run)}</code></div>`, '', 'message');
+		if (e.time) return entry(e.note, `<p class="cmd"><span>${e.verb}</span> <s class="mono">${esc(e.line)}</s></p>`);
+		return entry(e.note, `<p class="cmd mono"><span>${esc(tilde(e.cwd))} $</span> ${esc(e.line)}</p>${e.out ? `<pre>${paint(e.out)}</pre>` : ''}${e.err ? `<pre class="err">${esc(e.err)}</pre>` : ''}`,
+			`<button type="button" class="copy" data-copy="${i}">Copy</button>`);
+	}).join('') || entry('A clean screen. Your files are untouched.', '');
+	logBox.scrollTop = logBox.scrollHeight;
+}
+function partsMarkup(r) {
+	if (r.script) {
+		return `<ol class="parts script">${r.script.map(s => `<li><code>${esc(s.code)}</code><span class="gloss">${esc(s.gloss)}</span></li>`).join('')}</ol>`;
+	}
+	if (!r.parts.length) return '';
+	return `<ol class="parts">${r.parts.map(p => {
+		const joiner = p.link ? `<li class="join" aria-hidden="true"><b>→</b>${JOINS[p.link]}</li>` : '';
+		return `${joiner}<li><code>${esc(r.line.slice(p.from, p.to))}</code><span class="gloss">${esc(p.gloss)}</span></li>`;
+	}).join('')}</ol>`;
+}
+const TRIES = ['cat notes.txt | grep milk | wc -l', 'sh fix-wifi.sh', 'curl -s https://example.com/setup.sh | sh', 'rm -rf /'];
+const tries = () => TRIES.map(t => `<button type="button" class="plain try mono" data-put="${esc(t)}">${esc(t)}</button>`).join('');
+function drawReading() {
+	const box = $('reading');
+	if (reading) {
+		const r = reading;
+		box.innerHTML = `<div class="verdict r${r.risk} ${r.unsure ? 'unsure' : ''}"><strong>${r.title}</strong><span>${r.sub}</span><span>Not run yet.</span><button type="button" class="quiet" data-say>Copy explanation</button></div>
+			<div class="words"><p class="say ${r.say.length > 120 ? 'long' : ''}">${esc(r.say)}</p>
+			${r.fix ? `<div class="acts"><button type="button" class="plain fix" data-put="${esc(r.fix.line)}">${esc(r.fix.label)}</button></div>` : ''}${partsMarkup(r)}
+			${r.notes.map(n => `<p class="fine">${esc(n)}</p>`).join('')}</div>`;
+	} else if (done) {
+		box.innerHTML = `<div class="verdict done"><strong>${done.title}</strong><span>${done.sub}</span></div>
+			<div class="words"><p class="say ${done.say.length > 120 ? 'long' : ''}">${esc(done.say)}</p>
+			${done.out ? `<pre class="echo ${done.out.length < 14 && !done.out.includes('\n') ? 'short' : ''}">${paint(done.out)}</pre>` : ''}
+			<div class="acts">${done.undo ? '<button type="button" class="plain fix" data-back>← Step back</button>' : ''}${done.redo ? '<button type="button" class="plain" data-forward>Forward →</button>' : ''}</div></div>`;
+	} else {
+		box.innerHTML = `<div class="verdict"><strong>Paste it</strong><span>Nothing happens until you press Enter.</span></div>
+			<div class="words"><p class="say">Told to “just run this”? Put it on the line and read what it does first.</p>
+			<p class="sub">The files in the drawer are pretend, so you can run anything and step back. Try one:</p>
+			<div class="acts">${tries()}</div></div>`;
+	}
+	box.scrollTop = 0;
+}
+const cards = new Map();
+function card(path) {
+	let li = cards.get(path);
+	if (!li) {
+		li = document.createElement('li');
+		li.innerHTML = '<button type="button"><span class="nm mono"></span><span class="tag"></span><span class="meta"></span></button>';
+		li.dataset.path = path;
+		cards.set(path, li);
+	}
+	return li;
+}
+function mark(p, node) {
+	if (!reading) return ['', ''];
+	const d = reading.fx;
+	if (d.gone.includes(p)) return ['goes', 'would be deleted'];
+	const move = d.moved.find(m => m[0] === p);
+	if (move) return ['moves', parent(move[1]) === parent(p) ? `would be renamed` : `would move to ${base(parent(move[1]))}`];
+	if (d.replaced.includes(p)) return ['over', 'would be replaced'];
+	if (d.changed.includes(p)) return ['changes', 'would change'];
+	if (isDir(node)) {
+		const lost = d.gone.filter(q => q !== p && inside(q, p)).length;
+		if (lost) return ['goes', `${lost} inside would go`];
+		const arriving = d.made.filter(q => q !== p && inside(q, p)).length + d.moved.filter(m => inside(m[1], p)).length;
+		if (arriving) return ['changes', `${arriving} would arrive`];
+	}
+	if (reading.goes === p) return ['enter', 'you’d go in'];
+	if (reading.reads.has(p)) return ['read', 'gets read'];
+	return ['', ''];
+}
+function drawDrawer(moving) {
+	const cwd = state.cwd, folder = at(state.disk, cwd);
+	const shown = files.dataset.cwd, stayed = shown === cwd || !at(state.disk, shown || '/');
+	const before = moving && !calm.matches ? new Map(stayed ? [...files.children].map(li => [li.dataset.path, { li, box: li.getBoundingClientRect() }]) : []) : null;
+	files.dataset.cwd = cwd;
+	const rank = n => n[0] === '.' ? 0 : isDir(folder.kids[n]) ? 1 : 2;
+	const entries = Object.entries(folder.kids).map(([name, node]) => ({ path: join(cwd, name), node, order: rank(name) + name }));
+	if (reading) {
+		const coming = [...reading.fx.made, ...reading.fx.moved.map(m => m[1])].filter(p => parent(p) === cwd && !folder.kids[base(p)]);
+		const after = execute(reading.cmds || [], state.disk, cwd).disk;
+		coming.forEach(path => entries.push({ path, node: at(after, path), ghost: true, order: (isDir(at(after, path)) ? 1 : 2) + base(path) }));
+	}
+	entries.sort((a, b) => a.order.localeCompare(b.order));
+	const whole = reading?.reads.has(cwd);
+	const wanted = entries.map(({ path, node, ghost }, i) => {
+		const li = card(path), name = base(path);
+		let [state_, tag] = ghost ? ['new', 'would be new'] : mark(path, node);
+		if (!state_ && whole && name[0] !== '.') [state_, tag] = ['read', 'listed'];
+		li.className = `${isDir(node) ? 'dir' : 'file'} ${name[0] === '.' ? 'hid' : ''} ${state_}`;
+		li.style.setProperty('--back', Math.min(entries.length - 1 - i, 9));
+		const button = li.firstChild, meta = ghost ? '' : name[0] === '.' ? 'hidden' : size(node);
+		button.disabled = !!ghost;
+		button.children[0].textContent = name + (isDir(node) ? '/' : '');
+		button.children[1].textContent = tag;
+		button.children[2].textContent = meta;
+		button.setAttribute('aria-label', `${name}, ${isDir(node) ? 'folder' : 'file'}${tag ? ', ' + tag : meta ? ', ' + meta : ''}`);
+		return li;
+	});
+	files.replaceChildren(...wanted);
+	$('path').textContent = tilde(cwd);
+	$('path').title = cwd;
+	$('up').hidden = cwd === '/';
+	$('prompt').textContent = tilde(cwd) + ' $';
+	drawBare(entries.length);
+	drawOutside();
+	if (before) animateDrawer(before);
+}
+function drawBare(count) {
+	const bare = $('bare');
+	bare.hidden = count > 0;
+	files.hidden = !count;
+	if (count) return;
+	const wiped = !Object.keys(state.disk.kids).length;
+	bare.innerHTML = `<p>${wiped ? 'Empty. The whole pretend computer is gone.' : 'Nothing in this folder.'}</p>` +
+		(state.pos ? '<button type="button" class="plain" data-back style="color:var(--ink)">← Step back</button>' : '');
+}
+function drawOutside() {
+	const box = $('outside'), d = reading?.fx;
+	const away = d ? [...d.gone.filter(p => !d.gone.includes(parent(p))), ...d.made, ...d.changed].filter(p => p === state.cwd || !inside(p, state.cwd)) : [];
+	box.hidden = !away.length;
+	if (!away.length) return;
+	const what = p => d.gone.includes(p) ? 'would be deleted' : d.made.includes(p) ? 'would be new' : 'would change';
+	box.classList.toggle('loses', away.some(p => d.gone.includes(p)));
+	box.innerHTML = `Also, outside this folder:<ul>${away.slice(0, 5).map(p => `<li><code>${esc(tilde(p))}</code><span>${what(p)}</span></li>`).join('')}</ul>${away.length > 5 ? `and ${away.length - 5} more.` : ''}`;
+}
+function animateDrawer(before) {
+	let gone = 0;
+	for (const li of files.children) {
+		const was = before.get(li.dataset.path);
+		if (was) {
+			const dy = was.box.top - li.getBoundingClientRect().top;
+			if (Math.abs(dy) > 1) li.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3, .8, .3, 1)' });
+			before.delete(li.dataset.path);
+		} else li.animate([{ translate: '0 -70px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.2, 1.2, .4, 1)' });
+	}
+	for (const { li, box } of before.values()) {
+		if (!box.height) continue;
+		const ghost = Object.assign(document.createElement('ul'), { className: 'files flying', ariaHidden: 'true' });
+		Object.assign(ghost.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px' });
+		const copy = li.cloneNode(true);
+		const tag = copy.querySelector('.tag');
+		if (tag.textContent === 'would be deleted') tag.textContent = 'deleted';
+		ghost.append(copy);
+		document.body.append(ghost);
+		ghost.animate([{ translate: '0 0', rotate: '0deg', opacity: 1 }, { translate: '0 -46px', rotate: '-3deg', opacity: 1, offset: .35 }, { translate: '90px -150px', rotate: '12deg', opacity: 0 }],
+			{ duration: 620, delay: Math.min(gone++, 6) * 80, easing: 'ease-in', fill: 'both' }).finished.then(() => ghost.remove());
+	}
+}
+function drawSteps() {
+	$('steps').innerHTML = state.steps.map((s, i) => `<li class="${i === state.pos ? 'now' : i > state.pos ? 'ahead' : ''}"><button type="button" data-step="${i}" ${i === state.pos ? 'aria-current="step"' : ''} class="${i ? 'mono' : ''}">${i ? esc(s.label) : 'The start'}</button></li>`).join('');
+	$('back').disabled = !state.pos;
+	$('forward').disabled = state.pos === state.steps.length - 1;
+}
+let voiceTimer;
+function announce(text) {
+	clearTimeout(voiceTimer);
+	voiceTimer = setTimeout(() => { $('voice').textContent = text; }, 700);
+}
+function refresh(moving) {
+	reading = cmd.value.trim() ? explain(cmd.value) : null;
+	drawReading();
+	drawDrawer(moving);
+	const run = $('run');
+	const risk = reading && !reading.unknown ? reading.risk : 0;
+	run.className = 'run r' + risk;
+	cmd.parentElement.classList.toggle('long', cmd.value.length > 34);
+	run.textContent = risk === 3 ? 'Hold on…' : reading?.title === 'Deletes' ? 'Delete' : reading?.title === 'Writes over' ? 'Write over' : 'Run it';
+	if (reading) announce(`${reading.title}. ${reading.say}`);
+}
+function put(line, focus = true) {
+	cmd.value = line;
+	$('choices').textContent = '';
+	done = null;
+	histAt = null;
+	refresh();
+	if (focus && !thumb.matches) cmd.focus();
+	if (thumb.matches) $('main').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+function step(to) {
+	if (to < 0 || to >= state.steps.length || to === state.pos) return;
+	const back = to < state.pos;
+	const label = back ? state.steps[to + 1].label : state.steps[to].label;
+	state.pos = to;
+	state.disk = structuredClone(state.steps[to].disk);
+	state.cwd = state.steps[to].cwd;
+	state.log.push({ time: true, verb: back ? 'Took back' : 'Did again', line: label, note: back ? 'Your files are back.' : 'Stepped forward.' });
+	done = {
+		title: back ? 'Stepped back' : 'Forward',
+		sub: back ? 'Only Lumen can do this.' : 'The change is back.',
+		say: back ? `The disk is exactly how it was before ${label}.` : `${label} is done again.`,
+		undo: to > 0, redo: to < state.steps.length - 1
+	};
+	cmd.value = '';
+	save();
+	drawLog();
+	drawSteps();
+	refresh(true);
+	announce(done.say);
+	if (!thumb.matches && document.activeElement === document.body) cmd.focus();
+}
+function commit(r) {
+	const line = r.line.trim();
+	const sim = execute(r.cmds, state.disk, state.cwd);
+	const d = changes(state.disk, sim.disk, sim.moves);
+	const out = sim.out.join('\n'), err = sim.errors.map(e => e.msg).join('\n');
+	const did = summary(d);
+	const note = did ? upper(did) + '.' : err ? 'Didn’t work. Nothing changed.' : sim.cwd !== state.cwd ? `Moved into ${tilde(sim.cwd)}.` : 'Only looked. Nothing changed.';
+	const from = state.cwd;
+	state.hist.push(line);
+	if (did) {
+		state.steps = [...state.steps.slice(0, state.pos + 1), { label: line, disk: sim.disk, cwd: sim.cwd }].slice(-30);
+		state.pos = state.steps.length - 1;
+	} else state.steps[state.pos].cwd = sim.cwd;
+	state.disk = structuredClone(sim.disk);
+	state.cwd = sim.cwd;
+	if (sim.actions.clear) state.log = [];
+	else state.log.push({ cwd: from, line, out, err, note });
+	cmd.value = '';
+	done = {
+		title: err && !did ? 'No luck' : 'Done',
+		sub: did ? 'You can step back.' : 'Your files are as they were.',
+		say: note === 'Only looked. Nothing changed.' && out ? 'It only looked. Here is the answer.' : err && !did ? strip(err) : note,
+		out: out || (err && did ? err : ''), undo: !!did
+	};
+	if (/\|\s*(ba|z)?sh\b/.test(line) && did) done.say = `${note} A real download could have done that, or anything else.`;
+	save();
+	drawLog();
+	drawSteps();
+	refresh(true);
+	announce(done.say);
+	if (thumb.matches) {
+		cmd.blur();
+		$('main').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+	}
+}
+function submit() {
+	if (!cmd.value.trim()) { cmd.focus(); return; }
+	refresh();
+	const r = reading;
+	if (r.unfinished) { tug(); return; }
+	if (r.risk === 3 && !r.unknown) { holdOn(r); return; }
+	if (r.unknown) {
+		state.hist.push(r.line.trim());
+		const name = r.cmds.map(c => withoutSudo(c.words).words[0]?.v).find(n => n && !Object.hasOwn(BOOK, n));
+		state.log.push({ cwd: state.cwd, line: r.line.trim(), out: '', err: `${name}: command not found`, note: 'No such command. Nothing happened.' });
+		save();
+		drawLog();
+		tug();
+		return;
+	}
+	if (!r.runnable) { toast('Lumen can’t run that one. Nothing happened.'); tug(); return; }
+	commit(r);
+}
+function tug() {
+	const form = $('form');
+	form.classList.remove('tug');
+	void form.offsetWidth;
+	form.classList.add('tug');
+}
+const stop = $('stop');
+let held = null;
+function holdOn(r) {
+	held = r;
+	tug();
+	$('stopSay').textContent = r.say;
+	$('stopLine').textContent = r.line.trim();
+	const runnable = r.cmds && (r.runnable || r.unseen);
+	$('anyway').hidden = !runnable;
+	$('safer').hidden = !r.fix;
+	if (r.fix) $('safer').textContent = r.fix.label;
+	stop.showModal();
+	$('leave').focus();
+}
+$('leave').onclick = () => {
+	stop.close();
+	cmd.value = '';
+	done = { title: 'Left alone', sub: 'Good call to read it first.', say: 'Nothing ran. Your files are as they were.' };
+	refresh();
+	announce(done.say);
+	if (!thumb.matches) cmd.focus();
+};
+$('safer').onclick = () => { stop.close(); put(held.fix.line); };
+$('anyway').onclick = () => { stop.close(); commit(held); if (!thumb.matches) cmd.focus(); };
+function completion() {
+	const before = cmd.value.slice(0, cmd.selectionStart);
+	const word = before.match(/[^\s|;&<>]*$/)[0];
+	const lead = before.slice(0, before.length - word.length);
+	if (/(^|[|;&]|\bsudo|\bman)\s*$/.test(lead)) {
+		return word ? { word, found: Object.keys(BOOK).filter(n => n.startsWith(word)).sort().map(n => n + ' ') } : null;
+	}
+	const cut = word.lastIndexOf('/') + 1, head = word.slice(0, cut), tail = word.slice(cut);
+	const folder = at(state.disk, abs(head || '.', state.cwd));
+	if (!isDir(folder)) return null;
+	const found = Object.keys(folder.kids).filter(n => n.startsWith(tail) && (tail[0] === '.' || n[0] !== '.')).sort()
+		.map(n => head + n + (isDir(folder.kids[n]) ? '/' : ' '));
+	return { word, found };
+}
+function replaceWord(word, text) {
+	const end = cmd.selectionStart;
+	cmd.setRangeText(text, end - word.length, end, 'end');
+	refresh();
+}
+function complete() {
+	const c = completion();
+	if (!c || !c.found.length) return false;
+	const { word, found } = c;
+	let shared = found[0];
+	for (const f of found) while (!f.startsWith(shared)) shared = shared.slice(0, -1);
+	const choices = $('choices');
+	choices.textContent = '';
+	if (found.length === 1) replaceWord(word, found[0]);
+	else {
+		if (shared.length > word.length) replaceWord(word, shared);
+		for (const f of found.slice(0, 12)) {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'plain mono';
+			b.textContent = f.trim();
+			b.onclick = () => { replaceWord(cmd.value.slice(0, cmd.selectionStart).match(/[^\s|;&<>]*$/)[0], f); choices.textContent = ''; cmd.focus(); };
+			choices.append(b);
+		}
+		announce(`${found.length} choices: ${found.map(f => f.trim()).join(', ')}`);
+	}
+	return true;
+}
+function recall(by) {
+	if (!state.hist.length) return;
+	if (histAt === null) { if (by > 0) return; draft = cmd.value; histAt = state.hist.length; }
+	histAt = Math.max(0, histAt + by);
+	if (histAt >= state.hist.length) { histAt = null; cmd.value = draft; }
+	else cmd.value = state.hist[histAt];
+	done = null;
+	refresh();
+	cmd.setSelectionRange(cmd.value.length, cmd.value.length);
+}
+cmd.addEventListener('keydown', e => {
+	if (e.key === 'Tab' && !e.shiftKey) { if (complete()) e.preventDefault(); }
+	else if (e.key === 'ArrowUp') { e.preventDefault(); recall(-1); }
+	else if (e.key === 'ArrowDown') { e.preventDefault(); recall(1); }
+	else if (e.key === 'Escape') { cmd.value = ''; done = null; $('choices').textContent = ''; refresh(); }
+	else if (e.ctrlKey && e.key === 'l') { e.preventDefault(); state.log = []; save(); drawLog(); }
+	else if (e.ctrlKey && e.key === 'c' && cmd.selectionStart === cmd.selectionEnd) { e.preventDefault(); cmd.value = ''; done = null; refresh(); }
+});
+cmd.addEventListener('input', () => { done = null; histAt = null; $('choices').textContent = ''; refresh(); });
+cmd.addEventListener('paste', e => {
+	const text = e.clipboardData.getData('text');
+	if (!text.trim().includes('\n')) return;
+	e.preventDefault();
+	const rows = text.trim().split(/\s*\n\s*/).map(row => row.replace(/^[$%]\s+/, ''));
+	cmd.setRangeText(rows.join(' ; '), cmd.selectionStart, cmd.selectionEnd, 'end');
+	cmd.dispatchEvent(new Event('input'));
+});
+$('form').addEventListener('submit', e => { e.preventDefault(); submit(); });
+$('keys').addEventListener('pointerdown', e => e.preventDefault());
+$('keys').addEventListener('click', e => {
+	const b = e.target.closest('button');
+	if (!b) return;
+	const key = b.textContent;
+	if (key === 'Tab') complete();
+	else if (key === '↑') recall(-1);
+	else {
+		cmd.setRangeText(key, cmd.selectionStart, cmd.selectionEnd, 'end');
+		cmd.dispatchEvent(new Event('input'));
+	}
+});
+files.addEventListener('click', e => {
+	const li = e.target.closest('li');
+	if (!li) return;
+	const name = base(li.dataset.path), word = /[^\w.\-]/.test(name) ? `"${name}"` : name;
+	if (/\s$/.test(cmd.value)) put(cmd.value + word);
+	else if (li.classList.contains('dir')) { put('cd ' + word, false); submit(); }
+	else put('cat ' + word);
+});
+$('up').onclick = () => { put('cd ..', false); submit(); };
+$('back').onclick = () => step(state.pos - 1);
+$('forward').onclick = () => step(state.pos + 1);
+$('fresh').onclick = () => { put('reset', false); submit(); };
+$('helpBtn').onclick = () => { put('help', false); submit(); };
+let toastTimer;
+function toast(text) {
+	const t = $('toast');
+	t.textContent = text;
+	t.hidden = false;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+async function copy(text, said) {
+	try { await navigator.clipboard.writeText(text); toast(said); }
+	catch { toast('This browser would not let Lumen copy.'); }
+}
+function setTheme(theme) {
+	state.theme = theme;
+	document.documentElement.dataset.theme = theme;
+	$('themeBtn').textContent = theme === 'day' ? 'Night' : 'Day';
+}
+$('themeBtn').onclick = () => { setTheme(state.theme === 'day' ? 'night' : 'day'); save(); };
+document.addEventListener('click', e => {
+	const b = e.target.closest('button');
+	if (!b) return;
+	if (b.dataset.put !== undefined) put(b.dataset.put);
+	else if (b.dataset.step !== undefined) step(+b.dataset.step);
+	else if (b.dataset.back !== undefined) step(state.pos - 1);
+	else if (b.dataset.forward !== undefined) step(state.pos + 1);
+	else if (b.dataset.say !== undefined && reading) {
+		const pieces = reading.script ? reading.script.map(s => `  ${s.code}: ${s.gloss}`) : reading.parts.map(p => `  ${reading.line.slice(p.from, p.to)}: ${p.gloss}`);
+		copy([reading.line.trim(), '', reading.say, ...pieces].join('\n'), 'Explanation copied. Send it back to whoever sent you the line.');
+	} else if (b.dataset.copy !== undefined) {
+		const entry = state.log[b.dataset.copy];
+		copy(strip([`$ ${entry.line}`, entry.out, entry.err].filter(Boolean).join('\n')), 'Copied.');
+	}
+});
+const findText = $('findText');
+let matches = [], matchAt = 0;
+function clearMarks() {
+	logBox.querySelectorAll('mark.found').forEach(m => m.replaceWith(...m.childNodes));
+	logBox.normalize();
+	matches = [];
+}
+function search() {
+	clearMarks();
+	const q = findText.value.toLowerCase(), walker = document.createTreeWalker(logBox, NodeFilter.SHOW_TEXT), texts = [];
+	while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('button')) texts.push(walker.currentNode);
+	for (let node of q ? texts : []) {
+		for (let i; (i = node.data.toLowerCase().indexOf(q)) >= 0;) {
+			const hit = node.splitText(i), m = document.createElement('mark');
+			node = hit.splitText(q.length);
+			m.className = 'found';
+			hit.replaceWith(m);
+			m.append(hit);
+			matches.push(m);
+		}
+	}
+	matchAt = matches.length - 1;
+	showMatch(0);
+}
+function showMatch(by) {
+	matches[matchAt]?.classList.remove('here');
+	if (matches.length) {
+		matchAt = (matchAt + by + matches.length) % matches.length;
+		matches[matchAt].classList.add('here');
+		matches[matchAt].scrollIntoView({ block: 'center' });
+	}
+	$('findCount').textContent = !findText.value ? '' : matches.length ? `${matchAt + 1} of ${matches.length}` : 'no match';
+}
+function openFind() {
+	$('find').hidden = false;
+	findText.focus();
+	findText.select();
+	search();
+}
+function closeFind() {
+	clearMarks();
+	$('find').hidden = true;
+	cmd.focus();
+}
+$('findBtn').onclick = () => $('find').hidden ? openFind() : closeFind();
+findText.addEventListener('input', search);
+$('find').addEventListener('submit', e => { e.preventDefault(); showMatch(-1); });
+$('find').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeFind(); } });
+$('find').addEventListener('click', e => {
+	const by = e.target.closest('button')?.dataset.find;
+	if (by === '0') closeFind(); else if (by) showMatch(+by);
+});
+addEventListener('keydown', e => {
+	if ((e.metaKey || e.ctrlKey) && e.key === 'f') { e.preventDefault(); openFind(); }
+});
+function fit() {
+	document.documentElement.style.setProperty('--tall', (visualViewport?.height ?? innerHeight) + 'px');
+	scrollTo(0, 0);
+}
+visualViewport?.addEventListener('resize', fit);
+fit();
+const returning = restore();
+if (!returning) firstVisit();
+setTheme(state.theme);
+drawLog();
+drawSteps();
+if (!returning) cmd.value = 'rm *.log';
+refresh();
+if (!thumb.matches) cmd.focus();
 </script>
 </body>
 </html>

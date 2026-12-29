@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tumble</title>
+<style>
+@font-face { font-family: Alata; src: url(assets/alata.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Caveat; src: url(assets/caveat.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+
+:root {
+  --ink: #13211d;
+  --cream: #f1e7d0;
+  --cabinet: #26433d;
+  --cabinet-light: #335850;
+  --cabinet-dark: #182d29;
+  --inside: #d8c8a6;
+  --rust: #a4503b;
+  --rust-dark: #7d3727;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--cabinet-dark); color: var(--cream); font: 16px/1.35 Alata, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.room { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; min-height: 480px; overflow: hidden; }
+.wall { position: absolute; inset: -30px; background: url(assets/wall.webp) 40% 30% / cover; }
+.wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(18 36 31 / .88), rgb(18 36 31 / .8) 150px, rgb(18 36 31 / .3) 172px, transparent 290px); }
+.scene { position: relative; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
+canvas:focus { outline: none; }
+.keys canvas:focus { outline: 3px solid #ffd98a; outline-offset: -5px; }
+
+header { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 18px 26px; pointer-events: none; }
+h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 400; letter-spacing: -.01em; }
+#said { margin: 8px 0 0; max-width: 34em; font-size: 17px; min-height: 1.35em; }
+.tools { display: flex; gap: 4px; pointer-events: auto; }
+.tools button { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; }
+.tools button:hover { background: rgb(241 231 208 / .14); }
+.tools button[aria-pressed=true] { background: var(--cream); color: var(--ink); }
+.tools button:disabled { opacity: .5; cursor: default; background: none; }
+svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the cupboard under the worktop */
+.cabinet { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; margin: 0 -40px; padding: 14px calc(40px + 20px) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(8 18 15 / .75), transparent 16px), var(--cabinet); box-shadow: 0 40px 0 var(--cabinet); }
+.cubbies { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.cubbies::-webkit-scrollbar { display: none; }
+.cubby { position: relative; height: 126px; padding: 0; touch-action: pan-x; cursor: grab; display: grid; grid-template-rows: 1fr 26px; font-size: 14px; }
+.cubby i { display: flex; align-items: flex-end; justify-content: center; border-radius: 5px; background: linear-gradient(#6d5f45, #a8987a 26%, var(--inside) 82%, #efe2c4 83%); box-shadow: inset 0 0 0 1px rgb(8 18 15 / .55), 0 1px 0 var(--cabinet-light); overflow: hidden; padding-bottom: 5px; }
+.cubby img { max-width: 90%; max-height: 82px; display: block; pointer-events: none; -webkit-user-drag: none; transition: transform .18s; }
+.cubby:hover img { transform: translateY(-4px); }
+.cubby span { align-self: center; white-space: nowrap; }
+
+.controls { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px 12px; align-content: space-between; padding: 2px 0; }
+#shake { grid-row: 1 / 3; border-radius: 10px; background: var(--rust); box-shadow: 0 5px 0 var(--rust-dark), inset 0 1px 0 rgb(255 255 255 / .22); margin-bottom: 5px; line-height: 1.2; touch-action: none; font-size: 17px; padding: 8px; color: #fff; }
+#shake small { display: block; font-size: 14px; margin-top: 2px; }
+#shake.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--rust-dark); }
+.field { display: grid; gap: 3px; font-size: 14px; min-width: 0; }
+.field.wide { grid-column: 2 / 4; }
+select { width: 100%; height: 44px; padding: 0 28px 0 11px; border: 1px solid #7fa095; border-radius: 7px; -webkit-appearance: none; appearance: none; font-size: 16px; background: var(--cabinet-dark) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f1e7d0' stroke-width='2'/%3E%3C/svg%3E") right 10px center / 11px no-repeat; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 9px; border-radius: 2px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--cream) 0 calc(50% + 1px), transparent 0), var(--rust); }
+input[type=range]::-moz-range-track { height: 9px; border-radius: 2px; background: var(--rust); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: var(--cream); box-shadow: 0 2px 4px rgb(0 0 0 / .5); }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--cream); }
+
+/* what you can do with the thing you tapped */
+.about { position: absolute; z-index: 1; left: calc(40px + 20px); right: calc(40px + 20px + 454px); top: 12px; bottom: 14px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 18px; border-radius: 8px; background: var(--cream); color: var(--ink); }
+.about img { width: 74px; height: 74px; object-fit: contain; margin-right: 10px; }
+.about h2 { margin: 0 auto 0 0; font-size: 21px; font-weight: 400; line-height: 1.15; }
+.about h2 small { display: block; font-size: 15px; }
+.about button { display: grid; justify-items: center; align-content: center; gap: 5px; min-width: 76px; height: 72px; padding: 0 6px; border-radius: 8px; font-size: 15px; white-space: nowrap; }
+.about button:hover { background: #dccfae; }
+.about button:focus-visible { outline-color: var(--rust); }
+.about button:disabled { opacity: .45; background: none; cursor: default; }
+.about .shut { min-width: 44px; }
+
+@media (max-width: 1240px) {
+  .cabinet { grid-template-columns: minmax(0, 1fr) 400px; }
+  .cubbies { grid-auto-columns: 76px; }
+  .about { right: calc(40px + 20px + 414px); }
+  .about button { min-width: 60px; }
+}
+@media (max-width: 900px) {
+  header { display: block; padding: 12px 14px; }
+  h1 { font-size: 23px; line-height: 44px; }
+  .tools { position: absolute; top: 12px; right: 6px; gap: 0; }
+  .tools button { padding: 0 6px; justify-content: center; font-size: 15px; white-space: nowrap; }
+  .tools svg { display: none; }
+  #said { margin-top: 2px; font-size: 16px; min-height: 2.7em; }
+  .cabinet { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 50px calc(12px + env(safe-area-inset-bottom)); }
+  .cubbies { margin: 0 -10px; padding: 2px 10px; grid-auto-columns: 72px; }
+  .cubby { height: 96px; grid-template-rows: 1fr 24px; }
+  .cubby img { max-height: 58px; }
+  .controls { grid-template-columns: 1.25fr 1fr 1fr; gap: 6px 8px; }
+  #shake { grid-row: 1; grid-column: 1 / 2; margin: 0 0 5px; }
+  .field.wide { grid-row: 1; grid-column: 2 / 4; }
+  .field.gravity { grid-row: 2; grid-column: 1 / 2; }
+  .field.paint { grid-row: 2; grid-column: 2 / 4; }
+  .about { left: 46px; right: 46px; top: 6px; bottom: auto; height: 104px; padding: 4px 4px 4px 10px; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 44px 1fr; gap: 0; }
+  .about img { display: none; }
+  .about h2 { grid-column: 1 / 6; font-size: 18px; margin: 0; }
+  .about h2 small { display: inline; margin-left: 8px; }
+  .about .shut { grid-column: 6; grid-row: 1; height: 44px; justify-self: end; }
+  .about button { min-width: 0; padding: 0; height: 52px; font-size: 14px; gap: 2px; }
+}
+@media (max-width: 370px) { .about button { font-size: 13px; } }
+@media (max-height: 560px) and (min-width: 901px) { .cubby { height: 92px; grid-template-rows: 1fr 24px; } .cubby img { max-height: 54px; } }
+</style>
+</head>
+<body>
+<main class="room">
+  <div class="wall" id="wall"></div>
+  <div class="scene">
+    <canvas id="scene" tabindex="0" role="application" aria-label="The shelf and the worktop. Arrow keys choose a thing. Enter picks it up, arrows carry it, Enter lets go. R turns it, Delete puts it away."></canvas>
+    <header>
+      <div>
+        <h1>Tumble</h1>
+        <p id="said" role="status">Pick anything up. Stack it, tip the shelf, shake the house.</p>
+      </div>
+      <div class="tools">
+        <button id="undo" disabled><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+        <button id="pause" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
+        <button id="slow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 17h16M6 17a7 7 0 0 1 12-5c2 2 1 5 1 5M18 9c0-2 3-2 3 0s-2 3-3 3"/></svg><span>Slow</span></button>
+        <button id="tidy"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20v-8h5v8M13 20V7h6v13"/></svg><span>Tidy up</span></button>
+        <button id="empty"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 14l12-8M6 6l12 8"/></svg><span>Clear</span></button>
+      </div>
+    </header>
+  </div>
+  <section class="cabinet" id="cabinet" aria-label="Cupboard and controls">
+    <div class="cubbies" id="cubbies"></div>
+    <div class="controls">
+      <button id="shake">Shake the house<small>Hold for worse</small></button>
+      <label class="field wide">Tip the shelf<input id="tip" type="range" min="-28" max="28" value="0"></label>
+      <label class="field gravity">Gravity<select id="gravity"><option value="1">Kitchen</option><option value=".165">Moon</option><option value="0">None</option><option value="-1">Upside down</option></select></label>
+      <label class="field paint">Shelf is<select id="paint"><option value="dry">Dry</option><option value="soapy">Soapy</option><option value="jammy">Jammy</option></select></label>
+    </div>
+    <div class="about" id="about" hidden>
+      <img id="about-picture" src="assets/mug.webp" alt="">
+      <h2 id="about-name"></h2>
+      <button data-do="turn"><svg viewBox="0 0 24 24"><path d="M19 5v5h-5M19 10a8 8 0 1 0 1 5"/></svg>Turn</button>
+      <button data-do="smaller"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>Smaller</button>
+      <button data-do="bigger"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Bigger</button>
+      <button data-do="nail"><svg viewBox="0 0 24 24"><path d="M7 4h10M12 4v16M10 8h4"/></svg><b style="font-weight:400" id="nail-word">Nail</b></button>
+      <button data-do="tie"><svg viewBox="0 0 24 24"><path d="M3 6c3 12 15 12 18 0M3 6h0M21 6h0"/></svg><b style="font-weight:400" id="tie-word">Tie</b></button>
+      <button data-do="away"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>Put away</button>
+      <button data-do="shut" class="shut" aria-label="Back to the cupboard"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ---------- the things: a photograph, how it behaves, and its outline as fractions of the picture ---------- */
+const KINDS = {
+  plate: { name: "Plate", w: 176, h: 62.8, heavy: 1.3, grip: .3, bounce: .15, top: .2, pile: 4, parts: [[[0, .27], [.03, .2], [.97, .2], [1, .27], [.9, .5], [.72, .62], [.28, .62], [.1, .5]], [[.29, .6], [.695, .6], [.695, 1], [.29, 1]]] },
+  bowl: { name: "Bowl", w: 150, h: 88, heavy: 1.1, grip: .36, bounce: .2, top: .13, pile: 3, parts: [[[0, .13], [1, .13], [.965, .42], [.87, .68], [.73, .87], [.27, .87], [.13, .68], [.035, .42]], [[.275, .85], [.73, .85], [.73, 1], [.275, 1]]] },
+  mug: { name: "Mug", w: 104, h: 95.1, heavy: .8, grip: .4, bounce: .28, top: .13, pile: 2, parts: [[[.02, .13], [.955, .13], [.9, .97], [.84, 1], [.14, 1], [.09, .95]], [[.9, .24], [.98, .24], [.995, .5], [.96, .62], [.88, .66]]] },
+  jar: { name: "Jam jar", w: 88, h: 126.6, heavy: 1.8, grip: .4, bounce: .12, top: .06, pile: 2, parts: [[[0, .1], [.03, .06], [.97, .06], [1, .1], [.98, .2], [.02, .2]], [[.01, .3], [.08, .2], [.92, .2], [.99, .3], [.99, .84], [.93, .97], [.84, 1], [.16, 1], [.07, .97], [.01, .84]]] },
+  tin: { name: "Tin", w: 66, h: 122, heavy: 1.6, grip: .35, bounce: .2, top: .035, pile: 2, parts: [[[0, .035], [1, .035], [1, .97], [.9, 1], [.1, 1], [0, .97]]] },
+  pepper: { name: "Pepper mill", w: 52, h: 215.9, heavy: .9, grip: .5, bounce: .25, top: .02, pile: 1, parts: [[[.4, .02], [.6, .02], [.95, .13], [.95, .2], [.8, .285], [.2, .285], [.05, .2], [.05, .13]], [[.2, .285], [.8, .285], [.97, .6], [.8, .74], [.2, .74], [.03, .6]], [[.12, .74], [.88, .74], [1, .82], [1, 1], [0, 1], [0, .82]]] },
+  orange: { name: "Orange", w: 84, h: 79.2, heavy: .9, grip: .7, bounce: .42, top: 0, pile: 1, roll: .035, parts: "round" },
+  egg: { name: "Egg", w: 62, h: 43.7, heavy: 1, grip: .5, bounce: .3, top: 0, pile: 1, roll: .05, parts: [[[1, .5], [.95, .717], [.812, .891], [.611, .987], [.389, .987], [.188, .891], [.05, .717], [0, .5], [.05, .283], [.188, .109], [.389, .013], [.611, .013], [.812, .109], [.95, .283]]] },
+  sponge: { name: "Sponge", w: 128, h: 65.3, heavy: .35, grip: 1.1, bounce: .04, top: .2, pile: 3, parts: [[[.01, .2], [.99, .2], [.99, .97], [.17, .985], [.03, .92]]] },
+  cork: { name: "Cork", w: 62, h: 27.4, heavy: .45, grip: .7, bounce: .8, top: .05, pile: 3, parts: [[[0, .16], [.05, .06], [.96, .02], [1, .2], [1, .82], [.96, .96], [.06, 1], [.01, .84]]] },
+  spoon: { name: "Spoon", w: 226, h: 36.7, heavy: .7, grip: .5, bounce: .32, top: .4, pile: 1, parts: [[[0, .5], [.04, .2], [.12, .02], [.2, .14], [.25, .4], [.25, .62], [.18, .9], [.1, .98], [.03, .8]], [[.24, .4], [.99, .42], [1, .48], [1, .66], [.99, .72], [.24, .62]]] },
+  pan: { name: "Iron pan", w: 206, h: 137.1, heavy: 2.6, grip: .5, bounce: .06, top: .47, pile: 2, parts: [[[0, .47], [.86, .47], [.85, .58], [.76, .87], [.1, .87], [.01, .58]], [[.18, .85], [.685, .85], [.685, 1], [.18, 1]], [[.68, .38], [.84, .06], [.97, 0], [1, .04], [.9, .15], [.77, .4]]] },
+};
+const SIZES = [.7, 1, 1.35];
+const MOST = 48;
+const PULL = 2200; // kitchen gravity, in shelf units
+
+/* outline, weight and balance point of one kind at one size */
+const shapes = {};
+function shapeOf(kind, size) {
+  const key = kind + size;
+  if (shapes[key]) return shapes[key];
+  const k = KINDS[kind], w = k.w * size, h = k.h * size;
+  if (k.parts === "round") {
+    const r = (w + h) / 4, m = k.heavy * Math.PI * r * r / 1000;
+    return shapes[key] = { w, h, cx: w / 2, cy: h / 2, mass: m, spin: m * r * r / 2, reach: r, parts: [{ r }] };
+  }
+  let area = 0, cx = 0, cy = 0;
+  const polys = k.parts.map(p => {
+    let v = p.map(([x, y]) => [x * w, y * h]);
+    const twice = v.reduce((s, a, i) => { const b = v[(i + 1) % v.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+    if (twice < 0) v = v.reverse();
+    v.forEach((a, i) => {
+      const b = v[(i + 1) % v.length], c = (a[0] * b[1] - b[0] * a[1]) / 2;
+      area += c; cx += c * (a[0] + b[0]) / 3; cy += c * (a[1] + b[1]) / 3;
+    });
+    return v;
+  });
+  cx /= area; cy /= area;
+  let spin = 0, reach = 0;
+  const parts = polys.map(v => {
+    v = v.map(([x, y]) => [x - cx, y - cy]);
+    v.forEach((a, i) => {
+      const b = v[(i + 1) % v.length], c = a[0] * b[1] - b[0] * a[1];
+      spin += c * (a[0] ** 2 + a[0] * b[0] + b[0] ** 2 + a[1] ** 2 + a[1] * b[1] + b[1] ** 2) / 12;
+      reach = Math.max(reach, Math.hypot(...a));
+    });
+    return polygon(v);
+  });
+  const mass = k.heavy * area / 1000;
+  return shapes[key] = { w, h, cx, cy, mass, spin: mass * spin / area, reach, parts };
+}
+function polygon(v) {
+  const n = v.length, nx = [], ny = [];
+  v.forEach((a, i) => {
+    const b = v[(i + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey);
+    nx.push(ey / l); ny.push(-ex / l);
+  });
+  return { n, lx: v.map(p => p[0]), ly: v.map(p => p[1]), lnx: nx, lny: ny };
+}
+
+/* ---------- bodies ---------- */
+let nextId = 10;
+const things = [], strings = [], hands = [];
+const house = { x: 0, y: 0, vx: 0, vy: 0 };
+const quake = { held: false, since: 0, power: 0, t: 0 };
+const plan = { shelfY: -300, half: 450, width: 1440, high: 700, hooks: -600 };
+let gravity = 1, tilt = 0, paint = "dry";
+
+function worldParts(parts) {
+  return parts.map(p => p.r ? { r: p.r, x: 0, y: 0, box: [0, 0, 0, 0] } : { ...p, x: new Float64Array(p.n), y: new Float64Array(p.n), nx: new Float64Array(p.n), ny: new Float64Array(p.n), box: [0, 0, 0, 0] });
+}
+function makeThing(kind, x, y, a = 0, size = 1, id = nextId++) {
+  const s = shapeOf(kind, size), k = KINDS[kind];
+  const t = { id, kind, size, shape: s, x, y, a, vx: 0, vy: 0, w: 0, im: 1 / s.mass, ii: 1 / s.spin, grip: k.grip, bounce: k.bounce, roll: k.roll || 0, parts: worldParts(s.parts), nail: null };
+  settle(t);
+  return t;
+}
+/* part of the house: moves with it, never pushed */
+function fixture(id, corners, grip) {
+  return { id, fixed: true, x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0, im: 0, ii: 0, grip, bounce: 1, roll: 0, parts: worldParts([polygon(corners)]) };
+}
+let shelf, worktop, sides, ceiling, fixtures;
+const roof = () => gravity > 0 ? -plan.high : plan.hooks + 4; // without gravity the picture rail is the ceiling
+function buildHouse() {
+  const { half, width } = plan;
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  shelf = fixture(1, box(-half, 0, half, 27), .5);
+  worktop = fixture(2, box(-width, 0, width, 300), .55);
+  sides = [fixture(3, box(-width / 2 - 300, -9000, -width / 2, 300), .2), fixture(4, box(width / 2, -9000, width / 2 + 300, 300), .2)];
+  ceiling = fixture(5, box(-width, -300, width, 0), .5);
+  shelf.a = tilt; shelf.y = plan.shelfY; ceiling.y = roof();
+  fixtures = [shelf, worktop, ...sides, ceiling];
+  wipeShelf();
+  fixtures.forEach(settle);
+}
+function wipeShelf() {
+  ceiling.y = roof();
+  shelf.grip = { dry: .5, soapy: .006, jammy: 5 }[paint];
+  shelf.bounce = paint === "jammy" ? 0 : 1;
+}
+/* work out where every corner is now */
+function settle(b) {
+  const c = Math.cos(b.a), s = Math.sin(b.a);
+  for (const p of b.parts) {
+    if (p.r) { p.x = b.x; p.y = b.y; p.box[0] = b.x - p.r; p.box[1] = b.y - p.r; p.box[2] = b.x + p.r; p.box[3] = b.y + p.r; continue; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < p.n; i++) {
+      const x = b.x + p.lx[i] * c - p.ly[i] * s, y = b.y + p.lx[i] * s + p.ly[i] * c;
+      p.x[i] = x; p.y[i] = y;
+      p.nx[i] = p.lnx[i] * c - p.lny[i] * s; p.ny[i] = p.lnx[i] * s + p.lny[i] * c;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    p.box[0] = x0; p.box[1] = y0; p.box[2] = x1; p.box[3] = y1;
+  }
+}
+const toWorld = (b, lx, ly) => { const c = Math.cos(b.a), s = Math.sin(b.a); return [b.x + lx * c - ly * s, b.y + lx * s + ly * c]; };
+const toLocal = (b, x, y) => { const c = Math.cos(b.a), s = Math.sin(b.a), dx = x - b.x, dy = y - b.y; return [dx * c + dy * s, dy * c - dx * s]; };
+const byId = id => things.find(t => t.id === id);
+const topOf = t => Math.min(...t.parts.map(p => p.box[1]));
+
+/* ---------- where two things touch ---------- */
+const NEAR = 2; // look this far ahead of a touch
+const face = { gap: 0, i: 0 };
+function widestGap(p, q) {
+  face.gap = -Infinity;
+  for (let i = 0; i < p.n; i++) {
+    let low = Infinity;
+    for (let j = 0; j < q.n; j++) {
+      const d = p.nx[i] * (q.x[j] - p.x[i]) + p.ny[i] * (q.y[j] - p.y[i]);
+      if (d < low) low = d;
+    }
+    if (low > face.gap) { face.gap = low; face.i = i; }
+  }
+}
+function polyPoly(p, q) {
+  widestGap(p, q);
+  const g1 = face.gap, i1 = face.i;
+  if (g1 > NEAR) return null;
+  widestGap(q, p);
+  const g2 = face.gap, i2 = face.i;
+  if (g2 > NEAR) return null;
+  const flip = g2 > g1 + .15, r = flip ? q : p, o = flip ? p : q, i = flip ? i2 : i1;
+  const nx = r.nx[i], ny = r.ny[i], tx = -ny, ty = nx, e = (i + 1) % r.n;
+  let j = 0, least = Infinity;
+  for (let k = 0; k < o.n; k++) { const d = nx * o.nx[k] + ny * o.ny[k]; if (d < least) { least = d; j = k; } }
+  const j2 = (j + 1) % o.n;
+  let ax = o.x[j], ay = o.y[j], bx = o.x[j2], by = o.y[j2];
+  // keep the part of the other face that lies over this one
+  const lo = Math.min(tx * r.x[i] + ty * r.y[i], tx * r.x[e] + ty * r.y[e]), hi = Math.max(tx * r.x[i] + ty * r.y[i], tx * r.x[e] + ty * r.y[e]);
+  const da = tx * ax + ty * ay, db = tx * bx + ty * by, span = db - da;
+  if (Math.abs(span) > 1e-9) {
+    const cut = v => clamp((clamp(v, lo, hi) - da) / span, 0, 1), sx = bx - ax, sy = by - ay, ka = cut(da), kb = cut(db);
+    bx = ax + sx * kb; by = ay + sy * kb; ax += sx * ka; ay += sy * ka;
+  }
+  const pts = [], id = (flip ? 4096 : 0) + i * 64 + j * 2;
+  const add = (x, y, n) => {
+    const gap = nx * (x - r.x[i]) + ny * (y - r.y[i]);
+    if (gap <= NEAR) pts.push({ x: x - nx * gap / 2, y: y - ny * gap / 2, gap, id: id + n });
+  };
+  add(ax, ay, 0);
+  if (Math.hypot(ax - bx, ay - by) > .5) add(bx, by, 1);
+  return pts.length ? { nx: flip ? -nx : nx, ny: flip ? -ny : ny, pts } : null;
+}
+function polyRound(p, q) {
+  let i = 0, gap = -Infinity;
+  for (let k = 0; k < p.n; k++) { const d = p.nx[k] * (q.x - p.x[k]) + p.ny[k] * (q.y - p.y[k]); if (d > gap) { gap = d; i = k; } }
+  if (gap > q.r + NEAR) return null;
+  const e = (i + 1) % p.n, ex = p.x[e] - p.x[i], ey = p.y[e] - p.y[i];
+  const u = ((q.x - p.x[i]) * ex + (q.y - p.y[i]) * ey) / (ex * ex + ey * ey);
+  let nx = p.nx[i], ny = p.ny[i], d = gap;
+  if (gap > 0 && (u < 0 || u > 1)) {
+    const c = u < 0 ? i : e;
+    nx = q.x - p.x[c]; ny = q.y - p.y[c]; d = Math.hypot(nx, ny);
+    if (d > q.r + NEAR) return null;
+    nx /= d; ny /= d;
+  }
+  return { nx, ny, pts: [{ x: q.x - nx * q.r, y: q.y - ny * q.r, gap: d - q.r, id: i }] };
+}
+function roundRound(p, q) {
+  const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || .01;
+  if (d > p.r + q.r + NEAR) return null;
+  return { nx: dx / d, ny: dy / d, pts: [{ x: p.x + dx / d * p.r, y: p.y + dy / d * p.r, gap: d - p.r - q.r, id: 0 }] };
+}
+function meet(p, q) {
+  if (p.r) { if (q.r) return roundRound(p, q); const m = polyRound(q, p); if (m) { m.nx = -m.nx; m.ny = -m.ny; } return m; }
+  return q.r ? polyRound(p, q) : polyPoly(p, q);
+}
+
+let touching = new Map(), tick = 0;
+function findTouches() {
+  tick++;
+  for (let i = 0; i < things.length; i++) {
+    const a = things[i];
+    for (const f of fixtures) if (!a.infront || f !== shelf) pair(f, a);
+    if (a.infront) continue;
+    for (let j = i + 1; j < things.length; j++) {
+      const b = things[j];
+      if (b.infront) continue;
+      const r = a.shape.reach + b.shape.reach + NEAR;
+      if (Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r) pair(a, b);
+    }
+  }
+  for (const [k, c] of touching) if (c.tick !== tick) touching.delete(k);
+}
+function pair(a, b) {
+  for (let i = 0; i < a.parts.length; i++) for (let j = 0; j < b.parts.length; j++) {
+    const p = a.parts[i], q = b.parts[j];
+    if (p.box[0] > q.box[2] + NEAR || q.box[0] > p.box[2] + NEAR || p.box[1] > q.box[3] + NEAR || q.box[1] > p.box[3] + NEAR) continue;
+    const m = meet(p, q);
+    if (!m) continue;
+    const key = (a.id * 4 + i) * 1e6 + b.id * 4 + j;
+    let c = touching.get(key);
+    if (!c) touching.set(key, c = { a, b, pts: [], turn: 0 });
+    const old = c.pts;
+    c.tick = tick; c.nx = m.nx; c.ny = m.ny; c.pts = m.pts;
+    c.grip = Math.sqrt(a.grip * b.grip); c.bounce = a.bounce * b.bounce; c.roll = Math.max(a.roll, b.roll);
+    for (const t of m.pts) {
+      const was = old.find(o => o.id === t.id);
+      t.push = was ? was.push : 0; t.rub = was ? was.rub : 0; t.most = 0;
+      t.ax = t.x - a.x; t.ay = t.y - a.y; t.bx = t.x - b.x; t.by = t.y - b.y;
+      const an = t.ax * m.ny - t.ay * m.nx, bn = t.bx * m.ny - t.by * m.nx, at = t.ax * m.nx + t.ay * m.ny, bt = t.bx * m.nx + t.by * m.ny;
+      t.mn = 1 / (a.im + b.im + an * an * a.ii + bn * bn * b.ii);
+      t.mt = 1 / (a.im + b.im + at * at * a.ii + bt * bt * b.ii);
+      t.speed = closing(c, t);
+    }
+  }
+}
+/* a thing carried past the shelf goes in front of it, like a hand would take it; it turns solid again once it is clear */
+function carryPast() {
+  for (const t of things) {
+    const g = hands.find(g => g.thing === t), line = shelf.y + (t.x - shelf.x) * Math.tan(shelf.a), reach = t.shape.reach;
+    if (g && Math.abs(t.x) < plan.half + reach) {
+      const up = t.y > line && g.y < line - 4, down = t.y < line && g.y > line + 60 + reach / 2;
+      if (up || down) { t.infront = true; continue; }
+    }
+    if (t.infront) t.infront = [shelf, ...things].some(o => o !== t && t.parts.some(p => o.parts.some(q => {
+      const m = p.box[0] < q.box[2] && q.box[0] < p.box[2] && p.box[1] < q.box[3] && q.box[1] < p.box[3] && meet(p, q);
+      return m && m.pts.some(c => c.gap < -1.5);
+    })));
+  }
+}
+const closing = (c, t) => { const { a, b } = c; return (b.vx - b.w * t.by - a.vx + a.w * t.ay) * c.nx + (b.vy + b.w * t.bx - a.vy - a.w * t.ax) * c.ny; };
+function shove(a, b, px, py, ax, ay, bx, by) {
+  a.vx -= a.im * px; a.vy -= a.im * py; a.w -= a.ii * (ax * py - ay * px);
+  b.vx += b.im * px; b.vy += b.im * py; b.w += b.ii * (bx * py - by * px);
+}
+
+/* a spring stiff enough to hold and soft enough not to jump */
+function spring(hz, damp, h) {
+  const o = 2 * Math.PI * hz, a = 2 * damp + h * o, b = h * o * a, c = 1 / (1 + b);
+  return { rate: o / a, mass: b * c, ease: c };
+}
+const RIGID = { rate: 0, mass: 1, ease: 0 };
+
+function solveTouches(h, soft) {
+  const s = spring(30, 10, h), hard = spring(60, 10, h);
+  for (const c of touching.values()) {
+    const { a, b, nx, ny } = c, k = a.fixed ? hard : s;
+    for (const t of c.pts) {
+      let bias = 0, mass = 1, ease = 0;
+      if (t.gap > 0) bias = t.gap / h;
+      else if (soft) { bias = Math.max(k.rate * (t.gap + .3), -500); if (t.gap > -.3) bias = 0; mass = k.mass; ease = k.ease; }
+      let p = -t.mn * mass * (closing(c, t) + bias) - ease * t.push;
+      const was = t.push;
+      t.push = Math.max(0, was + p); p = t.push - was; t.most = Math.max(t.most, t.push);
+      shove(a, b, p * nx, p * ny, t.ax, t.ay, t.bx, t.by);
+    }
+    for (const t of c.pts) {
+      const vt = -(b.vx - b.w * t.by - a.vx + a.w * t.ay) * ny + (b.vy + b.w * t.bx - a.vy - a.w * t.ax) * nx;
+      const was = t.rub, most = c.grip * t.push;
+      t.rub = clamp(was - t.mt * vt, -most, most);
+      const p = t.rub - was;
+      shove(a, b, -p * ny, p * nx, t.ax, t.ay, t.bx, t.by);
+    }
+    if (c.roll && a.ii + b.ii) {
+      const most = c.roll * 42 * c.pts[0].push, was = c.turn;
+      c.turn = clamp(was - (b.w - a.w) / (a.ii + b.ii), -most, most);
+      a.w -= a.ii * (c.turn - was); b.w += b.ii * (c.turn - was);
+    }
+  }
+}
+function bounceBack() {
+  for (const c of touching.values()) for (const t of c.pts) {
+    if (t.speed > -90 || !t.most) continue;
+    const was = t.push, p = -t.mn * (closing(c, t) + c.bounce * t.speed);
+    t.push = Math.max(0, was + p);
+    shove(c.a, c.b, (t.push - was) * c.nx, (t.push - was) * c.ny, t.ax, t.ay, t.bx, t.by);
+  }
+}
+
+/* hold a point of a thing to a place: hands and nails */
+function pullTo(t, joint, x, y, k, vx, vy, most) {
+  const [px, py] = toWorld(t, joint.lx, joint.ly), rx = px - t.x, ry = py - t.y;
+  const a = t.im + t.ii * ry * ry, b = -t.ii * rx * ry, d = t.im + t.ii * rx * rx, det = a * d - b * b;
+  const cx = t.vx - t.w * ry - vx + k.rate * (px - x), cy = t.vy + t.w * rx - vy + k.rate * (py - y);
+  let ix = -k.mass * (d * cx - b * cy) / det - k.ease * joint.ix, iy = -k.mass * (a * cy - b * cx) / det - k.ease * joint.iy;
+  const wx = joint.ix, wy = joint.iy;
+  joint.ix += ix; joint.iy += iy;
+  const l = Math.hypot(joint.ix, joint.iy);
+  if (l > most) { joint.ix *= most / l; joint.iy *= most / l; }
+  ix = joint.ix - wx; iy = joint.iy - wy;
+  t.vx += t.im * ix; t.vy += t.im * iy; t.w += t.ii * (rx * iy - ry * ix);
+}
+const nailPlace = n => [n.wx + house.x, n.wy + house.y];
+function stringEnds(s) {
+  const a = byId(s.a), b = s.b === "wall" ? null : s.b === "shelf" ? shelf : byId(s.b);
+  return { a, b, p: toWorld(a, s.ax, s.ay), q: b ? toWorld(b, s.bx, s.by) : [s.bx + house.x, s.by + house.y] };
+}
+function solveHolds(h, soft) {
+  const grab = spring(9, 1.1, h), iron = soft ? spring(50, 4, h) : RIGID, wrist = spring(6, 1, h);
+  for (const g of hands) {
+    const t = g.thing;
+    if (soft) pullTo(t, g, g.x, g.y, grab, 0, 0, (t.shape.mass * 5 + 24) * PULL * h);
+    if (soft && hands.filter(o => o.thing === t).length === 1) {
+      const was = g.ia, most = t.shape.spin * 60 * h, i = 1 / t.ii;
+      g.ia = clamp(was - wrist.mass * i * (t.w + wrist.rate * (t.a - g.a)) - wrist.ease * was, -most, most);
+      t.w += t.ii * (g.ia - was);
+    }
+  }
+  for (const t of things) if (t.nail) pullTo(t, t.nail, ...nailPlace(t.nail), iron, house.vx, house.vy, 1e9);
+  for (const s of strings) {
+    const { a, b, p, q } = stringEnds(s), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || .01, over = l - s.long;
+    if (over < -3) { s.pull = 0; continue; }
+    const nx = dx / l, ny = dy / l, B = b || { x: 0, y: 0, vx: house.vx, vy: house.vy, w: 0, im: 0, ii: 0 };
+    const ax = p[0] - a.x, ay = p[1] - a.y, bx = q[0] - B.x, by = q[1] - B.y, an = ax * ny - ay * nx, bn = bx * ny - by * nx;
+    const v = (B.vx - B.w * by - a.vx + a.w * ay) * nx + (B.vy + B.w * bx - a.vy - a.w * ax) * ny;
+    const bias = over < 0 ? over / h : iron.rate * over, k = over < 0 ? RIGID : iron, was = s.pull;
+    s.pull = Math.min(0, was - k.mass * (v + bias) / (a.im + B.im + an * an * a.ii + bn * bn * B.ii) - k.ease * was);
+    shove(a, B, (s.pull - was) * nx, (s.pull - was) * ny, ax, ay, bx, by);
+  }
+}
+
+function moveHouse(h) {
+  const q = quake;
+  if (q.held || q.since > 0) q.since += h;
+  if (!q.held && q.since > 1.1) q.since = 0;
+  const want = q.since ? Math.min(1.7, .42 + q.since * .34) * (calm.matches ? .5 : 1) : 0;
+  q.power += (want - q.power) * (1 - Math.exp(-h * (want ? 7 : 3)));
+  if (!want && q.power < .01) q.power = 0;
+  q.t += h;
+  const s = (hz, off) => Math.sin(q.t * hz * 2 * Math.PI + off);
+  const x = q.power * (13 * s(2.1, 0) + 5 * s(3.7, 1)), y = q.power * (3.6 * s(4.3, 2) + 1.8 * s(6.1, 0));
+  house.vx = (x - house.x) / h; house.vy = (y - house.y) / h;
+  for (const f of fixtures) { f.vx = house.vx; f.vy = house.vy; }
+  shelf.w = clamp((tilt + q.power * .075 * s(1.3, 1) - shelf.a) * 14, -1.5, 1.5);
+}
+
+function step(h) {
+  moveHouse(h);
+  const drag = Math.exp(-h * (gravity ? .12 : .32)), spinDrag = Math.exp(-h * (gravity ? .4 : .3));
+  for (const t of things) {
+    t.vy += gravity * PULL * h;
+    t.vx *= drag; t.vy *= drag; t.w *= spinDrag;
+  }
+  findTouches();
+  for (const c of touching.values()) {
+    for (const t of c.pts) shove(c.a, c.b, t.push * c.nx - t.rub * c.ny, t.push * c.ny + t.rub * c.nx, t.ax, t.ay, t.bx, t.by);
+    if (c.roll) { c.a.w -= c.a.ii * c.turn; c.b.w += c.b.ii * c.turn; }
+  }
+  for (const g of hands) { g.ix = g.iy = g.ia = 0; }
+  for (const t of things) if (t.nail) t.nail.ix = t.nail.iy = 0;
+  for (const s of strings) s.pull = 0;
+  for (let i = 0; i < 4; i++) { solveHolds(h, true); solveTouches(h, true); }
+  house.x += house.vx * h; house.y += house.vy * h;
+  for (const b of [...fixtures, ...things]) {
+    const v = Math.hypot(b.vx, b.vy);
+    if (!b.fixed && v > 3000) { b.vx *= 3000 / v; b.vy *= 3000 / v; }
+    if (!b.fixed) b.w = clamp(b.w, -40, 40);
+    b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h;
+    settle(b);
+  }
+  for (let i = 0; i < 2; i++) { solveHolds(h, false); solveTouches(h, false); }
+  bounceBack();
+}
+
+/* ---------- pictures ---------- */
+const canvas = $("scene"), ctx = canvas.getContext("2d");
+const pictures = {}, shown = {}, shadows = {}, glows = {};
+const view = { w: 0, h: 0, scale: 1, dots: 1, floor: 0 };
+const load = name => new Promise(ok => { const i = new Image(); i.onload = i.onerror = ok; i.src = `assets/${name}.webp`; pictures[name] = i; });
+const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+let board, boardShade, softSpot, counter;
+
+/* a blurred copy of an outline at half size, made once */
+function blurred(source, w, h, blur, colour, pad = blur * 2) {
+  const c = sheet(w / 2 + pad, h / 2 + pad), x = c.getContext("2d");
+  x.shadowColor = colour; x.shadowBlur = blur / 2; x.shadowOffsetX = 3000;
+  x.drawImage(source, pad / 2 - 3000, pad / 2, w / 2, h / 2);
+  c.pad = pad;
+  return c;
+}
+function prepare() {
+  for (const kind in KINDS) shadows[kind] = blurred(pictures[kind], KINDS[kind].w, KINDS[kind].h, 13, "#0c1c18");
+  const spot = sheet(80, 20), s = spot.getContext("2d");
+  s.fillStyle = "#000"; s.beginPath(); s.ellipse(40, 10, 36, 7, 0, 0, 7); s.fill();
+  softSpot = blurred(spot, 80, 20, 7, "#1a0f08");
+}
+/* every picture redrawn once at the size it is shown, so a moving scene costs little */
+function sizePictures() {
+  const k = view.scale * view.dots;
+  for (const kind in KINDS) for (const size of SIZES) {
+    const { w, h } = shapeOf(kind, size), c = sheet(w * k, h * k), g = sheet(w * k, h * k), x = c.getContext("2d"), y = g.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(pictures[kind], 0, 0, c.width, c.height);
+    y.drawImage(c, 0, 0); y.globalCompositeOperation = "source-in"; y.fillStyle = "#fff3cf"; y.fillRect(0, 0, g.width, g.height);
+    shown[kind + size] = c; glows[kind + size] = g;
+  }
+  counter = sheet((plan.width + 80) * k, 46 * k);
+  const x = counter.getContext("2d");
+  x.scale(k, k);
+  for (let i = 0; i * 800 < plan.width + 80; i++) { x.save(); x.translate(i * 800 + (i % 2 ? 800 : 0), 0); x.scale(i % 2 ? -1 : 1, 1); x.drawImage(pictures.worktop, 2, 0, 1596, 92, -.7, 0, 801.4, 46); x.restore(); }
+}
+/* the shelf board with whatever has been spilled on it */
+function paintShelf() {
+  const L = plan.half * 2, im = pictures.shelf, k = view.scale * view.dots;
+  board = sheet(L * k, 42 * k);
+  const x = board.getContext("2d");
+  x.scale(k, k);
+  const part = Math.min(im.width / 2, L);
+  x.drawImage(im, 0, 0, part, im.height, 0, 0, L / 2 + 1, 42);
+  x.drawImage(im, im.width - part, 0, part, im.height, L / 2, 0, L / 2, 42);
+  x.fillStyle = "rgb(30 10 5 / .25)"; x.fillRect(0, 0, 2, 42); x.fillRect(L - 2, 0, 2, 42);
+  const dice = seeded(7);
+  if (paint === "soapy") {
+    x.fillStyle = "rgb(235 246 244 / .5)"; x.fillRect(4, 2, L - 8, 13);
+    for (let i = 0; i < L / 5; i++) {
+      const px = 8 + dice() * (L - 16), py = 4 + dice() * 15, r = 1.5 + dice() * 5;
+      x.beginPath(); x.arc(px, py, r, 0, 7); x.fillStyle = "rgb(245 252 250 / .72)"; x.fill();
+      x.strokeStyle = "rgb(120 160 158 / .8)"; x.lineWidth = .6; x.stroke();
+    }
+  }
+  if (paint === "jammy") {
+    x.fillStyle = "#5a0d18"; x.beginPath(); x.moveTo(5, 4); x.lineTo(L - 5, 4); x.lineTo(L - 5, 15);
+    for (let px = L - 5; px > 5;) { const w = 10 + dice() * 26, d = 16 + dice() ** 3 * 20; x.quadraticCurveTo(px - w / 4, d + 3, px - w / 2, d); x.quadraticCurveTo(px - w * .75, 15, px - w, 15); px -= w; }
+    x.lineTo(5, 4); x.fill();
+    x.strokeStyle = "rgb(230 130 130 / .5)"; x.lineWidth = 1.4; x.setLineDash([30, 22, 8, 40]); x.beginPath(); x.moveTo(12, 8); x.lineTo(L - 12, 8); x.stroke();
+  }
+  boardShade = blurred(board, L, 42, 16, "#0c1c18");
+}
+const seeded = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
+
+function drawThing(im, t, dx = 0, dy = 0, pad = 0) {
+  const s = t.shape, c = Math.cos(t.a), n = Math.sin(t.a);
+  ctx.save();
+  ctx.transform(c, n, -n, c, t.x + dx, t.y + dy);
+  ctx.drawImage(im, -s.cx - pad * t.size, -s.cy - pad * t.size, s.w + pad * 2 * t.size, s.h + pad * 2 * t.size);
+  ctx.restore();
+}
+function rope(p, q, long, width, colour) {
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]), sag = l < long ? Math.sqrt(long * long - l * l) * .62 * (gravity < 0 ? -1 : 1) * Math.min(1, Math.abs(gravity) * 3) : 0;
+  const line = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...p); ctx.quadraticCurveTo((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + sag, ...q); ctx.stroke(); };
+  line(width + 1.6, "rgb(45 30 15 / .55)"); line(width, colour);
+}
+function drawTape(m, grown) {
+  const k = Math.max(1, 17 / (21 * view.scale)), words = `${m.n} high`, w = 82 * k * grown, h = 25 * k;
+  ctx.save();
+  ctx.translate(clamp(m.x, -plan.width / 2 + 4, plan.width / 2 - 86 * k) + house.x, m.y + house.y);
+  ctx.rotate(-.03);
+  ctx.fillStyle = "rgb(12 28 24 / .25)"; ctx.fillRect(2, 3, w, h);
+  ctx.fillStyle = "#e9dcb4"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, 0);
+  for (let i = 0; i <= 5; i++) ctx.lineTo(w + (i % 2 ? 2.4 : 0) * k, h * i / 5);
+  for (let i = 5; i >= 0; i--) ctx.lineTo((i % 2 ? -2.4 : 0) * k, h * i / 5);
+  ctx.fill();
+  if (grown === 1) {
+    ctx.fillStyle = "#22302c"; ctx.font = `700 ${21 * k}px Caveat`; ctx.fillText(words, 9 * k, 18.5 * k);
+    if (m.n >= 8) { ctx.strokeStyle = "#a4503b"; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.moveTo(9 * k, 21.5 * k); ctx.lineTo(68 * k, 20.5 * k); ctx.moveTo(14 * k, 23.5 * k); ctx.lineTo(60 * k, 23 * k); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+function draw() {
+  const k = view.scale * view.dots, { half } = plan;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(k, 0, 0, k, canvas.width / 2, view.floor * view.dots);
+  ctx.lineCap = "round";
+  const rail = plan.hooks - 14 + house.y, wide = plan.width + 80;
+  for (const [y, h, colour] of [[18, 5, "rgb(8 22 18 / .28)"], [0, 18, "#527a6c"], [0, 2, "#9dbdab"], [7, 1.5, "#3b5f53"], [8.5, 1.5, "#86a897"], [16.5, 1.5, "#2f4f45"]]) { ctx.fillStyle = colour; ctx.fillRect(-wide / 2, rail + y, wide, h); }
+  marks.forEach(m => drawTape(m, 1));
+  if (standing) drawTape(standing, standing.grown);
+
+  const c = Math.cos(shelf.a), s = Math.sin(shelf.a);
+  ctx.save(); ctx.globalAlpha = .5; ctx.transform(c, s, -s, c, shelf.x + 12, shelf.y + 26); ctx.drawImage(boardShade, -half - boardShade.pad, -12 - boardShade.pad, boardShade.width * 2, boardShade.height * 2); ctx.restore();
+  ctx.globalAlpha = .42;
+  for (const t of things) drawThing(shadows[t.kind], t, t.infront ? 24 : 13, t.infront ? 24 : 11, shadows[t.kind].pad);
+  ctx.globalAlpha = 1;
+  for (const e of [-1, 1]) {
+    const hook = toWorld(shelf, e * (half - 24), -9), up = [e * (half - 24) + house.x, plan.hooks + house.y];
+    rope(hook, up, 0, 2.6, "#d9c9a3");
+    ctx.lineWidth = 7; ctx.strokeStyle = "rgb(8 20 16 / .35)"; ctx.beginPath(); ctx.moveTo(up[0] + 3, up[1] - 9); ctx.lineTo(up[0] + 3, up[1] + 5); ctx.stroke();
+    ctx.lineWidth = 5; ctx.strokeStyle = "#a97f35"; ctx.beginPath(); ctx.moveTo(up[0], up[1] - 11); ctx.lineTo(up[0], up[1] + 1); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#f3d898"; ctx.beginPath(); ctx.moveTo(up[0] - 1, up[1] - 11); ctx.lineTo(up[0] - 1, up[1]); ctx.stroke();
+  }
+  ctx.save(); ctx.transform(c, s, -s, c, shelf.x, shelf.y); ctx.drawImage(board, -half, -12, half * 2, 42);
+  for (const e of [-1, 1]) { ctx.strokeStyle = "#e0b765"; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(e * (half - 24), -9, 4.5, 0, 7); ctx.stroke(); }
+  ctx.restore();
+  ctx.drawImage(counter, -plan.width / 2 - 40 + house.x, -14 + house.y, plan.width + 80, 46);
+
+  for (const t of touching.values()) if (t.a.fixed && (t.a === shelf || t.a === worktop) && t.pts.length) {
+    const xs = t.pts.map(p => p.x), x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10, y = t.pts[0].y;
+    ctx.save(); ctx.globalAlpha = .55; ctx.translate((x0 + x1) / 2, y); ctx.rotate(t.a.a); ctx.drawImage(softSpot, -(x1 - x0) / 2 - 14, -9, x1 - x0 + 28, 18); ctx.restore();
+  }
+  const order = [...things].sort((a, b) => b.y - a.y);
+  order.sort((a, b) => !!a.infront - !!b.infront || hands.some(g => g.thing === a) - hands.some(g => g.thing === b));
+  for (const t of order) {
+    if (t === chosen || t === tying) for (let i = 0; i < 8; i++) drawThing(glows[t.kind + t.size], t, Math.cos(i * Math.PI / 4) * 2.6 / view.scale, Math.sin(i * Math.PI / 4) * 2.6 / view.scale);
+    drawThing(shown[t.kind + t.size], t);
+  }
+  for (const s of strings) {
+    const { p, q } = stringEnds(s);
+    rope(p, q, s.long, 2.4, "#efe2bd");
+    for (const e of [p, q]) { ctx.fillStyle = "#cbb27a"; ctx.beginPath(); ctx.arc(...e, 3.6, 0, 7); ctx.fill(); }
+  }
+  for (const t of things) if (t.nail) {
+    const [x, y] = nailPlace(t.nail);
+    ctx.fillStyle = "rgb(0 0 0 / .4)"; ctx.beginPath(); ctx.arc(x + 1.5, y + 2, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = "#8d9494"; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = "#e6eaea"; ctx.beginPath(); ctx.arc(x - 1.5, y - 1.7, 2, 0, 7); ctx.fill();
+  }
+  if (!calm.matches) $("wall").style.transform = $("cabinet").style.transform = house.x || house.y ? `translate(${house.x * view.scale}px, ${house.y * view.scale}px)` : "";
+}
+
+/* ---------- time: runs only while something moves ---------- */
+let running = 0, busy = false, last = 0, still = 0, paused = false, slow = false, glide = null;
+function wake() {
+  still = 0;
+  if (standing) standing = null;
+  if (!running && !busy && !document.hidden) { last = 0; running = requestAnimationFrame(frame); }
+}
+const redraw = () => { if (!running) draw(); };
+function frame(now) {
+  running = 0; busy = true;
+  const dt = last ? clamp((now - last) / 1000, .001, standing ? .2 : .034) : 1 / 60;
+  last = now;
+  let more = true;
+  if (glide) runGlide(dt);
+  else if (standing) more = growTape(dt);
+  else if (paused) more = placeByHand();
+  else {
+    carryPast();
+    const time = dt * (slow ? .18 : 1), n = Math.max(1, Math.round(time * 240));
+    for (let i = 0; i < n; i++) step(time / n);
+    for (const g of [...hands]) if (g.until && (g.until -= time) <= 0) letGo(g);
+    more = !atRest(dt);
+    if (!more) more = cameToRest();
+  }
+  draw();
+  busy = false;
+  if (more) running = standing ? setTimeout(() => { running = requestAnimationFrame(frame); }, 70) : requestAnimationFrame(frame);
+}
+function atRest(dt) {
+  const quiet = !hands.length && !quake.power && !quake.since && Math.abs(shelf.a - tilt) < .002 && things.every(t => !t.infront && Math.hypot(t.vx, t.vy) < 7 && Math.abs(t.w) < .09);
+  still = quiet ? still + dt : 0;
+  return still > .45;
+}
+function cameToRest() {
+  for (const t of things) t.vx = t.vy = t.w = 0;
+  house.x = house.y = 0; shelf.a = tilt; fixtures.forEach(f => { f.x = 0; f.vx = f.vy = f.w = 0; }); shelf.y = plan.shelfY; worktop.y = 0; ceiling.y = roof();
+  const shook = shaken;
+  if (shook) tellShake();
+  save();
+  return startTape(shook);
+}
+/* while time is stopped, things go exactly where you put them */
+function placeByHand() {
+  for (const g of hands) { const [x, y] = toWorld(g.thing, g.lx, g.ly); g.thing.x += g.x - x; g.thing.y += g.y - y; g.thing.a = g.a; settle(g.thing); }
+  findTouches();
+  return hands.length > 0;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(running); clearTimeout(running); running = 0; save(); } else wake(); });
+
+/* ---------- how high is the best pile? ---------- */
+let marks = [], standing = null, shaken = null;
+function tallest() {
+  const under = new Map();
+  for (const c of touching.values()) {
+    if (Math.abs(c.ny) < .55 || !c.pts.some(p => p.push > 0)) continue;
+    const [low, up] = c.ny < 0 ? [c.a, c.b] : [c.b, c.a];
+    if (!up.fixed) under.set(up, [...(under.get(up) || []), low]);
+  }
+  const known = new Map(), cheats = new Set(things.filter(t => t.nail || strings.some(s => s.a === t.id || s.b === t.id)));
+  const high = t => {
+    if (t.fixed) return 0;
+    if (known.has(t)) return known.get(t);
+    known.set(t, 0);
+    const n = cheats.has(t) || !under.has(t) ? -99 : 1 + Math.max(...under.get(t).map(high));
+    known.set(t, n);
+    return n;
+  };
+  let best = null;
+  for (const t of things) { const n = high(t); if (!best || n > best.n) best = { n, t }; }
+  return best;
+}
+function startTape(quietly) {
+  const best = gravity > 0 ? tallest() : null, record = Math.max(2, ...marks.map(m => m.n));
+  const before = lastPile;
+  lastPile = best ? best.n : 0;
+  if (!best || best.n < 3 || !best.t.mine) return false; // only a pile you topped yourself counts
+  if (best.n <= record) { if (best.n > before && !quietly) say(`${word(best.n)} high. Your best is ${word(record).toLowerCase()}.`); return false; }
+  const t = best.t;
+  standing = { n: best.n, x: Math.max(...t.parts.map(p => p.box[2])) + 16, y: topOf(t) - 8, grown: 0 };
+  return true;
+}
+let lastPile = 0;
+function growTape(dt) {
+  standing.grown = Math.min(1, standing.grown + dt / 3);
+  if (standing.grown < 1) return true;
+  const { n, x, y } = standing;
+  marks = [...marks.filter(m => Math.abs(m.y - y) > 26 || Math.abs(m.x - x) > 90), { n, x, y }].slice(-6);
+  standing = null;
+  say(n >= 8 ? `${word(n)} high, and it stood for three seconds. That goes on the wall.` : `${word(n)} high for three seconds. Marked on the wall.`);
+  save();
+  return false;
+}
+const word = n => ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"][n] || String(n);
+
+const onShelf = () => things.filter(t => !t.nail && t.y < shelf.y + (t.x - shelf.x) * Math.tan(shelf.a) && Math.abs(t.x) < plan.half + 30);
+function tellShake() {
+  const n = shaken, stayed = onShelf().filter(t => n.includes(t.id)).length;
+  shaken = null;
+  if (!n.length) say("Nothing was on the shelf to fall.");
+  else say(stayed === n.length ? `All ${word(n.length).toLowerCase()} stayed on the shelf. ${quake.lasted < 2.5 ? "Hold it longer." : "Good shelf."}` : stayed ? `${word(stayed)} of ${word(n.length).toLowerCase()} stayed on the shelf.` : "Everything came down.");
+}
+
+/* ---------- putting things in their places ---------- */
+/* where each thing belongs: like with like, tall piles on the shelf first, the rest on the worktop */
+function tidyPlan(list) {
+  const piles = [], places = new Map();
+  for (const kind in KINDS) {
+    const same = list.filter(t => t.kind === kind).sort((a, b) => b.size - a.size);
+    while (same.length) { const pile = same.splice(0, KINDS[kind].pile); piles.push({ items: pile, w: Math.max(...pile.map(t => t.shape.w)) }); }
+  }
+  const rows = [{ y: plan.shelfY, room: plan.half * 2 - 84, piles: [] }, { y: 0, room: plan.width - 60, piles: [] }];
+  const left = [];
+  for (const p of piles) {
+    const row = rows.find((r, i) => r.piles.reduce((s, q) => s + q.w + 12, 0) + p.w <= r.room && !(i === 0 && ["pan", "spoon"].includes(p.items[0].kind)));
+    row ? row.piles.push(p) : left.push(...p.items);
+  }
+  for (const r of rows) {
+    const gap = Math.min(46, (r.room - r.piles.reduce((s, p) => s + p.w, 0)) / Math.max(1, r.piles.length - 1));
+    let x = -(r.piles.reduce((s, p) => s + p.w, 0) + gap * (r.piles.length - 1)) / 2;
+    for (const p of r.piles) {
+      let y = r.y;
+      for (const t of p.items) {
+        places.set(t, { x: x + p.w / 2 - t.shape.w / 2 + t.shape.cx, y: y - t.shape.h + t.shape.cy - .2, a: 0 });
+        y -= t.shape.h * (1 - KINDS[t.kind].top);
+      }
+      p.x = x + p.w / 2; p.top = y;
+      x += p.w + gap;
+    }
+  }
+  // no room left: on top of the lowest flat pile
+  const flat = rows.flatMap(r => r.piles).filter(p => !["orange", "egg", "pepper", "spoon"].includes(p.items[0].kind));
+  for (const t of left) {
+    const p = flat.sort((a, b) => b.top - a.top)[0];
+    if (!p) { places.set(t, { x: 0, y: plan.shelfY - 200, a: 0 }); continue; }
+    places.set(t, { x: p.x - t.shape.w / 2 + t.shape.cx, y: p.top - t.shape.h + t.shape.cy - .2, a: 0 });
+    p.top -= t.shape.h * (1 - KINDS[t.kind].top);
+  }
+  return places;
+}
+function glideTo(places) {
+  touching.clear();
+  hands.length = 0;
+  for (const t of things) { t.vx = t.vy = t.w = 0; t.mine = false; }
+  glide = { t: 0, moves: [...places].map(([t, p]) => ({ t, from: { x: t.x, y: t.y, a: t.a }, to: { ...p, a: p.a + Math.round((t.a - p.a) / (2 * Math.PI)) * 2 * Math.PI } })) };
+  if (calm.matches) glide.t = 1;
+  wake();
+}
+function runGlide(dt) {
+  glide.t = Math.min(1, glide.t + dt / .42);
+  const k = 1 - (1 - glide.t) ** 3;
+  for (const { t, from, to } of glide.moves) { t.x = from.x + (to.x - from.x) * k; t.y = from.y + (to.y - from.y) * k; t.a = from.a + (to.a - from.a) * k; settle(t); }
+  shelf.a += (tilt - shelf.a) * k; settle(shelf);
+  if (glide.t === 1) { glide = null; still = 0; }
+}
+
+/* ---------- undo and remembering ---------- */
+const history = [];
+const snapshot = () => ({
+  things: things.map(({ id, kind, size, x, y, a, nail }) => ({ id, kind, size, x: +x.toFixed(2), y: +y.toFixed(2), a: +a.toFixed(4), nail: nail && { lx: nail.lx, ly: nail.ly, wx: nail.wx, wy: nail.wy } })),
+  strings: strings.map(s => ({ ...s, pull: 0 })), tilt, gravity, paint, shelfY: plan.shelfY,
+});
+function remember() {
+  history.push(snapshot());
+  if (history.length > 60) history.shift();
+  $("undo").disabled = false;
+}
+function putBack(s, glideThere) {
+  const shift = plan.shelfY - s.shelfY, places = new Map();
+  const list = s.things.map(o => {
+    const y = o.y < s.shelfY + 30 ? o.y + shift : o.y, x = clamp(o.x, -plan.width / 2 + 30, plan.width / 2 - 30);
+    const old = byId(o.id), same = old && old.size === o.size, from = same ? old : { x, y, a: o.a };
+    const t = makeThing(o.kind, from.x, from.y, from.a, o.size, o.id);
+    t.nail = o.nail && { ...o.nail, ix: 0, iy: 0 };
+    places.set(t, { x, y, a: o.a });
+    return t;
+  });
+  things.splice(0, things.length, ...list);
+  strings.splice(0, strings.length, ...s.strings.map(o => ({ ...o })));
+  nextId = Math.max(nextId, ...things.map(t => t.id + 1));
+  ({ tilt, gravity, paint } = s);
+  showSettings();
+  choose(null);
+  if (glideThere) glideTo(places); else touching.clear();
+}
+function showSettings() {
+  $("tip").value = Math.round(tilt * 180 / Math.PI); $("gravity").value = String(gravity).replace(/^0\./, "."); $("paint").value = paint;
+  wipeShelf(); paintShelf();
+}
+function save() {
+  try { localStorage.setItem("tumble", JSON.stringify({ ...snapshot(), marks: marks.map(m => ({ ...m, y: m.y - plan.shelfY })) })); } catch { /* private window: it just won't be remembered */ }
+}
+function recall() {
+  try { return JSON.parse(localStorage.getItem("tumble")); } catch { return null; }
+}
+
+/* ---------- picking up ---------- */
+let chosen = null, tying = null, tapped = [0, 0], tipping = null;
+const say = text => { $("said").textContent = text; };
+const where = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left - view.w / 2) / view.scale, (e.clientY - r.top - view.floor) / view.scale]; };
+function thingAt(x, y, slop) {
+  let best = null, near = slop;
+  for (const t of [...things].sort((a, b) => a.y - b.y)) for (const p of t.parts) {
+    let d;
+    if (p.r) d = Math.hypot(x - p.x, y - p.y) - p.r;
+    else {
+      d = -Infinity;
+      for (let i = 0; i < p.n; i++) d = Math.max(d, p.nx[i] * (x - p.x[i]) + p.ny[i] * (y - p.y[i]));
+    }
+    if (d < near) { near = Math.min(0, d); best = t; if (d <= 0) return t; near = d; }
+  }
+  return best;
+}
+function hold(t, x, y, id) {
+  const [lx, ly] = toLocal(t, x, y), g = { id, thing: t, lx, ly, x, y, a: t.a, ix: 0, iy: 0, ia: 0 };
+  hands.push(g);
+  t.mine = true;
+  wake();
+  return g;
+}
+function letGo(g) {
+  const i = hands.indexOf(g);
+  if (i >= 0) hands.splice(i, 1);
+  if (paused) { g.thing.vx = g.thing.vy = g.thing.w = 0; save(); }
+  wake();
+}
+const pointers = new Map();
+canvas.addEventListener("pointerdown", e => {
+  if (e.button) return;
+  e.preventDefault(); canvas.focus({ preventScroll: true });
+  if (glide) return;
+  const [x, y] = where(e), t = thingAt(x, y, (e.pointerType === "touch" ? 16 : 6) / view.scale);
+  canvas.setPointerCapture(e.pointerId);
+  if (tying) return finishTie(t, x, y);
+  if (t) { pointers.set(e.pointerId, { t, x, y, sx: e.clientX, sy: e.clientY, moved: false }); return; }
+  const [ex, ey] = toLocal(shelf, x, y);
+  if (Math.abs(ey - 8) < 30 / view.scale && Math.abs(ex) < plan.half + 20 && Math.abs(ex) > plan.half * .45) { remember(); tipping = { id: e.pointerId, side: Math.sign(ex), y, from: tilt }; canvas.style.cursor = "ns-resize"; }
+  choose(null);
+});
+canvas.addEventListener("pointermove", e => {
+  const [x, y] = where(e), p = pointers.get(e.pointerId);
+  if (tipping && tipping.id === e.pointerId) return tipTo(tipping.from + Math.asin(clamp((y - tipping.y) / plan.half, -1, 1)) * tipping.side);
+  if (p) {
+    if (!p.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 4) { p.moved = true; remember(); if (chosen) choose(null); p.hand = hold(p.t, p.x, p.y, e.pointerId); canvas.style.cursor = "grabbing"; }
+    if (p.hand) { p.hand.x = x; p.hand.y = y; p.low = e.clientY > canvas.getBoundingClientRect().bottom + 24; wake(); }
+    return;
+  }
+  if (e.pointerType === "mouse") {
+    const [ex, ey] = toLocal(shelf, x, y), end = Math.abs(ey - 8) < 26 && Math.abs(ex) < plan.half + 10 && Math.abs(ex) > plan.half * .45;
+    canvas.style.cursor = tying ? "crosshair" : thingAt(x, y, 6) ? "grab" : end ? "ns-resize" : "default";
+  }
+});
+function pointerDone(e) {
+  const p = pointers.get(e.pointerId);
+  if (tipping && tipping.id === e.pointerId) { tipping = null; canvas.style.cursor = "default"; }
+  if (!p) return;
+  pointers.delete(e.pointerId);
+  canvas.style.cursor = "grab";
+  if (p.hand) { letGo(p.hand); if (p.low) putAway(p.t, false); }
+  else if (e.type === "pointerup") { tapped = toLocal(p.t, p.x, p.y); choose(p.t); }
+}
+canvas.addEventListener("pointerup", pointerDone);
+canvas.addEventListener("pointercancel", pointerDone);
+canvas.addEventListener("wheel", e => { if (hands.length) { e.preventDefault(); hands[0].a += clamp(e.deltaY, -40, 40) * .006; wake(); } }, { passive: false });
+
+/* ---------- the cupboard ---------- */
+for (const kind in KINDS) {
+  const b = document.createElement("button"), k = KINDS[kind];
+  b.className = "cubby";
+  b.innerHTML = `<i><img src="assets/${kind}.webp" alt=""></i><span>${k.name}</span>`;
+  b.setAttribute("aria-label", `${k.name}: drop one on the shelf`);
+  let start = null, taken = false;
+  b.addEventListener("pointerdown", e => { start = [e.clientX, e.clientY]; taken = false; });
+  b.addEventListener("pointermove", e => {
+    if (!start) return;
+    const dx = e.clientX - start[0], dy = e.clientY - start[1];
+    if (!taken && dy < -8 && Math.abs(dy) > Math.abs(dx) * .7 || !taken && e.pointerType === "mouse" && Math.hypot(dx, dy) > 8) {
+      taken = true;
+      const [x, y] = where(e), t = add(kind, x, Math.min(y, -k.h / 2 - 2));
+      if (!t) { start = null; return; }
+      b.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { t, moved: true, hand: hold(t, t.x, t.y, e.pointerId) });
+    }
+    const p = pointers.get(e.pointerId);
+    if (taken && p) { [p.hand.x, p.hand.y] = where(e); p.low = e.clientY > canvas.getBoundingClientRect().bottom + 24; wake(); }
+  });
+  const done = e => { start = null; const p = pointers.get(e.pointerId); if (p && taken) { pointers.delete(e.pointerId); letGo(p.hand); if (p.low) putAway(p.t, false); } };
+  b.addEventListener("pointerup", done);
+  b.addEventListener("pointercancel", done);
+  b.addEventListener("click", () => { if (taken) { taken = false; return; } dropOne(kind); });
+  $("cubbies").append(b);
+}
+function add(kind, x, y) {
+  if (things.length >= MOST) { say(`${MOST} is all this kitchen can hold. Put something away first.`); return null; }
+  remember();
+  const t = makeThing(kind, x, y);
+  things.push(t);
+  t.mine = true;
+  return t;
+}
+/* above the emptiest stretch of shelf */
+function dropOne(kind) {
+  const { w, h } = KINDS[kind], reach = Math.max(0, plan.half - w / 2 - 30);
+  let best = null;
+  for (let i = 0; i <= 12; i++) {
+    const x = -reach + reach * i / 6;
+    let y = plan.shelfY;
+    for (const t of things) for (const p of t.parts) if (p.box[0] < x + w / 2 && p.box[2] > x - w / 2 && p.box[3] < plan.shelfY + 20) y = Math.min(y, p.box[1]);
+    if (!best || y > best.y + 1) best = { x, y };
+  }
+  const t = add(kind, best.x, best.y - h / 2 - 46);
+  if (t) { say(`${KINDS[kind].name} dropped on the shelf.`); if (paused) { save(); redraw(); } else wake(); }
+}
+
+/* ---------- the thing you tapped ---------- */
+function choose(t) {
+  chosen = t;
+  if (!t) { if (!$("about").hidden) { $("about").hidden = true; $("cubbies").inert = false; } redraw(); return; }
+  $("about").hidden = false; $("cubbies").inert = true;
+  const near = strings.some(s => s.a === t.id || s.b === t.id), i = SIZES.indexOf(t.size);
+  $("about-picture").src = `assets/${t.kind}.webp`;
+  $("about-name").innerHTML = `${KINDS[t.kind].name}<small>${["small", "", "large"][i]}${t.nail ? " nailed up" : ""}${near ? " tied" : ""}</small>`;
+  $("nail-word").textContent = t.nail ? "Unnail" : "Nail";
+  $("tie-word").textContent = near ? "Untie" : "Tie";
+  $("about").querySelector("[data-do=smaller]").disabled = i === 0;
+  $("about").querySelector("[data-do=bigger]").disabled = i === 2;
+  redraw();
+}
+$("about").addEventListener("click", e => {
+  const b = e.target.closest("button"), t = chosen;
+  if (!b || !t) return;
+  const act = b.dataset.do;
+  if (act === "shut") { choose(null); canvas.focus(); return; }
+  if (act === "turn") return turn(t);
+  if (act === "smaller" || act === "bigger") return resize(t, act === "bigger" ? 1 : -1);
+  if (act === "nail") return nail(t);
+  if (act === "tie") return tie(t);
+  if (act === "away") { putAway(t, true); canvas.focus(); }
+});
+function turn(t) {
+  remember();
+  if (paused) { t.a += Math.PI / 2; settle(t); redraw(); return; }
+  const g = hold(t, t.x, t.y, "turn");
+  g.y -= t.shape.reach * .7 + 10; g.a = Math.round(t.a / (Math.PI / 2)) * Math.PI / 2 + Math.PI / 2; g.until = .75;
+}
+function resize(t, by) {
+  remember();
+  const size = SIZES[SIZES.indexOf(t.size) + by], foot = Math.max(...t.parts.map(p => p.box[3]));
+  const n = makeThing(t.kind, t.x, t.y, t.a, size, t.id), k = size / t.size;
+  if (t.nail) n.nail = { ...t.nail, lx: t.nail.lx * k, ly: t.nail.ly * k };
+  else { n.y += foot - Math.max(...n.parts.map(p => p.box[3])); settle(n); }
+  for (const s of strings) { if (s.a === t.id) { s.ax *= k; s.ay *= k; } if (s.b === t.id) { s.bx *= k; s.by *= k; } }
+  things[things.indexOf(t)] = n;
+  touching.clear();
+  choose(n); wake();
+}
+function nail(t) {
+  remember();
+  if (t.nail) { t.nail = null; say(`The nail is out of the ${KINDS[t.kind].name.toLowerCase()}.`); }
+  else {
+    const [x, y] = toWorld(t, ...tapped);
+    t.nail = { lx: tapped[0], ly: tapped[1], wx: x, wy: y, ix: 0, iy: 0 };
+    say(`${KINDS[t.kind].name} nailed to the wall. It can still swing.`);
+  }
+  choose(t); wake();
+}
+function tie(t) {
+  if (strings.some(s => s.a === t.id || s.b === t.id)) {
+    remember();
+    strings.splice(0, strings.length, ...strings.filter(s => s.a !== t.id && s.b !== t.id));
+    say("String cut."); choose(t); wake(); return;
+  }
+  const from = tapped;
+  choose(null); tying = t; tying.from = from;
+  say(`Now tap where the string goes: another thing, the shelf or the wall.`);
+  canvas.focus({ preventScroll: true }); redraw();
+}
+function finishTie(t, x, y) {
+  const a = tying; tying = null;
+  if (t === a) { say("Nothing tied."); redraw(); return; }
+  remember();
+  const [px, py] = toWorld(a, ...a.from), [sx, sy] = toLocal(shelf, x, y), wood = !t && Math.abs(sx) < plan.half && sy > -14 && sy < 32;
+  const s = { a: a.id, ax: a.from[0], ay: a.from[1], b: t ? t.id : wood ? "shelf" : "wall", bx: x, by: y, long: Math.max(24, Math.hypot(x - px, y - py)), pull: 0 };
+  if (t) [s.bx, s.by] = toLocal(t, x, y); else if (wood) { s.bx = sx; s.by = sy; }
+  strings.push(s);
+  say(`${KINDS[a.kind].name} tied to the ${t ? KINDS[t.kind].name.toLowerCase() : wood ? "shelf" : "wall"}.`);
+  wake();
+}
+function putAway(t, ask) {
+  if (ask) remember();
+  things.splice(things.indexOf(t), 1);
+  strings.splice(0, strings.length, ...strings.filter(s => s.a !== t.id && s.b !== t.id));
+  for (const [k, c] of touching) if (c.a === t || c.b === t) touching.delete(k);
+  choose(null);
+  say(things.length ? `${KINDS[t.kind].name} put away.` : "The kitchen is bare. Take something from the cupboard below.");
+  wake();
+}
+
+/* ---------- the house ---------- */
+function tipTo(a) { tilt = clamp(a, -.49, .49); $("tip").value = Math.round(tilt * 180 / Math.PI); wake(); }
+let tipRemembered = false;
+$("tip").addEventListener("input", e => { if (!tipRemembered) { remember(); tipRemembered = true; } const v = +e.target.value; tilt = (Math.abs(v) < 2 ? 0 : v) * Math.PI / 180; wake(); });
+$("tip").addEventListener("change", () => { tipRemembered = false; });
+$("gravity").addEventListener("change", e => {
+  remember();
+  gravity = +e.target.value; wipeShelf();
+  if (gravity === 0) for (const t of things) { t.vy -= 26 + Math.random() * 50; t.vx += (Math.random() - .5) * 40; t.w += (Math.random() - .5) * .7; }
+  say({ 1: "Kitchen gravity.", 0.165: "Moon gravity. Everything takes its time.", 0: "No gravity. Give something a push.", "-1": "The ceiling is the floor now." }[gravity]);
+  choose(null); wake();
+});
+$("paint").addEventListener("change", e => {
+  remember(); paint = e.target.value; wipeShelf(); paintShelf();
+  say({ dry: "The shelf is wiped dry.", soapy: "The shelf is soapy. Tip it a little.", jammy: "Jam all over the shelf. Things will stick." }[paint]);
+  wake();
+});
+function startShake() {
+  if (quake.held) return;
+  if (paused) setPaused(false);
+  remember();
+  shaken = onShelf().map(t => t.id);
+  quake.held = true; quake.since = .001; quake.t = 0;
+  $("shake").classList.add("down"); choose(null); say("Hold on."); wake();
+}
+function stopShake() { if (quake.held) quake.lasted = quake.since; quake.held = false; $("shake").classList.remove("down"); }
+$("shake").addEventListener("pointerdown", e => { $("shake").setPointerCapture(e.pointerId); startShake(); });
+for (const n of ["pointerup", "pointercancel", "blur"]) $("shake").addEventListener(n, stopShake);
+$("shake").addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); startShake(); } });
+$("shake").addEventListener("keyup", stopShake);
+$("shake").addEventListener("click", e => { if (!e.detail && !quake.held && !quake.since) { startShake(); stopShake(); } }); // screen readers click without a press
+$("shake").addEventListener("contextmenu", e => e.preventDefault());
+
+function setPaused(on) {
+  paused = on; $("pause").setAttribute("aria-pressed", on);
+  say(on ? "Stopped. Put things anywhere, even in the air." : "Time runs again.");
+  if (!on) wake(); else { quake.since = 0; quake.held = false; redraw(); }
+}
+$("pause").onclick = () => setPaused(!paused);
+$("slow").onclick = () => { slow = !slow; $("slow").setAttribute("aria-pressed", slow); say(slow ? "Slow motion." : "Normal speed."); };
+$("undo").onclick = () => {
+  const s = history.pop();
+  if (!s) return;
+  shaken = null; quake.held = false; quake.since = 0; quake.power = 0; house.x = house.y = 0;
+  fixtures.forEach(f => { f.x = 0; }); shelf.y = plan.shelfY; worktop.y = 0; ceiling.y = roof();
+  putBack(s, true);
+  $("undo").disabled = !history.length;
+  say("Put back the way it was.");
+};
+$("tidy").onclick = () => {
+  if (!things.length) return say("Nothing to tidy. Take something from the cupboard below.");
+  remember();
+  tilt = 0; gravity = 1; for (const t of things) t.nail = null; strings.length = 0;
+  showSettings(); choose(null);
+  glideTo(tidyPlan(things));
+  say("Everything back in its place.");
+};
+$("empty").onclick = () => {
+  if (!things.length) return say("The kitchen is bare already.");
+  remember(); things.length = 0; strings.length = 0; touching.clear(); choose(null);
+  say("The kitchen is bare. Take something from the cupboard below."); wake();
+};
+
+/* ---------- keyboard ---------- */
+addEventListener("keydown", () => document.body.classList.add("keys"), true);
+addEventListener("pointerdown", () => document.body.classList.remove("keys"), true);
+function nextThing(dx, dy) {
+  if (!things.length) return null;
+  const from = chosen || tying;
+  if (!from) return [...things].sort((a, b) => a.x - b.x)[0];
+  let best = null, least = Infinity;
+  for (const t of things) {
+    if (t === from) continue;
+    const ax = t.x - from.x, ay = t.y - from.y, along = ax * dx + ay * dy, off = Math.abs(ax * dy - ay * dx);
+    if (along > 1 && along + off * 2 < least) { least = along + off * 2; best = t; }
+  }
+  return best;
+}
+let carried = null;
+canvas.addEventListener("keydown", e => {
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (carried) {
+    if (move) { carried.x = clamp(carried.x + move[0] * 22, -plan.width / 2, plan.width / 2); carried.y = Math.min(0, carried.y + move[1] * 22); wake(); }
+    else if (e.key.toLowerCase() === "r") { carried.a += Math.PI / 4; wake(); }
+    else if (e.key === "Enter" || e.key === " " || e.key === "Escape") { const t = carried.thing; letGo(carried); carried = null; tapped = [0, 0]; choose(t); say(`${KINDS[t.kind].name} let go.`); }
+    else return;
+    e.preventDefault(); return;
+  }
+  if (move) {
+    const t = nextThing(...move);
+    if (t && tying) { say(`Tie it to the ${KINDS[t.kind].name.toLowerCase()}? Press Enter.`); chosen = t; redraw(); }
+    else if (t) { tapped = [0, 0]; choose(t); say(`${KINDS[t.kind].name}, ${t.y < plan.shelfY + 10 ? "on the shelf" : "on the worktop"}.`); }
+  } else if ((e.key === "Enter" || e.key === " ") && tying) {
+    const t = chosen === tying ? null : chosen; chosen = null;
+    t ? finishTie(t, t.x, t.y) : finishTie(null, tying.x, tying.y - 160);
+  } else if ((e.key === "Enter" || e.key === " ") && chosen) {
+    remember(); const t = chosen; choose(null); carried = hold(t, t.x, t.y, "keys"); carried.y -= 24; say(`Holding the ${KINDS[t.kind].name.toLowerCase()}. Arrows carry it, R turns it, Enter lets go.`);
+  } else if (e.key.toLowerCase() === "r" && chosen) turn(chosen);
+  else if ((e.key === "Delete" || e.key === "Backspace") && chosen) putAway(chosen, true);
+  else if (e.key === "Escape") { tying = null; choose(null); }
+  else return;
+  e.preventDefault();
+});
+canvas.addEventListener("blur", () => { if (carried) { letGo(carried); carried = null; } });
+addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); $("undo").click(); } });
+
+/* ---------- fitting the room to the screen ---------- */
+function layout() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const scale = clamp(Math.min(r.width / 620, r.height / 700), .42, 1.6), old = plan.shelfY;
+  Object.assign(view, { w: r.width, h: r.height, scale, dots: Math.min(1.5, devicePixelRatio || 1), floor: r.height - 32 * scale });
+  canvas.width = Math.round(r.width * view.dots); canvas.height = Math.round(r.height * view.dots);
+  plan.width = r.width / scale; plan.high = view.floor / scale;
+  plan.half = Math.min(470, plan.width / 2 - 24);
+  plan.shelfY = -Math.round(clamp(plan.high * .43, 210, 390));
+  plan.hooks = -plan.high + (document.querySelector("header").offsetHeight + 14) / scale;
+  for (const t of things) {
+    if (t.y < old + 20) { t.y += plan.shelfY - old; if (t.nail) t.nail.wy += plan.shelfY - old; }
+    t.x = clamp(t.x, -plan.width / 2 + 40, plan.width / 2 - 40); settle(t);
+  }
+  marks.forEach(m => { m.y += plan.shelfY - old; });
+  touching.clear();
+  buildHouse(); paintShelf(); sizePictures();
+}
+function openingShelf() {
+  const kinds = plan.width > 1000 ? ["plate", "plate", "plate", "bowl", "mug", "mug", "jar", "tin", "pepper", "orange", "egg", "sponge", "cork", "spoon", "pan"] : ["plate", "plate", "plate", "mug", "jar", "pepper", "orange", "egg", "sponge", "pan"];
+  for (const k of kinds) things.push(makeThing(k, 0, 0));
+  for (const [t, p] of tidyPlan(things)) { Object.assign(t, p); settle(t); }
+}
+Promise.all([...Object.keys(KINDS), "shelf", "worktop"].map(load)).then(() => {
+  prepare(); layout();
+  const kept = recall();
+  if (kept) { marks = (kept.marks || []).map(m => ({ ...m, y: m.y + plan.shelfY })); putBack(kept, false); if (!things.length) say("The kitchen is bare. Take something from the cupboard below."); }
+  else openingShelf();
+  draw(); wake();
+  new ResizeObserver(() => { layout(); draw(); wake(); }).observe(canvas);
+  document.fonts.load("700 20px Caveat").then(redraw);
+});
+addEventListener("pagehide", save);
+</script>
+</body>
+</html>

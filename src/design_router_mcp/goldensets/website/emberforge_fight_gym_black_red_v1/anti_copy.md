@@ -1,6 +1,3 @@
-- Do not reuse the EMBERFORGE brand name, Atlanta location, exact navigation labels, exact copy, fake coach names, fake fighter names, fake testimonials, fake phone/email, or invented league references.
-- Do not copy UFC, Bellator, PFL, ONE, ADCC, IBJJF, WBC, championship, world ranking, or pro-record claims unless the user supplies them as real target-site facts.
-- Do not copy the exact red/black palette values, exact huge headline wording, exact timeline years, exact application requirements, or exact membership tier details.
-- Do not reuse repeated decorative lines, scanline effects, diamonds, plus controls, or grids one-to-one; borrow the controlled combat-sports hierarchy and interaction discipline only.
-- Do not use external fonts, raster/photo paths, data URI image blobs, route screenshot paths, or invented assets in generated pages unless the user explicitly supplies assets.
-- Do not soften the route into kids karate, family classes, wellness coaching, generic personal training, or SaaS dashboard grammar.
+- Do not reuse the Emberforge name, Atlanta address, phone, email, the hand wrap chart, the week-by-week camp text or the ring-size line. Find the object and the dates that belong to the new business.
+- Do not invent champions, records, coach titles, ratings or testimonials, and do not use warrior language. Never give dehydration or water-cutting advice.
+- Do not turn this into a dark gym template with a calendar widget: the drawing has to be the plan.

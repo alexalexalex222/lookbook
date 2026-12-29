@@ -1,160 +1,85 @@
-/* form_intake_states_v1 — progressive-enhancement validation + async demo.
-   Without this file the form is a normal POST form with native validation
-   (required + type=email). With it, we own validation so we can demonstrate
-   the full inline-error / loading / success state vocabulary.
+const note = document.querySelector('.note');
+const button = note.querySelector('button[type="submit"]');
+const state = note.querySelector('.note__state');
+const summary = note.querySelector('.note__wrong');
+const label = button.textContent;
 
-   Accessibility contract:
-   - On error: set aria-invalid="true" AND wire aria-describedby to a real
-     message element so the field announces its error.
-   - On fix: remove both, restore original describedby (help text).
-   - Submit: disable button + loading spinner; announce via role=status region.
-*/
-(function () {
-  var form = document.getElementById('intake-form');
-  if (!form) return;
+// Say what to do, not what went wrong.
+const ASK = {
+  kind: 'Pick what it is, so the right person reads this.',
+  story: 'A few words are enough. What did you see or hear?',
+  reach: 'Leave a phone number or an email, or we can’t answer.',
+};
+const looksReachable = (v) => /\S+@\S+\.\S+/.test(v) || v.replace(/\D/g, '').length >= 7;
 
-  var statusEl  = document.getElementById('form-status');
-  var submitBtn = document.getElementById('intake-submit');
-  var successEl = document.getElementById('intake-success');
-  var resetBtn  = document.getElementById('intake-reset');
-  var nameOut   = document.getElementById('success-name');
+function problems() {
+  const data = new FormData(note);
+  const found = [];
+  if (!data.get('kind')) found.push('kind');
+  if (!data.get('story').trim()) found.push('story');
+  if (!looksReachable(data.get('reach'))) found.push('reach');
+  return found;
+}
 
-  // Field definitions: id, the validator, and the error message.
-  var fields = [
-    {
-      id: 'f-name',
-      help: 'f-name-help',
-      validate: function (v) { return v.trim().length >= 2; },
-      message: 'Please enter your name (at least 2 characters).'
-    },
-    {
-      id: 'f-email',
-      help: 'f-email-help',
-      validate: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()); },
-      message: 'Enter a valid email so we can reply.'
-    },
-    {
-      id: 'f-message',
-      help: 'f-message-help',
-      validate: function (v) { return v.trim().length >= 10; },
-      message: 'A little more detail helps — at least 10 characters.'
-    }
-  ];
-
-  function errorId(fieldId) { return fieldId + '-error'; }
-
-  function showError(field) {
-    var input = document.getElementById(field.id);
-    if (!input) return;
-    input.setAttribute('aria-invalid', 'true');
-
-    var err = document.getElementById(errorId(field.id));
-    if (!err) {
-      err = document.createElement('p');
-      err.id = errorId(field.id);
-      err.className = 'field__error';
-      input.insertAdjacentElement('afterend', err);
-    }
-    err.textContent = field.message;
-    // Point the field's description at BOTH help text and the error message.
-    input.setAttribute('aria-describedby', field.help + ' ' + errorId(field.id));
+function mark(name, wrong) {
+  const inputs = note.querySelectorAll(`[name="${name}"]`);
+  const box = inputs[0].closest('fieldset, .note__field');
+  let error = box.querySelector('.note__error');
+  if (wrong && !error) {
+    error = Object.assign(document.createElement('span'), { className: 'note__error', id: `${name}-error`, textContent: ASK[name] });
+    box.append(error);
   }
-
-  function clearError(field) {
-    var input = document.getElementById(field.id);
-    if (!input) return;
-    input.removeAttribute('aria-invalid');
-    input.setAttribute('aria-describedby', field.help);
-    var err = document.getElementById(errorId(field.id));
-    if (err) err.remove();
-  }
-
-  // Validate one field; return true if valid.
-  function check(field) {
-    var input = document.getElementById(field.id);
-    var ok = field.validate(input.value);
-    if (ok) { clearError(field); } else { showError(field); }
-    return ok;
-  }
-
-  // Re-validate a field on blur, but only after it's been touched once, so we
-  // don't yell at people mid-typing (good-form UX weak models miss).
-  fields.forEach(function (field) {
-    var input = document.getElementById(field.id);
-    if (!input) return;
-    input.addEventListener('blur', function () {
-      if (input.dataset.touched) check(field);
-    });
-    input.addEventListener('input', function () {
-      input.dataset.touched = '1';
-      // Clear an existing error as soon as the value becomes valid.
-      if (input.getAttribute('aria-invalid') === 'true' && field.validate(input.value)) {
-        clearError(field);
-        if (statusEl) statusEl.textContent = '';
-      }
-    });
+  if (!wrong) error?.remove();
+  inputs.forEach((i) => {
+    i.setAttribute('aria-invalid', String(wrong));
+    const ids = (i.getAttribute('aria-describedby') || '').split(' ').filter((id) => id && id !== `${name}-error`);
+    if (wrong) ids.push(`${name}-error`);
+    ids.length ? i.setAttribute('aria-describedby', ids.join(' ')) : i.removeAttribute('aria-describedby');
   });
+}
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
+function set(to) {
+  note.dataset.state = to;
+  button.setAttribute('aria-disabled', String(to === 'sending'));
+  button.textContent = to === 'sending' ? 'Sending…' : label;
+}
 
-    var firstInvalid = null;
-    var allValid = true;
-    fields.forEach(function (field) {
-      var ok = check(field);
-      if (!ok) {
-        allValid = false;
-        if (!firstInvalid) firstInvalid = document.getElementById(field.id);
-      }
-    });
+// Once a field has been marked, it clears itself the moment it's right.
+note.addEventListener('input', (e) => {
+  if (e.target.getAttribute('aria-invalid') === 'true') mark(e.target.name, problems().includes(e.target.name));
+  if (!note.querySelector('.note__error')) summary.hidden = true;
+});
 
-    if (!allValid) {
-      statusEl.textContent = 'Please fix the highlighted fields and try again.';
-      if (firstInvalid) firstInvalid.focus();
+note.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (note.dataset.state === 'sending') return;
+  const wrong = problems();
+  ['kind', 'story', 'reach'].forEach((name) => mark(name, wrong.includes(name)));
+  summary.hidden = !wrong.length;
+  if (wrong.length) {
+    summary.textContent = wrong.length === 1 ? 'One thing is missing.' : `${wrong.length === 2 ? 'Two' : 'Three'} things are missing.`;
+    set('wrong');
+    return note.querySelector(`[name="${wrong[0]}"]`).focus();
+  }
+
+  const said = new FormData(note);
+  const where = note.getAttribute('action');                 // set action="…" on the form to make it real
+  let words = 'This is an example, so nothing was sent. The bench would read:';
+  if (where) {
+    set('sending');
+    try {
+      const answer = await fetch(where, { method: 'POST', body: said });
+      if (!answer.ok) throw new Error(answer.status);
+      words = `It’s on the bench. We’ll answer at ${said.get('reach')}. This is what we got:`;
+    } catch {
+      set('failed');
+      state.textContent = 'It didn’t go through. Everything you wrote is still here. Try again, or call us.';
       return;
     }
-
-    // ---- Loading state ----
-    statusEl.textContent = '';
-    submitBtn.classList.add('is-loading');
-    submitBtn.setAttribute('disabled', '');
-    submitBtn.setAttribute('aria-busy', 'true');
-    var labelEl = submitBtn.querySelector('.btn__label');
-    var originalLabel = labelEl ? labelEl.textContent : '';
-    if (labelEl) labelEl.textContent = 'Sending…';
-
-    // Simulated async request. A real integration replaces this with fetch().
-    window.setTimeout(function () {
-      // ---- Success state ----
-      submitBtn.classList.remove('is-loading');
-      submitBtn.removeAttribute('disabled');
-      submitBtn.removeAttribute('aria-busy');
-      if (labelEl) labelEl.textContent = originalLabel;
-
-      var nameVal = document.getElementById('f-name').value.trim();
-      if (nameOut) nameOut.textContent = nameVal || '[NAME]';
-
-      form.hidden = true;
-      successEl.hidden = false;
-      // Move focus to the success heading region so SR users land on the result.
-      successEl.setAttribute('tabindex', '-1');
-      successEl.focus();
-    }, 1400);
-  });
-
-  // Reset back to a fresh form.
-  if (resetBtn) {
-    resetBtn.addEventListener('click', function () {
-      form.reset();
-      fields.forEach(clearError);
-      form.querySelectorAll('input, textarea').forEach(function (el) {
-        delete el.dataset.touched;
-      });
-      successEl.hidden = true;
-      form.hidden = false;
-      statusEl.textContent = '';
-      var nameField = document.getElementById('f-name');
-      if (nameField) nameField.focus();
-    });
   }
-})();
+  set('done');
+  state.textContent = words;
+  state.append(Object.assign(document.createElement('q'), { textContent: said.get('story').trim() }));
+  state.tabIndex = -1;
+  state.focus();
+});

@@ -1,19 +1,14 @@
-# Reference Product Black Spec — Support Pattern
+# Datum Nadir, a hand-wound watch: what each part of the page does
 
-- The hero presents one product object as the focal point and lets the value proposition stay quiet and exact.
-- Editorial thesis sections explain what the product removes or improves before revealing construction details.
-- Specs must include method/context or become placeholders; this pattern rejects unmeasured marketing claims.
-- Purchase/reserve modules are compact, sober, and adjacent to proof rather than repeated throughout the page.
+A watch lies on a bench, stopped. You wind it, and it stays in view while each part of the page changes it.
 
-## Section Jobs
-- main#main: Umbra / Most headphones have a sound. This one is built not to. / Nothing here is decorative. / The weight you stop noticing. / Machined, not moulded. / The part that does everything, seen by no one.; NO. 01 TACET · REFERENCE SERIES Umbra Engineered to disappear. A reference transducer built to add nothing and hide nothing — so the only thing left between you and the recording i
-- section#top.hero: Umbra; NO. 01 TACET · REFERENCE SERIES Umbra Engineered to disappear. A reference transducer built to add nothing and hide nothing — so the only thing left between you and the recording i
-- section#thesis.section manifesto: Most headphones have a sound. This one is built not to.; NO. 02 THE IDEA Most headphones have a sound. This one is built not to. Every decision inside Umbra — the alloy, the damping, the geometry of the chamber — exists to remove a finge
-- section#object.section craft: Nothing here is decorative. / The weight you stop noticing. / Machined, not moulded. / The part that does everything, seen by no one. / Where it meets you.; NO. 03 THE OBJECT Nothing here is decorative. Every part you can see is doing acoustic work. Turn it in the light and read it — four decisions you can feel before you ever press pl
-- header.lockup craft__intro is-visible: Nothing here is decorative.; NO. 03 THE OBJECT Nothing here is decorative. Every part you can see is doing acoustic work. Turn it in the light and read it — four decisions you can feel before you ever press pl
-- section#sound.section sound: The quietest thing we build is the silence.; NO. 04 THE SOUND The quietest thing we build is the silence. Detail doesn't live in the loud parts. It lives in the floor beneath them — the reverb tail, the rosin on the bow, the 
-- section#measured.section specs: We publish the figure and the method. At ship, not before.; NO. 05 MEASURED, NOT MARKETED We publish the figure and the method. At ship, not before. Round numbers are marketing. Every value here is measured on the unit that becomes yours an
-- header.lockup is-visible: We publish the figure and the method. At ship, not before.; NO. 05 MEASURED, NOT MARKETED We publish the figure and the method. At ship, not before. Round numbers are marketing. Every value here is measured on the unit that becomes yours an
-- section#inbox.section inbox: The case is the last thing we engineered. / Umbra / Machined case / Reference cable / Certificate of measurement; NO. 06 WHAT ARRIVES The case is the last thing we engineered. 01 Umbra The instrument, assembled and burned in by hand. 02 Machined case A sealed, cushioned home — built to outlast
-- header.lockup is-visible: The case is the last thing we engineered.; NO. 06 WHAT ARRIVES The case is the last thing we engineered.
-- section#reserve.section buy: You already know whether this is for you.; NO. 07 RESERVE You already know whether this is for you. Umbra is built in small numbered batches and measured one unit at a time. Reserve a place in the next batch now; nothing is
+- **.part.wind**: The crown can be dragged. The spring fills and the hands start.
+- **.part (coating)**: A switch puts the coating on one side of the crystal or both, so you can judge the reflection yourself.
+- **.part (turned over)**: The case turns to show the movement and its wheels.
+- **.part (wear)**: A slider adds a year of marks to the case and the strap.
+- **#size**: The watch at its true size on your own screen, set against a bank card.
+- **#name**: A request to go on the list. It says plainly that nothing was sent.
+
+Sizes looked at: 1512 by 812, 390 by 844, 360 by 780. Nothing scrolls sideways at any of them.
+
+Take how the parts work together. The names, words, numbers and drawings belong to this example.

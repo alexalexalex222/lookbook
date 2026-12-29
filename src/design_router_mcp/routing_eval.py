@@ -248,7 +248,8 @@ def evaluate_routing(
     }
     return {
         "profile": profile,
-        "ledger_path": str(path),
+        # From the library down, so a shared report never names a folder on somebody's computer.
+        "ledger_path": str(path.relative_to(root) if path.is_relative_to(root) else path.name),
         "judgment_count": len(judgments),
         "metrics": _metrics(rows),
         "splits": split_metrics,

@@ -1,30 +1,8 @@
-# Holland Grading - Anti-Copy
+# Do not carry these over
 
-This is a synthetic visual donor. Borrow its terrain-first composition,
-mechanical detail, comparison logic, field sequence, and planning flow. Do not
-ship its identity or literal content.
-
-## Do Not Copy
-
-- The Holland name, mark, exact headlines, navigation, service labels, process
-  copy, fleet labels, checklist wording, token values, or SVG geometry.
-- The exact terrain, equipment, county-zone, or before-and-after drawings.
-- A conceptual field study as if it were a completed customer project.
-
-## Never Invent
-
-- Licenses, insurance, permits, service territory, operating base, project
-  photos, testimonials, reviews, fleet counts, equipment ownership, prices,
-  estimates, guarantees, schedules, or completion timing.
-- County, city, or travel-area coverage without operator evidence.
-- Engineering approval, drainage performance, or permit advice.
-
-## Asset And Genre Hygiene
-
-- No external fonts, CDNs, analytics, third-party scripts, stock equipment,
-  raster filler, data-image blobs, or emoji icons.
-- Internal SVG gradients, patterns, masks, markers, and filters are allowed.
-- Do not simplify the machinery into childish icons or generic construction
-  clip art.
-- For non-earthwork routes, translate modules by UX role rather than retaining
-  dozers, dirt, grading, or terrain imagery.
+- The hill, its shape, the winding driveway and the pin. Another trade needs its own object and its own decision.
+- The name, the headline, the verdicts and the six service lines. They belong to a grading company.
+- Yellow on black. It is here because the machines are yellow.
+- The road-sign typeface, unless roads are the subject.
+- The numbers. They come from a made-up hill and mean nothing anywhere else.
+- Never add job photographs, reviews, years in business, coverage or prices that the owner has not given you.

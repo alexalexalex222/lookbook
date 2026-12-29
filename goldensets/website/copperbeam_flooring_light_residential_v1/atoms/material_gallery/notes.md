@@ -1,3 +1,3 @@
-The right-side visual should feel like finish direction, craftsmanship proof, or material planning, not an operations board.
+Material choices as native radio buttons with small canvases for swatches: wood, width, direction, finish and time of day.
 
-Use this pattern for cabinetry elevations, finish boards, room plans, or curated project snapshots. Keep the panel calm and tactile.
+Arrow keys work for free, and each choice shows its effect in the room at once.

@@ -96,14 +96,14 @@ def create_mcp_server(repo_root: str | Path | None = None) -> FastMCP:
     server = FastMCP(
         name="lookbook-mcp",
         instructions=(
-            "Lookbook MCP — packet compiler for production-grade frontend work. "
-            "Default to `resolve_design_context` for any frontend brief; the returned packet sets the engineering, accessibility, motion, typography, and craft bar for the page you build. "
-            "Treat every contract in the returned packet (Hard UI Rules, Visual Asset Discipline, Design Tokens Contract, Motion Grammar, Typography Discipline, Accessibility Contract, State Completeness, Performance Discipline, Microcopy Contract, Layout QA Gates, Anti-Copy Contract, Claim Realism, Implementation Contract, Vertical Guardrails) as a hard floor for shipped code — not a target, not a suggestion. "
-            "Read the V3 director sections when present: Composition Brief, Visual Artifact Specs, Optional Pattern Shelf, Local Model Failure Patterns, Donor Starvation Warning, and Mechanical Donors (UX Role Only). The primary anchor owns the page; Optional Pattern Shelf fragments are zero-or-more section mechanics the model may use or ignore. "
-            "Packet capacity is unbounded: relevance gates decide what enters, every selected source arrives complete, and estimated token counts are telemetry only. Legacy token-mode labels remain accepted but never trim output. "
-            "Use `code_profile='code_first'` when the builder is a local coding model that needs source excerpts and route diagnostics before prose. "
-            "Use `inspect_design_library` for inventory without loading source. Use `get_pattern_card` to expand one qualified catalog item without loading unrelated donors. Use `get_source_excerpt` only for targeted provenance or source inspection after routing. Use `export_opencode_bundle` for filesystem hand-off. Use `audit_source_hygiene` to inspect donor leakage risk. Use `validate_design_router` for setup checks. "
-            "Never invent identity, copy, claims, names, statistics, testimonials, awards, or images. Borrow composition from the anchor; build the rest from the brief. When the brief is thin, write generalized phrasing that does not require invented specifics."
+            "Lookbook finds the finished example closest to a design brief and hands over its whole source with short, plain guidance. "
+            "Start with `resolve_design_context` for any page, app, dashboard, game or instrument. "
+            "The packet opens with the question that matters most: what is the one thing only this business or tool has? Answer it in one sentence before you lay anything out. The rest of the packet is the floor: honest content, words, type, color, movement, the phone, states, access, speed and how to check your own work. "
+            "The example is the bar to beat, not a template. Don't reuse its idea, words, colors, drawings or order of parts. Shared parts and the Optional Pattern Shelf are there to use or ignore. "
+            "Never invent a name, quote, number, price, award, license or picture. If the brief doesn't have it, the page does without. "
+            "Packets are never shortened, and token counts are only information. "
+            "Use `code_profile='code_first'` to get the source before the guidance. "
+            "`inspect_design_library` lists what's here, `get_pattern_card` opens one small piece, `get_source_excerpt` opens one example, `export_opencode_bundle` writes a folder to hand on, `audit_source_hygiene` looks for leaks, and `validate_design_router` checks the setup."
         ),
     )
 

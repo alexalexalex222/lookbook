@@ -1,29 +1,9 @@
-# Clear Ridge - Support Donor Notes
+# Clear Ridge: borrowing from it
 
-## Strong Donations
+Good for any service where people arrive with a problem and can't see its cause: heating, drains, roofs, engines, wiring.
 
-- Symptom-first tabs for service businesses whose customers arrive with a
-  problem rather than a product request.
-- Detailed system cutaways and component studies.
-- Urgent-versus-planned request routing.
-- Property-specific coverage review.
-- Proof-safe service-record structure.
-- Validated intake that carries selected context forward.
+- **Let them reproduce the symptom.** The glass of water is a small honest test anyone can do at home. Find the one your trade has.
+- **Carry what they saw forward.** One choice reaches the cutaway, the visit ticket and the record. Nobody picks it twice.
+- **Keep the emergency separate.** "No water" is its own button and asks for a phone number only.
 
-## Keep With The Atom
-
-- ARIA tabs, roving focus, specific errors, live status, and input preservation.
-- The distinction between observation, likely system, and confirmed diagnosis.
-- Honest coverage and static-preview language.
-
-## Strip Before Reuse
-
-- Clear Ridge identity, literal copy, plan names, component geometry, and token
-  values.
-- Water-specific terminology when the recipient is another trade.
-
-## Hard Conflicts
-
-Do not use this as generic trade decoration. The donor is valuable because the
-diagnostic sequence is specific. Never add licenses, response times, towns,
-reviews, measurements, or outcomes without operator evidence.
+Leave behind the glass, the well and the words. Never add a license, a response time, a service area or a review that the owner hasn't given you, and don't let a picture stand in for a diagnosis.

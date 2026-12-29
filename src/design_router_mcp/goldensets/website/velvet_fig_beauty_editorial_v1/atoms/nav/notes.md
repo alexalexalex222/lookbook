@@ -1,3 +1,1 @@
-Use this when the task needs a light beauty header that feels expensive and calm instead of clinical-dashboard or residential-contractor.
-
-Keep the broad relationship: quiet brand mark, slim editorial nav, visible phone path, and one clean booking action.
+Four links, each a real worry (am I ready, does it hurt), with prices always visible. On a phone only prices and the call button stay.

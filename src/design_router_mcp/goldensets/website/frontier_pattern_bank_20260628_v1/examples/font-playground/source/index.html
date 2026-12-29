@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Specimen · pull a word until it fits the shop</title>
+<meta name="description" content="Paint a word on a shop, a van or a jar. Pull its letters wider or heavier with your hand, then step back and see what still reads from across the street.">
+<meta name="theme-color" content="#17271f">
+<link rel="preload" href="assets/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Anybody; src: url(assets/anybody.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; }
+@font-face { font-family: Recursive; src: url(assets/recursive.woff2) format("woff2"); font-weight: 300 1000; }
+@font-face { font-family: Fraunces; src: url(assets/fraunces.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Commissioner; src: url(assets/commissioner.woff2) format("woff2"); font-weight: 100 900; }
+:root { --chalk: #f3eedd; --dim: #cfd3c0; --bench: #1c2f26; --ink: #1b2420; --slip: #f4eede; --tin: #e9bd55; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font: 500 16px/1.35 Recursive, ui-rounded, sans-serif; font-variation-settings: "CASL" 1; color: var(--chalk); background: var(--bench); display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; overflow: hidden; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; font-variation-settings: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--tin); outline-offset: 3px; border-radius: 3px; } [hidden] { display: none !important; }
+
+.stage { position: relative; overflow: hidden; background: #0d1a20; touch-action: none; }
+.scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: block; overflow: visible; } .moving .scene { transition: transform 1s cubic-bezier(.45, .05, .2, 1); }
+.scene .near { transition: opacity .5s; } .far .near { opacity: 0; } .stage:not(.far, .moving) .world { visibility: hidden; }
+.word { white-space: pre; } .flat .word { mix-blend-mode: multiply; } .lamp .word { filter: drop-shadow(0 1.500px 1px #03101a99); }
+.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; color: #eef0e2; transition: opacity .3s; } .flat .marks { color: #23506e; } .far .marks, .far .grip, .far #word, .moving .marks, .moving .grip, .stage[data-try] .marks, .stage[data-try] .grip { opacity: 0; pointer-events: none; }
+.marks line, .marks path { stroke: currentColor; stroke-width: 1.500; fill: none; stroke-dasharray: 11 1 19 1.500 7 1; opacity: .62; } .marks .faint { opacity: .3; } .marks text { fill: currentColor; font: 600 16px Recursive; font-variation-settings: "CASL" 1; }
+#word { position: absolute; cursor: grab; touch-action: none; } #word:active { cursor: grabbing; } .flat :is(#word, .grip):focus-visible { outline-color: #1d4a68; }
+.grip { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; display: grid; place-items: center; border-radius: 50%; touch-action: none; color: #1b2420; transition: opacity .3s; } .grip::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--slip); box-shadow: 0 2px 6px #0009; } .grip svg { position: relative; width: 22px; fill: none; stroke: currentColor; stroke-width: 2.400; stroke-linecap: round; stroke-linejoin: round; } .grip.side { cursor: ew-resize; } .grip.up { cursor: ns-resize; }
+.note { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); width: max-content; padding: 10px 16px; background: var(--slip); color: var(--ink); border-radius: 3px; box-shadow: 0 3px 12px #0008; transition: opacity .25s; pointer-events: none; } .note:empty { opacity: 0; }
+
+.bench { position: relative; background: #1c2f26 url(assets/wall.webp) center / cover; box-shadow: 0 -5px 14px #0007; padding: 0 26px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.rail { display: flex; align-items: center; gap: 4px; min-height: 60px; margin: 0 -10px 12px; }
+.t { min-height: 44px; padding: 0 12px; border-radius: 4px; white-space: nowrap; } @media (hover: hover) { .t:hover { background: #f3eedd1f; } } .t[aria-pressed=true] { background: var(--slip); color: var(--ink); } .t:disabled { opacity: .45; cursor: default; background: none; } .solid { background: var(--tin); color: #1f1a0c; font-weight: 700; padding: 0 16px; } @media (hover: hover) { .solid:hover { background: #f3cd70; } }
+.steps, .acts { display: flex; gap: 4px; } .reads { flex: 1; padding: 0 14px; line-height: 1.3; min-width: 0; text-wrap: balance; }
+.tools { display: grid; grid-template-columns: 264px minmax(330px, 1.150fr) minmax(290px, 1fr) auto; gap: 0 34px; align-items: start; }
+h1 { font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.01em; } .field { display: block; margin-top: 12px; } .field input { width: 100%; min-height: 50px; padding: 0 2px; font-size: 25px; font-weight: 600; background: none; border: 0; border-bottom: 2px solid #f3eedd99; border-radius: 0; } .field input:focus { outline: 0; border-color: var(--tin); box-shadow: 0 2px var(--tin); }
+.tins { display: flex; gap: 6px; margin: 14px 0 0 -4px; } .tin { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; } .tin i { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff5, #fff0 38%), var(--c); box-shadow: 0 0 0 3px #b9beb6, 0 0 0 4px #59615b, 0 4px 6px #0008; } .tin[aria-checked=true] i { box-shadow: 0 0 0 3px #b9beb6, 0 0 0 7px var(--tin), 0 4px 6px #0008; }
+.planks:has(:nth-child(5)) { grid-template-columns: 1fr 1fr 1fr !important; } .planks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; } .plank { position: relative; height: 76px; border-radius: 2px; background: #0f2f3b; color: #ece8d8; box-shadow: 0 3px 6px #0007, inset 0 1px #fff2, inset 0 -2px #0004; overflow: hidden; text-align: left; } .plank svg { position: absolute; inset: 4px 10px 24px; width: calc(100% - 20px); height: calc(100% - 28px); overflow: visible; } .plank span { position: absolute; left: 11px; bottom: 4px; font-size: 14.500px; } .plank[aria-pressed=true] { box-shadow: 0 0 0 3px var(--tin), 0 3px 6px #0007; } .more { display: flex; gap: 4px; margin: 6px 0 0 -10px; flex-wrap: wrap; } .kept { display: inline-flex; align-items: center; } .kept .t { max-width: 190px; overflow: hidden; text-overflow: ellipsis; } .kept .x { width: 44px; height: 44px; font-size: 20px; }
+#dials.many { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .dial { display: grid; grid-template-columns: 1fr auto; align-items: end; } .dial > * { position: relative; } .dial > :not(input) { z-index: 1; pointer-events: none; } .dial output { font-variant-numeric: tabular-nums; } .dial input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: none; margin: -7px 0 -5px; cursor: pointer; } .dial input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--tin) var(--p, 50%), #f3eedd66 0); } .dial input::-moz-range-track { height: 3px; background: #f3eedd66; } .dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 26px; margin-top: -11.500px; border-radius: 3px; background: var(--slip); box-shadow: 0 2px 4px #000a; } .dial input::-moz-range-thumb { width: 17px; height: 26px; border: 0; border-radius: 3px; background: var(--slip); }
+.places { display: grid; gap: 8px; } .place { position: relative; width: 148px; height: 76px; border-radius: 2px; overflow: hidden; box-shadow: 0 3px 7px #0008; border: 4px solid #f1ecdd; background: #f1ecdd; } .place svg { position: absolute; inset: 0; width: 100%; height: 100%; } .place[aria-pressed=true] { box-shadow: 0 0 0 3px var(--tin), 0 3px 7px #0008; }
+
+dialog { border: 0; padding: 24px 28px 24px; margin: auto; color: var(--ink); background: var(--slip); width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 14px 50px #000b; } dialog::backdrop { background: #0b1511a8; } dialog h2 { font-size: 24px; line-height: 1.15; } dialog p { margin: 6px 0 14px; } pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 500 15px/1.5 Recursive; font-variation-settings: "CASL" 0; background: #fffdf6; padding: 14px 16px; user-select: all; -webkit-user-select: all; } .foot { display: flex; gap: 8px; margin-top: 16px; } dialog .t:not(.solid) { text-decoration: underline; text-underline-offset: 4px; } dialog :focus-visible { outline-color: #1d4a68; }
+.gauge { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+
+@media (max-width: 1240px) { .tools { grid-template-columns: 200px minmax(280px, 1fr) minmax(240px, 1fr); } .places { grid-column: 1 / -1; grid-row: 2; display: flex; margin-top: 14px; } }
+@media (max-width: 860px) {
+  body { display: block; height: auto; overflow: visible; } .stage { position: sticky; top: 0; z-index: 4; height: clamp(230px, 36dvh, 330px); box-shadow: 0 4px 12px #0008; }
+  .bench { padding: 0 16px; box-shadow: none; display: flex; flex-direction: column; } .rail, .tools { display: contents; } .tools > * { margin-top: 20px; order: 4; } .tools > :first-child { order: 3; margin-top: 14px; }
+  .reads { flex: none; order: 1; padding: 12px 0 8px; min-height: 64px; } .steps { order: 2; margin: 0 -6px; } .steps .t { flex: 1; padding: 0 7px; white-space: normal; line-height: 1.15; font-size: 15px; } .acts { order: 9; position: sticky; bottom: 0; z-index: 3; margin: 22px -16px 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: #16251e; } .acts .solid { flex: 1; }
+  h1 { position: absolute; clip-path: inset(50%); } .field { margin: 0; } .places { display: flex; } .place { flex: 1; width: auto; height: 82px; } .tin { width: 56px; height: 48px; } .grip::before { inset: 9px; } .grip svg { width: 17px; } .note { bottom: 10px; }
+}
+@media (max-height: 800px) and (min-width: 861px) { .rail { min-height: 52px; margin-bottom: 6px; } .plank, .place { height: 66px; } .tins { margin-top: 8px; } .dial input { margin: -9px 0 -7px; } }
+@media (prefers-reduced-motion: reduce) { *, .moving .scene { transition: none !important; } }
+</style>
+</head>
+<body>
+<section class="stage" id="stage" aria-label="Where the word is painted"></section>
+<main class="bench">
+  <div class="rail"><div class="steps" id="steps" role="group" aria-label="Where you stand"></div><p class="reads" id="reads" role="status"></p><div class="acts"><button class="t" id="undo" disabled>Undo</button><button class="t" id="keep">Keep it</button><button class="t solid" id="take">Take the code</button></div></div>
+  <div class="tools">
+    <section><h1>Specimen</h1><label class="field">Paint this<input id="text" maxlength="28" autocomplete="off" spellcheck="false"></label><div class="tins" id="tins" role="radiogroup" aria-label="Paint"></div></section>
+    <section aria-label="Letters"><div class="planks" id="planks"></div><div class="more" id="more"></div><input type="file" id="file" hidden></section>
+    <section id="dials" aria-label="Exact settings"></section>
+    <section class="places" id="places" aria-label="Places"></section>
+  </div>
+</main>
+<dialog id="slip" aria-labelledby="slipHead"></dialog>
+<svg class="gauge" aria-hidden="true"><text id="gauge" font-size="100"></text></svg>
+<script>
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 860px)"), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+/* ---------- places. Everything is in picture pixels; `per` is how many of them make an inch in the real thing. */
+const PLACES = {
+  shop: { name: "The shop", w: 1536, h: 1024, area: [108, 82, 1336, 232], look: [66, 26, 1418, 400], per: 5.5, base: .46, ground: "#12303d", light: 1, world: { s: 7.13, cx: 772, cy: 494, gx: 782, gy: 938, sky: "#285672" }, steps: [["On the ladder", 0], ["Across the street", 60], ["End of the block", 240]], tins: [["Cream", "#dedfcf"], ["Yellow", "#d8b052"], ["Red", "#b04a36"], ["Black", "#0a1216"]], tin: 0 },
+  van: { name: "The van", w: 1536, h: 1024, area: [736, 300, 512, 270], look: [560, 214, 760, 470], per: 4.9, base: .29, ground: "#e5dbb8", world: { s: 4.92, cx: 772, cy: 497, gx: 800, gy: 806, sky: "#d9dcd9" }, steps: [["Beside it", 0], ["Across the street", 60], ["Down the road", 200]], tins: [["White", "#fffdf4"], ["Yellow", "#d9982a"], ["Red", "#b12f20"], ["Black", "#20272a"]], tin: 2 },
+  jar: { name: "The jar", w: 1280, h: 1024, area: [428, 470, 430, 210], look: [270, 392, 742, 366], per: 157, base: .3, ground: "#ddd2ad", world: { s: 13.2, cx: 740, cy: 504, gx: 644, gy: 938, sky: "#8d987e" }, steps: [["In your hand", 0], ["On the shelf", 4], ["Across the shop", 15]], tins: [["White", "#fffdf4"], ["Yellow", "#cf8f22"], ["Red", "#a92a20"], ["Black", "#23292a"]], tin: 3 },
+};
+/* ---------- letters. `thin` is the thinnest stroke as a share of the capital height, measured from the font files: rows are the second axis, columns the weight. */
+const FACES = {
+  anybody: { name: "Anybody", family: "Anybody", cap: .675, file: "anybody.woff2", axes: { wght: [100, 900], wdth: [50, 150] }, start: { wght: 760, wdth: 92, track: 0 }, thin: { by: "wdth", at: [50, 100, 150], w: [100, 300, 500, 700, 900], t: [[.015, .064, .128, .183, .247], [.015, .069, .128, .173, .227], [.015, .074, .138, .188, .247]] } },
+  fraunces: { name: "Fraunces", family: "Fraunces", cap: .7, file: "fraunces.woff2", axes: { wght: [100, 900], opsz: [9, 144], SOFT: [0, 100], WONK: [0, 1] }, start: { wght: 600, opsz: 144, SOFT: 0, WONK: 0, track: 0 }, thin: { by: "opsz", at: [9, 40, 144], w: [100, 300, 500, 700, 900], t: [[.033, .048, .076, .114, .157], [.029, .043, .071, .119, .162], [.019, .043, .095, .143, .176]] } },
+  recursive: { name: "Recursive", family: "Recursive", cap: .7, file: "recursive.woff2", axes: { wght: [300, 1000], CASL: [0, 1] }, start: { wght: 800, CASL: 1, track: 0 }, thin: { by: "CASL", at: [0, 1], w: [300, 500, 700, 1000], t: [[.067, .129, .162, .257], [.067, .129, .167, .248]] } },
+  commissioner: { name: "Commissioner", family: "Commissioner", cap: .713, file: "commissioner.woff2", axes: { wght: [100, 900], FLAR: [0, 100] }, start: { wght: 640, FLAR: 100, track: .02 }, thin: { by: "FLAR", at: [0, 100], w: [100, 300, 500, 700, 900], t: [[.042, .079, .126, .168, .248], [.042, .079, .126, .164, .252]] } },
+};
+const DIAL = { wght: "Weight", wdth: "Width", track: "Letter spacing", h: "Letter height", opsz: "Drawn for size", SOFT: "Soft corners", WONK: "Odd letters", CASL: "Casual", FLAR: "Flared ends", slnt: "Slant", ital: "Italic" }, WIDE = [-.04, .6];
+
+const first = { text: "Warm bread", face: "anybody", place: "shop", step: 0, h: 1, tin: {}, v: {}, kept: [] }; let S = structuredClone(first), past = [], trying = null;
+try { const o = JSON.parse(localStorage.getItem("specimen")); if (o && PLACES[o.place] && FACES[o.face]) S = { ...S, ...o, step: 0 }; } catch {}
+const save = () => { if (FACES[S.face].file) try { localStorage.setItem("specimen", JSON.stringify(S)); } catch {} }, snap = () => { past.push(JSON.stringify(S)); if (past.length > 80) past.shift(); $("undo").disabled = false; };
+const vals = f => S.v[f] ||= { ...FACES[f].start }, live = () => trying ? { face: trying.face, v: trying.v || vals(trying.face) } : { face: S.face, v: vals(S.face) };
+
+/* ---------- measuring and fitting */
+const tune = (f, v) => Object.keys(FACES[f].axes).map(a => `"${a}" ${+(v[a] ?? FACES[f].axes[a][0]).toFixed(3)}`).join(", ") || "normal", known = new Map();
+function wide(f, v, text) { const s = tune(f, v), key = f + s + text; if (known.has(key)) return known.get(key); const g = $("gauge"); g.style.fontFamily = `"${FACES[f].family}"`; g.style.fontVariationSettings = s; g.textContent = text; const w = g.getComputedTextLength() / 100; if (known.size > 4000) known.clear(); if (document.fonts.check(`20px "${FACES[f].family}"`)) known.set(key, w); return w; }
+const span = (f, v, text) => wide(f, v, text) + (v.track || 0) * Math.max(0, [...text].length - 1);
+/* find the axis value whose word is `want` ems wide */
+function reach(f, v, text, want) { const ax = FACES[f].axes.wdth; if (!ax) return { ...v, track: clamp((want - wide(f, v, text)) / Math.max(1, [...text].length - 1), ...WIDE) }; let [a, b] = ax; for (let i = 0; i < 11; i++) { const m = (a + b) / 2; span(f, { ...v, wdth: m }, text) < want ? a = m : b = m; } return { ...v, wdth: (a + b) / 2 }; }
+function fit(f, v, place, text = S.text || " ") {
+  const P = PLACES[place], cap = clamp(P.area[3] * P.base * S.h, 1, P.area[3] * .92); let fs = cap / FACES[f].cap, u = v; const room = P.area[2]; let short = false;
+  if (span(f, u, text) * fs > room + .5) { u = reach(f, u, text, room / fs); if (!FACES[f].axes.wdth) u.track = Math.max(u.track, Math.min(v.track || 0, 0)); const w = span(f, u, text) * fs; if (w > room + 1) { fs *= room / w; short = true; } }
+  return { v: u, fs, cap: fs * FACES[f].cap, width: span(f, u, text) * fs, short };
+}
+const paint = (place, k = S.tin[place] ?? PLACES[place].tin) => PLACES[place].tins[k];
+function lettering(f, F, place, color, text = S.text) { const P = PLACES[place], [x, y, w, h] = P.area; return `<text class="word" x="${(x + (w - F.width) / 2).toFixed(2)}" y="${(y + h / 2 + F.cap / 2).toFixed(2)}" font-size="${F.fs.toFixed(2)}" fill="${color}" style="font-family:'${FACES[f].family}';font-variation-settings:${tune(f, F.v).replace(/"/g, "'")};letter-spacing:${((F.v.track || 0) * F.fs).toFixed(2)}px">${esc(text)}</text>`; }
+
+/* ---------- plain measures */
+const feet = i => i < 12 ? `${i < 3 ? i.toFixed(2).replace(/0$/, "") : i < 9.95 ? i.toFixed(1) : Math.round(i)} in` : `${Math.floor(Math.round(i) / 12)} ft${Math.round(i) % 12 ? ` ${Math.round(i) % 12} in` : ""}`, dist = f => f < 10 ? f.toFixed(1).replace(".0", "") : f < 100 ? Math.round(f) : Math.round(f / 10) * 10;
+function thinnest(f, v) { const T = FACES[f].thin; if (!T) return null; const at = (list, x) => { let i = 0; while (i < list.length - 2 && x > list[i + 1]) i++; return [i, clamp((x - list[i]) / (list[i + 1] - list[i]), 0, 1)]; }, [r, p] = at(T.at, v[T.by] ?? T.at[0]), [c, q] = at(T.w, v.wght), m = (a, b, k) => a + (b - a) * k; return m(m(T.t[r][c], T.t[r][c + 1], q), m(T.t[r + 1][c], T.t[r + 1][c + 1], q), p); }
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.920 : ((x + .055) / 1.055) ** 2.400); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, against = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+/* 30 feet of reading distance for every inch of letter is the sign trade's rule; a stroke thinner than one minute of arc is gone. */
+function verdict(f, F) {
+  const P = PLACES[S.place], inch = F.cap / P.per, far = inch * 30, t = thinnest(f, F.v), gone = t ? t * inch * 25.400 / .000291 / 304.800 : 1e9, [where, d] = P.steps[S.step], [tin, c] = paint(S.place);
+  if (!S.text.trim()) return "Nothing painted yet. Type a word.";
+  if (against(c, P.ground) < 1.900) return `${tin} barely shows on this ${S.place === "jar" ? "label" : S.place === "van" ? "van" : "board"}. Try another tin.`;
+  if (!d) return `Letters ${feet(inch)} high. You can read them from about ${dist(far)} feet away${gone < far ? `, but the thin strokes fade after ${dist(gone)}` : ""}.`;
+  const at = `From ${d} feet: `; if (d > far) return at + `too far. Letters this high read to about ${dist(far)} feet.`; if (d > gone) return at + `you can make it out, but the thin strokes are gone. Make it heavier.`; return at + "it reads.";
+}
+
+/* ---------- the stage: one picture, one camera */
+let cam = { k: 1, x: 0, y: 0 }, F, settle;
+$("stage").innerHTML = `<svg class="scene" id="scene"></svg><svg class="marks" id="marks" aria-hidden="true"></svg><div id="word" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100"></div><button class="grip side" id="gl" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6 3 12l6 6M3 12h18"/></svg></button><button class="grip side" id="gr" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 6 6 6-6 6M21 12H3"/></svg></button><button class="grip up" id="gu" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6-6 6 6M12 3v18"/></svg></button><p class="note" id="note" role="status"></p>`;
+function aim() {
+  const P = PLACES[S.place], el = $("stage"), W = el.clientWidth, H = el.clientHeight, d = P.steps[S.step][1], sc = $("scene"); let k, x, y;
+  if (!d) { const [lx, ly, lw, lh] = P.look; k = Math.max(Math.min(W / lw, H / lh), W / P.w, H / P.h); const top = S.place === "shop"; x = clamp(W / 2 - (lx + lw / 2) * k, W - P.w * k, 0); y = clamp(top ? -ly * k : H / 2 - (ly + lh / 2) * k, H - P.h * k, 0); }
+  else { const eye = small.matches ? 13 : 24; const w = P.world; k = Math.min(96 * eye / (d * 12) / P.per, W * .92 / P.area[2], H * .76 / (w.gy - 60)); x = W / 2 - w.gx * k; y = Math.max(H * .84 - w.gy * k, H - (w.gy + (640 - w.cy) * w.s) * k); }
+  cam = { k, x, y }; sc.setAttribute("viewBox", `0 0 ${P.w} ${P.h}`); sc.style.width = P.w + "px"; sc.style.height = P.h + "px"; sc.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${k.toFixed(5)})`; el.style.backgroundColor = P.world.sky; el.classList.toggle("far", !!d); el.classList.toggle("flat", !P.light); el.classList.toggle("lamp", !!P.light);
+}
+function move() { const el = $("stage"); el.classList.add("moving"); aim(); clearTimeout(settle); settle = setTimeout(() => { el.classList.remove("moving"); stage(); }, calm.matches ? 0 : 1020); }
+function stage() {
+  const P = PLACES[S.place], { face, v } = live(); F = fit(face, v, S.place); const sc = $("scene"); if (sc.dataset.p !== S.place) { const w = P.world, X = w.gx - w.cx * w.s, Y = w.gy - w.cy * w.s, wide = 1536 * w.s, tall = 640 * w.s, far = x => `<image href="assets/${S.place}-far.webp" width="${wide}" height="${tall}" preserveAspectRatio="none" transform="${x}"/>`, pic = `href="assets/${S.place}.webp" width="${P.w}" height="${P.h}"`;
+    sc.innerHTML = `<defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="${P.w}" height="${P.h}"><image href="assets/${S.place}-mask.webp" width="${P.w}" height="${P.h}"/></mask><radialGradient id="shade"><stop offset="0" stop-opacity=".62"/><stop offset=".6" stop-opacity=".34"/><stop offset="1" stop-opacity="0"/></radialGradient></defs><g class="world">${far(`translate(${X} ${Y})`)}${far(`translate(${X + 2} ${Y}) scale(-1 1)`)}${far(`translate(${X + 2 * wide - 2} ${Y}) scale(-1 1)`)}${P.light ? "" : `<ellipse cx="${w.gx}" cy="${w.gy - 8}" rx="${S.place === "van" ? 560 : 280}" ry="${S.place === "van" ? 40 : 26}" fill="url(#shade)"/>`}<image ${pic} mask="url(#cut)"/></g><image class="near" ${pic}/><g></g>`; sc.dataset.p = S.place; } sc.lastElementChild.innerHTML = lettering(face, F, S.place, paint(S.place)[1]);
+  const sx = q => cam.x + q * cam.k, sy = q => cam.y + q * cam.k, [ax, ay, aw, ah] = P.area, mid = ax + aw / 2, L = sx(mid - F.width / 2), R = sx(mid + F.width / 2), base = sy(ay + ah / 2 + F.cap / 2), cap = sy(ay + ah / 2 - F.cap / 2), x0 = sx(ax), x1 = sx(ax + aw), y0 = sy(ay), y1 = sy(ay + ah), under = Math.min(base + Math.max(22, F.cap * cam.k * .36), y1 + 4), label = feet(F.width / P.per), lw = label.length * 8.500 + 16, full = F.width > aw - 2, gap = small.matches ? 19 : 26, rim = small.matches ? 17 : 25;
+  const n = (a, b, c, d, cls = "") => `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" class="${cls}"/>`, corner = (x, y, i, j) => `<path d="M${x + 16 * i} ${y}H${x}V${y + 16 * j}"/>`;
+  $("marks").innerHTML = n(x0, base, x1, base, "faint") + n(x0, cap, x1, cap, "faint") + corner(x0, y0, 1, 1) + corner(x1, y0, -1, 1) + corner(x0, y1, 1, -1) + corner(x1, y1, -1, -1) + n(L, under - 7, L, under + 7) + n(R, under - 7, R, under + 7) + n(L, under, (L + R - lw) / 2, under) + n((L + R + lw) / 2, under, R, under) + `<text x="${((L + R) / 2).toFixed(1)}" y="${(under + 5.500).toFixed(1)}" text-anchor="middle">${label}</text>`;
+  const put = (el, x, y) => { el.style.left = x + "px"; el.style.top = y + "px"; }, m = (cap + base) / 2, half = $("stage").clientWidth; put($("gl"), Math.max(L - gap, rim), m); put($("gr"), Math.min(R + gap, half - rim), m); put($("gu"), (L + R) / 2, Math.max(cap - (small.matches ? 20 : 30), rim));
+  const w = $("word"); Object.assign(w.style, { left: L + "px", top: cap - 8 + "px", width: Math.max(R - L, 44) + "px", height: Math.max(base - cap + 16, 44) + "px" }); w.setAttribute("aria-label", "The word. Left and right arrows pull it wider or narrower, up and down make it heavier or lighter."); w.setAttribute("aria-valuenow", Math.round(F.width / aw * 100)); w.setAttribute("aria-valuetext", `${label} wide${full ? ", fills the board" : ""}, weight ${Math.round(F.v.wght ?? 400)}`);
+  $("reads").textContent = verdict(face, F); return F;
+}
+
+/* ---------- the bench */
+function dials() {
+  const f = S.face, A = FACES[f].axes, v = F.v, P = PLACES[S.place], rows = [["wght", ...(A.wght || [])], ["wdth", ...(A.wdth || [])], ["track", ...WIDE], ["h", .4, 1.900], ...Object.keys(A).filter(a => !["wght", "wdth"].includes(a)).map(a => [a, ...A[a]])].filter(r => r.length === 3 && !(r[0] === "track" && A.wdth)), out = $("dials");
+  if (out.dataset.f !== f + S.place) { out.dataset.f = f + S.place; out.classList.toggle("many", rows.length > 4); out.innerHTML = rows.map(([k, a, b]) => `<label class="dial" for="d-${k}"><span>${esc(DIAL[k] || k)}</span><output id="o-${k}"></output><input type="range" id="d-${k}" data-k="${k}" min="${a}" max="${b}" step="${b - a <= 2 ? (k === "WONK" ? 1 : .005) : b - a > 200 ? 1 : .5}"></label>`).join(""); }
+  for (const [k, a, b] of rows) { const x = k === "h" ? F.cap / (P.area[3] * P.base) : v[k] ?? a, d = $("d-" + k); d.value = x; d.style.setProperty("--p", clamp((x - a) / (b - a), 0, 1) * 100 + "%"); const s = k === "h" ? feet(F.cap / P.per) : k === "track" ? (x * 100).toFixed(0) + "%" : k === "WONK" ? (x > .5 ? "on" : "off") : b - a <= 2 ? Math.round(x * 100) + "%" : Math.round(x) + (k === "wdth" ? "%" : ""); $("o-" + k).textContent = s; d.setAttribute("aria-valuetext", s); }
+}
+function bench() {
+  const shown = S.text.trim() || "Aa";
+  $("planks").innerHTML = Object.entries(FACES).map(([f, o]) => { const v = vals(f), w = span(f, v, shown); return `<button class="plank" data-f="${f}" aria-pressed="${f === S.face}"><svg viewBox="0 0 ${(w * 100).toFixed(1)} ${o.cap * 100 + 22}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text y="${o.cap * 100 + 2}" font-size="100" fill="currentColor" style="font-family:'${o.family}';font-variation-settings:${tune(f, v).replace(/"/g, "'")};letter-spacing:${(v.track || 0) * 100}px">${esc(shown)}</text></svg><span>${esc(o.name)}</span></button>`; }).join("");
+  $("more").innerHTML = `<button class="t" id="own">Hang your own font</button><button class="t" id="fill">Fill the ${S.place === "jar" ? "label" : S.place === "van" ? "side" : "board"}</button>` + S.kept.map((k, i) => `<span class="kept"><button class="t" data-kept="${i}" title="Go back to this one">${esc(FACES[k.face].name)} ${Math.round(k.v.wght ?? 400)}</button><button class="x" data-drop="${i}" aria-label="Throw away the kept ${esc(FACES[k.face].name)}">×</button></span>`).join("");
+  $("tins").innerHTML = PLACES[S.place].tins.map(([n, c], i) => `<button class="tin" role="radio" data-i="${i}" aria-checked="${c === paint(S.place)[1]}" aria-label="${n}" tabindex="${c === paint(S.place)[1] ? 0 : -1}" style="--c:${c}"><i></i></button>`).join("");
+  $("steps").innerHTML = PLACES[S.place].steps.map(([n, d], i) => `<button class="t" data-i="${i}" aria-pressed="${i === S.step}">${n}</button>`).join(""); if ($("text").value !== S.text) $("text").value = S.text; $("undo").disabled = !past.length; places();
+}
+function places() { $("places").innerHTML = Object.entries(PLACES).map(([k, P]) => { const [x, y, w, h] = P.area, z = k === "shop" ? [40, 0, 1456, 770] : k === "van" ? [545, 190, 880, 470] : [230, 280, 820, 440]; return `<button class="place" data-p="${k}" aria-pressed="${k === S.place}" aria-label="${P.name}"><svg viewBox="${z.join(" ")}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class="${P.light ? "" : "flat"}"><image href="assets/${k}.webp" width="${P.w}" height="${P.h}"/>${lettering(S.face, fit(S.face, vals(S.face), k), k, paint(k)[1])}</svg></button>`; }).join(""); }
+const all = () => { stage(); dials(); bench(); }; let lazy = 0, quiet; const touch = () => { stage(); dials(); clearTimeout(lazy); lazy = setTimeout(() => { bench(); save(); }, 90); };
+function note(t, ms = 2600) { clearTimeout(quiet); $("note").textContent = t; if (t) quiet = setTimeout(() => $("note").textContent = "", ms); }
+
+/* ---------- pulling the letters */
+function pull(width, from) {
+  const f = S.face, P = PLACES[S.place], fs = F.fs, room = P.area[2], want = clamp(width, 1, room), v = reach(f, from, S.text, want / fs), ax = FACES[f].axes.wdth || WIDE, x = FACES[f].axes.wdth ? v.wdth : v.track, name = FACES[f].name; S.v[f] = v;
+  const got = span(f, v, S.text) * fs; if (width > room + 6 && got > room - 3) note(`That’s the edge of the ${S.place === "jar" ? "label" : S.place === "van" ? "side" : "board"}. It fits.`); else if (width > got + 8 && x > ax[1] - .01 * (ax[1] - ax[0])) note(FACES[f].axes.wdth ? `${name} doesn’t go any wider. Taller letters would fill it.` : "Any further apart and it stops being a word."); else if (width < got - 8 && x < ax[0] + .01 * (ax[1] - ax[0])) note(`${name} doesn’t go any narrower.`); else if (!FACES[f].axes.wdth && Math.abs(width - got) < 8) note(`${name} has one width, so the letters move apart.`, 1400); else note("");
+}
+function press(w, from) { const f = S.face, ax = FACES[f].axes.wght; if (!ax) return note("This font has one weight."); if (w > ax[1] + 14) note(`That’s as heavy as ${FACES[f].name} gets.`); else if (w < ax[0] - 14) note(`That’s as light as ${FACES[f].name} gets.`); else note(""); S.v[f] = { ...from, wght: clamp(w, ...ax) }; }
+const hands = new Map(); let grab = null;
+$("stage").addEventListener("pointerdown", e => { const t = e.target.closest("#word, .grip"); if (!t || S.step) return; e.preventDefault(); t.setPointerCapture?.(e.pointerId); hands.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!grab) snap(); const box = $("stage").getBoundingClientRect(), mid = box.left + cam.x + (PLACES[S.place].area[0] + PLACES[S.place].area[2] / 2) * cam.k; grab = { way: t.id === "gu" ? "y" : t.id === "word" ? "" : "x", x: e.clientX, y: e.clientY, w: F.width, side: t.id === "gl" ? -1 : t.id === "gr" ? 1 : e.clientX < mid ? -1 : 1, v: { ...F.v }, d: 0 }; if (hands.size === 2) { const [a, b] = [...hands.values()]; grab.d = Math.abs(a.x - b.x); grab.dy = (a.y + b.y) / 2; grab.way = ""; } vals(S.face); });
+$("stage").addEventListener("pointermove", e => {
+  if (!grab || !hands.has(e.pointerId)) return; hands.set(e.pointerId, { x: e.clientX, y: e.clientY }); const G = grab;
+  if (hands.size === 2 && G.d) { const [a, b] = [...hands.values()], d = Math.abs(a.x - b.x) - G.d, y = G.dy - (a.y + b.y) / 2; if (!G.way) { if (Math.max(Math.abs(d), Math.abs(y)) < 8) return; G.way = Math.abs(d) >= Math.abs(y) ? "x" : "y"; } G.way === "x" ? pull(G.w + d / cam.k, G.v) : press(G.v.wght + y * 3.500, G.v); return touch(); }
+  const dx = e.clientX - G.x, dy = G.y - e.clientY; if (!G.way) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return; G.way = Math.abs(dx) >= Math.abs(dy) ? "x" : "y"; } G.way === "x" ? pull(G.w + 2 * dx * G.side / cam.k, G.v) : press(G.v.wght + dy * (small.matches ? 6 : 4), G.v); touch();
+});
+for (const n of ["pointerup", "pointercancel"]) $("stage").addEventListener(n, e => { hands.delete(e.pointerId); if (!hands.size && grab) { if (JSON.stringify(S) === past.at(-1)) past.pop(); grab = null; $("undo").disabled = !past.length; } });
+let held = 0; const step = fn => { if (Date.now() - held > 900) snap(); held = Date.now(); fn(); touch(); };
+$("word").addEventListener("keydown", e => { const x = { ArrowRight: 1, ArrowLeft: -1 }[e.key], y = { ArrowUp: 1, ArrowDown: -1 }[e.key], big = e.shiftKey ? 4 : 1; if (!x && !y) return; e.preventDefault(); step(() => x ? pull(F.width + x * PLACES[S.place].area[2] * .012 * big, { ...F.v }) : press((F.v.wght ?? 400) + y * 15 * big, { ...F.v })); });
+
+/* ---------- everything else on the bench */
+$("dials").addEventListener("input", e => { const k = e.target.dataset.k, x = +e.target.value; step(() => { if (k === "h") S.h = x; else S.v[S.face] = { ...vals(S.face), [k]: x }; }); if ((k === "wdth" || k === "track") && Math.abs((F.v[k] ?? 0) - x) > (k === "wdth" ? 1 : .01)) note("That’s the edge. Lower letters would leave more room."); else if (k === "h" && F.short) note("Any taller and the word runs off the end."); });
+$("text").addEventListener("input", e => { if (Date.now() - held > 900) snap(); held = Date.now(); S.text = e.target.value; touch(); note(""); if (F.short) note("A long one. The letters had to come down in size to fit."); });
+$("steps").onclick = e => { const b = e.target.closest("[data-i]"); if (!b || +b.dataset.i === S.step) return; S.step = +b.dataset.i; note(""); move(); stage(); for (const x of $("steps").children) x.setAttribute("aria-pressed", x === b); };
+$("places").onclick = e => { const b = e.target.closest("[data-p]"); if (!b || b.dataset.p === S.place) return; snap(); S.place = b.dataset.p; S.step = 0; note(""); aim(); all(); save(); $("places").querySelector("[aria-pressed=true]").focus(); };
+$("tins").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; snap(); S.tin[S.place] = +b.dataset.i; all(); save(); $("tins").children[S.tin[S.place]].focus(); }; $("tins").onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = PLACES[S.place].tins.length; $("tins").children[((S.tin[S.place] ?? PLACES[S.place].tin) + d + n) % n].click(); };
+/* hold a plank up to the board before you choose it */
+const planks = $("planks"); planks.addEventListener("pointerover", e => { const b = e.target.closest(".plank"); if (!b || e.pointerType !== "mouse" || b.dataset.f === S.face) return; trying = { face: b.dataset.f }; $("stage").dataset.try = 1; stage(); }); const letgo = () => { if (!trying) return; trying = null; delete $("stage").dataset.try; stage(); }; planks.addEventListener("pointerout", e => { if (!e.relatedTarget?.closest?.(".plank")) letgo(); else if (e.relatedTarget.closest(".plank").dataset.f === S.face) letgo(); });
+planks.onclick = e => { const b = e.target.closest(".plank"); if (!b) return; letgo(); if (b.dataset.f === S.face) return; snap(); S.face = b.dataset.f; all(); save(); planks.querySelector("[aria-pressed=true]").focus({ preventScroll: true }); };
+$("more").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; if (b.id === "own") return $("file").click();
+  if (b.id === "fill") { snap(); const f = S.face, P = PLACES[S.place]; if (S.step) { S.step = 0; move(); } let v = { ...vals(f) }, best = S.h; const loose = u => FACES[f].axes.wdth ? u : { ...u, track: Math.min(u.track, .1) }; for (let h = S.h; h <= 1.900; h += .02) { S.h = best = h; F = fit(f, loose(reach(f, v, S.text || " ", 1e3)), S.place); if (F.width >= P.area[2] - 1) break; } S.h = best; F = fit(f, { ...v, track: Math.min(v.track || 0, .1) }, S.place); S.v[f] = loose(reach(f, v, S.text || " ", P.area[2] / F.fs)); all(); save(); return note(F.width > P.area[2] - 3 ? "Edge to edge." : "As far as these letters go. They stay letters."); }
+  if (b.dataset.kept) { snap(); const k = S.kept[+b.dataset.kept]; S.face = k.face; S.v[k.face] = { ...k.v }; S.h = k.h; S.text = k.text; all(); save(); } if (b.dataset.drop) { snap(); S.kept.splice(+b.dataset.drop, 1); all(); save(); note("Thrown away. Undo brings it back."); }
+};
+$("keep").onclick = () => { if (S.kept.length > 3) return note("Four is plenty to choose between. Throw one away first."); snap(); S.kept.push({ face: S.face, v: { ...F.v }, h: S.h, text: S.text }); bench(); save(); note("Kept. It’s under the letters."); };
+const undo = () => { if (!past.length) return; const was = S.place, st = S.step; S = JSON.parse(past.pop()); if (S.place !== was || S.step !== st) aim(); all(); save(); note(""); }; $("undo").onclick = undo; addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey && e.target.id !== "text") { e.preventDefault(); undo(); } });
+
+/* ---------- code */
+$("take").onclick = () => {
+  const o = FACES[S.face], v = F.v, A = o.axes, r = x => +x.toFixed(2), px = Math.round(small.matches ? 72 : 120), own = Object.keys(A).filter(a => !["wght", "wdth"].includes(a)).map(a => `"${a}" ${r(v[a])}`).join(", ");
+  const code = `@font-face {\n  font-family: "${o.name}";\n  src: url("${o.file || o.from}")${o.file ? ' format("woff2")' : ""};${A.wght ? `\n  font-weight: ${A.wght.join(" ")};` : ""}${A.wdth ? `\n  font-stretch: ${A.wdth[0]}% ${A.wdth[1]}%;` : ""}\n}\n\n.sign {\n  font-family: "${o.name}", sans-serif;\n  font-size: ${px}px;${A.wght ? `\n  font-weight: ${Math.round(v.wght)};` : ""}${A.wdth ? `\n  font-stretch: ${r(v.wdth)}%;` : ""}${own ? `\n  font-variation-settings: ${own};` : ""}${v.track ? `\n  letter-spacing: ${r(v.track)}em;` : ""}\n  color: ${paint(S.place)[1]};\n}`;
+  $("slip").innerHTML = `<h2 id="slipHead">“${esc(S.text.trim() || "Aa")}” in ${esc(o.name)}</h2><p>${o.file ? "The font is free to use (Open Font License) and sits in this page’s assets folder." : "Check that your font’s license covers websites."}</p><pre tabindex="0">${esc(code)}</pre><div class="foot"><button class="t solid" id="copy">Copy</button><button class="t" id="shut">Back to the board</button></div>`; $("slip").showModal(); $("copy").focus(); $("shut").onclick = () => $("slip").close();
+  $("copy").onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(code); } catch { ok = false; } if (!ok) { getSelection().selectAllChildren($("slip").querySelector("pre")); ok = document.execCommand("copy"); } $("copy").textContent = ok ? "Copied" : "Selected. Now press copy"; };
+};
+
+/* ---------- your own font: read its axes out of the file */
+function axesOf(buf) { const d = new DataView(buf), n = d.getUint16(4), tag = o => String.fromCharCode(...new Uint8Array(buf, o, 4)), out = {}; let at = 0; for (let i = 0; i < n; i++) if (tag(12 + i * 16) === "fvar") at = d.getUint32(12 + i * 16 + 8); if (!at) return out; const start = at + d.getUint16(at + 4), count = d.getUint16(at + 8), size = d.getUint16(at + 10); for (let i = 0; i < count; i++) { const o = start + i * size, f = k => d.getInt32(o + k) / 65536; out[tag(o)] = [f(4), f(12), f(8)]; } return out; }
+$("file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return; const buf = await file.arrayBuffer(), head = buf.byteLength > 12 ? new DataView(buf).getUint32(0) : 0, plain = [0x10000, 0x4f54544f, 0x74727565].includes(head), web = [0x774f4646, 0x774f4632].includes(head);
+  if (!plain && !web) return note(`“${file.name}” isn’t a font. A .ttf, .otf, .woff or .woff2 file will hang here.`, 6000);
+  let axes = {}; try { const family = "Own" + Date.now(), face = new FontFace(family, buf, { weight: "1 1000", stretch: "25% 200%" }); await face.load(); document.fonts.add(face); if (plain) axes = axesOf(buf); const c = document.createElement("canvas").getContext("2d"); c.font = `200px "${family}"`; const cap = c.measureText("H").actualBoundingBoxAscent / 200 || .7; snap(); known.clear(); const start = { track: 0 }; for (const a in axes) { start[a] = axes[a][2]; axes[a] = axes[a].slice(0, 2); } FACES.own = { name: file.name.replace(/\.\w+$/, "").slice(0, 40), family, cap, from: file.name, axes, start }; delete S.v.own; S.kept = S.kept.filter(k => k.face !== "own"); S.face = "own"; $("dials").dataset.f = ""; all(); note(Object.keys(axes).length ? "It’s up. It stays until you close the page." : plain ? "It’s up. This one has a single shape, so only the spacing and height move." : "It’s up. I can only read the settings inside .ttf and .otf files, so this one keeps one shape.", 6000); } catch { note(`“${file.name}” looks like a font but won’t open. It may be damaged.`, 6000); }
+};
+$("stage").addEventListener("dragover", e => e.preventDefault()); $("stage").addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files.length) { $("file").files = e.dataTransfer.files; $("file").dispatchEvent(new Event("change")); } });
+
+if (S.face === "own") S.face = "anybody"; S.kept = S.kept.filter(k => FACES[k.face]); $("text").value = S.text; aim(); all();
+Promise.all(Object.values(FACES).map(o => document.fonts.load(`20px "${o.family}"`))).then(() => { known.clear(); all(); }); new ResizeObserver(() => { aim(); stage(); dials(); }).observe($("stage"));
+</script>
+</body>
+</html>

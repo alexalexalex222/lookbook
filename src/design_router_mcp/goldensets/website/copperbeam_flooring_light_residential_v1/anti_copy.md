@@ -1,5 +1,3 @@
-- Do not reuse Copperbeam Flooring wording, brand initials, or the `FOUNDATION OF ELEGANCE.` headline pattern.
-- Do not copy the exact cream and walnut palette values one-to-one.
-- Do not preserve the exact editorial serif cadence or the same material-gallery layout if the target business needs a different proof surface.
-- Do not reuse flooring-specific imagery, hardwood language, or the `Est. 1986` legacy story unless the target business actually owns that history.
-- Borrow the warm restraint, split-hero discipline, and phone-first residential clarity only.
+- Do not reuse Copperbeam's name, room photograph, dog, chalk line or installer's sentences.
+- Do not lift the room-and-floor setup onto a business whose buyer is not picturing a surface in a space; find what that buyer is trying to imagine.
+- Borrow the method (change it, age it, count it, send it), not the layout or the blue.

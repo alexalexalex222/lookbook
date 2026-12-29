@@ -1,6 +1,7 @@
-# Aperture — Settings
+# Diary settings
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Aperture — Settings is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Point at what bothers you in a living diary and a cloth wire runs to its switch. Every change today is on tape.
+
+- **Take:** Find a setting by pointing at its effect. Keep a readable, undoable record of changes.
+- **Pick it for:** preferences, admin settings, accessibility options.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

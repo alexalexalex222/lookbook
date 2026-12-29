@@ -1,3 +1,3 @@
-# Developer Docs Quickstart Dark — Route Prompt
+# Epoch quickstart: when to use
 
-Use for developer-documentation, SDK, CLI, database, API, or infrastructure quickstart pages that need a navigable docs shell, right-hand page outline, code blocks, copy affordances, callouts, and footer taxonomy.
+Use for a developer quickstart whose product can be shown working, such as a database, sync, queue or auth service. Keep a calm text column beside a small live model that each step changes, with an editable file, exact errors and a phone layout that keeps the model in view.

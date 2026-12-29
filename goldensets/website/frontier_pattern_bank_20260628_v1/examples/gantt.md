@@ -1,6 +1,7 @@
-# Meridian — Project Timeline
+# Meridian: when do we cook again?
 
-- archetype: `appshell`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `service_clarity`
-- motif_tags: `sidebar_nav`, `command_surface`, `glass_panel`, `specification_table`, `market_table`
-- Meridian — Project Timeline is a productivity app shell with master/detail navigation. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A kitchen rebuild on tape and string. Move the late tiles and only what waits for them moves. The room above shows itself on any day.
+
+- **Take:** Keep one plain answer at the top and let the plan argue with it. Show the result on each date.
+- **Pick it for:** project plans, renovations, launch schedules.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

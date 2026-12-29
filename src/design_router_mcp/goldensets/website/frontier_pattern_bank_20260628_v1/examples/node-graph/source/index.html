@@ -1,0 +1,1577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxgraph: wire a shadow puppet</title>
+<style>
+@font-face{font-family:Chivo;src:url(assets/chivo.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--felt:#2c5955;--ink:#2a180a;--paper:#fbf2dd;--wood:#e3ba80;--wood-edge:#94622f;--walnut:#4e301a;--shadow:#170d06}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font:500 16px/1.3 Chivo,system-ui,sans-serif;background:var(--walnut);color:var(--paper);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.bar{display:flex;align-items:center;gap:6px;padding:7px 14px;background-color:var(--walnut);background-image:var(--grain,none);box-shadow:0 3px 8px #00000059;position:relative;z-index:6}
+h1{font-size:27px;font-weight:900;letter-spacing:-.025em;margin-right:auto}
+.tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 13px;border-radius:10px;font-weight:700;font-size:15px}
+.tool:hover:not(:disabled){background:#fff2cd24}
+.tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#play{min-width:150px;background:var(--paper);color:var(--ink)}
+#play:hover{background:#fff}
+.work{flex:1;min-height:0;position:relative;display:grid;grid-template:"board theatre" minmax(0,1fr) "board note" 184px / minmax(0,1fr) clamp(440px,42%,660px)}
+.board{grid-area:board;position:relative;overflow:hidden;touch-action:none;background-color:var(--felt);background-image:var(--felt-nap,none);cursor:grab}
+.board.panning{cursor:grabbing}
+.board::after{content:"";position:absolute;inset:6px;border:2px dashed #fbf2dd47;border-radius:14px;box-shadow:inset 0 0 70px #051e1c59;pointer-events:none}
+.cords{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:hidden}
+.world{position:absolute;left:0;top:0;z-index:3;transform-origin:0 0}
+.cords.over{z-index:4}
+.theatre{grid-area:theatre;position:relative;z-index:1;display:grid;grid-template:"post picker" 60px "post cloth" minmax(0,1fr) / 124px minmax(0,1fr);padding:0 14px 0 0;background-color:var(--walnut);background-image:var(--grain,none);box-shadow:-6px 0 18px #00000059}
+.picker{grid-area:picker;display:flex;justify-content:center;align-items:center;gap:6px}
+.picker button{min-height:44px;padding:0 20px;border-radius:22px;font-weight:800;border:2px solid #fbf2dd59}
+.picker button[aria-checked=true]{background:linear-gradient(#f8e2a0,#d4a443);color:var(--ink);border-color:#f8e2a0}
+.cloth{grid-area:cloth;position:relative;overflow:hidden;border-radius:6px;background:#f2a83c;touch-action:none;box-shadow:0 0 0 7px #2e1b0e}
+.lamp,.weave,.rim,.shadows,#drapes{position:absolute;inset:0;width:100%;height:100%}
+.lamp{background:radial-gradient(ellipse 75% 70% at 50% 42%,var(--hot),var(--mid) 52%,var(--edge) 108%)}
+.lamp[data-c=amber]{--hot:#ffedb4;--mid:#f8ae38;--edge:#b45412}
+.lamp[data-c=rose]{--hot:#ffe0cc;--mid:#f07a68;--edge:#8c2a39}
+.lamp[data-c=sea]{--hot:#e4fbe6;--mid:#48c4ab;--edge:#115660}
+.lamp[data-c=night]{--hot:#e8edff;--mid:#7e9ae8;--edge:#27336f}
+.lamp[data-c=leaf]{--hot:#fbfdd0;--mid:#b2d152;--edge:#466019}
+.weave{background:repeating-linear-gradient(90deg,#5a280012 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,#fffae617 0 1px,transparent 1px 3px),linear-gradient(90deg,#501e001f,transparent 9%,transparent 30%,#fff0c814 36%,transparent 44%,transparent 68%,#501e0012 74%,transparent 82%,#501e0029)}
+.rim{box-shadow:inset 0 10px 24px #280f0073,inset 0 0 60px #46190047;pointer-events:none}
+#drapes{pointer-events:none}
+/* Moving drawings get their own layers, so the cloth, wood and felt are not repainted with them. */
+#stage,.cords,.face,.block h3 output{will-change:transform}
+.shadows path,.shadows circle{fill:var(--shadow);fill-rule:evenodd}
+.shadows .rod{fill:none;stroke:var(--shadow);stroke-width:2.6;stroke-linecap:round;opacity:.5}
+.shadows .line{fill:none;stroke:var(--shadow);stroke-linecap:round;stroke-linejoin:round}
+.shadows .glow{fill:#fffae199}
+.shadows .faint{fill:none;stroke:#46190038;stroke-width:3;stroke-linecap:round}
+.shadows .far{opacity:.55}
+.shadows .cut{fill:none;stroke:#f6b84e;stroke-width:3;stroke-linecap:round}
+.post{grid-area:post;position:relative;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,4vh,38px)}
+.post::before{content:"";position:absolute;left:20px;width:10px;top:12%;bottom:12%;border-radius:5px;background:#2e1b0e;box-shadow:0 1px 0 #ffe1b42e}
+.post .socket{position:relative}
+.socket{display:grid;place-items:center;touch-action:none;border-radius:50%}
+.socket i{display:block;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#1d1005 0 30%,#7a5416 33% 40%,#fbe7a8 46%,#d3a23f 70%,#8c6118 100%);box-shadow:0 2px 4px #00000073}
+.socket.col i{border-radius:5px;background:linear-gradient(#1d1005,#1d1005) center/10px 10px no-repeat,linear-gradient(135deg,#fbe7a8,#d3a23f 55%,#8c6118)}
+.socket.can i{box-shadow:0 0 0 5px #fff,0 0 0 9px #ffffff59}
+.socket.cant i{opacity:.45}
+.socket.armed i{box-shadow:0 0 0 5px #ff6a45,0 0 0 9px #fff}
+.socket.invite i{box-shadow:0 0 0 4px var(--paper),0 0 0 7px #e8503a}
+.socket.shake i{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.post .socket{display:flex;align-items:center;gap:8px;min-height:48px;padding-left:9px;border-radius:24px;font-weight:800;font-size:15px;text-align:left}
+.post .socket i{width:30px;height:30px;flex:none}
+.post .socket.full{color:#ffd98a}
+.note{grid-area:note;position:relative;z-index:6;padding:12px 14px;background-color:var(--walnut);background-image:var(--grain,none);box-shadow:-6px 0 18px #00000059}
+.slip{height:100%;overflow:auto;background:var(--paper);color:var(--ink);border-radius:8px;padding:12px 16px;box-shadow:0 4px 10px #0000004c}
+.slip h2{font-size:24px;text-wrap:balance;font-weight:900;letter-spacing:-.02em;line-height:1.15}
+.slip p{margin-top:5px;font-size:16px;line-height:1.35}
+.note.open .slip{position:absolute;left:14px;right:14px;bottom:12px;width:auto;height:auto;min-height:calc(100% - 24px);box-shadow:0 -8px 30px #00000073}
+.hint{display:flex;flex-direction:column;justify-content:center;padding:14px 24px}
+.hint h2{font-size:clamp(24px,2.2vw,32px)}
+.hint p{font-size:18px;margin-top:8px;text-wrap:balance}
+.cardhead{display:flex;align-items:center;gap:6px}
+.cardhead h2{margin-right:auto;font-size:21px}
+.act{min-height:44px;min-width:44px;padding:0 14px;border:2px solid var(--ink);border-radius:8px;font-weight:800;font-size:14px}
+.act.fill{background:var(--ink);color:var(--paper)}
+.row.typed{grid-template-columns:60px minmax(0,1fr) 76px}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:14px}
+.row output{font-variant-numeric:tabular-nums;text-align:right;font-weight:900}
+.row input[type=number]{width:100%;min-height:44px;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:0 10px;font-weight:800}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#b98c50}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--ink);border:4px solid #e9b957}
+input:disabled{opacity:.4}
+.swatches{display:flex;align-items:center;gap:2px;font-weight:700;font-size:14px}
+.swatches b{width:52px}
+.swatch{width:44px;height:44px;display:grid;place-items:center;position:relative}
+.swatch input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.swatch span{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink)}
+.swatch input:checked+span{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.swatch input:focus-visible+span{outline:3px solid #1c6fd0;outline-offset:4px}
+.block{position:absolute;width:172px;height:108px;padding:8px 12px 0;border-radius:14px;background-color:var(--wood);background-image:var(--grain,none);color:var(--ink);box-shadow:inset 0 2px 0 #fff0cdb2,0 7px 0 var(--wood-edge),0 16px 20px #081c1a73;touch-action:none;cursor:grab}
+.block.sel{outline:4px solid #fff;outline-offset:3px}
+.block.lifted{cursor:grabbing;box-shadow:inset 0 2px 0 #fff0cdb2,0 9px 0 var(--wood-edge),0 30px 30px #081c1a73;z-index:2}
+.block h3{display:flex;justify-content:space-between;align-items:center;height:22px;font-size:16px;font-weight:900;white-space:nowrap}
+.block h3 output{min-width:38px;height:22px;border-radius:11px;background:#2a180adb;color:var(--paper);font-size:13px;font-weight:800;text-align:center;line-height:22px;font-variant-numeric:tabular-nums}
+.face{margin-top:6px;height:60px;border-radius:9px;overflow:hidden;box-shadow:inset 0 3px 6px #1e0f0066}
+.face svg{display:block;width:100%;height:100%}
+.f-wave{background:#234f80}
+.f-wind{background:#9fd0d6}
+.f-hand{background:#a94428}
+.f-lazy{background:#56733d}
+.f-times,.f-plus,.f-paint{background:#fbf2dd}
+.f-dial{box-shadow:none;overflow:visible}
+.f-dial svg{cursor:ns-resize;overflow:visible}
+.block .socket{position:absolute;width:calc(44px / var(--k,1));height:calc(44px / var(--k,1));transform:translate(-50%,-50%)}
+.port-name{position:absolute;font-size:11px;font-weight:800;color:#fff;pointer-events:none;text-shadow:0 1px 2px #00000099}
+.f-paint~.port-name{color:var(--ink);text-shadow:none}
+.tray{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px;border-radius:14px;background-color:#6d4526;background-image:var(--grain,none);box-shadow:inset 0 3px 9px #00000073,0 3px 0 #3d2412}
+.piece{width:78px;min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:10px;background-color:var(--wood);color:var(--ink);font-weight:800;font-size:13px;box-shadow:0 4px 0 var(--wood-edge);touch-action:none;cursor:grab}
+.piece:active{transform:translateY(3px);box-shadow:0 1px 0 var(--wood-edge)}
+.piece svg{width:38px;height:26px;border-radius:5px}
+.tray.drop{background-image:none;background-color:#a8442c}
+.tray.drop::after{content:"Let go to put it away";position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;background:#a8442c;font-weight:900;font-size:18px}
+.tray .close,.add{display:none}
+.drag-ghost{position:fixed;z-index:20;pointer-events:none;transform:translate(-50%,-50%) rotate(-4deg)}
+.view{position:absolute;z-index:5;left:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.map{width:140px;height:92px;border-radius:10px;background:#102a28bf;border:2px solid #fbf2dd4c;touch-action:none;cursor:pointer;display:block}
+.zoom{display:flex;gap:4px}
+.zoom button{width:44px;height:44px;border-radius:10px;background:#102a28bf;font-size:24px;font-weight:700;display:grid;place-items:center}
+.zoom svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4}
+.tag{position:absolute;z-index:8;width:250px;padding:11px 14px;border-radius:10px;background:#b23a22;color:#fff;font-weight:700;font-size:15px;line-height:1.3;box-shadow:0 8px 20px #00000066;pointer-events:none}
+
+@media (max-width:820px){
+  .bar{padding:4px 8px;gap:2px}
+  h1{font-size:23px}
+  .tool{padding:0;width:44px}
+  .tool span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #play{min-width:44px}
+  .work{grid-template:"theatre" auto "board" minmax(0,1fr) "note" 86px / minmax(0,1fr)}
+  .theatre{grid-template:"cloth" clamp(196px,32vh,330px) "post" 74px / minmax(0,1fr);padding:0;box-shadow:0 6px 14px #00000059}
+  .cloth{box-shadow:none;border-radius:0}
+  .picker{grid-area:cloth;align-self:start;justify-content:flex-start;position:relative;z-index:2;padding:7px 8px;gap:5px}
+  .picker button{min-height:44px;padding:0 13px;font-size:14px;background:#2e1b0ed1;border-color:transparent}
+  .post{flex-direction:row;justify-content:space-around;gap:0}
+  .post::before{left:6%;right:6%;width:auto;top:auto;bottom:15px;height:8px}
+
+  .post .socket{flex-direction:column;justify-content:flex-end;gap:3px;padding:0 0 6px;width:66px;min-height:74px;border-radius:12px;font-size:13px;text-align:center}
+  .note{padding:7px 8px;box-shadow:0 -4px 12px #0000004c}
+  .note .slip{padding:6px 12px;width:calc(100% - 68px)}
+  .slip h2{font-size:17px}
+  .slip p{margin-top:1px;font-size:13.5px;line-height:1.25}
+  .hint{padding:6px 12px}
+  .hint h2{font-size:17px}
+  .hint p{margin-top:2px;font-size:13.5px}
+  .note.open{overflow:visible}
+  .note.open .slip{left:8px;right:8px;bottom:7px;max-height:62vh;padding:8px 14px 10px}
+  .note.open .slip p{display:none}
+  .note.drop .slip{background:#a8442c;color:#fff;font-weight:900}
+  .note.drop .slip>*{display:none}
+  .note.drop .slip::before{content:"Let go to put it away"}
+  .add{display:grid;place-items:center;position:absolute;right:8px;top:9px;width:60px;height:68px;border-radius:12px;background:var(--wood);color:var(--ink);font-size:36px;font-weight:700;line-height:1;box-shadow:0 4px 0 var(--wood-edge)}
+  .tray{display:none;left:8px;right:8px;bottom:8px}
+  .tray.open{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;padding:10px}
+  .tray.open .piece{width:auto}
+  .tray.open .close{display:block;grid-column:1/-1;min-height:44px;font-weight:800}
+  .block{width:138px;padding:8px 9px 0}
+  .block h3{font-size:14px}
+  .view{left:auto;right:8px;top:8px;align-items:flex-end}
+  .map{width:88px;height:62px}
+  .zoom button:not([data-zoom=fit]){display:none}
+  .view.all-seen{display:none}
+}
+@media (min-width:821px) and (max-height:560px){
+  .work{grid-template-rows:minmax(0,1fr) 92px}
+  .post{gap:2px}
+  .post .socket{min-height:44px}
+  .hint h2{font-size:18px}
+  .hint p{font-size:14px;margin-top:2px}
+  .hint{padding:6px 14px}
+  .tray{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
+  .piece{flex:none}
+  .view{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <h1>Fluxgraph</h1>
+    <button class="tool" id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+    <button class="tool" id="redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button>
+    <button class="tool" id="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Clear board</span></button>
+    <button class="tool" id="play"></button>
+  </header>
+
+  <main class="work" id="work">
+    <section class="board" id="board" aria-label="Felt board with your blocks">
+      <div class="world" id="world"></div>
+      <div class="view" id="viewbox">
+        <svg class="map" id="map" tabindex="0" role="img" aria-label="Small map of the board. Arrow keys move the view."></svg>
+        <div class="zoom">
+          <button data-zoom="out" aria-label="Zoom out">−</button>
+          <button data-zoom="fit" aria-label="Show every block"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+          <button data-zoom="in" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <div class="tray" id="tray" role="group" aria-label="Spare blocks"></div>
+    </section>
+
+    <section class="theatre" aria-label="Shadow theater">
+      <div class="picker" id="picker" role="radiogroup" aria-label="Puppet"></div>
+      <div class="cloth" id="cloth" tabindex="0">
+        <div class="lamp" id="lampA" data-c="amber"></div>
+        <div class="lamp" id="lampB" data-c="amber" style="opacity:0"></div>
+        <div class="weave"></div>
+        <svg class="shadows" id="scenery" aria-hidden="true"></svg>
+        <svg class="shadows" id="stage" aria-hidden="true"></svg>
+        <svg id="drapes" aria-hidden="true"></svg>
+        <div class="rim"></div>
+      </div>
+      <div class="post" id="post" role="group" aria-label="Theater sockets"></div>
+    </section>
+
+    <div class="note" id="note"></div>
+    <svg class="cords" id="cords" aria-hidden="true"></svg>
+    <svg class="cords over" id="beads" aria-hidden="true"></svg>
+  </main>
+  <p class="sr" id="said" role="status"></p>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const work = $('#work'), board = $('#board'), world = $('#world'), cordLayer = $('#cords'), note = $('#note');
+const cloth = $('#cloth'), stage = $('#stage'), post = $('#post'), tray = $('#tray'), map = $('#map');
+const phoneQuery = matchMedia('(max-width:820px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const coarse = matchMedia('(pointer:coarse)').matches;
+const SAVE_KEY = 'fluxgraph-theatre-1';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (dt, tau) => 1 - Math.exp(-dt / tau);
+const fmt = v => (Math.abs(v) < .05 ? 0 : v).toFixed(1);
+const svg = (tag, attrs = {}, parent) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (parent) parent.append(el);
+  return el;
+};
+
+/* Felt and wood grain, painted once and reused as backgrounds. */
+function texture(w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'), w, h);
+  return `url(${c.toDataURL()})`;
+}
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+document.documentElement.style.setProperty('--felt-nap', texture(240, 240, (g, w, h) => {
+  for (let i = 0; i < 5200; i++) {
+    const x = rand() * w, y = rand() * h, a = rand() * 6.3, len = 2 + rand() * 4;
+    g.strokeStyle = rand() > .5 ? `rgba(215,255,240,${rand() * .11})` : `rgba(0,22,20,${rand() * .17})`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  }
+}));
+document.documentElement.style.setProperty('--grain', texture(420, 190, (g, w, h) => {
+  for (let i = 0; i < 46; i++) {
+    const y = rand() * h, wave = 1 + rand() * 4, turn = rand() * 6.3;
+    g.strokeStyle = `rgba(80,35,0,${.05 + rand() * .17})`; g.lineWidth = .5 + rand() * 1.8;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 14) g[x ? 'lineTo' : 'moveTo'](x, y + Math.sin(x / w * 6.283 + turn) * wave);
+    g.stroke();
+  }
+}));
+
+/* ---------- blocks ---------- */
+const COLOURS = { amber: '#f6a934', rose: '#ee6f62', sea: '#3fbfa8', night: '#7291e4', leaf: '#a9c94a' };
+const mixColour = c => {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const a = rgb(COLOURS[c.a]), b = rgb(COLOURS[c.b]);
+  return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], c.m))).join(',')})`;
+};
+const faceSvg = inner => `<svg viewBox="0 0 120 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}</svg>`;
+const sumFace = sign => faceSvg(`<text x="60" y="39" text-anchor="middle" font-size="23" font-weight="900" fill="#2a180a"><tspan class="a"></tspan><tspan fill="#b23a22"> ${sign} </tspan><tspan class="b"></tspan></text>`);
+
+const KINDS = {
+  wave: {
+    name: 'Wave', say: 'Swings up and down, over and over.', live: true,
+    p: { speed: 1.2, size: .9 }, rows: [['speed', 'How fast', .2, 3], ['size', 'How big', 0, 1]],
+    out: [{ id: 'out' }],
+    run(b, ins, dt) { b.phase += dt * b.p.speed; return { out: Math.sin(b.phase * 6.2832) * b.p.size }; },
+    face: faceSvg('<line x1="0" y1="30" x2="120" y2="30" stroke="#6d93bf" stroke-width="1" stroke-dasharray="3 4"/><path class="line" fill="none" stroke="#fbf2dd" stroke-width="3.5"/><circle class="dot" cx="60" cy="30" r="7" fill="#ffc64a" stroke="#2a180a" stroke-width="2"/>'),
+    paint(b, el) {
+      if (b.drawn !== b.p.size) {
+        b.drawn = b.p.size;
+        let d = '';
+        for (let x = 0; x <= 180; x += 3) d += `${x ? 'L' : 'M'}${x} ${(30 - Math.sin(x / 60 * 6.2832) * 19 * b.p.size).toFixed(1)}`;
+        el.querySelector('.line').setAttribute('d', d);
+      }
+      el.querySelector('.line').setAttribute('transform', `translate(${-((b.phase % 1) * 60).toFixed(2)})`);
+      el.querySelector('.dot').setAttribute('cy', (30 - b.value.out * 19).toFixed(1));
+    },
+  },
+  wind: {
+    name: 'Wind', say: 'Gusts from calm to strong. Never the same twice.', live: true,
+    p: { force: .9 }, rows: [['force', 'How hard', 0, 1]],
+    out: [{ id: 'out' }],
+    run(b, ins, dt) {
+      b.phase += dt; b.spin += dt * 620 * (b.value ? b.value.out : 0);
+      const t = b.phase;
+      return { out: clamp(.52 + .3 * Math.sin(t * 1.7) + .2 * Math.sin(t * 4.1 + 1) + .09 * Math.sin(t * 9.7 + 2), 0, 1) * b.p.force };
+    },
+    face: faceSvg('<g fill="none" stroke="#27606a" stroke-width="3" stroke-linecap="round"><path d="M5 17h24q8 0 7-7"/><path d="M2 31h30"/><path d="M9 45h20q8 0 7 6"/></g><path d="M73 30v34" stroke="#5b3a22" stroke-width="4"/><g class="spin"><path d="M73 30 73 4 90 13Z" fill="#c4442a"/><path d="M73 30 99 30 90 47Z" fill="#f2b13a"/><path d="M73 30 73 56 56 47Z" fill="#234f80"/><path d="M73 30 47 30 56 13Z" fill="#56733d"/></g><circle cx="73" cy="30" r="4" fill="#2a180a"/>'),
+    paint(b, el) { el.querySelector('.spin').setAttribute('transform', `rotate(${(b.spin % 360).toFixed(1)} 73 30)`); },
+  },
+  hand: {
+    name: 'Your hand', say: coarse ? 'Drag your finger on the cloth.' : 'Move the mouse, or use the arrow keys on the cloth.',
+    p: {}, rows: [],
+    out: [{ id: 'x', name: 'across' }, { id: 'y', name: 'up' }],
+    run: () => ({ x: hand.x, y: hand.y }),
+    face: faceSvg('<path d="M6 30h82M47 5v50" stroke="#e79b7f" stroke-width="1.5" stroke-dasharray="3 4"/><circle class="dot" cx="47" cy="30" r="8" fill="#fbf2dd" stroke="#2a180a" stroke-width="2.5"/>'),
+    paint(b, el) {
+      const dot = el.querySelector('.dot');
+      dot.setAttribute('cx', (47 + hand.x * 32).toFixed(1)); dot.setAttribute('cy', (30 - hand.y * 20).toFixed(1));
+    },
+  },
+  dial: {
+    name: 'Dial', say: 'Holds one number. Drag it up or down.',
+    p: { value: .5 }, rows: [['value', 'Set it', -1, 1]],
+    out: [{ id: 'out' }],
+    run: b => ({ out: b.p.value }),
+    face: faceSvg('<g stroke="#2a180a" stroke-width="2.5" stroke-linecap="round"><path d="M35 54l-5 5M28 30h-7M36 9l-5-5M60 2v-6M84 9l5-5M92 30h7M85 54l5 5"/></g><circle cx="60" cy="31" r="27" fill="#7a4a24" stroke="#2a180a" stroke-width="2"/><circle cx="60" cy="31" r="20" fill="#8f5a2c"/><path class="needle" d="M60 31V8" stroke="#fbf2dd" stroke-width="5" stroke-linecap="round"/>'),
+    paint(b, el) { el.querySelector('.needle').setAttribute('transform', `rotate(${b.p.value * 135} 60 31)`); },
+  },
+  times: {
+    name: 'Times', say: 'Multiplies. One side turns the other up and down.',
+    p: {}, rows: [],
+    in: [{ id: 'a' }, { id: 'b' }], out: [{ id: 'out' }],
+    run: (b, ins) => ({ out: ins.a === undefined && ins.b === undefined ? 0 : (ins.a ?? 1) * (ins.b ?? 1) }),
+    face: sumFace('×'),
+    paint(b, el) { el.querySelector('.a').textContent = b.ins.a === undefined ? '?' : fmt(b.ins.a); el.querySelector('.b').textContent = b.ins.b === undefined ? '?' : fmt(b.ins.b); },
+  },
+  plus: {
+    name: 'Plus', say: 'Adds two numbers, and stops at 1 or -1.',
+    p: {}, rows: [],
+    in: [{ id: 'a' }, { id: 'b' }], out: [{ id: 'out' }],
+    run: (b, ins) => ({ out: clamp((ins.a ?? 0) + (ins.b ?? 0), -1, 1) }),
+    face: sumFace('+'),
+    paint(b, el) { KINDS.times.paint(b, el); },
+  },
+  lazy: {
+    name: 'Slowpoke', say: 'Follows a number, late and smoothly.',
+    p: { delay: .5 }, rows: [['delay', 'How slow', .1, 2]],
+    in: [{ id: 'a' }], out: [{ id: 'out' }],
+    run(b, ins, dt, real) {
+      const goal = ins.a ?? 0;
+      b.at += (goal - b.at) * ease(real, b.p.delay);
+      if (Math.abs(goal - b.at) > .004) unsettled = true; else b.at = goal;
+      return { out: b.at };
+    },
+    face: faceSvg('<path d="M6 46h108" stroke="#c9dca8" stroke-width="3" stroke-linecap="round"/><circle class="goal" cy="24" r="6" fill="none" stroke="#ffe08a" stroke-width="3"/><g class="snail"><path d="M-17 45q3-7 12-5h17q4-1 4-9l3 0q3 14-5 14z" fill="#f4c98a"/><circle cx="-1" cy="31" r="12" fill="#c4442a"/><path d="M-1 31a3 3 0 1 1 4 3a7 7 0 1 1 3-10" fill="none" stroke="#fbf2dd" stroke-width="2"/><path d="M13 32l-1-9M16 32l5-8" stroke="#f4c98a" stroke-width="2.5" stroke-linecap="round"/></g>'),
+    paint(b, el) {
+      el.querySelector('.goal').setAttribute('cx', (60 + (b.ins.a ?? 0) * 40).toFixed(1));
+      el.querySelector('.snail').setAttribute('transform', `translate(${(60 + b.at * 40).toFixed(1)})`);
+    },
+  },
+  paint: {
+    name: 'Paint', say: 'Sends a color to the lamp. A number mixes the two.',
+    p: { from: 'rose', to: 'amber', mix: 0 }, rows: [['mix', 'Mix', -1, 1]],
+    in: [{ id: 'mix', name: 'mix' }], out: [{ id: 'out', kind: 'col' }],
+    run: (b, ins) => ({ out: { a: b.p.from, b: b.p.to, m: (clamp(ins.mix ?? b.p.mix, -1, 1) + 1) / 2 } }),
+    face: faceSvg('<path class="one" d="M28 12c13-3 22 7 18 18s-22 17-31 8-3-23 13-26z" stroke="#2a180a" stroke-width="2"/><path class="two" d="M90 12c14 1 20 14 14 25s-24 12-31 2 0-28 17-27z" stroke="#2a180a" stroke-width="2"/><rect class="now" x="48" y="19" width="24" height="24" rx="12" stroke="#2a180a" stroke-width="3"/>'),
+    paint(b, el) {
+      el.querySelector('.one').setAttribute('fill', COLOURS[b.p.from]);
+      el.querySelector('.two').setAttribute('fill', COLOURS[b.p.to]);
+      el.querySelector('.now').setAttribute('fill', mixColour(b.value.out));
+    },
+  },
+};
+
+/* ---------- the theatre sockets and puppets ---------- */
+const STAGE_PORTS = [{ id: 'lamp', kind: 'col' }, { id: 'move' }, { id: 'height' }, { id: 'across' }, { id: 'tilt' }];
+const PUPPETS = {
+  bird: { name: 'Bird', move: 'Wings', wide: 440, reach: .23, waiting: 'The bird is waiting.', going: 'It’s flying.' },
+  fish: { name: 'Fish', move: 'Tail', height: 'Depth', wide: 520, reach: .17, waiting: 'The fish is waiting.', going: 'It’s swimming.' },
+  dragon: { name: 'Dragon', move: 'Body', wide: 580, reach: .2, waiting: 'The dragon is asleep.', going: 'The dragon is up.' },
+};
+const portLabel = id => ({ lamp: 'Lamp', move: PUPPETS[puppet].move, height: PUPPETS[puppet].height || 'Height', across: 'Across', tilt: 'Tilt' })[id];
+
+/* A show: blocks as [type, wide x, wide y (fractions of the board), phone x, phone y, settings]. */
+const SHOWS = {
+  bird: {
+    blocks: [['wave', .86, .18, 222, 112], ['wind', .14, .38, 58, 208], ['times', .56, .76, 22, 24]],
+    cords: [],
+  },
+  fish: {
+    blocks: [['wave', .86, .1, 214, 26, { speed: .9, size: .8 }], ['wind', .86, .42, 214, 186, { force: .8 }], ['wave', .04, .5, 22, 186, { speed: .2, size: .8 }], ['paint', .5, .86, 22, 26, { from: 'night', to: 'sea' }]],
+    cords: [[0, 'out', 'move'], [1, 'out', 'height'], [2, 'out', 'across'], [2, 'out', 3, 'mix'], [3, 'out', 'lamp']],
+  },
+  dragon: {
+    blocks: [['wave', .88, .08, 222, 186, { speed: .8, size: .9 }], ['hand', .1, .56, 30, 186], ['lazy', .52, .42, 14, 26, { delay: .5 }], ['lazy', .52, .74, 210, 26, { delay: .3 }]],
+    cords: [[0, 'out', 'move'], [1, 'x', 2, 'a'], [1, 'y', 3, 'a'], [2, 'out', 'across'], [3, 'out', 'height']],
+  },
+};
+
+/* ---------- state ---------- */
+const blocks = new Map();
+let cords = [], puppet = 'bird', nextId = 1;
+let view = { x: 0, y: 0, k: 1 };
+let selected = null, armed = null, gesture = null, unsettled = false;
+let playing = !calm.matches;
+const hand = { x: 0, y: 0 };
+const past = [], future = [];
+
+const blockWidth = () => phoneQuery.matches ? 138 : 172;
+const isStage = ref => ref.node === 'stage';
+const portList = (b, dir) => KINDS[b.type][dir] || [];
+/* Where a socket sits on its block and which way its cord leaves.
+   Wide screens flow left to right; phones flow upwards, towards the theatre. */
+function portSpot(b, dir, id) {
+  const list = portList(b, dir), i = list.findIndex(p => p.id === id), w = blockWidth(), out = dir === 'out';
+  if (phoneQuery.matches) return { x: list.length === 1 ? w / 2 : w * (.22 + i * .56), y: out ? -6 : 114, nx: 0, ny: out ? -1 : 1 };
+  return { x: out ? w : 0, y: list.length === 1 ? 66 : 44 + i * 44, nx: out ? 1 : -1, ny: 0 };
+}
+function placeSockets(b) {
+  b.el.querySelectorAll('.socket').forEach(el => {
+    const spot = portSpot(b, el.dataset.dir, el.dataset.port);
+    el.style.left = spot.x + 'px';
+    el.style.top = spot.y + 'px';
+    const label = b.el.querySelector(`.port-name[data-for="${el.dataset.port}"]`);
+    if (!label) return;
+    const up = phoneQuery.matches, out = el.dataset.dir === 'out';
+    label.style.left = up ? spot.x - 22 + 'px' : out ? 'auto' : '19px';
+    label.style.right = !up && out ? '19px' : 'auto';
+    label.style.top = up ? (out ? 38 : 79) + 'px' : spot.y - 7 + 'px';
+  });
+}
+const kindOf = ref => (isStage(ref) ? STAGE_PORTS : portList(blocks.get(ref.node), ref.dir)).find(p => p.id === ref.port).kind || 'num';
+const nameOf = id => id === 'stage' ? 'the theater' : KINDS[blocks.get(id).type].name;
+const placeName = ref => isStage(ref) ? portLabel(ref.port) : nameOf(ref.node);
+const cordInto = (node, port) => cords.find(c => c.to === node && c.in === port);
+const say = text => { $('#said').textContent = text; };
+
+function addBlock(type, x, y, params, id) {
+  const K = KINDS[type];
+  const b = { id: id || 'b' + nextId++, type, x, y, p: { ...K.p, ...params }, phase: 0, spin: 0, at: 0, ins: {} };
+  b.value = type === 'paint' ? K.run(b, {}) : null;
+  const el = document.createElement('div');
+  el.className = 'block';
+  el.dataset.id = b.id;
+  el.tabIndex = 0;
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', `${K.name} block. Enter for settings, arrow keys to move, Delete to remove.`);
+  let html = `<h3><span>${K.name}</span>${type === 'hand' || type === 'paint' ? '' : '<output></output>'}</h3><div class="face f-${type}">${K.face}</div>`;
+  for (const dir of ['in', 'out']) for (const p of portList(b, dir)) {
+    html += `<button class="socket${p.kind === 'col' ? ' col' : ''}" data-node="${b.id}" data-port="${p.id}" data-dir="${dir}"><i></i></button>`;
+    if (p.name) html += `<span class="port-name" data-for="${p.id}">${p.name}</span>`;
+  }
+  el.innerHTML = html;
+  b.el = el;
+  b.out = el.querySelector('output');
+  placeSockets(b);
+  world.append(el);
+  blocks.set(b.id, b);
+  moveBlock(b, x, y);
+  return b;
+}
+function moveBlock(b, x, y) {
+  b.x = x; b.y = y;
+  b.el.style.transform = `translate(${x}px,${y}px)`;
+}
+
+/* ---------- signals ---------- */
+function isLive(id, seen = new Set()) {
+  if (seen.has(id)) return false;
+  seen.add(id);
+  return !!KINDS[blocks.get(id).type].live || cords.some(c => c.to === id && isLive(c.from, seen));
+}
+let hasLiveCord = false;
+function evaluate(dt, real) {
+  const done = new Set();
+  const run = b => {
+    if (done.has(b.id)) return b.value;
+    done.add(b.id);
+    b.ins = {};
+    for (const c of cords) if (c.to === b.id) b.ins[c.in] = run(blocks.get(c.from))[c.out];
+    return (b.value = KINDS[b.type].run(b, b.ins, dt, real));
+  };
+  blocks.forEach(run);
+}
+const stageInput = port => {
+  const c = cordInto('stage', port);
+  return c ? blocks.get(c.from).value[c.out] : undefined;
+};
+
+/* ---------- cords ---------- */
+const geo = { board: { x: 0, y: 0, w: 0, h: 0 }, cloth: null, stage: {} };
+const ropes = svg('g', {}, cordLayer), beads = $('#beads');
+const ghost = svg('path', { fill: 'none', stroke: '#fbf2dd', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-dasharray': '2 11' }, cordLayer);
+
+function portPoint(ref) {
+  if (isStage(ref)) {
+    const p = geo.stage[ref.port];
+    return { x: p.x, y: p.y, nx: phoneQuery.matches ? 0 : -1, ny: phoneQuery.matches ? 1 : 0 };
+  }
+  const b = blocks.get(ref.node), spot = portSpot(b, ref.dir, ref.port);
+  return {
+    x: geo.board.x + view.x + (b.x + spot.x) * view.k,
+    y: geo.board.y + view.y + (b.y + spot.y) * view.k,
+    nx: spot.nx, ny: spot.ny,
+  };
+}
+function curve(a, b, sway) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y), up = phoneQuery.matches;
+  const reach = up ? clamp(d * .42, 22, 110) : clamp(d * .34, 18, 90), sag = up ? 6 : clamp(18 + d * .14, 18, 76);
+  return [a,
+    { x: a.x + a.nx * reach + sway.x, y: a.y + a.ny * reach + sag + sway.y },
+    { x: b.x + b.nx * reach + sway.x, y: b.y + b.ny * reach + sag + sway.y },
+    b];
+}
+const pathOf = ([a, b, c, d]) => `M${a.x.toFixed(1)} ${a.y.toFixed(1)}C${b.x.toFixed(1)} ${b.y.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)} ${d.x.toFixed(1)} ${d.y.toFixed(1)}`;
+const along = (pts, t) => {
+  const u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return { x: pts.reduce((s, p, i) => s + p.x * w[i], 0), y: pts.reduce((s, p, i) => s + p.y * w[i], 0) };
+};
+
+function cordView(c) {
+  if (c.view) return c.view;
+  const g = svg('g', {}, ropes), plug = () => svg('circle', { r: 8, fill: '#e9bc55', stroke: '#6b4610', 'stroke-width': 2.5 }, g);
+  const stroke = (w, colour, extra) => svg('path', { fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', ...extra }, g);
+  const v = c.view = {
+    g,
+    shade: stroke(9, 'rgba(10,20,15,.3)', { transform: 'translate(3 9)' }),
+    edge: stroke(10, '#5a1a0c'), rope: stroke(7, '#ea5a3c'),
+    twist: stroke(5, 'rgba(255,230,200,.55)', { 'stroke-dasharray': '2 8' }),
+    hit: stroke(26, 'transparent', { style: 'pointer-events:stroke;cursor:pointer', class: 'hit', 'data-cord': c.id }),
+    plugs: [plug(), plug()],
+    bead: svg('g', {}, beads),
+    sway: { x: 0, y: 0, vx: 0, vy: 0 }, ends: null, t: .5, last: 0, quiet: 1,
+  };
+  v.ball = svg('rect', { x: -19, y: -12, width: 38, height: 24, rx: 12, fill: '#fbf2dd', stroke: '#5a1a0c', 'stroke-width': 2.5 }, v.bead);
+  v.text = svg('text', { y: 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 900, fill: '#2a180a' }, v.bead);
+  return v;
+}
+function removeCordViews() {
+  cords.forEach(c => { if (c.view) { c.view.g.remove(); c.view.bead.remove(); c.view = null; } });
+}
+
+function drawCords(dt) {
+  let moving = false;
+  for (const c of cords) {
+    const v = cordView(c);
+    const a = portPoint({ node: c.from, port: c.out, dir: 'out' }), b = portPoint({ node: c.to, port: c.in, dir: 'in' });
+    const s = v.sway;
+    if (v.ends && !calm.matches) {
+      s.x = clamp(s.x - (a.x - v.ends[0] + b.x - v.ends[2]) * .28, -40, 40);
+      s.y = clamp(s.y - (a.y - v.ends[1] + b.y - v.ends[3]) * .28, -40, 40);
+    }
+    v.ends = [a.x, a.y, b.x, b.y];
+    s.vx += (-170 * s.x - 8 * s.vx) * dt; s.vy += (-170 * s.y - 8 * s.vy) * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (Math.abs(s.x) + Math.abs(s.y) > .4 || Math.abs(s.vx) + Math.abs(s.vy) > 4) moving = true; else s.x = s.y = s.vx = s.vy = 0;
+
+    const pts = curve(a, b, s), d = pathOf(pts);
+    for (const part of [v.shade, v.edge, v.rope, v.twist, v.hit]) part.setAttribute('d', d);
+    v.plugs.forEach((plug, i) => { plug.setAttribute('cx', (i ? b : a).x); plug.setAttribute('cy', (i ? b : a).y); });
+
+    const value = blocks.get(c.from).value[c.out], colour = typeof value === 'object';
+    const level = colour ? value.m : value;
+    // The bead rolls towards the listener for as long as the number keeps changing.
+    if (Math.abs(level - v.last) > .0015) v.quiet = 0; else v.quiet += dt;
+    v.last = level;
+    if (v.quiet < .25) v.t = (v.t + dt * .5) % 1;
+    else if (Math.abs(v.t - .5) > .005) { v.t += (.5 - v.t) * ease(dt, .2); moving = true; }
+    const at = along(pts, .16 + v.t * .68), size = clamp(Math.min(v.t, 1 - v.t) / .1, .7, 1);
+    v.bead.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${size.toFixed(2)})`);
+    if (colour) {
+      const shade = mixColour(value);
+      v.rope.setAttribute('stroke', shade); v.edge.setAttribute('stroke', '#2a180a'); v.ball.setAttribute('fill', shade);
+      v.text.textContent = '';
+    } else v.text.textContent = fmt(value);
+    v.edge.setAttribute('stroke-width', selected?.cord === c.id ? 17 : 10);
+    if (!colour) v.edge.setAttribute('stroke', selected?.cord === c.id ? '#fff' : '#5a1a0c');
+  }
+
+  // The dashed cord: either the one in your hand, or the first one waiting to be made.
+  let d = '';
+  if (gesture?.kind === 'cord' && gesture.moved) {
+    const a = portPoint(gesture.from), b = gesture.snap ? portPoint(gesture.snap) : { x: gesture.x, y: gesture.y, nx: 0, ny: 0 };
+    d = pathOf(curve(a, b, { x: 0, y: 0 }));
+  } else if (!armed && !gesture) {
+    const wave = invitation();
+    if (wave) d = pathOf(curve(portPoint({ node: wave.id, port: 'out', dir: 'out' }), portPoint({ node: 'stage', port: 'move', dir: 'in' }), { x: 0, y: 0 }));
+  }
+  ghost.setAttribute('d', d);
+  return moving;
+}
+/* The Wave that should be plugged in first, while nothing drives the puppet. */
+function invitation() {
+  if (cords.some(c => c.to === 'stage' && c.in === 'move')) return null;
+  return [...blocks.values()].find(b => b.type === 'wave');
+}
+
+/* ---------- puppets ---------- */
+const scene = $('#scenery'), actor = svg('g', {}, stage);
+const size = { w: 400, h: 500 };
+const pose = { f: 0, h: 0, a: 0, tilt: 0, v: 0, lag: 0 };
+let trail = [], parts = null, now = 0;
+const path = (d, parent, attrs) => svg('path', { d, ...attrs }, parent);
+const set = (el, value) => el.setAttribute('transform', value);
+const at = (x, y, deg, s) => (lx, ly) => {
+  const r = deg * Math.PI / 180, c = Math.cos(r), n = Math.sin(r);
+  return { x: x + s * (lx * c - ly * n), y: y + s * (lx * n + ly * c) };
+};
+const rod = (el, from, dx) => el.setAttribute('d', `M${from.x.toFixed(1)} ${from.y.toFixed(1)}Q${(from.x + dx * .3).toFixed(1)} ${(from.y + size.h) / 2} ${(from.x + dx).toFixed(1)} ${size.h + 20}`);
+
+function wing(parent, cls) {
+  const root = svg('g', { class: cls }, parent);
+  path('M30 4C34-36 22-74-2-102L-70-86C-60-72-52-68-54-54C-44-52-38-44-40-30C-32-28-28-20-30-6C-18 14 18 18 30 4ZM-10-50q-2 12-15 14q8-8 6-16ZM4-44q-1 14-13 19q7-9 4-19ZM-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z', root);
+  const outer = svg('g', {}, root);
+  path('M28-10C20-64-24-116-102-138C-100-124-94-118-84-112C-98-108-108-100-108-88C-96-88-88-86-78-80C-90-74-96-66-96-52C-86-56-76-54-66-50C-74-42-78-32-76-22C-62-26-52-20-40 8C-18 14 14 8 28-10ZM-14-46C-32-66-50-84-76-106C-48-94-28-74-10-52ZM-16-24C-32-36-48-48-68-60C-46-54-28-40-12-28Z', outer);
+  return { root, outer };
+}
+
+function buildPuppet() {
+  actor.textContent = '';
+  trail = [];
+  const rods = [1, 2, 3].map(() => svg('path', { class: 'rod' }, actor));
+  if (puppet === 'bird') {
+    const g = svg('g', {}, actor);
+    const far = wing(g, 'far');
+    const legs = svg('g', {}, g);
+    path('M2 32L-14 58L-4 76M-4 76l-15 4M-4 76l3 11M-4 76l15 3M26 32L12 60L22 76M22 76l-13 5M22 76l5 11M22 76l15 2', legs, { class: 'line', 'stroke-width': 4.5 });
+    path('M-68-4C-100-10-136-24-178-40C-168-27-159-20-148-16L-192-12C-176-3-162 0-148 2L-188 20C-170 22-154 19-140 14L-164 40C-126 32-96 20-66 16ZM-144-21C-126-19-112-13-102-6C-118-8-132-13-144-21ZM-154-4C-136-5-120-1-106 5C-124 5-140 3-154-4ZM-144 24C-130 17-114 12-102 11C-114 19-128 23-144 24Z', g);
+    path('M-80 6C-58-20-20-32 18-24C36-22 46-34 50-48C56-68 86-74 100-55L160-37L101-35C96-24 84-20 74-23C67-20 69-6 63 8C52 32 20 42-12 37C-42 34-66 24-80 6ZM74.5-50a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0ZM55-40C62-34 66-25 64-16C58-23 55-31 55-40ZM-40 19q9-8 18 0q-9 8-18 0ZM-16 25q9-8 18 0q-9 8-18 0ZM9 26q9-8 18 0q-9 8-18 0ZM34 19q8-8 16-2q-8 8-16 2ZM106-43L138-39L106-40Z', g);
+    svg('circle', { cx: 83, cy: -50, r: 2.8 }, g);
+    path('M64-63C46-80 20-86-6-72C20-76 40-69 54-54ZM58-57C40-64 22-61 10-48C28-55 42-53 52-46Z', g);
+    const near = wing(g, ''), folded = svg('g', {}, g);
+    path('M36-14C14-36-38-38-78-24C-108-14-140-20-174-10C-152-6-140-3-134 1C-148 2-158 6-166 12C-138 12-112 11-90 13C-72 10-50 20-30 17C-4 20 28 10 36-14Z', folded);
+    path('M26-14C2-27-44-25-100-10M16 0C-12-7-58-6-128 3M-6 10C-32 7-60 7-92 9', folded, { class: 'cut' });
+    parts = { rods, g, far, near, folded, legs };
+  } else if (puppet === 'fish') {
+    const g = svg('g', {}, actor);
+    const tail = svg('g', {}, g);
+    path('M6-28C-20-20-42-10-60-11L-60 11C-42 10-20 20 6 28ZM-16-11c9 3 9 16 0 22c4-8 4-14 0-22ZM-38-7c6 2 6 10 0 14c3-5 3-9 0-14Z', tail);
+    const fin = svg('g', {}, tail);
+    path('M6-10C-14-34-44-62-84-68C-70-42-58-18-52 0C-58 18-70 42-84 68C-44 62-14 34 6 10ZM-10-12L-60-50L-16-8ZM-16-3L-48-10L-18 1ZM-16 6L-48 18L-16 10ZM-10 14L-60 52L-6 17Z', fin);
+    path('M-30-50C-14-96 34-116 80-100C60-86 52-74 56-54C30-64 0-64-30-50ZM-8-62L18-94L-2-62ZM14-66L42-100L20-66ZM34-66L60-96L40-65ZM-6 50C-14 74-30 86-52 90C-42 72-40 58-36 42Z', g);
+    let scales = '';
+    for (const [x, ys] of [[44, [-42, -18, 6, 30]], [18, [-44, -20, 4, 28]], [-8, [-32, -8, 16]], [-34, [-22, 2]]])
+      for (const y of ys) scales += `M${x} ${y}c15 3 15 17 0 20c8-6 8-14 0-20Z`;
+    path('M150 4C132-30 90-62 32-64C-8-64-40-48-66-26L-66 26C-40 46-8 62 32 60C86 58 128 36 146 17L114 9ZM94-15a13 13 0 1 0 26 0a13 13 0 1 0-26 0ZM78-42C58-20 56 14 72 40C67 15 67-15 78-42Z' + scales, g);
+    svg('circle', { cx: 110, cy: -15, r: 5.5 }, g);
+    const flipper = svg('g', {}, g);
+    path('M0-4C-12 18-30 38-58 42C-48 26-42 6-20-10ZM-14 8L-44 34L-20 4Z', flipper);
+    parts = { rods, g, tail, fin, flipper };
+  } else {
+    const segments = [];
+    for (let i = 12; i > 0; i--) {
+      const r = 27 - i * 1.45, g = svg('g', {}, actor), n = x => (x * r).toFixed(1);
+      let d = `M${n(-1.2)} 0a${n(1.2)} ${n(1)} 0 1 0 ${n(2.4)} 0a${n(1.2)} ${n(1)} 0 1 0 ${n(-2.4)} 0ZM${n(-.1)} ${n(-.6)}q${n(.85)} ${n(.6)} 0 ${n(1.2)}q${n(.35)} ${n(-.6)} 0 ${n(-1.2)}Z`;
+      d += `M${n(-.7)} ${n(-.75)}L${n(-1.15)} ${n(-1.95)}C${n(-.3)} ${n(-1.55)} ${n(.3)} ${n(-1.3)} ${n(.7)} ${n(-.75)}Z`;
+      if (i === 3 || i === 9) d += `M${n(-.3)} ${n(.8)}C${n(-.1)} ${n(1.5)} ${n(-.7)} ${n(1.8)} ${n(-.5)} ${n(2.3)}L${n(-.9)} ${n(2.7)}L${n(-.3)} ${n(2.5)}L${n(-.1)} ${n(2.9)}L${n(.15)} ${n(2.5)}L${n(.8)} ${n(2.7)}L${n(.35)} ${n(2.2)}C${n(.1)} ${n(1.8)} ${n(.9)} ${n(1.3)} ${n(.6)} ${n(.7)}Z`;
+      if (i === 12) d += 'M-6-2C-24-8-38-28-54-32C-44-15-46-6-34 0C-46 3-58 15-60 30C-42 17-22 17-4 6Z';
+      path(d, g);
+      segments[i - 1] = g;
+    }
+    const head = svg('g', {}, actor);
+    path('M-10-20C-30-38-54-38-74-27C-55-25-46-19-39-12C-58-10-71 1-78 17C-60 5-45 5-32 7C-45 17-48 30-45 44C-34 30-21 23-7 19ZM0-34C-10-64-34-83-66-85C-44-72-31-58-22-30ZM17-38C15-60 3-74-15-81C-2-68 2-53 2-38Z', head);
+    path('M-14-28C4-46 34-44 48-28C62-26 74-38 88-27C81-22 79-14 86-8C62-1 36 1 18-1L-6 11C-18 1-22-16-14-28ZM13-20a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM70-24q7-3 8 3q-6 1-8-3ZM34 0l5 10l6-11ZM54-1l5 10l6-11ZM71-4l4 9l5-10ZM-8 9L72 15C60 30 34 38 6 33C-7 30-17 20-8 9Z', head);
+    svg('circle', { cx: 24, cy: -20, r: 3.5 }, head);
+    path('M84-24C108-28 114-48 134-42M80-10C98 0 110-18 128-6', head, { class: 'line', 'stroke-width': 3 });
+    parts = { rods, head, segments };
+  }
+  buildScene();
+}
+
+const REACH_Y = .25;
+const midline = () => phoneQuery.matches ? .56 : .47;
+const puppetScale = () => Math.min(size.w / PUPPETS[puppet].wide, size.h / 420);
+const perch = () => ({ bird: [.56, phoneQuery.matches ? .66 : .62], fish: [.52, .68], dragon: [.53, .72] })[puppet];
+
+function buildScene() {
+  scene.textContent = '';
+  const { w, h } = size, s = puppetScale();
+  seed = 11;
+  if (puppet !== 'fish') svg('circle', { cx: w * .8, cy: h * .2, r: Math.min(w, h) * .09, class: 'glow' }, scene);
+  const blade = (x, height, lean) => `M${x - 5} ${h + 4}Q${x + lean * .2} ${h - height * .6} ${x + lean} ${h - height}Q${x + lean * .2 + 4} ${h - height * .5} ${x + 6} ${h + 4}Z`;
+  if (puppet === 'bird') {
+    let d = '';
+    for (let i = 0; i < 46; i++) {
+      const left = i % 2, x = left ? rand() * w * .27 : w - rand() * w * .22;
+      d += blade(x, 20 + rand() * h * (left ? .2 : .13), (rand() - .5) * 46);
+    }
+    path(d, scene);
+    for (const [fx, fh, lean] of [[.06, .27, -6], [.14, .21, 8], [.93, .18, 7]]) {
+      const x = w * fx, top = h - h * fh;
+      path(`M${x} ${h}Q${x} ${top + 40} ${x + lean} ${top}`, scene, { class: 'line', 'stroke-width': 3 });
+      svg('rect', { x: x + lean * .8 - 5, y: top + 4, width: 11, height: 34, rx: 5.5, fill: '#170d06', transform: `rotate(${lean} ${x} ${top + 20})` }, scene);
+    }
+    const [px, py] = perch(), x = w * px, y = h * py + 82 * s;
+    path(`M${w + 20} ${y - 2}C${x + 150 * s} ${y + 14} ${x + 60 * s} ${y - 6} ${x - 70 * s} ${y + 1}C${x + 40 * s} ${y + 7} ${x + 130 * s} ${y + 34} ${w + 20} ${y + 30}Z`, scene);
+    const leaf = (lx, ly, turn, k) => path('M0 0C10-13 30-13 44 0C30 13 10 13 0 0ZM6-1L36-1L36 1L6 1Z', scene, { transform: `translate(${lx} ${ly}) rotate(${turn}) scale(${k})` });
+    leaf(x + 92 * s, y + 4, -38, s); leaf(x + 122 * s, y + 18, 34, s * .9); leaf(x + 160 * s, y + 4, -62, s * 1.1); leaf(x - 68 * s, y + 1, 150, s * .7);
+  } else if (puppet === 'fish') {
+    for (let i = 0; i < 3; i++) {
+      let d = `M-10 ${h * (.06 + i * .055)}`;
+      for (let x = 0; x < w + 60; x += 56) d += 'q14-9 28 0t28 0';
+      path(d, scene, { class: 'faint' });
+    }
+    let d = '';
+    for (let i = 0; i < 30; i++) {
+      const x = i % 2 ? rand() * w * .24 : w - rand() * w * .2, tall = h * (.1 + rand() * .26), bend = 14 + rand() * 12;
+      d += `M${x - 6} ${h + 4}q${bend} ${-tall * .25} 2 ${-tall * .5}q${-bend} ${-tall * .25} 4 ${-tall * .5}q${-bend + 8} ${tall * .25} 2 ${tall * .5}q${bend} ${tall * .25} 0 ${tall * .5}Z`;
+    }
+    path(d, scene);
+    let stones = `M-10 ${h + 10}V${h - 14}`;
+    for (let x = -10; x < w + 20; x += 34) stones += `q${10 + rand() * 8} ${-14 - rand() * 14} 34 0`;
+    path(stones + `V${h + 10}Z`, scene);
+    for (const [fx, fy, r] of [[.8, .34, 7], [.84, .27, 4.5], [.78, .2, 9], [.16, .5, 5], [.19, .43, 3.5]])
+      svg('circle', { cx: w * fx, cy: h * fy, r, class: 'faint' }, scene).style.fill = 'rgba(255,255,240,.3)';
+  } else {
+    const hills = (base, rise, step, opacity) => {
+      let d = `M-20 ${h + 10}V${h - base}`;
+      for (let x = -20; x < w + 20; x += step) {
+        const peak = h - base - rise * (.5 + rand() * .6);
+        d += `Q${x + step * .3} ${peak + rise * .2} ${x + step * .5} ${peak}Q${x + step * .62} ${h - base - rise * .1} ${x + step} ${h - base * (.8 + rand() * .3)}`;
+      }
+      path(d + `V${h + 10}Z`, scene, { opacity });
+    };
+    hills(h * .07, h * .2, w * .36, .3);
+    hills(h * .025, h * .09, w * .28, 1);
+    for (const [fx, fy, k] of [[.1, .17, 1], [.56, .09, .7]])
+      path('M0 0c-8-20 20-30 30-16c4-24 40-22 42 0c18-10 36 4 26 18c-8 8-22 2-18-6M0 0c-16 0-20 14-2 16h120', scene, { class: 'faint', transform: `translate(${w * fx} ${h * fy}) scale(${k})` });
+  }
+}
+
+function buildDrapes() {
+  const drapes = $('#drapes'), { w, h } = size, phone = phoneQuery.matches;
+  const drop = phone ? 15 : 32, side = phone ? 11 : 21, swags = phone ? 5 : 4, span = w / swags;
+  drapes.textContent = '';
+  const cloth = (d, fill) => path(d, drapes, { fill });
+  const trim = (d, width, attrs) => path(d, drapes, { fill: 'none', stroke: '#e9b957', 'stroke-width': width, ...attrs });
+  for (const mirror of [false, true]) {
+    const g = svg('g', mirror ? { transform: `translate(${w}) scale(-1 1)` } : {}, drapes);
+    path(`M0 0H${side * 2.1}C${side * 1.8} ${h * .2} ${side * .9} ${h * .38} ${side * .55} ${h * .5}C${side} ${h * .62} ${side * 1.2} ${h * .82} ${side * 1.35} ${h}H0Z`, g, { fill: '#8c2a1e' });
+    path(`M${side * 1.2} 0C${side} ${h * .22} ${side * .5} ${h * .4} ${side * .3} ${h * .5}C${side * .6} ${h * .66} ${side * .65} ${h * .84} ${side * .7} ${h}M${side * .45} 0Q${side * .4} ${h * .3} ${side * .12} ${h * .5}`, g, { fill: 'none', stroke: '#5f170f', 'stroke-width': phone ? 3 : 6 });
+    svg('rect', { x: -4, y: h * .485, width: side * .72 + 4, height: phone ? 6 : 10, rx: 4, fill: '#e9b957' }, g);
+  }
+  for (let i = 0; i < swags; i++) {
+    const a = i * span, b = a + span, mid = a + span / 2;
+    cloth(`M${a} 0H${b}V${drop * .55}Q${mid} ${drop * 1.65} ${a} ${drop * .55}Z`, '#9a2f21');
+    path(`M${a + span * .12} 0Q${mid} ${drop * 1.25} ${b - span * .12} 0`, drapes, { fill: 'none', stroke: '#6d1c13', 'stroke-width': phone ? 2.5 : 5 });
+    trim(`M${a} ${drop * .55}Q${mid} ${drop * 1.65} ${b} ${drop * .55}`, phone ? 2 : 3);
+    trim(`M${a} ${drop * .55 + 4}Q${mid} ${drop * 1.65 + 4} ${b} ${drop * .55 + 4}`, phone ? 4 : 7, { 'stroke-dasharray': '1.6 2.6' });
+  }
+  for (let i = 1; i < swags; i++) svg('circle', { cx: i * span, cy: drop * .62, r: phone ? 3.5 : 6, fill: '#e9b957' }, drapes);
+}
+
+const smooth = (key, goal, dt, tau) => {
+  if (calm.matches || Math.abs(goal - pose[key]) < .002) { pose[key] = goal; return false; }
+  pose[key] += (goal - pose[key]) * ease(dt, tau);
+  return true;
+};
+
+function drawStage(dt) {
+  const move = stageInput('move'), height = stageInput('height'), across = stageInput('across'), tilt = stageInput('tilt');
+  const awake = [move, height, across].some(x => x !== undefined);
+  let busy = smooth('f', awake ? 1 : 0, dt, .28);
+  busy = smooth('h', height ?? 0, dt, .07) || busy;
+  busy = smooth('a', across ?? 0, dt, .07) || busy;
+  busy = smooth('tilt', tilt ?? 0, dt, .07) || busy;
+  busy = smooth('v', move ?? (puppet === 'bird' ? .55 : 0), dt, .035) || busy;
+  busy = smooth('lag', pose.v, dt, .1) || busy;
+
+  const { f, h, a, v, lag } = pose, s = puppetScale(), [px, py] = perch();
+  const x = lerp(size.w * px, size.w * (.5 + a * PUPPETS[puppet].reach), f);
+  let y = lerp(size.h * py, size.h * (midline() - h * REACH_Y), f);
+  const lean = pose.tilt * 28;
+  if (puppet === 'bird') {
+    y -= v * 7 * s * f;
+    set(parts.g, `translate(${x} ${y}) rotate(${lean}) scale(${s})`);
+    const up = v >= 0 ? Math.max(.2, v * .98) : Math.min(-.2, v * .74);
+    const angle = lerp(-56, v * 10 - 6, f), sy = lerp(.6, up, f), bend = (lag - v) * 34 * f;
+    set(parts.near.root, `translate(-10 -6) rotate(${angle}) scale(1 ${sy})`);
+    set(parts.near.outer, `translate(-30 -92) rotate(${bend})`);
+    set(parts.far.root, `translate(${lerp(-4, 10, f)} -14) rotate(${angle + 9 * f}) scale(.84 ${sy * .84})`);
+    set(parts.far.outer, `translate(-30 -92) rotate(${bend})`);
+    set(parts.legs, `rotate(${f * 48 + v * 6 * f} 8 32)`);
+    const open = clamp(f * 3, 0, 1);
+    parts.near.root.style.opacity = open;
+    parts.far.root.style.opacity = open * .55;
+    parts.folded.style.opacity = 1 - open;
+    const spot = at(x, y, lean, s);
+    rod(parts.rods[0], spot(-30, 28), -70);
+    const r = angle * Math.PI / 180, wx = -24, wy = -80 * sy;
+    rod(parts.rods[1], spot(-10 + wx * Math.cos(r) - wy * Math.sin(r), -6 + wx * Math.sin(r) + wy * Math.cos(r)), 92);
+    parts.rods[2].setAttribute('d', '');
+  } else if (puppet === 'fish') {
+    set(parts.g, `translate(${x} ${y}) rotate(${lean - v * 3 * f}) scale(${s})`);
+    set(parts.tail, `translate(-60 0) rotate(${v * 21})`);
+    set(parts.fin, `translate(-56 0) rotate(${lag * 28}) scale(${1 - Math.abs(v - lag) * .25} 1)`);
+    set(parts.flipper, `translate(44 14) rotate(${v * 24})`);
+    const spot = at(x, y, lean, s);
+    rod(parts.rods[0], spot(30, 46), -20);
+    rod(parts.rods[1], spot(-62, v * 6), 30);
+    parts.rods[2].setAttribute('d', '');
+  } else {
+    // Each joint of the dragon copies the number from a moment before the one in front.
+    trail.push({ t: now, v: move === undefined ? 0 : v });
+    while (trail.length > 2 && trail[1].t < now - 1.1) trail.shift();
+    const past = ago => { for (let i = trail.length - 1; i >= 0; i--) if (trail[i].t <= now - ago) return trail[i].v; return trail[0].v; };
+    const joint = i => ({
+      x: x + (96 - i * 27) * s,
+      y: y - past(i * .07) * 48 * s * Math.min(1, .3 + i / 9) + Math.sin(i * .75) * lerp(13, 6, f) * s + (96 - i * 27) * s * pose.tilt * .35,
+    });
+    const points = Array.from({ length: 13 }, (_, i) => joint(i));
+    set(parts.head, `translate(${points[0].x} ${points[0].y - 4 * s}) rotate(${lerp(9, -6, f) + lean * .6}) scale(${s})`);
+    parts.segments.forEach((g, i) => {
+      const p = points[i + 1], q = points[i];
+      set(g, `translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI}) scale(${s})`);
+    });
+    rod(parts.rods[0], { x: points[0].x, y: points[0].y + 20 * s }, 14);
+    rod(parts.rods[1], points[5], -6);
+    rod(parts.rods[2], points[11], -24);
+    const spread = Math.max(...trail.map(e => e.v)) - Math.min(...trail.map(e => e.v));
+    if (spread > .004) busy = true;
+  }
+  return busy;
+}
+
+function drawLamp() {
+  const c = stageInput('lamp'), a = c ? c.a : 'amber', b = c ? c.b : 'amber';
+  const lampA = $('#lampA'), lampB = $('#lampB');
+  if (lampA.dataset.c !== a) lampA.dataset.c = a;
+  if (lampB.dataset.c !== b) lampB.dataset.c = b;
+  const m = (c ? c.m : 0).toFixed(2);
+  if (lampB.style.opacity !== m) lampB.style.opacity = m;
+}
+
+/* ---------- the clock: it only ticks while something is changing ---------- */
+let frameId = 0, lastFrame = 0, onScreen = true;
+function wake() { if (!frameId && !document.hidden && onScreen) frameId = requestAnimationFrame(frame); }
+function frame(ms) {
+  frameId = 0;
+  // Thirty frames a second is plenty for paper on rods. A finger on the board gets every frame.
+  if (!gesture && lastFrame && ms - lastFrame < 30) { wake(); return; }
+  const real = lastFrame ? clamp((ms - lastFrame) / 1000, 0, .05) : 1 / 60;
+  lastFrame = ms;
+  now += real;
+  const running = playing && hasLiveCord;
+  unsettled = false;
+  evaluate(running ? real : 0, real);
+  blocks.forEach(b => {
+    KINDS[b.type].paint(b, b.el);
+    if (b.out) { const text = fmt(b.value.out); if (b.out.textContent !== text) b.out.textContent = text; }
+  });
+  let busy = drawStage(real);
+  drawLamp();
+  busy = drawCords(real) || busy;
+  const carried = note.querySelector('[data-carry]');
+  if (carried && selected?.cord) {
+    const c = cords.find(c => c.id === selected.cord), value = c && blocks.get(c.from).value[c.out];
+    if (c) carried.textContent = typeof value === 'object' ? 'a color' : fmt(value);
+  }
+  if (running || busy || unsettled) wake(); else lastFrame = 0;
+}
+
+/* ---------- what changes ---------- */
+function measure() {
+  const w = work.getBoundingClientRect(), b = board.getBoundingClientRect();
+  geo.board = { x: b.left - w.left, y: b.top - w.top, w: b.width, h: b.height };
+  geo.cloth = cloth.getBoundingClientRect();
+  post.querySelectorAll('.socket').forEach(el => {
+    const r = el.querySelector('i').getBoundingClientRect();
+    geo.stage[el.dataset.port] = { x: r.left + r.width / 2 - w.left, y: r.top + r.height / 2 - w.top };
+  });
+}
+
+function changed() {
+  hasLiveCord = cords.some(c => isLive(c.from));
+  markSockets();
+  renderNote();
+  drawMap();
+  save();
+  syncTools();
+  wake();
+}
+
+function markSockets() {
+  const from = armed || (gesture?.kind === 'cord' && gesture.moved ? gesture.from : null);
+  const invite = !from && invitation();
+  work.querySelectorAll('.socket').forEach(el => {
+    const ref = refOf(el), cord = ref.dir === 'in' ? cordInto(ref.node, ref.port) : cords.find(c => c.from === ref.node && c.out === ref.port);
+    const same = from && from.node === ref.node && from.port === ref.port && from.dir === ref.dir;
+    const fits = from && !same && !check(from, ref).why;
+    el.classList.toggle('armed', !!same);
+    el.classList.toggle('can', !!fits);
+    el.classList.toggle('cant', !!from && !same && !fits);
+    el.classList.toggle('full', !!cord);
+    el.classList.toggle('invite', !!invite && (isStage(ref) ? ref.port === 'move' : ref.node === invite.id && ref.dir === 'out'));
+    const what = kindOf(ref) === 'col' ? 'a color' : 'a number';
+    el.setAttribute('aria-label', isStage(ref)
+      ? `Theater socket ${portLabel(ref.port)}, takes ${what}${cord ? ', plugged in to ' + nameOf(cord.from) : ', empty'}`
+      : `${nameOf(ref.node)} ${ref.dir === 'out' ? 'sends' : 'takes'} ${what}${portList(blocks.get(ref.node), ref.dir).find(p => p.id === ref.port).name ? ', ' + portList(blocks.get(ref.node), ref.dir).find(p => p.id === ref.port).name : ''}${cord ? ', plugged in' : ''}`);
+  });
+}
+const refOf = el => ({ node: el.dataset.node, port: el.dataset.port, dir: el.dataset.dir });
+
+function reaches(from, to) {
+  return from === to || cords.some(c => c.from === from && c.to !== 'stage' && reaches(c.to, to));
+}
+/* Can these two sockets be joined? Returns the sending and listening ends, or a reason. */
+function check(first, second) {
+  if (first.dir === second.dir) return { why: first.dir === 'out' ? 'Both of those send. Join a sending socket to a listening one.' : 'Both of those listen. A cord has to start at a socket that sends.' };
+  const out = first.dir === 'out' ? first : second, into = out === first ? second : first;
+  if (out.node === into.node) return { why: 'A block can’t be plugged into itself.' };
+  const sends = kindOf(out), takes = kindOf(into);
+  if (sends !== takes) return { why: `${placeName(into)} takes ${takes === 'col' ? 'a color' : 'a number'}. ${nameOf(out.node)} sends ${sends === 'col' ? 'a color, and a square plug won’t go in a round hole.' : 'a number, and a round plug won’t go in a square hole.'}` };
+  if (!isStage(into) && reaches(into.node, out.node)) return { why: `That would make a loop. ${nameOf(into.node)} already feeds ${nameOf(out.node)}, so each would wait for the other.` };
+  return { out, into };
+}
+
+let tagTimer = 0;
+function refuse(why, ref) {
+  dismissTag();
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.textContent = why;
+  work.append(tag);
+  const p = portPoint(ref), w = work.clientWidth, h = work.clientHeight;
+  tag.style.left = clamp(p.x - 125, 8, w - 258) + 'px';
+  tag.style.top = (p.y - tag.offsetHeight - 30 > 8 ? p.y - tag.offsetHeight - 26 : Math.min(p.y + 30, h - tag.offsetHeight - 8)) + 'px';
+  const socket = work.querySelector(`.socket[data-node="${ref.node}"][data-port="${ref.port}"][data-dir="${ref.dir}"]`);
+  socket.classList.remove('shake'); void socket.offsetWidth; socket.classList.add('shake');
+  say(why);
+  tagTimer = setTimeout(dismissTag, 4800);
+}
+function dismissTag() { clearTimeout(tagTimer); work.querySelector('.tag')?.remove(); }
+
+function connect(first, second) {
+  const result = check(first, second);
+  if (result.why) { refuse(result.why, second); return false; }
+  const { out, into } = result;
+  if (cords.some(c => c.from === out.node && c.out === out.port && c.to === into.node && c.in === into.port)) return true;
+  dismissTag();
+  remember();
+  const old = cordInto(into.node, into.port);
+  if (old) dropCord(old);
+  cords.push({ id: 'c' + nextId++, from: out.node, out: out.port, to: into.node, in: into.port });
+  say(`${nameOf(out.node)} is plugged into ${placeName(into)}.`);
+  selected = null;
+  changed();
+  return true;
+}
+function dropCord(c) {
+  c.view?.g.remove(); c.view?.bead.remove(); c.view = null;
+  cords = cords.filter(other => other !== c);
+  if (selected?.cord === c.id) selected = null;
+}
+function unplug(c) {
+  remember(); dropCord(c); say('Unplugged. Undo puts it back.'); changed();
+}
+function removeBlock(b) {
+  remember();
+  cords.filter(c => c.from === b.id || c.to === b.id).forEach(dropCord);
+  b.el.remove();
+  blocks.delete(b.id);
+  if (selected?.block === b.id) select(null);
+  say(`${KINDS[b.type].name} put away. Undo brings it back.`);
+  changed();
+}
+
+function tapSocket(ref) {
+  dismissTag();
+  if (armed) {
+    const from = armed;
+    armed = null;
+    if (from.node === ref.node && from.port === ref.port && from.dir === ref.dir) { markSockets(); renderNote(); wake(); return; }
+    if (from.dir === 'out' && ref.dir === 'out') return tapSocket(ref);
+    if (!connect(from, ref)) { markSockets(); renderNote(); wake(); }
+    return;
+  }
+  const cord = ref.dir === 'in' && cordInto(ref.node, ref.port);
+  if (cord) { select({ cord: cord.id }); return; }
+  armed = ref;
+  select(null);
+  say('Now choose where the cord goes.');
+}
+
+function select(what) {
+  if (what) dismissTag();
+  selected = what;
+  tray.classList.remove('open');
+  blocks.forEach(b => b.el.classList.toggle('sel', what?.block === b.id));
+  markSockets();
+  renderNote();
+  wake();
+}
+
+/* ---------- the paper note: a hint, or the chosen thing's settings ---------- */
+function hint() {
+  const P = PUPPETS[puppet], has = type => [...blocks.values()].some(b => b.type === type);
+  const into = port => cordInto('stage', port);
+  if (armed) return ['Now tap where it goes.', 'Bright sockets will take it. Tap it again to put the cord down.'];
+  if (!blocks.size) return ['The board is empty.', phoneQuery.matches ? 'Press + for a block, or choose a puppet to get its blocks back.' : 'Take a block from the tray, or choose a puppet to get its blocks back.'];
+  if (!into('move')) {
+    if (has('wave')) return [P.waiting, coarse ? `Tap the Wave’s brass socket, then tap ${P.move}.` : `Drag from the Wave’s brass socket to ${P.move}.`];
+    return [P.waiting, `Give ${P.move} a number. Try a Wave.`];
+  }
+  if (!playing && hasLiveCord) return ['Everything is holding still.', 'Press Let it move.'];
+  const lamp = () => ['Change the lamp.', 'Take out Paint and plug it into the square Lamp socket.'];
+  if (!into('height') && has('wind')) return [P.going, `Now the wind. Plug it into ${portLabel('height')}.`];
+  const move = blocks.get(into('move').from);
+  if (puppet === 'bird' && has('wind') && move.type === 'wave') return ['Make it work in the gusts.', `Plug Wave and Wind into Times, then Times into ${P.move}.`];
+  if (!has('hand')) return ['Want to hold it?', 'Take out Your hand. Plug across into Across.'];
+  if (![...blocks.values()].some(b => b.type === 'hand' && cords.some(c => c.from === b.id))) return ['Hold on to it.', 'Plug your hand’s across into Across.'];
+  if (cords.some(c => blocks.get(c.from).type === 'hand')) return into('lamp') ? [coarse ? 'Drag on the cloth.' : 'Move over the cloth.', 'It comes after your hand. Try another puppet too.'] : [coarse ? 'Drag on the cloth.' : 'Move over the cloth.', 'It comes after you. A square Paint plug changes the lamp.'];
+  return lamp();
+}
+
+function renderNote() {
+  const slip = document.createElement('div');
+  slip.className = 'slip';
+  const b = selected?.block && blocks.get(selected.block);
+  const c = selected?.cord && cords.find(c => c.id === selected.cord);
+  const open = !!(b || c);
+  if (b) {
+    const K = KINDS[b.type];
+    let html = `<div class="cardhead"><h2>${K.name}</h2><button class="act" data-act="copy">Copy</button><button class="act" data-act="remove">Remove</button><button class="act fill" data-act="done">Done</button></div><p>${K.say}</p>`;
+    if (b.type === 'paint') for (const [key, label] of [['from', 'From'], ['to', 'To']]) {
+      html += `<div class="swatches" role="radiogroup" aria-label="${label} color"><b>${label}</b>${Object.keys(COLOURS).map(n => `<label class="swatch"><input type="radio" name="${key}" value="${n}" aria-label="${label} ${n}"${b.p[key] === n ? ' checked' : ''}><span style="background:${COLOURS[n]}"></span></label>`).join('')}</div>`;
+    }
+    for (const [key, label, min, max] of K.rows) {
+      const plugged = key === 'mix' && cordInto(b.id, 'mix');
+      const readout = b.type === 'dial'
+        ? `<input type="number" aria-label="Type a number from -1 to 1" min="-1" max="1" step="0.1" value="${b.p.value}" inputmode="decimal">`
+        : `<output>${plugged ? 'cord' : fmt(b.p[key])}</output>`;
+      html += `<label class="row${b.type === 'dial' ? ' typed' : ''}">${label}<input type="range" data-key="${key}" min="${min}" max="${max}" step="0.1" value="${b.p[key]}"${plugged ? ' disabled' : ''}>${readout}</label>`;
+    }
+    if (b.type === 'dial') html += '<p data-wrong role="alert"></p>';
+    slip.innerHTML = html;
+  } else if (c) {
+    const to = c.to === 'stage' ? portLabel(c.in) : nameOf(c.to);
+    slip.innerHTML = `<div class="cardhead"><h2>${nameOf(c.from)} to ${to}</h2><button class="act" data-act="unplug">Unplug</button><button class="act fill" data-act="done">Done</button></div><p>This cord is carrying <b data-carry></b> right now. You can also pull the plug out of the socket.</p>`;
+  } else {
+    const [title, text] = hint();
+    slip.classList.add('hint');
+    slip.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
+  }
+  note.classList.toggle('open', open);
+  note.innerHTML = '';
+  note.append(slip);
+  const add = document.createElement('button');
+  add.className = 'add';
+  add.textContent = '+';
+  add.setAttribute('aria-label', 'Add a block');
+  if (!open) note.append(add);
+}
+
+/* A tap can open the card under the finger. Its own click must not then press what appeared. */
+let pressedNote = false;
+addEventListener('pointerdown', e => { pressedNote = note.contains(e.target); }, true);
+note.addEventListener('click', e => { if (e.detail && !pressedNote) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+let sliding = false;
+note.addEventListener('input', e => {
+  const b = blocks.get(selected?.block), input = e.target;
+  if (!b || input.type !== 'range') return;
+  if (!sliding) { remember(); sliding = true; }
+  b.p[input.dataset.key] = +input.value;
+  const readout = input.nextElementSibling;
+  if (readout.type === 'number') readout.value = input.value; else readout.textContent = fmt(+input.value);
+  wake();
+});
+note.addEventListener('change', e => {
+  const b = blocks.get(selected?.block), input = e.target;
+  if (!b) return;
+  if (input.type === 'radio') { remember(); b.p[input.name] = input.value; }
+  if (input.type === 'number') {
+    const wrong = note.querySelector('[data-wrong]'), v = parseFloat(input.value);
+    if (!Number.isFinite(v)) { wrong.textContent = 'Type a number from -1 to 1.'; input.value = b.p.value; input.focus(); return; }
+    remember();
+    b.p.value = Math.round(clamp(v, -1, 1) * 10) / 10;
+    wrong.textContent = v < -1 || v > 1 ? `The dial only goes from -1 to 1, so it’s set to ${b.p.value}.` : '';
+    input.value = note.querySelector('input[type=range]').value = b.p.value;
+  }
+  sliding = false;
+  save(); syncTools(); wake();
+});
+note.addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.classList.contains('add')) { openTray(); return; }
+  const b = blocks.get(selected?.block);
+  if (button.dataset.act === 'done') { const el = b?.el; select(null); el?.focus(); }
+  if (button.dataset.act === 'remove') removeBlock(b);
+  if (button.dataset.act === 'unplug') unplug(cords.find(c => c.id === selected.cord));
+  if (button.dataset.act === 'copy') { const spot = freeSpot(b.x + 30, b.y + 130); remember(); const copy = addBlock(b.type, spot.x, spot.y, b.p); if ((spot.y + 108) * view.k + view.y > geo.board.h - trayRoom()) fit(); changed(); select({ block: copy.id }); }
+});
+
+/* ---------- the tray of spare blocks ---------- */
+const ICONS = {
+  wave: '<rect width="38" height="26" fill="#234f80"/><path d="M4 13q4-10 8 0t8 0t8 0t8 0" fill="none" stroke="#fbf2dd" stroke-width="2.5"/>',
+  wind: '<rect width="38" height="26" fill="#9fd0d6"/><path d="M19 13V2l8 4zM19 13h11l-4 8zM19 13v11l-8-4zM19 13H8l4-8z" fill="#c4442a"/>',
+  hand: '<rect width="38" height="26" fill="#a94428"/><path d="M14 24v-8l-4-5 3-2 3 4V4h4v8h2V7h3v6h2V9h3v9l-3 6z" fill="#fbf2dd"/>',
+  dial: '<circle cx="19" cy="13" r="12" fill="#7a4a24"/><path d="M19 13l6-7" stroke="#fbf2dd" stroke-width="3" stroke-linecap="round"/>',
+  times: '<rect width="38" height="26" fill="#fbf2dd"/><path d="M13 7l12 12M25 7L13 19" stroke="#b23a22" stroke-width="4" stroke-linecap="round"/>',
+  plus: '<rect width="38" height="26" fill="#fbf2dd"/><path d="M19 5v16M11 13h16" stroke="#b23a22" stroke-width="4" stroke-linecap="round"/>',
+  lazy: '<rect width="38" height="26" fill="#56733d"/><path d="M5 21h22q4 0 4-8h3q2 12-5 11H5z" fill="#f4c98a"/><circle cx="17" cy="13" r="8" fill="#c4442a"/>',
+  paint: '<rect width="38" height="26" fill="#fbf2dd"/><circle cx="14" cy="13" r="9" fill="#ee6f62"/><circle cx="24" cy="13" r="9" fill="#3fbfa8"/>',
+};
+tray.innerHTML = Object.keys(KINDS).map(t => `<button class="piece" data-type="${t}"><svg viewBox="0 0 38 26" aria-hidden="true">${ICONS[t]}</svg>${t === 'hand' ? 'Hand' : KINDS[t].name}</button>`).join('') + '<button class="close">Close</button>';
+function openTray() { select(null); tray.classList.add('open'); tray.querySelector('.piece').focus(); }
+
+const trayRoom = () => phoneQuery.matches ? 0 : tray.offsetHeight + 24;
+/* The nearest empty patch of felt to the wanted spot, within what can be seen. */
+function freeSpot(wantX, wantY) {
+  const w = blockWidth(), left = -view.x / view.k, top = -view.y / view.k;
+  const right = left + geo.board.w / view.k - w - 16, bottom = top + (geo.board.h - trayRoom()) / view.k - 124;
+  const crowded = (x, y) => [...blocks.values()].some(b => Math.abs(b.x - x) < w + 22 && Math.abs(b.y - y) < (phoneQuery.matches ? 152 : 128));
+  // A block that covers a cord looks plugged into it, so stay off the cords too when there's room.
+  const still = { x: 0, y: 0 }, rope = [...cords].flatMap(c => {
+    const pts = curve(portPoint({ node: c.from, port: c.out, dir: 'out' }), portPoint({ node: c.to, port: c.in, dir: 'in' }), still);
+    return [.1, .2, .3, .4, .5, .6, .7, .8, .9].map(t => { const p = along(pts, t); return [(p.x - geo.board.x - view.x) / view.k, (p.y - geo.board.y - view.y) / view.k]; });
+  });
+  const onRope = (x, y) => rope.some(([a, b]) => a > x - 16 && a < x + w + 16 && b > y - 16 && b < y + 126);
+  // Look in view first; if the felt there is full, carry on below it.
+  for (let below = 0; below <= 1600; below += 320) {
+    let best = null, bestScore = Infinity;
+    for (let x = left + 14; x <= right; x += 18) for (let y = top + 12; y <= bottom + below; y += 18) {
+      const score = Math.hypot(x - wantX, y - wantY) + (onRope(x, y) ? 3000 : 0);
+      if (score < bestScore && !crowded(x, y)) { bestScore = score; best = { x, y }; }
+    }
+    if (best) return best;
+  }
+  return { x: wantX, y: wantY };
+}
+function takeBlock(type, point) {
+  const centre = { x: (geo.board.w * .55 - view.x) / view.k - blockWidth() / 2, y: ((geo.board.h - trayRoom()) * .5 - view.y) / view.k - 54 };
+  const spot = point || freeSpot(centre.x, centre.y);
+  remember();
+  const b = addBlock(type, spot.x, spot.y);
+  tray.classList.remove('open');
+  if (!point && (b.y + 108) * view.k + view.y > geo.board.h - trayRoom()) fit();
+  say(`${KINDS[type].name} is on the board.`);
+  changed();
+  return b;
+}
+
+/* ---------- history and saving ---------- */
+const snapshot = () => JSON.stringify({
+  puppet,
+  blocks: [...blocks.values()].map(({ id, type, x, y, p }) => ({ id, type, x, y, p })),
+  cords: cords.map(({ id, from, out, to, in: into }) => ({ id, from, out, to, in: into })),
+});
+function remember(state = snapshot()) {
+  past.push(state);
+  if (past.length > 80) past.shift();
+  future.length = 0;
+}
+function restore(json) {
+  const data = JSON.parse(json);
+  removeCordViews();
+  blocks.forEach(b => b.el.remove());
+  blocks.clear();
+  cords = [];
+  data.blocks.forEach(b => addBlock(b.type, b.x, b.y, b.p, b.id));
+  cords = data.cords.filter(c => blocks.has(c.from) && (c.to === 'stage' || blocks.has(c.to)));
+  nextId = 1 + Math.max(0, ...[...blocks.keys(), ...cords.map(c => c.id)].map(id => +id.slice(1) || 0));
+  if (puppet !== data.puppet) setPuppet(data.puppet);
+  selected = null; armed = null;
+}
+function step(from, to, word) {
+  if (!from.length) return;
+  to.push(snapshot());
+  restore(from.pop());
+  dismissTag();
+  if (!drawMap()) fit();
+  say(word);
+  changed();
+}
+const undo = () => step(past, future, 'Undone.');
+const redo = () => step(future, past, 'Done again.');
+function syncTools() {
+  $('#undo').disabled = !past.length;
+  $('#redo').disabled = !future.length;
+  $('#clear').disabled = !blocks.size;
+}
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...JSON.parse(snapshot()), view, wide: !phoneQuery.matches })); } catch (e) { /* private windows can refuse storage */ }
+}
+
+/* ---------- puppets and their shows ---------- */
+function setPuppet(name) {
+  puppet = name;
+  $('#picker').querySelectorAll('button').forEach(el => {
+    const on = el.dataset.puppet === name;
+    el.setAttribute('aria-checked', on);
+    el.tabIndex = on ? 0 : -1;
+  });
+  post.querySelectorAll('.socket').forEach(el => { el.querySelector('span').textContent = portLabel(el.dataset.port); });
+  cloth.setAttribute('aria-label', `The lit cloth with a paper ${name} on rods. When your hand is plugged in, arrow keys move it.`);
+  Object.assign(pose, { f: 0, h: 0, a: 0, tilt: 0, v: name === 'bird' ? .55 : 0, lag: 0 });
+  buildPuppet();
+}
+function loadShow(name) {
+  const show = SHOWS[name], narrow = phoneQuery.matches;
+  removeCordViews();
+  blocks.forEach(b => b.el.remove());
+  blocks.clear();
+  cords = [];
+  selected = null; armed = null;
+  setPuppet(name);
+  const k = narrow ? 1 : clamp(Math.min(geo.board.w / 690, (geo.board.h - trayRoom()) / 540), 1, 1.25);
+  view = { x: 0, y: 0, k };
+  applyView();
+  const made = show.blocks.map(([type, fx, fy, px, py, params]) => {
+    const x = narrow ? px : 14 + fx * (Math.max(640, geo.board.w / k) - blockWidth() - 48);
+    const y = narrow ? py : 16 + fy * (Math.max(500, (geo.board.h - trayRoom()) / k) - 136);
+    return addBlock(type, x, y, params);
+  });
+  cords = show.cords.map(([from, out, to, into]) => ({ id: 'c' + nextId++, from: made[from].id, out, to: into ? made[to].id : 'stage', in: into || to }));
+  if (narrow || geo.board.w < 640 || geo.board.h - trayRoom() < 500) fit();
+}
+
+/* ---------- looking around the board ---------- */
+function applyView() {
+  world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`;
+  world.style.setProperty('--k', view.k);
+  board.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  drawMap();
+  wake();
+}
+function bounds() {
+  const all = [...blocks.values()];
+  if (!all.length) return { x: 0, y: 0, w: 1, h: 1 };
+  const x = Math.min(...all.map(b => b.x)), y = Math.min(...all.map(b => b.y));
+  return { x, y, w: Math.max(...all.map(b => b.x)) + blockWidth() - x, h: Math.max(...all.map(b => b.y)) + 108 - y };
+}
+function fit() {
+  const box = bounds(), pad = phoneQuery.matches ? 22 : 40, room = geo.board.h - trayRoom();
+  const k = blocks.size ? clamp(Math.min((geo.board.w - pad * 2) / box.w, (room - pad * 2) / box.h), .55, 1) : 1;
+  view = { k, x: blocks.size ? (geo.board.w - box.w * k) / 2 - box.x * k : 0, y: blocks.size ? (room - box.h * k) / 2 - box.y * k : 0 };
+  applyView();
+  save();
+}
+function zoomAt(k, sx, sy) {
+  k = clamp(k, .55, 1.4);
+  view.x = sx - (sx - view.x) * k / view.k;
+  view.y = sy - (sy - view.y) * k / view.k;
+  view.k = k;
+  applyView();
+  save();
+}
+let mapScale = 1, mapOrigin = { x: 0, y: 0 };
+function drawMap() {
+  const box = bounds(), seen = { x: -view.x / view.k, y: -view.y / view.k, w: geo.board.w / view.k, h: geo.board.h / view.k };
+  const x = Math.min(box.x, seen.x), y = Math.min(box.y, seen.y);
+  const w = Math.max(box.x + box.w, seen.x + seen.w) - x, h = Math.max(box.y + box.h, seen.y + seen.h) - y;
+  const mw = phoneQuery.matches ? 88 : 140, mh = phoneQuery.matches ? 62 : 92;
+  mapScale = Math.min((mw - 12) / w, (mh - 12) / h) || 1;
+  mapOrigin = { x: x - (mw / mapScale - w) / 2, y: y - (mh / mapScale - h) / 2 };
+  map.setAttribute('viewBox', `${mapOrigin.x} ${mapOrigin.y} ${mw / mapScale} ${mh / mapScale}`);
+  map.innerHTML = [...blocks.values()].map(b => `<rect x="${b.x}" y="${b.y}" width="${blockWidth()}" height="108" rx="14" fill="${b.el.classList.contains('sel') ? '#fff' : '#e3ba80'}"/>`).join('')
+    + `<rect x="${seen.x}" y="${seen.y}" width="${seen.w}" height="${seen.h}" rx="10" fill="none" stroke="#fbf2dd" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const allSeen = [...blocks.values()].every(b => b.x >= seen.x - 8 && b.y >= seen.y - 8 && b.x + blockWidth() <= seen.x + seen.w + 8 && b.y + 108 <= seen.y + seen.h + 8);
+  $('#viewbox').classList.toggle('all-seen', allSeen);
+  return allSeen;
+}
+function lookAt(e) {
+  const r = map.getBoundingClientRect(), vb = map.viewBox.baseVal;
+  view.x = geo.board.w / 2 - (vb.x + (e.clientX - r.left) / r.width * vb.width) * view.k;
+  view.y = geo.board.h / 2 - (vb.y + (e.clientY - r.top) / r.height * vb.height) * view.k;
+  applyView();
+}
+
+/* ---------- pointers ---------- */
+const local = e => { const r = work.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const touches = new Map();
+
+function socketNear(point, from) {
+  let best = null, reach = 38;
+  work.querySelectorAll('.socket').forEach(el => {
+    const ref = refOf(el);
+    if (ref.node === from.node && ref.port === from.port && ref.dir === from.dir) return;
+    const p = portPoint(ref), d = Math.hypot(p.x - point.x, p.y - point.y);
+    if (d < reach) { reach = d; best = ref; }
+  });
+  return best;
+}
+/* Letting a cord go anywhere on a block plugs it into the first socket that fits. */
+function socketOnBlock(e, from) {
+  const el = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList?.contains('block'));
+  if (!el || from.dir !== 'out') return null;
+  const b = blocks.get(el.dataset.id);
+  const ports = portList(b, 'in').map(p => ({ node: b.id, port: p.id, dir: 'in' })).filter(ref => !check(from, ref).why);
+  return ports.find(ref => !cordInto(ref.node, ref.port)) || ports[0] || (portList(b, 'in')[0] ? { node: b.id, port: portList(b, 'in')[0].id, dir: 'in' } : null);
+}
+
+work.addEventListener('pointerdown', e => {
+  if (e.button > 0 || note.contains(e.target) || e.target.closest('.view, .picker')) return;
+  const start = local(e), socket = e.target.closest('.socket'), piece = e.target.closest('.piece'), block = e.target.closest('.block'), hit = e.target.closest('.hit');
+  if (cloth.contains(e.target)) { followHand(e); return; }
+  if (e.target.closest('.tray') && !piece) return;
+  touches.set(e.pointerId, start);
+  if (touches.size === 2 && board.contains(e.target)) {
+    const [a, b] = [...touches.values()];
+    gesture = { kind: 'pinch', gap: Math.hypot(a.x - b.x, a.y - b.y), k: view.k };
+    return;
+  }
+  if (gesture) return;
+  const base = { id: e.pointerId, start, x: start.x, y: start.y, moved: false };
+  if (socket) gesture = { ...base, kind: 'cord', from: refOf(socket), tapped: refOf(socket) };
+  else if (piece) gesture = { ...base, kind: 'piece', type: piece.dataset.type };
+  else if (block) {
+    const b = blocks.get(block.dataset.id);
+    const knob = e.target.closest('.f-dial');
+    gesture = knob ? { ...base, kind: 'knob', b, value: b.p.value, before: snapshot() } : { ...base, kind: 'block', b, bx: b.x, by: b.y, before: snapshot() };
+  } else if (hit) { armed = null; select({ cord: hit.dataset.cord }); }
+  else if (board.contains(e.target)) { gesture = { ...base, kind: 'pan', vx: view.x, vy: view.y }; board.classList.add('panning'); }
+});
+
+addEventListener('pointermove', e => {
+  followHand(e);
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, local(e));
+  const g = gesture;
+  if (!g) return;
+  if (g.kind === 'pinch') {
+    if (touches.size < 2) return;
+    const [a, b] = [...touches.values()];
+    zoomAt(g.k * Math.hypot(a.x - b.x, a.y - b.y) / g.gap, (a.x + b.x) / 2 - geo.board.x, (a.y + b.y) / 2 - geo.board.y);
+    return;
+  }
+  if (e.pointerId !== g.id) return;
+  const p = local(e), dx = p.x - g.start.x, dy = p.y - g.start.y;
+  g.x = p.x; g.y = p.y;
+  if (!g.moved) {
+    if (Math.hypot(dx, dy) < 7) return;
+    g.moved = true;
+    if (g.kind === 'cord') {
+      armed = null; dismissTag();
+      const old = g.from.dir === 'in' && cordInto(g.from.node, g.from.port);
+      if (old) { // pulling the plug out: the loose end follows the finger
+        g.before = snapshot(); g.old = old;
+        g.from = { node: old.from, port: old.out, dir: 'out' };
+        dropCord(old);
+      }
+      markSockets();
+    }
+    if (g.kind === 'block') { g.b.el.classList.add('lifted'); tray.classList.remove('open'); }
+    if (g.kind === 'piece') {
+      g.ghost = tray.querySelector(`[data-type="${g.type}"]`).cloneNode(true);
+      g.ghost.classList.add('drag-ghost');
+      document.body.append(g.ghost);
+      tray.classList.remove('open');
+    }
+  }
+  if (g.kind === 'pan') { view.x = g.vx + dx; view.y = g.vy + dy; applyView(); }
+  if (g.kind === 'block') {
+    moveBlock(g.b, g.bx + dx / view.k, g.by + dy / view.k);
+    g.away = overTray(e);
+    tray.classList.toggle('drop', g.away);
+    note.classList.toggle('drop', g.away);
+  }
+  if (g.kind === 'knob') { g.b.p.value = Math.round(clamp(g.value - (dy - dx) / 70, -1, 1) * 10) / 10; if (selected?.block === g.b.id) renderNote(); }
+  if (g.kind === 'piece') { g.ghost.style.left = e.clientX + 'px'; g.ghost.style.top = e.clientY + 'px'; }
+  if (g.kind === 'cord') g.snap = socketNear(p, g.from);
+  wake();
+});
+
+const overTray = e => {
+  const r = (phoneQuery.matches ? note : tray).getBoundingClientRect();
+  return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top;
+};
+
+function release(e, cancelled) {
+  touches.delete(e.pointerId);
+  const g = gesture;
+  if (!g || (g.kind !== 'pinch' && e.pointerId !== g.id)) return;
+  gesture = null;
+  board.classList.remove('panning');
+  if (g.kind === 'pan') { if (!g.moved && !cancelled) { armed = null; select(null); dismissTag(); } else save(); }
+  if (g.kind === 'block') {
+    g.b.el.classList.remove('lifted');
+    tray.classList.remove('drop'); note.classList.remove('drop');
+    if (!g.moved) { if (!cancelled) { armed = null; select({ block: g.b.id }); } }
+    else if (g.away) { moveBlock(g.b, g.bx, g.by); removeBlock(g.b); }
+    else { remember(g.before); changed(); }
+  }
+  if (g.kind === 'knob') { if (g.moved) { remember(g.before); changed(); } else select({ block: g.b.id }); }
+  if (g.kind === 'piece') {
+    g.ghost?.remove();
+    if (cancelled) return;
+    const r = board.getBoundingClientRect();
+    if (!g.moved) takeBlock(g.type);
+    else if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom && !overTray(e))
+      takeBlock(g.type, { x: (e.clientX - r.left - view.x) / view.k - blockWidth() / 2, y: (e.clientY - r.top - view.y) / view.k - 30 });
+  }
+  if (g.kind === 'cord') {
+    if (!g.moved) { if (!cancelled) tapSocket(g.tapped); }
+    else {
+      const target = !cancelled && (g.snap || socketOnBlock(e, g.from));
+      if (g.old) {
+        const fine = target && !check(g.from, target).why;
+        if (target && !fine) { cords.push(g.old); refuse(check(g.from, target).why, target); }
+        else {
+          remember(g.before);
+          if (fine) {
+            const { into } = check(g.from, target), taken = cordInto(into.node, into.port);
+            if (taken) dropCord(taken);
+            cords.push({ id: 'c' + nextId++, from: g.from.node, out: g.from.port, to: into.node, in: into.port });
+          } else say('Unplugged. Undo puts it back.');
+        }
+        changed();
+      } else if (target) connect(g.from, target);
+      markSockets(); renderNote();
+    }
+  }
+  wake();
+}
+addEventListener('pointerup', e => release(e, false));
+addEventListener('pointercancel', e => release(e, true));
+
+function followHand(e) {
+  if (!geo.cloth || gesture || (e.pointerType === 'touch' && !cloth.contains(e.target))) return;
+  if (![...blocks.values()].some(b => b.type === 'hand')) return;
+  const r = geo.cloth;
+  hand.x = clamp((e.clientX - r.left - r.width / 2) / (r.width * PUPPETS[puppet].reach), -1, 1);
+  hand.y = clamp((r.top + r.height * midline() - e.clientY) / (r.height * REACH_Y), -1, 1);
+  wake();
+}
+
+board.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) zoomAt(view.k * Math.exp(-e.deltaY * .01), e.clientX - board.getBoundingClientRect().left, e.clientY - board.getBoundingClientRect().top);
+  else { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); save(); }
+}, { passive: false });
+
+map.addEventListener('pointerdown', e => { map.setPointerCapture(e.pointerId); lookAt(e); });
+map.addEventListener('pointermove', e => { if (e.buttons) lookAt(e); });
+map.addEventListener('keydown', e => {
+  const move = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+  if (!move) return;
+  e.preventDefault(); e.stopPropagation();
+  view.x += move[0]; view.y += move[1]; applyView();
+});
+
+/* ---------- buttons and keys ---------- */
+work.addEventListener('click', e => {
+  // Pointers are handled above; this is for Enter and Space on the keyboard.
+  if (e.detail !== 0) { if (e.target.closest('.tray .close')) tray.classList.remove('open'); return; }
+  const socket = e.target.closest('.socket'), piece = e.target.closest('.piece');
+  if (socket) tapSocket(refOf(socket));
+  if (piece) takeBlock(piece.dataset.type).el.focus();
+  if (e.target.closest('.tray .close')) tray.classList.remove('open');
+});
+document.querySelector('.zoom').addEventListener('click', e => {
+  const what = e.target.closest('button')?.dataset.zoom;
+  if (what === 'fit') fit();
+  else if (what) zoomAt(view.k * (what === 'in' ? 1.2 : 1 / 1.2), geo.board.w / 2, geo.board.h / 2);
+});
+$('#undo').onclick = undo;
+$('#redo').onclick = redo;
+$('#clear').onclick = () => {
+  remember();
+  removeCordViews();
+  blocks.forEach(b => b.el.remove());
+  blocks.clear(); cords = []; armed = null;
+  view = { x: 0, y: 0, k: 1 };
+  applyView();
+  select(null);
+  say('Board cleared. Undo brings everything back.');
+  changed();
+};
+function syncPlay() {
+  $('#play').innerHTML = playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span>Hold still</span>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Let it move</span>';
+}
+$('#play').onclick = () => { playing = !playing; syncPlay(); renderNote(); wake(); };
+
+$('#picker').addEventListener('click', e => {
+  const name = e.target.closest('button')?.dataset.puppet;
+  if (!name) return;
+  remember();
+  loadShow(name);
+  dismissTag();
+  say(`${PUPPETS[name].name} show loaded. Undo brings your last board back.`);
+  changed();
+});
+$('#picker').addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault(); e.stopPropagation();
+  const names = Object.keys(PUPPETS), next = $(`[data-puppet="${names[(names.indexOf(puppet) + step + 3) % 3]}"]`);
+  next.click(); next.focus();
+});
+
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase(), typing = e.target.matches('input');
+  if ((e.metaKey || e.ctrlKey) && (key === 'z' || key === 'y')) { e.preventDefault(); e.shiftKey || key === 'y' ? redo() : undo(); return; }
+  if (key === 'escape') { armed = null; tray.classList.remove('open'); dismissTag(); select(null); return; }
+  if (typing || e.metaKey || e.ctrlKey) return;
+  const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
+  if (e.target === cloth && arrow) {
+    e.preventDefault();
+    hand.x = clamp(hand.x + arrow[0] * .2, -1, 1); hand.y = clamp(hand.y - arrow[1] * .2, -1, 1);
+    wake(); return;
+  }
+  const el = e.target.closest?.('.block'), b = el && blocks.get(el.dataset.id), socket = e.target.closest?.('.socket');
+  if (key === 'delete' || key === 'backspace') {
+    const ref = socket && refOf(socket);
+    const cord = ref?.dir === 'in' ? cordInto(ref.node, ref.port) : cords.find(c => c.id === selected?.cord);
+    const doomed = b || blocks.get(selected?.block);
+    if (cord) unplug(cord); else if (doomed) removeBlock(doomed);
+    e.preventDefault();
+  } else if (b && e.target === el && arrow) {
+    e.preventDefault();
+    if (!e.repeat) remember();
+    const far = e.shiftKey ? 48 : 12;
+    moveBlock(b, b.x + arrow[0] * far, b.y + arrow[1] * far);
+    changed();
+  } else if (b && e.target === el && (key === 'enter' || key === ' ')) {
+    e.preventDefault();
+    select({ block: b.id });
+    note.querySelector('button')?.focus();
+  } else if (key === '+' || key === '=') zoomAt(view.k * 1.2, geo.board.w / 2, geo.board.h / 2);
+  else if (key === '-') zoomAt(view.k / 1.2, geo.board.w / 2, geo.board.h / 2);
+  else if (key === '0' || key === 'f') fit();
+});
+
+/* ---------- start ---------- */
+$('#picker').innerHTML = Object.entries(PUPPETS).map(([id, p]) => `<button role="radio" data-puppet="${id}">${p.name}</button>`).join('');
+post.innerHTML = STAGE_PORTS.map(p => `<button class="socket${p.kind === 'col' ? ' col' : ''}" data-node="stage" data-port="${p.id}" data-dir="in"><i></i><span></span></button>`).join('');
+// On a phone the label sits above its socket, so cords can come up from below.
+function orderPost() {
+  post.querySelectorAll('.socket').forEach(el => el.append(el.querySelector(phoneQuery.matches ? 'i' : 'span')));
+}
+
+function resize() {
+  orderPost();
+  measure();
+  size.w = cloth.clientWidth; size.h = cloth.clientHeight;
+  for (const el of [scene, stage]) el.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+  buildScene();
+  buildDrapes();
+  wake();
+}
+
+function start() {
+  syncPlay();
+  setPuppet('bird');
+  renderNote();
+  resize();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { /* a damaged save starts the first show again */ }
+  const usable = saved && PUPPETS[saved.puppet] && Array.isArray(saved.blocks) && Array.isArray(saved.cords) && saved.blocks.every(b => KINDS[b.type]);
+  if (usable) {
+    restore(JSON.stringify(saved));
+    setPuppet(puppet);
+    if (saved.wide === !phoneQuery.matches && saved.view) { view = saved.view; applyView(); }
+    if (saved.wide === phoneQuery.matches || !drawMap()) fit();
+  } else loadShow('bird');
+  measure();
+  changed();
+  new ResizeObserver(() => { resize(); drawMap(); }).observe(work);
+  new ResizeObserver(() => { measure(); wake(); }).observe(post);
+  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; if (onScreen) wake(); }).observe(work);
+  phoneQuery.addEventListener('change', () => { blocks.forEach(placeSockets); resize(); fit(); });
+  document.addEventListener('visibilitychange', () => { lastFrame = 0; if (document.hidden) { cancelAnimationFrame(frameId); frameId = 0; } else wake(); });
+  document.fonts.ready.then(() => { measure(); wake(); });
+}
+start();
+</script>
+</body>
+</html>

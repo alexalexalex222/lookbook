@@ -1,6 +1,7 @@
-# Aether Field — GPGPU Flow-Field Particles
+# Aether: a match and its smoke
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- Aether Field — GPGPU Flow-Field Particles is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+One match in the dark for someone who can't sleep. Smoke folds round your hand, and it lasts five slow breaths.
+
+- **Take:** A scene that ends by itself is kinder than one that loops. One light, one gesture.
+- **Pick it for:** calm screens, breathing, fluid effects.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

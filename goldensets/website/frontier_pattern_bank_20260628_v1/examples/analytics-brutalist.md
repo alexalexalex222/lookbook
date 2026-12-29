@@ -1,6 +1,7 @@
-# ORDERSCOPE — Synthetic Retail Cross-Filter (Sample Data)
+# Orderscope: a month of orders, one dot each
 
-- archetype: `dashboard`
-- strength_tags: `navigation_clarity`, `section_sequencing`, `measurement_table`, `service_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `glass_panel`, `data_terminal`, `stats_strip`, `market_table`, `sidebar_nav`, `specification_table`
-- ORDERSCOPE — Synthetic Retail Cross-Filter (Sample Data) is an analytics dashboard layout. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Two thousand orders as dots, by day and hour. Pick the bad Tuesday and it says 41 fewer orders, all between five and seven, with an empty ring for each one that never came.
+
+- **Take:** Show what is missing as its own mark. Name the finding in a sentence and let the chart prove it.
+- **Pick it for:** sales, traffic or attendance where somebody asks "what happened that day?"
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

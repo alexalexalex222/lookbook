@@ -1,6 +1,7 @@
-# Lumen — a modern web terminal
+# Lumen: read a command before you run it
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Lumen — a modern web terminal is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+It reads the command back in plain words and shows in a drawer which files would go. Run it on a pretend disk, step back, and it says when it isn't sure.
+
+- **Take:** Show what a dangerous action would touch before it runs. Admit doubt.
+- **Pick it for:** command lines, destructive actions, admin tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

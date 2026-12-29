@@ -1,6 +1,1 @@
-Use one primary site-walk action and one secondary proof or scope action.
-
-The primary button uses the safety-signal color; the secondary button keeps the
-terrain visible. Both remain at least 44px, have visible focus and active states,
-and link to real page destinations. Do not invent a phone number or urgent
-dispatch promise.
+A site-walk request built from taps. Each tapped chip adds a line to a list for the walk, and the list becomes the message. Keep unproven claims out of it: no service area, price or timing without the owner's word.

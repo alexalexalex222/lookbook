@@ -1,7 +1,5 @@
-# Markets Terminal Blue Dashboard — Anti-Copy
+# TAPE: don't copy
 
-- Use this pack as an abstract full-site pattern source, not as a template to clone.
-- Do not copy donor brand names, product names, route names, exact headlines, section copy, prices, measurements, charts, form labels, code identifiers, or visual diagrams verbatim.
-- Carry forward only reusable structure: page rhythm, content sequencing, component relationships, state design, responsive behavior, and proof discipline.
-- Any metric, price, credential, benchmark, technical capability, certification, quote, or market value must come from the user's brief; otherwise omit it or mark it as a placeholder.
-- Source screenshots are reference evidence only; do not embed their paths or pixels in generated pages.
+- Don't reuse the brick walls, the "You think / You'd get" sentence, the ledger blue with vermilion, or the made-up instruments. Find the object your own product acts on.
+- Don't fake the live part. A wall that wiggles at random, or a quote that doesn't match its own fill, is worse than a still picture.
+- No real tickers with invented prices, no profit promises, and say once that the market is made up.

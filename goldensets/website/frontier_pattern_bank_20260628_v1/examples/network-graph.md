@@ -1,6 +1,7 @@
-# BIOLUME · Synthetic Interactome Explorer — Force-Directed Network
+# Kin: who told everybody?
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- BIOLUME · Synthetic Interactome Explorer — Force-Directed Network is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Sixty painted villagers on a map. Whisper something to one and watch who carries it. The friendliest makes no difference; the baker on the bridge does.
+
+- **Take:** Run something through a network instead of only drawing it. The surprise is who matters.
+- **Pick it for:** social graphs, supply chains, spread and influence.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

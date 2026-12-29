@@ -1,3 +1,1 @@
-Build with precise med-spa confidence, not residential calm or vague wellness haze.
-
-The page should feel clinically grounded, beauty-aware, and highly composed. Favor a strong split hero, treatment proof, and elegant restraint that still reads premium inside a single screenshot without collapsing into a dashboard or template med-spa shell.
+Make a med spa site a first-time visitor in their forties or fifties can use to plan around a real date. The first screen is one close photograph of skin and a ruler of days: choose a treatment, drag, and see what is normal on each day, painted into the photo. Let them name the date they need to look like themselves and count back from it. Say plainly when not to come, then take the consultation request with their treatment and date already filled in.

@@ -1,3 +1,1 @@
-Use this when the page needs one strong appointment action plus one lighter service path, without turning the hero into a button dock.
-
-The primary action should feel premium and decisive; the secondary action should stay airy and editorial.
+Booking that adds up the visit as you choose. It keeps what was picked in the price list and says plainly that nothing was sent.

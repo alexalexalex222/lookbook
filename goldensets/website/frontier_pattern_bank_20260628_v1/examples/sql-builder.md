@@ -1,6 +1,7 @@
-# QueryCraft — Visual SQL Builder
+# QueryCraft: ask the library a question
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- QueryCraft — Visual SQL Builder is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A librarian asks in a sentence and matching cards stand up in oak drawers, from 400 down to 7. Ask why someone is missing, and edit the same question as SQL.
+
+- **Take:** Show the count shrink with every condition. Answer "why isn't this one here?"
+- **Pick it for:** query builders, segments, search filters.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

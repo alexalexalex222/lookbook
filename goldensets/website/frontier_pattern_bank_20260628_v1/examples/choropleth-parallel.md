@@ -1,6 +1,7 @@
-# CHOROS — A County Atlas of Sample Indicators
+# Choros: the land, then the people
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- CHOROS — A County Atlas of Sample Indicators is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Georgia in cut felt. Pull a wooden lever and every county swells or shrinks from its land to its people, until Atlanta is most of the map.
+
+- **Take:** One lever moves between two truths, and the eye can follow every shape on the way.
+- **Pick it for:** cartograms, two-view comparisons, map transitions.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

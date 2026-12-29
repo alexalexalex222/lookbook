@@ -1,6 +1,7 @@
-# Spark — Live Code Playground
+# Spark: pull on a number and watch
 
-- archetype: `editor`
-- strength_tags: `code_blocks`, `central_control`, `navigation_clarity`, `technical_specs`
-- motif_tags: `command_surface`, `code_block`, `instrument_control`, `sidebar_nav`, `specification_table`
-- Spark — Live Code Playground is a focused editor / creative-tool workspace. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A paper lantern on a birch bench. Pull any red number, point at the lantern and its code lights up on a cord. A mistake keeps the last good picture.
+
+- **Take:** Link code and result in both directions. Never punish an error with a blank screen.
+- **Pick it for:** live coding, theme editors, parameter tools.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

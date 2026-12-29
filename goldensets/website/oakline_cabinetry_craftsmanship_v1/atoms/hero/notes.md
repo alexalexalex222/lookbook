@@ -1,3 +1,3 @@
-Use this hero when the task needs cabinetry or millwork credibility above the fold without sliding into contractor aggression.
+A wall drawing people push out of true. Three sliders bend the room, one switch compares store cabinets with fitted ones, and three close-ups show the gaps.
 
-Borrow the asymmetry, trust badge, and premium editorial cadence. Replace the wording, local proof, and exact palette with what fits the target business.
+Use it when the craft is solving a flaw the customer already has. Admit the flaw in the headline.

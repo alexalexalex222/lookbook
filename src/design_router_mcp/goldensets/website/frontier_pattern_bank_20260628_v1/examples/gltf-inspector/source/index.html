@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lumen: put a 3D model on the scale</title>
+<style>
+@font-face { font-family: Instrument; src: url(assets/instrument-sans.woff2) format('woff2'); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap }
+:root { --ink: #20262c; --soft: #4b5259; --paper: #fbfaf5; --line: #d9d5c9; --red: #930f07; --blue: #0e4c9f; --wall: #cdc7ba }
+* { box-sizing: border-box } [hidden] { display: none !important }
+html, body { height: 100% }
+body { margin: 0; background: var(--wall); color: var(--ink); font: 500 15px/1.45 Instrument, system-ui, sans-serif; overflow: hidden }
+button, input, select { font: inherit; color: inherit } button { cursor: pointer; -webkit-tap-highlight-color: transparent }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#stage { position: fixed; inset: 0; background: var(--wall) center / cover } #stage.flat { background-image: url(assets/flat.jpg) }
+#view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab } #view.held { cursor: grabbing } #view.over { cursor: pointer } #view:focus-visible { outline-offset: -4px }
+
+#say { position: absolute; left: clamp(22px, 2.6vw, 44px); top: clamp(20px, 3.4vh, 38px); width: 296px }
+#brand { font-weight: 700; font-size: 17px; margin: 0 0 clamp(14px, 4vh, 44px) }
+h1 { margin: 0 0 12px; font-size: clamp(34px, 3.3vw, 50px); line-height: .98; font-weight: 700; font-stretch: 84%; letter-spacing: -.022em; text-wrap: balance }
+#load { margin: 0 0 16px; font-size: 16px } #load b { font-weight: 700 }
+.go { min-height: 46px; padding: 0 18px; border: 0; border-radius: 9px; background: var(--ink); color: #fff; font-weight: 600 } .go:hover { background: #39424b } .go:disabled { background: #8a8d8e; cursor: default }
+.plain { min-height: 46px; padding: 0 15px; border: 1.5px solid var(--ink); border-radius: 9px; background: #ffffff70; font-weight: 600 } .plain:hover { background: #fff }
+.row2 { display: flex; flex-wrap: wrap; gap: 8px }
+#hint { margin: 9px 0 0; font-size: 13.5px; color: #3c4349 }
+#find { margin-top: clamp(16px, 3.4vh, 32px); padding-top: 15px; border-top: 2px solid var(--ink) } #find p { margin: 0 0 12px; font-size: 18px; line-height: 1.34; font-weight: 600; text-wrap: pretty } #find p em { font-style: normal; color: var(--red) }
+#trouble { margin-top: 16px; padding: 14px 16px; border-radius: 9px; background: var(--paper); border-left: 6px solid var(--red) } #trouble p { margin: 0 0 10px; font-weight: 600 }
+
+#how { position: absolute; left: clamp(14px, 2.2vw, 36px); bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; width: 316px }
+.near #say { background: #f1ede2f2; border-radius: 12px; box-shadow: 0 0 0 16px #f1ede2f2, 0 8px 26px 16px #2a201440 }
+.modes { display: flex; padding: 3px; border-radius: 11px; background: #20262ce6; color: #fff } .modes label { position: relative } .modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.modes span { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; font-weight: 600 } .modes input:checked + span { background: var(--paper); color: var(--ink) } .modes input:focus-visible + span { outline: 3px solid #9cc4ff } .modes label:hover input:not(:checked) + span { background: #ffffff24 }
+.tool { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 15px; border: 0; border-radius: 11px; background: #20262ce6; color: #fff; font-weight: 600 } .tool:hover { background: #39424b } .tool[aria-pressed=true] { background: var(--paper); color: var(--ink) }
+.touch { display: none } @media (hover: none) { .mouse { display: none } .touch { display: inline } }
+.tool select { min-height: 40px; border: 0; background: transparent; color: inherit; font-weight: 600; max-width: 130px }
+.tool select option { color: #000 }
+
+#slip { position: absolute; right: clamp(16px, 2.2vw, 34px); top: 0; width: 372px; max-height: calc(100% - 26px); display: flex; flex-direction: column; filter: drop-shadow(0 10px 18px #2a201455) }
+#paper { min-height: 0; display: flex; flex-direction: column; background: var(--paper); padding: 20px 0 22px; --z: 9px; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat, linear-gradient(135deg, #000 50%, #0000 50%) 0 100% / calc(var(--z) * 2) var(--z) repeat-x, linear-gradient(-135deg, #000 50%, #0000 50%) 0 100% / calc(var(--z) * 2) var(--z) repeat-x }
+#top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 20px 10px } #file { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #count { color: var(--soft); font-size: 13.5px; white-space: nowrap }
+#order { display: flex; gap: 18px; padding: 0 20px; border-bottom: 1.5px dashed #aaa596 } #order label { position: relative } #order input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer } #order span { display: flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--soft); border-bottom: 3px solid transparent } #order input:checked + span { color: var(--ink); border-color: var(--red) } #order input:focus-visible + span { outline: 3px solid var(--blue) }
+#rows { list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; min-height: 120px }
+#rows li { position: relative; border-bottom: 1px solid var(--line) } #rows .line { display: flex; align-items: stretch }
+.pick { flex: 1; min-width: 0; min-height: 56px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-content: center; text-align: left; border: 0; background: none; padding: 7px 0 9px 20px; padding-left: calc(20px + var(--deep, 0) * 13px) } .pick:hover { background: #f1eee3 }
+.pick b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .pick small { grid-column: 1; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .pick small em { font-style: normal; font-weight: 700; color: var(--red) } .pick .w { grid-row: 1 / 3; grid-column: 2; align-self: center; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums }
+#rows i { position: absolute; left: 0; bottom: -1px; height: 4px; background: var(--red); width: calc(var(--share) * 100%); transition: width .5s } #rows li > .line { position: relative }
+.lift { flex: none; width: 58px; border: 0; background: none; display: grid; place-items: center } .lift svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .lift:hover { background: #f1eee3 }
+.off .pick b, .off .pick .w { color: #6a6d6b; text-decoration: line-through; text-decoration-thickness: 1.5px } #rows .off i { background: #b9b4a4 } .group .pick b { font-weight: 700 }
+.on { background: #eef3fb } .on .pick:hover, .on .lift:hover { background: #dfe9f8 }
+.more { padding: 2px 20px 16px; font-size: 14px } .more p { margin: 0 0 10px } .more .mat { display: flex; align-items: center; gap: 9px } .more .mat span { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #00000040; background-size: cover }
+.more button { min-height: 44px; padding: 0 13px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; font-weight: 600 } .more button:hover { background: #e9e6da } .more button[aria-pressed=true] { background: var(--ink); color: #fff } .more .row2 { gap: 6px; margin-bottom: 12px }
+.more label { display: block; font-weight: 600 } input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(var(--ink) 0 0) center / 100% 3px no-repeat; cursor: pointer } input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; background: var(--red); box-shadow: 0 1px 4px #0007 } input[type=range]::-moz-range-thumb { width: 19px; height: 19px; border-radius: 50%; border: 3px solid #fff; background: var(--red) }
+#end { padding: 12px 20px 8px; border-top: 1.5px dashed #aaa596 } #end dl { display: grid; grid-template-columns: 1fr auto; margin: 0 0 12px; font-variant-numeric: tabular-nums } #end dt, #end dd { margin: 0; padding: 1px 0 } #end dd { text-align: right; font-weight: 600 } #end .sum { font-size: 21px; font-weight: 700 }
+#end .row2 .go { flex: 1 }
+#tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 7px 7px 7px 14px; background: var(--paper); border-radius: 10px; box-shadow: 0 5px 16px #1b150d59; white-space: nowrap; will-change: transform } #tag b { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis } #tag small { font-size: 13px; color: var(--soft) } #tag button { min-height: 44px; padding: 0 13px; border: 0; border-radius: 7px; background: var(--blue); color: #fff; font-weight: 600 } #tag button:hover { background: #1861c4 }
+.cm { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 5px; background: var(--blue); color: #fff; font-weight: 700; font-size: 13.5px; pointer-events: none }
+#drop { position: fixed; inset: 14px; z-index: 9; border: 4px dashed var(--ink); border-radius: 18px; background: #fbfaf5d9; display: grid; place-items: center; font-size: 34px; font-weight: 700; pointer-events: none }
+
+@media (max-width: 1180px) and (min-width: 821px) { #say { width: 236px } h1 { font-size: 34px } #slip { width: 330px } #how { left: 12px } #brand { margin-bottom: 14px } }
+@media (max-width: 820px) {
+  html, body { height: auto } body { overflow: visible; background: var(--paper) }
+  .near #say { box-shadow: none } #stage { position: sticky; top: 0; height: 52svh; z-index: 2; box-shadow: 0 6px 14px #2a201438 }
+  #say { display: contents } #brand { position: absolute; z-index: 3; left: 18px; top: 15px; margin: 0 } #words, #find, #trouble { padding: 16px 18px 0; margin: 0 } #words { background: var(--paper) } h1 { font-size: 33px }
+  #find { margin: 18px 18px 0; padding: 14px 0 0 } #trouble { margin: 14px 18px 0; padding: 14px 16px }
+  #how { position: static; width: auto; padding: 18px 18px 4px; gap: 8px } .modes { flex: 1 } .modes label { flex: 1 } .modes span { justify-content: center; padding: 0 6px } .tool { flex: 1; justify-content: center }
+  #slip { position: static; width: auto; max-height: none; filter: none } #paper { mask: none } #rows { overflow: visible } #rows li { scroll-margin-top: 54svh } #top { padding-top: 6px } .plain { background: #fff } #end { padding-bottom: calc(18px + env(safe-area-inset-bottom)) }
+  #tag b { max-width: 150px } .tool[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) }
+}
+@media (max-width: 820px) and (orientation: landscape) { #stage { height: 62svh } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" role="application" aria-label="The model on a kitchen scale. Arrow keys turn and tilt it, plus and minus zoom, Enter picks the next part."></canvas>
+  <span class="cm" id="cmW" hidden></span><span class="cm" id="cmH" hidden></span><span class="cm" id="cmD" hidden></span>
+  <div id="tag" hidden><span><b></b><small></small></span><button type="button"></button></div>
+</div>
+<main>
+  <div id="say">
+    <p id="brand">Lumen</p>
+    <div id="words">
+      <h1>What makes it heavy?</h1>
+      <p id="load">Weighing…</p>
+      <div class="row2"><button class="go" id="open" type="button">Weigh my model</button><button class="plain" id="back" type="button" hidden>Back to the lamp</button></div>
+      <p id="hint"><span class="mouse">Drop a .glb or .gltf anywhere.</span><span class="touch">Choose a .glb or .gltf file.</span> It never leaves your device.</p>
+    </div>
+    <div id="trouble" role="alert" hidden><p></p><button class="plain" type="button">Choose another file</button></div>
+    <section id="find" aria-live="polite" hidden><p></p><div class="row2"></div></section>
+  </div>
+  <div id="how">
+    <div class="modes" role="radiogroup" aria-label="How to look at it"><label><input type="radio" name="look" value="0" checked><span>Looks</span></label><label><input type="radio" name="look" value="1"><span>Wires</span></label><label><input type="radio" name="look" value="2"><span>Normals</span></label><label><input type="radio" name="look" value="3"><span>Weight</span></label></div>
+    <button class="tool" id="sizes" type="button" aria-pressed="false">Sizes</button>
+    <button class="tool" id="near" type="button" hidden></button>
+    <button class="tool" id="play" type="button" hidden></button><label class="tool" id="which" hidden><span class="sr">Movement</span><select></select></label>
+  </div>
+  <section id="slip" aria-label="What each part weighs"><div id="paper">
+    <div id="top"><span id="file"></span><span id="count"></span></div>
+    <div id="order" role="radiogroup" aria-label="Order"><label><input type="radio" name="order" value="heavy" checked><span>Heaviest first</span></label><label><input type="radio" name="order" value="built"><span>The way it is built</span></label></div>
+    <ul id="rows"></ul>
+    <div id="end"><dl id="sums"></dl><div class="row2"><button class="go" id="save" type="button">Save what is on the scale</button><button class="plain" id="undo" type="button" disabled>Undo</button></div><p id="saved" role="status" style="margin:8px 0 0;font-size:13.5px"></p></div>
+  </div></section>
+</main>
+<input class="sr" type="file" id="file2" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,model/gltf-binary" multiple tabindex="-1" aria-label="Model file">
+<div id="drop" hidden>Put it on the scale</div>
+<script src="assets/model.js"></script>
+<script>
+/* ---------- the lamp on the bench, made here and saved as a real .glb ---------- */
+async function labelArt() {
+  const c = document.createElement('canvas'), n = c.width = c.height = 1024, g = c.getContext('2d')
+  g.fillStyle = '#e9dfc6'; g.fillRect(0, 0, n, n); g.strokeStyle = g.fillStyle = '#7c1f17'; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 470, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(512, 512, 446, 0, 7); g.stroke()
+  g.textAlign = 'center'; g.font = '700 190px Instrument'; g.fillText('Lumen', 512, 440); g.font = '600 74px Instrument'; g.fillText('Bench lamp no. 4', 512, 570); g.font = '500 58px Instrument'; g.fillText('230 V, 40 W, keep it dry', 512, 670); g.fillRect(300, 730, 424, 6); g.fillText('4  0  7  1  9', 512, 820)
+  const d = g.getImageData(0, 0, n, n); let s = 7; for (let i = 0; i < d.data.length; i += 4) { s = Math.imul(s, 1664525) + 1013904223 | 0; const v = (s >>> 28) - 7 >> 1; d.data[i] += v; d.data[i + 1] += v; d.data[i + 2] += v }
+  g.putImageData(d, 0, 0); return new Uint8Array(await (await new Promise(ok => c.toBlob(ok, 'image/png'))).arrayBuffer())
+}
+async function makeLamp() {
+  const json = { asset: { version: '2.0', generator: 'Lumen' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], textures: [{ source: 0 }], images: [{ name: 'label', mimeType: 'image/png', bufferView: 0 }] }, chunks = []; let at = 0
+  const put = b => { chunks.push(b); json.bufferViews.push({ buffer: 0, byteOffset: at, byteLength: b.length }); at += b.length; const gap = -at & 3; if (gap) { chunks.push(new Uint8Array(gap)); at += gap } return json.bufferViews.length - 1 }
+  const list = (data, type, kind = 5126, more) => json.accessors.push({ bufferView: put(bytesOf(data)), componentType: kind, count: data.length / WIDE[type], type, ...more }) - 1
+  put(await labelArt())
+  const stuff = (name, colour, metallicFactor, roughnessFactor, more) => json.materials.push({ name, pbrMetallicRoughness: { baseColorFactor: [...colour, 1], metallicFactor, roughnessFactor }, ...more }) - 1
+  const cream = stuff('Cream enamel', [.80, .67, .43], 0, .26), steel = stuff('Brushed steel', [.62, .62, .63], 1, .34), brass = stuff('Brass', [.78, .53, .22], 1, .3), iron = stuff('Cast iron', [.09, .09, .1], .4, .75), cloth = stuff('Braided cloth', [.035, .06, .11], 0, .85), black = stuff('Bakelite', [.02, .018, .017], 0, .35), glass = stuff('Frosted glass', [.93, .91, .86], 0, .22, { emissiveFactor: [.16, .14, .1] })
+  const paper = stuff('Printed label', [1, 1, 1], 0, .8); json.materials[paper].pbrMetallicRoughness.baseColorTexture = { index: 0 }
+  const node = (name, up, t = [0, 0, 0], shape, mat) => {
+    const n = { name, translation: times(t, .01) }, i = json.nodes.push(n) - 1
+    if (up != null) (json.nodes[up].children ||= []).push(i)
+    if (shape) {
+      const pos = shape.pos.map(v => v * .01), lo = [1, 1, 1], hi = [-1, -1, -1]; pos.forEach((v, k) => { lo[k % 3] = Math.min(lo[k % 3], v); hi[k % 3] = Math.max(hi[k % 3], v) })
+      const p = { attributes: { POSITION: list(pos, 'VEC3', 5126, { min: lo, max: hi }), NORMAL: list(shape.nor, 'VEC3'), TEXCOORD_0: list(shape.uv, 'VEC2') }, material: mat }; if (shape.index) p.indices = list(Uint16Array.from(shape.index), 'SCALAR', 5123)
+      n.mesh = json.meshes.push({ name, primitives: [p] }) - 1
+    }
+    return i
+  }
+  const lamp = node('Desk lamp'), foot = node('Base', lamp)
+  node('Base', foot, [0, 0, 0], lathe([[0, .45], [7.6, .45], [7.7, .1], [8, 0], [8.4, .1], [8.5, .4], [8.45, 1], [8.1, 1.5], [7.2, 1.95], [5, 2.45], [2.6, 2.8], [1.7, 3], [1.45, 3.3], [0, 3.3]], 72), cream)
+  node('Iron weight', foot, [0, .7, 0], lathe([[0, 0], [6.4, 0], [6.4, 1], [6, 1.2], [0, 1.2]], 40), iron)
+  // the bolt: every triangle keeps its own three corners, the way some programs export
+  const turns = .125, thread = sheet((u, v) => { const k = Math.round(v * 75), a = -u * TAU, r = k === 0 || k === 75 ? .3 : k % 2 ? .4 : .325; return [Math.cos(a) * r, v * 5.1 + turns * u, Math.sin(a) * r] }, 120, 75)
+  const bolt = joined(thread, shifted(lathe([[0, -.45], [.62, -.45], [.7, -.38], [.7, .05], [.3, .05]], 6), STILL)), loose = { pos: pick(bolt.pos, 3, bolt.index), uv: pick(bolt.uv, 2, bolt.index), index: Uint32Array.from(bolt.index, (_, i) => i) }; loose.nor = softNormals(loose); delete loose.index
+  node('Bolt inside the post', foot, [0, 1.2, 0], loose, steel)
+  const label = sheet((u, v) => { const a = u * TAU, r = v * 3.4; return [Math.cos(a) * r, 0, Math.sin(a) * r] }, 40, 1); label.uv = Float32Array.from({ length: label.pos.length / 3 * 2 }, (_, i) => .5 + (i & 1 ? -1 : 1) * label.pos[(i >> 1) * 3 + (i & 1 ? 2 : 0)] / 6.8)
+  node('Label underneath', foot, [0, .43, 0], label, paper)
+  node('Post', foot, [0, 3, 0], lathe([[0, 0], [.95, 0], [.95, 3.3], [.85, 3.5], [0, 3.5]], 28), steel)
+  const cord = curve(t => { const a = 2.5 + t * 4.1, r = 8.3 + Math.min(1, t * 6) * 1.7 + Math.sin(t * 9) * .22; return [Math.cos(a) * r, t < .06 ? mix(.9, .3, t / .06) : .3, Math.sin(a) * r] }, 96)
+  node('Cord', foot, [0, 0, 0], tube(cord, .27, 10), cloth)
+  const end = cord.at(-1), ahead = unit(sub(end, cord.at(-3))); node('Plug', foot, [0, .15, 0], tube([0, .3, .5, 2, 2.2].map(k => add(end, times(ahead, k))), v => [.35, .5, .85, .85, .6][Math.round(v * 4)], 20), black)
+  const elbow = [8.2, 12.6, 0], head = [-15.6, 10.4, 0], disc = (r, w) => { const s = lathe([[0, -w], [r * .9, -w], [r, -w * .85], [r, w * .85], [r * .9, w], [0, w]], 36); return shifted(s, place([0, 0, 0], spin([1, 0, 0], Math.PI / 2))) }
+  const rods = (to, gap, r) => joined(...[-gap, gap].map(z => tube([[0, 0, z], add(times(to, .5), [0, 0, z]), add(to, [0, 0, z])], r, 14)))
+  const coil = (to, z, a, b, n) => tube(curve(t => { const k = t * n * TAU, d = unit(to), side = [-d[1], d[0], 0], w = t < .02 || t > .98 ? 0 : .46; return add(add(times(to, mix(a, b, t)), [0, 0, z + Math.sin(k) * w]), add(times(side, 1.15 * Math.sin(t * Math.PI) ** .15 + Math.cos(k) * w), [0, 0, 0])) }, n * 13), .085, 6)
+  const low = node('Lower arm', lamp, [0, 7.4, 0]); node('Lower arm rods', low, [0, 0, 0], rods(elbow, .72, .33), cream); node('Foot joint', low, [0, 0, 0], joined(disc(1.5, 1.35), shifted(disc(.55, .45), place([0, 0, 1.7]))), brass)
+  node('Spring, left', low, [0, 0, 0], coil(elbow, -.72, .1, .62, 21), steel); node('Spring, right', low, [0, 0, 0], coil(elbow, .72, .1, .62, 21), steel)
+  const mid = node('Upper arm', low, elbow); node('Upper arm rods', mid, [0, 0, 0], rods(head, .45, .3), cream); node('Elbow joint', mid, [0, 0, 0], joined(disc(1.25, 1.25), shifted(disc(.5, .4), place([0, 0, 1.55]))), brass)
+  const top = node('Head', mid, head), tilt = spin([0, 0, 1], -.42), aim = s => shifted(s, place([0, 0, 0], tilt)); json.nodes[top].name = 'Head'
+  node('Head joint', top, [0, 0, 0], joined(disc(.95, .95), aim(lathe([[0, .4], [.6, .4], [.6, 1.9], [0, 1.9]].map(([r, y]) => [r, -y]), 18))), brass)
+  const cone = [[0, -1.6], [1.5, -1.65], [2, -1.9], [2.15, -2.6], [2.2, -4], [2.6, -5], [3.7, -6.6], [5.1, -8.8], [6.3, -11], [6.5, -11.15], [6.3, -11.1], [5, -8.85], [3.5, -6.65], [2.4, -5.1], [2, -4], [0, -3.6]]
+  node('Shade', top, [0, 0, 0], aim(lathe(cone.slice().reverse(), 30)), cream)
+  node('Bulb holder', top, [0, 0, 0], aim(lathe([[0, -5.9], [1.15, -5.9], [1.25, -5.7], [1.25, -3.7], [0, -3.7]], 24)), black)
+  node('Bulb', top, [0, 0, 0], aim(lathe([[0, -10.6], [.9, -10.45], [1.75, -9.9], [2.1, -9], [1.95, -8.1], [1.3, -7], [.95, -6.3], [.9, -5.8]], 28)), glass)
+  node('Switch', top, [0, 0, 0], aim(joined(shifted(lathe([[0, 0], [.42, 0], [.42, .3], [0, .3]], 16), place([.5, -1.62, 0])), shifted(lathe([[.1, 0], [.14, .7], [.2, .85], [0, .95]], 12), place([.5, -1.35, 0], spin([0, 0, 1], -.35))))), brass)
+  const beat = [0, .5, 1.1, 1.6, 2.1, 2.7, 3.4], turn = a => Float32Array.from(a.flatMap(v => spin([0, 0, 1], v))), when = list(Float32Array.from(beat), 'SCALAR', 5126, { min: [0], max: [3.4] })
+  json.animations = [{ name: 'Nod', samplers: [[0, .05, .05, .02, .05, .05, 0], [0, -.09, -.05, -.1, -.05, -.02, 0], [0, .2, .55, .15, .55, .1, 0]].map(a => ({ input: when, output: list(turn(a), 'VEC4') })), channels: [low, mid, top].map((n, i) => ({ sampler: i, target: { node: n, path: 'rotation' } })) }]
+  json.buffers = [{ byteLength: at }]
+  const all = new Uint8Array(at); let to = 0; for (const c of chunks) { all.set(c, to); to += c.length }
+  const doc = gather({ name: 'desk-lamp.glb', json, buffers: [all], pictures: [{ name: 'label', kind: 'image/png', bytes: chunks[0] }] })
+  return new File([pack(doc).bytes], 'desk-lamp.glb')
+}
+/* ---------- drawing: daylight from a window, soft shadows that settle once nothing moves ---------- */
+const RAYS = 12, FRAMES = 30, view = $('#view')
+const gl = /[?&]flat/.test(location.search) ? null : view.getContext('webgl2', { antialias: false, alpha: false })
+const CORNERS = `#version 300 es
+precision highp float; layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT; layout(location=3) in vec4 aC; layout(location=4) in vec4 aJ; layout(location=5) in vec4 aW;
+uniform mat4 world, eye; uniform int bones; uniform highp sampler2D bone; out vec3 P, N; out vec2 T; out vec4 C;
+mat4 one(float j) { int i = int(j); return mat4(texelFetch(bone, ivec2(0, i), 0), texelFetch(bone, ivec2(1, i), 0), texelFetch(bone, ivec2(2, i), 0), texelFetch(bone, ivec2(3, i), 0)); }
+void main() { mat4 m = world; if (bones > 0) m = world * (one(aJ.x) * aW.x + one(aJ.y) * aW.y + one(aJ.z) * aW.z + one(aJ.w) * aW.w); vec4 p = m * vec4(aP, 1.); P = p.xyz; mat3 k = mat3(m); N = mat3(cross(k[1], k[2]), cross(k[2], k[0]), cross(k[0], k[1])) * aN * sign(determinant(k)); T = aT; C = aC; gl_Position = eye * p; }`
+const LIT = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2DArrayShadow; in vec3 P, N; in vec2 T; in vec4 C; out vec4 O;
+uniform vec3 from, glow, ray[${RAYS}], tint[${RAYS}]; uniform vec4 base, has; uniform vec2 stuff; uniform int look, kind; uniform float seed, blur, cut, share; uniform mat4 lamp[${RAYS}]; uniform mat3 uvs; uniform float ghost;
+uniform sampler2D tBase, tRough, tBump, tGlow; uniform sampler2DArrayShadow shade;
+const vec3 W = vec3(-.6727, .3924, .6272);
+vec3 room(vec3 d, float r) {
+  vec3 c = mix(vec3(.20, .155, .11), vec3(.60, .57, .52), smoothstep(-.3 - r * .6, .25 + r * .6, d.y)); float f = dot(d, W);
+  if (f > .02) { vec3 X = normalize(cross(vec3(0, 1, 0), W)), Y = cross(W, X); vec2 q = vec2(dot(d, X), dot(d, Y)) / f; float s = .012 + r * .6; vec2 b = smoothstep(vec2(.46, .6) + s, vec2(.46, .6) - s, abs(q)); float bar = smoothstep(.0, .03 + r * .5, abs(q.x) + r * .3) * smoothstep(.0, .03 + r * .5, abs(q.y - .08) + r * .3); c += vec3(1., .98, .94) * 5.2 * b.x * b.y * mix(bar, 1., .15) / (1. + r * 5.); }
+  float g = dot(d, normalize(vec3(.86, .3, .2))); c += vec3(.9, .95, 1.) * .55 * smoothstep(.82 - r * .5, .97 + r * .2, g); return c; }
+float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+void main() {
+  vec3 n = normalize(N), v = normalize(from - P); if (dot(n, v) < 0. && kind == 0) n = -n; vec2 t = (uvs * vec3(T, 1.)).xy;
+  vec4 a = base * C; if (has.x > .5) a *= texture(tBase, t); if (a.a < cut) discard; float metal = stuff.x, rough = stuff.y;
+  if (has.y > .5) { vec3 m = texture(tRough, t).rgb; metal *= m.b; rough *= m.g; }
+  if (has.z > .5) { vec3 b = texture(tBump, t).xyz * 2. - 1., dx = dFdx(P), dy = dFdy(P); vec2 ux = dFdx(t), uy = dFdy(t); vec3 A = normalize(dx * uy.y - dy * ux.y + 1e-9), B = normalize(cross(n, A)); n = normalize(A * b.x + B * b.y * -1. + n * max(b.z, .1)); }
+  if (look > 0) { a.rgb = vec3(.62, .61, .58); metal = 0.; rough = .7; }
+  if (look == 3) a.rgb = share < .5 ? mix(vec3(.72, .70, .62), vec3(.86, .50, .10), share * 2.) : mix(vec3(.86, .50, .10), vec3(.55, .03, .02), share * 2. - 1.);
+  if (ghost > 0.) { float e = 1. - abs(dot(n, v)); O = vec4(vec3(.16, .22, .30), ghost * (.13 + .75 * e * e)); return; }
+  if (look == 2) { O = vec4(pow(n * .5 + .5, vec3(2.2)), 1.); return; }
+  rough = clamp(rough, .06, 1.); vec3 light = vec3(0); float open = 0., all = 0.; float g = grain(gl_FragCoord.xy + seed * 5.588);
+  for (int i = 0; i < ${RAYS}; i++) {
+    float c = dot(n, ray[i]); if (c <= 0.) continue; vec4 q = lamp[i] * vec4(P + n * .16, 1.); float w = 6.2832 * fract(g + float(i) * .618), d = sqrt(fract(g * 7.31 + float(i) * .371)) * blur;
+    float s = texture(shade, vec4(q.xy * .5 + .5 + vec2(cos(w), sin(w)) * d, float(i), q.z * .5 + .5 - .0012));
+    if (i == 0 && blur > .003) { for (int j = 1; j < 6; j++) { float e = w + float(j) * 2.4; s += texture(shade, vec4(q.xy * .5 + .5 + vec2(cos(e), sin(e)) * blur * sqrt((float(j) + .5) / 6.), 0., q.z * .5 + .5 - .0012)); } s /= 6.; } vec3 k = tint[i];
+    if (i == 0) { vec3 h = P - ray[0] * ((P.z + 34.) / ray[0].z); vec2 z = vec2(h.x - 13., h.y - 34. + h.x * .1); vec2 e = smoothstep(vec2(25., 29.), vec2(23.6, 27.6), abs(z)); float bar = smoothstep(.7, 1.7, abs(z.x)) * smoothstep(.6, 1.5, abs(abs(z.y) - 9.5)); k *= e.x * e.y * bar; }
+    light += k * c * s; if (i > 2) { open += s * c; all += c; } }
+  float sky = all > 0. ? open / all : .6; light += vec3(.30, .245, .19) * (.5 - .5 * n.y) * mix(.45, 1., sky) + .05;
+  vec3 r = reflect(-v, n), f0 = mix(vec3(.04), a.rgb, metal); float nv = max(dot(n, v), 0.); vec4 z = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float y = min(z.x * z.x, exp2(-9.28 * nv)) * z.x + z.y; vec2 ab = vec2(-1.04, 1.04) * y + z.zw;
+  vec3 c = a.rgb * (1. - metal) * light + room(r, rough) * (f0 * ab.x + ab.y) * mix(.35 + .65 * sky, 1., .2) + glow * (has.w > .5 ? texture(tGlow, t).rgb : vec3(1.)) * (look > 0 ? 0. : 1.);
+  if (kind == 2) { float e = pow(1. - nv, 4.); c = room(r, .02) * (.03 + e * .5); O = vec4(c, .06 + e * .3); return; }
+  O = vec4(c, a.a); }`
+const FLATFRAG = `#version 300 es
+precision highp float; uniform vec4 ink; out vec4 O; void main() { O = ink; }`
+const FULL = `#version 300 es
+void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2. - 1., 0., 1.); }`
+const ADD = `#version 300 es
+precision highp float; uniform sampler2D a; out vec4 O; void main() { O = vec4(texelFetch(a, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }`
+const SHOW = `#version 300 es
+precision highp float; uniform sampler2D sum, held; uniform highp sampler2D ids; uniform float n, blend, mark; uniform vec2 size; out vec4 O;
+vec3 film(vec3 x) { x *= .92; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+bool on(ivec2 p) { return abs(texelFetch(ids, clamp(p, ivec2(0), ivec2(size) - 1), 0).r * 255. + texelFetch(ids, clamp(p, ivec2(0), ivec2(size) - 1), 0).g * 65280. - mark) < .5; }
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = mix(texelFetch(held, p, 0).rgb, texelFetch(sum, p, 0).rgb / max(n, 1.), blend); vec2 q = gl_FragCoord.xy / size - .5; c *= 1. - .35 * dot(q, q); c = pow(film(c), vec3(1. / 2.2));
+  if (mark > 0. && !on(p)) { float k = 0.; for (int i = 0; i < 12; i++) { float a = float(i) * .5236; k += on(p + ivec2(round(vec2(cos(a), sin(a)) * 3.2))) ? 1. : 0.; } c = mix(c, vec3(.05, .30, .72), clamp(k / 3., 0., 1.)); }
+  c += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) - .5) / 255.; O = vec4(c, 1.); }`
+
+let P = {}, shadeMap, shadeFrame, targets, plain, bonesArt, wide = 0, high = 0, budget = RAYS
+const cam = { tilt: .2, turn: .32, far: 1, at: [0, 27, 0], shift: [0, 0], eye: STILL, from: [0, 0, 1] }, bench = {}, room = []
+function build(v, f) {
+  const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o) }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p))
+  const at = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); at[n] = gl.getUniformLocation(p, n) } return { p, at }
+}
+function solid(shape) {
+  const o = { all: gl.createVertexArray(), n: shape.index.length, bufs: [], shape }; gl.bindVertexArray(o.all)
+  const buf = (kind, data) => { const b = gl.createBuffer(); o.bufs.push(b); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW) }
+  ;[[0, shape.pos, 3], [1, shape.nor, 3], [2, shape.uv, 2], [3, shape.tint, shape.tintWide], [4, shape.bones, 4], [5, shape.pull, 4]].forEach(([i, data, n]) => { if (data) { buf(gl.ARRAY_BUFFER, data); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0) } })
+  buf(gl.ELEMENT_ARRAY_BUFFER, shape.index); gl.bindVertexArray(null); return o
+}
+function forget(o) { if (!o) return; o.bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteVertexArray(o.all); if (o.wire) forget(o.wire) }
+function wires(o) { // each edge once
+  if (o.wire) return o.wire
+  const s = o.shape, n = s.pos.length / 3, at = samePlaces(s.pos), seen = new Set(), e = []; for (let t = 0; t < s.index.length; t += 3) for (let k = 0; k < 3; k++) { const a = s.index[t + k], b = s.index[t + (k + 1) % 3], x = at.at[a], y = at.at[b], id = x < y ? x * n + y : y * n + x; if (!seen.has(id)) { seen.add(id); e.push(a, b) } }
+  return o.wire = solid({ ...s, uv: null, tint: null, index: Uint32Array.from(e) })
+}
+function texture(source, { colour = true, size } = {}) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+  if (size) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, source); else gl.texImage2D(gl.TEXTURE_2D, 0, colour ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source)
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t
+}
+function drawing(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c }
+
+function setUp() {
+  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float')
+  P = { lit: build(CORNERS, LIT), flat: build(CORNERS, FLATFRAG), add: build(FULL, ADD), show: build(FULL, SHOW) }
+  for (const p of [P.lit, P.flat]) { gl.useProgram(p.p); gl.uniform1i(p.at.bone, 7) } // its own seat, or the picture being drawn could be read as bones
+  shadeMap = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, shadeMap); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT24, 1024, 1024, RAYS)
+  for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v)
+  shadeFrame = gl.createFramebuffer(); plain = texture(new Uint8Array([255, 255, 255, 255]), { size: 1 }); bonesArt = gl.createTexture()
+  gl.vertexAttrib4f(3, 1, 1, 1, 1); furnish()
+}
+function furnish() {
+  const put = (name, shape, base, metal, rough, more = {}) => { const o = { name, body: solid(shape), base: [...base, 1], stuff: [metal, rough], world: STILL, casts: true, ...more }; room.push(o); return bench[name] = o }
+  const board = (w, d, y) => sheet((u, v) => [(u - .5) * w, y, (v - .5) * d], 1, 1)
+  put('wall', { ...sheet((u, v) => [(u - .5) * 420, v * 260 - 40, -34], 1, 1) }, [.66, .635, .58], 0, .9, { casts: false })
+  let s = 3; const rnd = () => (s = Math.imul(s, 1664525) + 1013904223 | 0, (s >>> 8) / 16777216)
+  const wood = drawing(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#8b6440'; g.fillRect(0, 0, w, h); for (let b = 0; b < 4; b++) { const y0 = b * 256, dark = rnd() * .14; g.fillStyle = `rgba(40,20,6,${dark})`; g.fillRect(0, y0, w, 256); for (let i = 0; i < 150; i++) { const y = y0 + rnd() * 256, k = rnd() * 5, f = rnd() * 6; g.strokeStyle = `rgba(${rnd() < .6 ? '52,28,10' : '196,150,98'},${.03 + rnd() * .11})`; g.lineWidth = .6 + rnd() * 2.2; g.beginPath(); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 163 * Math.round(1 + k / 3) * .0 + x / 1024 * TAU + f) * k); g.stroke() } g.fillStyle = 'rgba(20,9,2,.75)'; g.fillRect(0, y0, w, 3); g.fillStyle = 'rgba(255,225,180,.14)'; g.fillRect(0, y0 + 3, w, 2) }
+    for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(30,14,4,${.05 + rnd() * .12})`; g.lineWidth = .8; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd() * 90 - 45, y + rnd() * 30 - 15); g.stroke() }
+  })
+  const top = board(320, 160, 0); for (let i = 0; i < top.uv.length; i += 2) { top.uv[i] *= 4; top.uv[i + 1] *= 2 } for (let i = 2; i < top.pos.length; i += 3) top.pos[i] += 46
+  put('bench', top, [1, 1, 1], 0, .5, { art: texture(wood), casts: false })
+  const mat = drawing(1600, 1120, (g, w, h) => { // a cutting mat, one square to the centimetre
+    g.fillStyle = '#4c555b'; g.fillRect(0, 0, w, h); const x0 = 80, y0 = 80, c = 1440 / 54; for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},.05)`; g.fillRect(rnd() * w, rnd() * h, 2, 2) }
+    for (let i = 0; i <= 54; i++) { g.fillStyle = i % 5 ? 'rgba(226,232,230,.17)' : 'rgba(226,232,230,.55)'; g.fillRect(x0 + i * c - 1, y0, i % 5 ? 1.5 : 2.5, 36 * c) } for (let i = 0; i <= 36; i++) { g.fillStyle = i % 5 ? 'rgba(226,232,230,.17)' : 'rgba(226,232,230,.55)'; g.fillRect(x0, y0 + i * c - 1, 54 * c, i % 5 ? 1.5 : 2.5) }
+    g.fillStyle = 'rgba(226,232,230,.8)'; g.font = '600 24px Instrument'; g.textAlign = 'center'; for (let i = 0; i <= 50; i += 5) g.fillText(i, x0 + i * c, h - 40); g.textAlign = 'right'; for (let i = 5; i <= 35; i += 5) g.fillText(i, x0 - 14, y0 + (36 - i) * c + 8)
+    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(20,24,26,${.1 + rnd() * .25})`; g.lineWidth = 1; const x = rnd() * w, y = rnd() * h, a = rnd() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 120 * rnd(), y + Math.sin(a) * 120 * rnd()); g.stroke() } })
+  const slab = rounded([[0, 30, 21, 1.4], [.24, 30, 21, 1.4], [.3, 29.9, 20.9, 1.4], [.3, 0, 0, 0]].map(([y, w, d]) => [y, w, d, w ? Math.min(w, d) - 13 : 0]), 128); for (let i = 0; i < slab.uv.length / 2; i++) { slab.uv[i * 2] = .5 + slab.pos[i * 3] / 60; slab.uv[i * 2 + 1] = .5 + slab.pos[i * 3 + 2] / 42 }
+  put('mat', slab, [1, 1, 1], 0, .62, { art: texture(mat), world: place([0, 0, 21]), casts: false })
+  const red = [.50, .032, .022], steel = [.66, .66, .66], back = [0, 0, -8]
+  const body = rounded([[1, 0, 0, 0], [1, 10.4, 8.2, 3], [1.5, 11, 8.8, 3], [3, 11.1, 8.9, 3], [15, 9.9, 7.9, 3], [17.4, 9.5, 7.5, 3], [18.6, 8.7, 6.7, 3], [19, 7.4, 5.4, 3], [19.1, 0, 0, 0]].map(([y, w, d]) => [y, w, d, w ? Math.min(w, d) - 3.4 : 0]), 96)
+  put('body', body, red, 0, .2, { world: place(back) }); for (const [x, z] of [[-7, 5], [7, 5], [-7, -5], [7, -5]]) put('foot' + x + z, lathe([[0, 0], [1.1, 0], [1.2, 1.1], [0, 1.1]], 20), [.02, .02, .02], 0, .7, { world: place(add(back, [x, 0, z])) })
+  const face = bench.face = mul(place(add(back, [0, 10.4, 8.55]), spin([1, 0, 0], -.085)), place([0, 0, 0], spin([1, 0, 0], Math.PI / 2)))
+  put('bezel', lathe([[7.35, .4], [7.4, .9], [7.7, 1.15], [8.1, 1.1], [8.45, .7], [8.5, -.6], [7.35, -.6]].reverse(), 80), steel, 1, .16, { world: face })
+  const dial = sheet((u, v) => { const a = u * TAU; return [Math.cos(a) * v * 7.5, .42, Math.sin(a) * v * 7.5] }, 72, 1); dial.uv = Float32Array.from({ length: dial.pos.length / 3 * 2 }, (_, i) => .5 + dial.pos[(i >> 1) * 3 + (i & 1 ? 2 : 0)] / 15)
+  put('dial', dial, [1, 1, 1], 0, .5, { world: face, casts: false })
+  const hand = joined(sheet((u, v) => { const [r, w] = along([[-2.3, 0], [-2.3, .42], [-1, .2], [3, .16], [6.2, .05], [6.2, 0]], v), x = (u - .5) * 2 * w; return [x, .72, -r] }, 1, 5), lathe([[0, .5], [.55, .5], [.55, .86], [.4, .95], [0, .95]], 24)); put('hand', hand, [.42, .02, .015], 0, .35)
+  put('glass', sheet((u, v) => { const a = u * TAU, r = v * 7.45; return [Math.cos(a) * r, 1.05 - r * r * .003, Math.sin(a) * r] }, 48, 6), [1, 1, 1], 0, .02, { world: face, casts: false, kind: 2 })
+  put('stem', lathe([[0, 0], [2.1, 0], [2.1, 6], [0, 6]], 32), steel, 1, .28); put('pan', lathe([[0, -.5], [3.5, -.5], [11.2, -.1], [11.9, .15], [12.1, .45], [12, .62], [11.7, .6], [11.5, .36], [11, .28], [0, .28]], 96), [.70, .70, .70], 1, .3)
+  // the screwdriver that opened it
+  const tool = place([17.5, 1.25, 25.5], turnBy(spin([0, 1, 0], .5), spin([0, 0, 1], -Math.PI / 2))); put('grip', lathe([[0, 0], [.7, .05], [1.05, .6], [1.1, 2], [.92, 5.2], [1.02, 6.6], [.75, 7.4], [.45, 7.6], [0, 7.6]], 9), [.55, .10, .012], 0, .22, { world: tool }); put('shaft', lathe([[0, 7.5], [.3, 7.5], [.3, 14.4], [.2, 15.2], [0, 15.3]], 14), steel, 1, .25, { world: tool })
+}
+
+/* a fresh set of light directions; `k` picks which */
+function rays(k) {
+  const o = [], h = (i, b) => { let f = 1, r = 0; for (i++; i; i = i / b | 0) { f /= b; r += f * (i % b) } return r }
+  for (let i = 0; i < RAYS; i++) {
+    const a = h(k * RAYS + i, 2), b = h(k * RAYS + i, 3); let d, t
+    if (i === 0) { d = unit([-.40 + (a - .5) * .03, .42 + (b - .5) * .03, .82]); t = [1.75, 1.6, 1.32] }
+    else if (i < 3) { const X = [.682, 0, .7314], Y = [-.287, .9198, -.2677]; d = unit(add([-.6727, .3924, .6272], add(times(X, (a - .5) * .9), times(Y, (b - .5) * 1.15)))); t = [.36, .355, .345] }
+    else { const y = (i - 3 + b) / (RAYS - 3), r = Math.sqrt(1 - y * y), w = TAU * (a + i * .618); d = [Math.cos(w) * r, y, Math.sin(w) * r]; const n = 2 / (RAYS - 3); t = [.56 * n, .545 * n, .52 * n] }
+    const c = [0, 26, 4], z = d, x = unit(cross(Math.abs(z[1]) > .95 ? [1, 0, 0] : [0, 1, 0], z)), y = cross(z, x), R = 1 / 45, D = 1 / 60
+    o.push({ d, t, m: [x[0] * R, y[0] * R, -z[0] * D, 0, x[1] * R, y[1] * R, -z[1] * D, 0, x[2] * R, y[2] * R, -z[2] * D, 0, -dot(x, c) * R, -dot(y, c) * R, dot(z, c) * D, 1] })
+  }
+  return o
+}
+function makeTargets() {
+  const t = {}, tex = (f, w = wide, h = high) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); return x }
+  const frame = (x, depth) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); if (depth) { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, wide, high); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); t.trash.push(() => gl.deleteRenderbuffer(r)) } t.trash.push(() => { gl.deleteFramebuffer(f); gl.deleteTexture(x) }); return f }
+  t.trash = []; t.now = tex(gl.RGBA16F); t.nowF = frame(t.now)
+  t.many = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.many); [[gl.RGBA16F, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].forEach(([f, a]) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, f, wide, high); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, a, gl.RENDERBUFFER, r); t.trash.push(() => gl.deleteRenderbuffer(r)) }); t.trash.push(() => gl.deleteFramebuffer(t.many))
+  t.sum = tex(gl.getExtension('EXT_float_blend') && gl.getExtension('EXT_color_buffer_float') ? gl.RGBA32F : gl.RGBA16F); t.sumF = frame(t.sum); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { t.sum = tex(gl.RGBA16F); t.sumF = frame(t.sum) }
+  t.held = tex(gl.RGBA16F); t.heldF = frame(t.held); t.ids = tex(gl.RGBA8); t.idsF = frame(t.ids, true); return t
+}
+/* ink a list of things: { body, world, base, stuff, … } */
+function draw(p, o) {
+  gl.uniformMatrix4fv(p.at.world, false, o.world); if (p.at.bones) { gl.uniform1i(p.at.bones, o.bones ? 1 : 0); if (o.bones) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, bonesArt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, o.bones.length / 16, 0, gl.RGBA, gl.FLOAT, o.bones); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.uniform1i(p.at.bone, 7) } }
+  gl.bindVertexArray(o.body.all); gl.drawElements(gl.TRIANGLES, o.body.n, gl.UNSIGNED_INT, 0)
+}
+const WHOLE = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+function paintThings(list, set, look, seed, blur, eye, ghost) {
+  const p = P.lit, u = p.at; gl.useProgram(p.p); gl.uniformMatrix4fv(u.eye, false, eye); gl.uniform3fv(u.from, cam.from); gl.uniform1f(u.seed, seed); gl.uniform1f(u.blur, blur); gl.uniform1f(u.ghost, ghost || 0)
+  gl.uniform3fv(u.ray, set.flatMap(r => r.d)); gl.uniform3fv(u.tint, set.flatMap(r => r.t)); gl.uniformMatrix4fv(u.lamp, false, set.flatMap(r => r.m)); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, shadeMap); gl.uniform1i(u.shade, 4); gl.uniform1i(u.bone, 7)
+  for (const o of list) {
+    gl.uniform4fv(u.base, o.base); gl.uniform2fv(u.stuff, o.stuff); gl.uniform1i(u.kind, o.kind || (o.part ? 0 : 1)); gl.uniform1i(u.look, o.part ? look : 0); gl.uniform1f(u.share, o.share || 0); gl.uniform1f(u.cut, o.cut || 0); gl.uniform3fv(u.glow, o.glow || [0, 0, 0]); gl.uniformMatrix3fv(u.uvs, false, o.uvs || WHOLE)
+    const arts = [o.art, o.artRough, o.artBump, o.artGlow]; gl.uniform4fv(u.has, arts.map(a => a ? 1 : 0)); arts.forEach((a, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, a || plain); gl.uniform1i([u.tBase, u.tRough, u.tBump, u.tGlow][i], i) })
+    draw(p, o)
+  }
+}
+function paintIds(things, eye, only) {
+  const p = P.flat; gl.useProgram(p.p); gl.uniformMatrix4fv(p.at.eye, false, eye)
+  for (const o of things) { if (only && o !== only) continue; const id = o.part ? o.part.id + 1 : 0; gl.uniform4f(p.at.ink, (id & 255) / 255, (id >> 8 & 255) / 255, 0, 1); draw(p, o) }
+}
+/* one picture of everything. count 0: something is moving. count 1 and up: add another look at the same scene and let the shadows settle */
+function paint(scene, count) {
+  const { things, look, ghosts, picked, lines } = scene, set = rays(count), moving = !count, T = targets
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFrame); gl.viewport(0, 0, 1024, 1024); gl.useProgram(P.flat.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3)
+  const casting = [...room, ...things].filter(o => o.casts !== false && !ghosts.includes(o))
+  set.forEach((r, i) => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, shadeMap, 0, i); gl.clear(gl.DEPTH_BUFFER_BIT); if (budget < RAYS && i >= budget) return; gl.uniformMatrix4fv(P.flat.at.eye, false, r.m); casting.forEach(o => draw(P.flat, o)) })
+  const eye = cam.eye.slice(); if (count) { const jx = (count * .7549 % 1 - .5) * 2 / wide, jy = (count * .5698 % 1 - .5) * 2 / high; for (let c = 0; c < 4; c++) { eye[c * 4] += jx * eye[c * 4 + 3]; eye[c * 4 + 1] += jy * eye[c * 4 + 3] } }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.many); gl.viewport(0, 0, wide, high); gl.clearColor(.5, .48, .44, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.polygonOffset(1, 1)
+  const clear = o => o.kind === 2 || o.see, solidOnes = [...room, ...things].filter(o => !clear(o) && !ghosts.includes(o)), seed = count, blur = moving ? .0045 : .0016
+  paintThings(solidOnes, set, look, seed, blur, eye); gl.disable(gl.POLYGON_OFFSET_FILL)
+  gl.useProgram(P.flat.p); gl.uniformMatrix4fv(P.flat.at.eye, false, eye); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false)
+  if (look === 1) for (const o of things) if (!ghosts.includes(o)) { const w = wires(o.body); gl.uniform4f(P.flat.at.ink, .02, .07, .2, .8); gl.uniformMatrix4fv(P.flat.at.world, false, o.world); gl.uniform1i(P.flat.at.bones, 0); gl.bindVertexArray(w.all); gl.drawElements(gl.LINES, w.n, gl.UNSIGNED_INT, 0) }
+  if (lines) { gl.uniform4f(P.flat.at.ink, .03, .2, .55, 1); gl.uniformMatrix4fv(P.flat.at.world, false, lines.world); gl.uniform1i(P.flat.at.bones, 0); gl.bindVertexArray(lines.body.all); gl.drawElements(gl.LINES, lines.body.n, gl.UNSIGNED_INT, 0) }
+  paintThings([...room, ...things].filter(o => clear(o) && !ghosts.includes(o)), set, look, seed, blur, eye); if (ghosts.length) paintThings(ghosts, set, look, seed, blur, eye, 1); gl.depthMask(true); gl.disable(gl.BLEND)
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.nowF); gl.blitFramebuffer(0, 0, wide, high, 0, 0, wide, high, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.disable(gl.DEPTH_TEST)
+  const over = (p, frame) => { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.now); gl.uniform1i(p.at.a, 0); gl.drawArrays(gl.TRIANGLES, 0, 3) }
+  gl.bindVertexArray(null)
+  if (moving) over(P.add, T.heldF); else { if (count === 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.sumF); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); over(P.add, T.sumF); gl.disable(gl.BLEND) }
+  if (picked && count < 2) { gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, T.idsF); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!ghosts.length) paintIds([...room, ...things].filter(o => o.kind !== 2), cam.eye); else paintIds(things, cam.eye, picked); gl.disable(gl.DEPTH_TEST) }
+  gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, wide, high); const s = P.show; gl.useProgram(s.p); [[T.sum, 'sum'], [T.held, 'held'], [T.ids, 'ids']].forEach(([t, n], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(s.at[n], i) })
+  gl.uniform1f(s.at.n, count); gl.uniform1f(s.at.blend, moving ? 0 : Math.min(1, count / 9)); gl.uniform1f(s.at.mark, picked ? picked.part.id + 1 : 0); gl.uniform2f(s.at.size, wide, high); gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+/* which part is under this spot on the screen? */
+function partAt(things, x, y) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.idsF); gl.viewport(0, 0, wide, high); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); paintIds([...room, ...things].filter(o => o.kind !== 2), cam.eye)
+  const b = new Uint8Array(4); gl.readPixels(clamp(Math.round(x * wide), 0, wide - 1), clamp(Math.round((1 - y) * high), 0, high - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return b[0] + b[1] * 256 - 1
+}
+/* how many dots of the picture does this part fill from here? */
+function dotsOf(things, id) { partAt(things, 0, 0); const w = Math.min(wide, 4096), b = new Uint8Array(w * high * 4); gl.readPixels(0, 0, w, high, gl.RGBA, gl.UNSIGNED_BYTE, b); let n = 0; for (let i = 0; i < b.length; i += 4) if (b[i] + b[i + 1] * 256 === id + 1) n++; return n }
+/* looks at the model from 26 sides and counts how much of it each part fills. A part nobody can see fills nothing. */
+function countSeen(things, middle, size) {
+  const n = 200, frame = gl.createFramebuffer(), t = gl.createTexture(), d = gl.createRenderbuffer(), w = n * 13, h = n * 2; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  for (let i = 0; i < 26; i++) { const y = 1 - (i + .5) / 13, r = Math.sqrt(1 - y * y), a = i * 2.39996, z = [Math.cos(a) * r, y, Math.sin(a) * r], x = unit(cross([.01, 1, 0], z)), u = cross(z, x), k = 1 / size, c = middle; gl.viewport(i % 13 * n, (i / 13 | 0) * n, n, n); paintIds(things, [x[0] * k, u[0] * k, -z[0] * k, 0, x[1] * k, u[1] * k, -z[1] * k, 0, x[2] * k, u[2] * k, -z[2] * k, 0, -dot(x, c) * k, -dot(u, c) * k, dot(z, c) * k, 1]) }
+  const b = new Uint8Array(w * h * 4), got = new Map(); let all = 0; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); for (let i = 0; i < b.length; i += 4) { const id = b[i] + b[i + 1] * 256; if (id) { all++; got.set(id - 1, (got.get(id - 1) || 0) + 1) } }
+  gl.deleteFramebuffer(frame); gl.deleteTexture(t); gl.deleteRenderbuffer(d); return all && (id => { const n = got.get(id) || 0; return n < 6 ? 0 : n / all })
+}
+/* ---------- what stands on the scale ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 820px)'), PAN = [0, 24.4, -8]
+let doc, base, things = [], rest = [], look = 0, picked = -1, range = 5e6, now = 0, needle = { at: 0, v: 0 }, sizes = false, playing = null, seen = null, undo = [], fit = { k: 1, mid: [0, 0, 0], low: 0 }, focus = null, covered = false, still = 0, frame = 0, box = null, slips = 0
+const name = p => `“${p.name}”`, count = n => Math.round(n).toLocaleString('en-US'), many = n => `${count(n)} triangle${n === 1 ? '' : 's'}`
+const wait = b => { const s = b * 8 / 5e6; return s >= 1.75 ? `${Math.round(s)} seconds` : s >= .95 ? 'about a second' : s >= .3 ? 'under a second' : 'no wait at all' }
+const real = m => m >= 1 ? `${+m.toFixed(2)} m` : m >= .01 ? `${+(m * 100).toFixed(m < .1 ? 1 : 0)} cm` : `${+(m * 1000).toFixed(m < .001 ? 2 : 1)} mm`
+
+const span = b => { const s = [...b].sort((x, y) => y - x).filter(v => v > b.reduce((m, q) => Math.max(m, q)) * 1e-4), k = s[0] >= 1 ? [1, 'm'] : s[0] >= .01 ? [100, 'cm'] : [1000, 'mm']; return s.map(v => +(v * k[0]).toFixed(v * k[0] < 10 ? 1 : 0) || '0.1').join(' × ') + ' ' + k[1] }
+/* where every piece of the model is, resting or in the middle of a movement */
+function pose(clip, t) {
+  const at = doc.rest.map(r => ({ ...r }))
+  if (clip) for (const c of clip.channels) {
+    const s = clip.samplers[c.sampler], { times: T, values: V, wide: n } = s, o = at[c.target.node]; if (!o || !{ translation: 1, rotation: 1, scale: 1 }[c.target.path]) continue
+    let i = 0; while (i < T.length - 2 && t > T[i + 1]) i++; const j = Math.min(i + 1, T.length - 1), f = s.how === 'STEP' ? (t >= T[j] ? 1 : 0) : clamp((t - T[i]) / (T[j] - T[i] || 1), 0, 1), cubic = s.how === 'CUBICSPLINE', val = k => Array.from(V.subarray((cubic ? k * 3 + 1 : k) * n, (cubic ? k * 3 + 1 : k) * n + n)), a = val(i), b = val(j), h = T[j] - T[i]; let v
+    if (cubic) { const f2 = f * f, f3 = f2 * f, out = V.subarray((i * 3 + 2) * n), inn = V.subarray(j * 3 * n); v = a.map((x, k) => (2 * f3 - 3 * f2 + 1) * x + h * (f3 - 2 * f2 + f) * out[k] + (3 * f2 - 2 * f3) * b[k] + h * (f3 - f2) * inn[k]); if (n === 4) { const l = Math.hypot(...v); v = v.map(x => x / l) } } else v = n === 4 ? between(a, b, f) : a.map((x, k) => mix(x, b[k], f))
+    o[{ translation: 't', rotation: 'q', scale: 's' }[c.target.path]] = v; o.m = null
+  }
+  const done = [], go = i => done[i] ||= doc.up[i] < 0 ? mine(i) : mul(go(doc.up[i]), mine(i)), mine = i => at[i].m || place(at[i].t, at[i].q, at[i].s); return at.map((_, i) => go(i))
+}
+const bonesOf = (skin, world) => { const s = doc.json.skins[skin], inv = s.inverseBindMatrices != null ? floats(doc, s.inverseBindMatrices) : null; return Float32Array.from(s.joints.flatMap((j, i) => mul(world[j], inv ? inv.subarray(i * 16, i * 16 + 16) : STILL))) }
+function eachCorner(p, m, fn, most = 4000) { const { pos } = p.shape, step = Math.max(1, Math.floor(pos.length / 3 / most)) * 3; for (let i = 0; i < pos.length; i += step) fn(move(m, [pos[i], pos[i + 1], pos[i + 2]])) }
+function boundsOf(list, m) { const lo = [1 / 0, 1 / 0, 1 / 0], hi = [-1 / 0, -1 / 0, -1 / 0]; for (const p of list) eachCorner(p, m(p), q => q.forEach((v, k) => { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v) }), 20000); return { lo, hi, mid: times(add(lo, hi), .5), size: sub(hi, lo) } }
+const travel = () => 2.4 * clamp(needle.at, 0, 1), onPan = turn => mul(place([PAN[0], PAN[1] + .7 - travel(), PAN[2]], spin([0, 1, 0], turn)), mul(place([0, 0, 0], undefined, [fit.k, fit.k, fit.k]), place([-fit.mid[0], -fit.low, -fit.mid[2]])))
+
+function takeIn(d, keep) {
+  doc = d; picked = -1; focus = null; playing = null; undo = []; seen = null; cam.turn = d.lamp ? -.12 : .4; cam.far = 1; rest = pose()
+  for (const t of things) if (!keep) forget(t.body)
+  const b = box = boundsOf(doc.parts, p => rest[p.node]); fit = { k: Math.min(35.5 / (b.size[1] || 1), 31 / (Math.hypot(b.size[0], b.size[2]) * .85 || 1)), mid: b.mid, low: b.lo[1] }
+  if (d.lamp) { fit.mid = [0, 0, 0]; fit.k = 100 }
+  things = doc.parts.map(p => { const t = { part: p, go: 0, world: STILL }; dress(t); if (gl) t.body = p.twins[0] !== p && things.length ? null : solid(p.shape); return t })
+  things.forEach(t => { if (gl) t.body ||= solid(t.part.shape) })
+  if (gl) { arts(); place3(); const m = add(times(sub(b.lo, times(sub(fit.mid, [0, fit.low, 0]), 1)), 0), [0, 0, 0]), all = boundsOf(doc.parts, p => mul(onPan(0), rest[p.node])); const was = cam.turn; cam.turn = 0; place3(); const solidSeen = countSeen(things.filter(t => !t.see), all.mid, long(all.size) / 2), allSeen = things.some(t => t.see) ? countSeen(things, all.mid, long(all.size) / 2) : solidSeen; seen = solidSeen && allSeen ? id => (things[id].see ? allSeen : solidSeen)(id) : null; cam.turn = was }
+  range = [1, 2, 5].flatMap(k => Array.from({ length: 9 }, (_, i) => k * 10 ** (i + 2))).sort((a, b) => a - b).find(r => doc.size <= r * .93); paintDial()
+  const clips = doc.json.animations || []; $('#play').hidden = !clips.length || !gl; $('#which').hidden = clips.length < 2 || !gl; $('#which select').innerHTML = ''; clips.forEach((c, i) => $('#which select').add(new Option(c.name || `Movement ${i + 1}`, i))); playLabel()
+  doc.clips = clips.map(c => ({ name: c.name, channels: c.channels, samplers: c.samplers.map(s => ({ how: s.interpolation, times: floats(doc, s.input), values: floats(doc, s.output), wide: 1 })), length: 0 })); doc.clips.forEach((c, i) => { c.samplers.forEach(s => { const n = s.values.length / s.times.length / (s.how === 'CUBICSPLINE' ? 3 : 1); s.wide = n; c.length = Math.max(c.length, s.times.at(-1)) }) })
+  now = doc.size; needle = { at: calm.matches ? now / range : 0, v: 0 }; count2(); wake()
+}
+function dress(t) { // what it is made of
+  const m = doc.json.materials?.[t.part.mat] || {}, q = m.pbrMetallicRoughness || {}, glassy = m.extensions?.KHR_materials_transmission?.transmissionFactor || 0
+  t.base = [...(q.baseColorFactor || [1, 1, 1, 1])]; if (glassy) t.base[3] *= 1 - .75 * glassy; t.see = m.alphaMode === 'BLEND' || glassy > .1; t.cut = m.alphaMode === 'MASK' ? m.alphaCutoff ?? .5 : 0; t.stuff = [q.metallicFactor ?? 1, q.roughnessFactor ?? 1]; const e = m.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1; t.glow = (m.emissiveFactor || [0, 0, 0]).map(v => v * Math.min(e, 4)); t.casts = !t.see
+  if (!doc.json.materials?.[t.part.mat]) { t.base = [.72, .71, .68, 1]; t.stuff = [0, .6] }
+  const uv = q.baseColorTexture?.extensions?.KHR_texture_transform; if (uv) { const [sx, sy] = uv.scale || [1, 1], [ox, oy] = uv.offset || [0, 0], c = Math.cos(uv.rotation || 0), s = Math.sin(uv.rotation || 0); t.uvs = [c * sx, -s * sx, 0, s * sy, c * sy, 0, ox, oy, 1] }
+}
+async function arts() { // pictures arrive a moment later
+  const mine = doc, made = new Map(), get = async (tex, colour) => { const i = tex && sourceOf(mine.json.textures?.[tex.index]); if (i == null) return null; const k = i + '/' + colour; if (!made.has(k)) made.set(k, (async () => { const p = mine.pictures[i].small || mine.pictures[i]; try { const b = await createImageBitmap(new Blob([p.bytes], { type: p.kind })); mine.pictures[i].wide ||= b.width; mine.pictures[i].high ||= b.height; return doc === mine ? texture(b, { colour }) : null } catch { mine.pictures[i].odd = true; return null } })()); return made.get(k) }
+  for (const t of things) { const m = mine.json.materials?.[t.part.mat] || {}, q = m.pbrMetallicRoughness || {}; [t.art, t.artRough, t.artBump, t.artGlow] = await Promise.all([get(q.baseColorTexture, true), get(q.metallicRoughnessTexture, false), get(m.normalTexture, false), get(m.emissiveTexture, true)]) }
+  if (doc === mine) { finding(); list(); wake() }
+}
+
+/* ---------- lifting a part off, and where it lands on the mat ---------- */
+function wayDown(t) {
+  if (t.down) return t.down
+  const m = mul(mul(place([0, 0, 0]), onPan(0)), rest[t.part.node]), pts = []; eachCorner(t.part, m, p => pts.push(p), 1500); const c = times(pts.reduce(add, [0, 0, 0]), 1 / pts.length), S = [0, 0, 0, 0, 0, 0]
+  for (const p of pts) { const d = sub(p, c); S[0] += d[0] * d[0]; S[1] += d[0] * d[1]; S[2] += d[0] * d[2]; S[3] += d[1] * d[1]; S[4] += d[1] * d[2]; S[5] += d[2] * d[2] }
+  const by = v => [S[0] * v[0] + S[1] * v[1] + S[2] * v[2], S[1] * v[0] + S[3] * v[1] + S[4] * v[2], S[2] * v[0] + S[4] * v[1] + S[5] * v[2]], find = off => { let v = unit([.31, .77, .55]); for (let i = 0; i < 80; i++) { v = by(v); for (const o of off) v = sub(v, times(o, dot(v, o))); v = unit(v) } return v }
+  const e1 = find([]), e2 = find([e1]), e3 = unit(cross(e1, e2)), reach = e => { let a = 1 / 0, b = -1 / 0; for (const p of pts) { const k = dot(p, e); a = Math.min(a, k); b = Math.max(b, k) } return b - a }, [r1, r2, r3] = [e1, e2, e3].map(reach)
+  const onto = (a, b) => { const k = dot(a, b); if (k > .9999) return [0, 0, 0, 1]; if (k < -.9999) return spin([1, 0, 0], Math.PI); return spin(unit(cross(a, b)), Math.acos(clamp(k, -1, 1))) }; let q = [0, 0, 0, 1]
+  if (r1 > r2 * 1.9) { const flat = unit([1, 0, -.2]); q = onto(e1[0] < 0 ? times(e1, -1) : e1, flat); if (r3 < r2 * .6) { const u = move(place([0, 0, 0], q), e3); q = turnBy(onto(u[1] < 0 ? times(u, -1) : u, unit(sub([0, 1, 0], times(flat, 0)))), q) } }
+  else if (r3 < r2 * .16) { const { nor } = t.part.shape; let up = 0; for (let i = 0; i < nor.length; i += 3) up += dot(sub(move(m, [nor[i], nor[i + 1], nor[i + 2]]), [m[12], m[13], m[14]]), e3); q = onto(up < -1e-6 ? times(e3, -1) : up > 1e-6 ? e3 : e3[1] < 0 ? times(e3, -1) : e3, [0, 1, 0]) }
+  const R = place([0, 0, 0], q), lo = [1 / 0, 1 / 0, 1 / 0], hi = [-1 / 0, -1 / 0, -1 / 0]; for (const p of pts) move(R, sub(p, c)).forEach((v, k) => { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v) })
+  const w = hi[0] - lo[0] + 1.2, d = hi[2] - lo[2] + 1.2, tall = Math.max(0, hi[1] - lo[1] - 4), side = Math.min(28, cam.room || 28), taken = [[17, 25, 17, 6], ...things.filter(o => o !== t && o.part.lifted && o.down).map(o => o.down.spot)]; let best = null
+  for (let z = 8 + d / 2; z <= Math.max(39 - d / 2, 8 + d / 2); z += 1.5) for (let x = -side + w / 2; x <= Math.max(side - w / 2, -side + w / 2); x += 1.5) { const hit = taken.reduce((s, [a, b, e, f]) => s + Math.max(0, (w + e) / 2 - Math.abs(x - a)) * Math.max(0, (d + f) / 2 - Math.abs(z - b)), 0), far = hit * 60 + Math.abs(x - 2) * .6 + Math.abs(z - 13) * 1.3 + tall * Math.max(0, 11 + w / 2 - Math.abs(x)) * .3; if (!best || far < best.far) best = { far, x, z } }
+  best ||= { x: 0, z: 24 }; return t.down = { q, spot: [best.x, best.z, w, d], to: [best.x - (lo[0] + hi[0]) / 2, .32 - lo[1], best.z - (lo[2] + hi[2]) / 2], c }
+}
+function place3() { // puts everything where it belongs right now
+  const pan = onPan(cam.turn), world = playing ? pose(doc.clips[playing.clip], playing.t) : rest, drop = travel()
+  for (const t of things) {
+    const skin = t.part.skin != null && t.part.shape.bones; let m = skin ? pan : mul(pan, world[t.part.node]); t.bones = skin ? bonesOf(t.part.skin, world) : null
+    if (t.go > 0) { const d = wayDown(t), f = t.go * t.go * (3 - 2 * t.go), here = move(place([PAN[0], 0, PAN[2]], spin([0, 1, 0], cam.turn)), sub(d.c, [PAN[0], 0, PAN[2]])), to = add([0, 1, 2].map(k => mix(here[k], d.to[k], f)), [0, Math.sin(f * Math.PI) * 11, Math.sin(f * Math.PI) * 6]); m = mul(mul(place(to, between([0, 0, 0, 1], turnBy(d.q, spin([0, 1, 0], -cam.turn)), f)), place(times(here, -1))), m) }
+    t.world = m
+  }
+  if (!bench.pan) return
+  bench.pan.world = place([PAN[0], PAN[1] - drop, PAN[2]], spin([0, 1, 0], cam.turn)); bench.stem.world = place([PAN[0], PAN[1] - 6.4 - drop, PAN[2]]); bench.hand.world = mul(bench.face, place([0, 0, 0], spin([0, 1, 0], -needle.at * TAU)))
+}
+function aim() { // the camera
+  const W = view.clientWidth, H = view.clientHeight, small = narrow.matches, l = small ? 0 : $('#say').getBoundingClientRect().right, r = small ? W : $('#slip').getBoundingClientRect().left, free = small ? [0, 0, W, H] : [Math.min(l, W * .3) - 20, 0, r, H], t = Math.tan(.21), lone = focus && things[focus.id]
+  let mid = [0, small ? 28.5 : 26, -2], need = Math.max((small ? 72 : 77) / (free[3] - free[1]), 53 / (free[2] - free[0]))
+  cam.room = need * (free[2] - free[0]) / 2 - 1; if (focus) { mid = focus.mid; need = Math.max(focus.size / (free[3] - free[1]) / .5, focus.size / (free[2] - free[0]) / .6) }
+  cam.to = { at: mid, d: need * H / 2 / t * cam.far }; cam.at2 ||= cam.to.at; cam.d ||= cam.to.d
+  const D = cam.d, s = Math.sin(cam.tilt), c = Math.cos(cam.tilt), from = cam.from = add(cam.at2, [0, s * D, c * D]), X = [1, 0, 0], Y = [0, c, -s], Z = [0, s, c], n = Math.max(1, D - 90), f = D + 420, a = W / H, ox = ((free[0] + free[2]) / 2 / W * 2 - 1), oy = 0
+  const p = [1 / t / a, 0, 0, 0, 0, 1 / t, 0, 0, -ox, oy, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]; cam.eye = mul(p, [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, -dot(X, from), -dot(Y, from), -dot(Z, from), 1])
+}
+const onScreen = p => { const m = cam.eye, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], q = move(m, p); return [(q[0] / w * .5 + .5) * view.clientWidth, (.5 - q[1] / w * .5) * view.clientHeight] }
+
+/* ---------- it only draws while something moves, then lets the light settle and stops ---------- */
+let last = 0
+function wake() { still = 0; if (!frame) { last = 0; frame = requestAnimationFrame(tick) } }
+function tick(t) {
+  frame = 0; if (document.hidden) return
+  const dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t; let busy = drag.on
+  const goal = clamp(now / range, 0, 1.04); if (calm.matches) needle = { at: goal, v: 0 }
+  else if (Math.abs(goal - needle.at) + Math.abs(needle.v) > .0006) { for (let i = 0; i < 4; i++) { needle.v += ((goal - needle.at) * 90 - needle.v * 9.5) * dt / 4; needle.at += needle.v * dt / 4 } busy = true } else needle = { at: goal, v: 0 }
+  for (const th of things) { const to = th.part.lifted ? 1 : 0; if (th.go !== to) { th.go = calm.matches ? to : clamp(th.go + Math.sign(to - th.go) * dt / .7, 0, 1); busy = true } }
+  if (playing) { playing.t += dt; busy = true; if (playing.t >= doc.clips[playing.clip].length) { playing = null; playLabel() } }
+  if (!gl) return
+  aim(); document.body.classList.toggle('near', !!focus || cam.far < .8 || onScreen([-40, 0, -34])[1] < $('#say').getBoundingClientRect().bottom + 6); const e = calm.matches ? 1 : 1 - Math.exp(-dt * 8); if (cam.to && long(sub(cam.to.at, cam.at2)) + Math.abs(cam.to.d - cam.d) > .02) { cam.at2 = [0, 1, 2].map(k => mix(cam.at2[k], cam.to.at[k], e)); cam.d = mix(cam.d, cam.to.d, e); busy = true; aim() }
+  still = busy ? 0 : still + 1; const W = view.clientWidth, H = view.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.4e6 / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr)
+  if (w !== wide || h !== high) { if (targets) targets.trash.forEach(f => f()); wide = view.width = w; high = view.height = h; targets = makeTargets() }
+  place3(); const p = things[picked], ghosts = p && xray(p) ? things.filter(t => t !== p && t.go < .02) : []
+  paint({ things, look, ghosts, picked: p, lines: sizes ? frameBox() : null }, still); follow(); if (busy || still < FRAMES) frame = requestAnimationFrame(tick)
+}
+const xray = t => !t.part.lifted && t.go < .02 && covered
+function peek() { const t = things[picked]; covered = !!t && !t.part.lifted && !!targets && (seen && seen(t.part.id) === 0 || dotsOf(things, t.part.id) < 60) }
+let edges; function frameBox() {
+  if (!edges) { const c = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i & 1, i >> 1 & 1, i >> 2]), idx = []; c.forEach((a, i) => c.forEach((b, j) => { if (j > i && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) === 1) idx.push(i, j) })); edges = solid({ pos: Float32Array.from(c.flat()), nor: new Float32Array(24), index: Uint32Array.from(idx) }) }
+  const p = things[picked], b = p ? boundsOf([p.part], q => rest[q.node]) : box, m = p ? mul(p.world, undo4(rest[p.part.node])) : onPan(cam.turn); return { body: edges, b, world: mul(m, place(b.lo, undefined, b.size.map(v => v || 1e-6))) }
+}
+function follow() { // labels that hang on things in the picture
+  const t = things[picked], tag = $('#tag'); tag.hidden = !t
+  if (t) { const m = t.world, b = t.part.bounds ||= boundsOf([t.part], () => STILL), c = move(m, b.mid), [x, y] = onScreen(c), w = tag.offsetWidth, h = tag.offsetHeight, r = narrow.matches ? view.clientWidth - 8 : $('#slip').getBoundingClientRect().left - 12, l = narrow.matches ? 8 : $('#say').getBoundingClientRect().right + 8, size = b.size.map((v, k) => v * Math.hypot(m[k * 4], m[k * 4 + 1], m[k * 4 + 2])), out = Math.max(26, Math.abs(onScreen(add(c, [Math.max(...size) * .5, 0, 0]))[0] - x) * .75 + (sizes ? 74 : 14)), left = x + out + w > r ? x - out - w : x + out; const X2 = clamp(left, l, Math.max(l, r - w)), over = X2 < x + out - 14 && X2 + w > x - out + 14 ? y - h - 14 - Math.abs(onScreen(add(c, [0, Math.max(...size) * .5, 0]))[1] - y) : y - h / 2; tag.style.transform = `translate(${X2}px,${clamp(over, narrow.matches ? 58 : 10, view.clientHeight - h - (narrow.matches ? 10 : 84))}px)` }
+  if (t && narrow.matches) tag.style.transform = `translate(${view.clientWidth - tag.offsetWidth - 8}px,8px)`
+  const f = sizes ? frameBox() : null; [['#cmW', [.5, 0, 1], 0], ['#cmH', [1, .5, 1], 1], ['#cmD', [1, 0, .5], 2]].forEach(([id, at, k]) => { const e = $(id); e.hidden = !f; if (f) { const [x, y] = onScreen(move(f.world, at)); e.textContent = real(f.b.size[k]); e.style.transform = `translate(${x}px,${y}px) translate(${k ? 6 : -e.offsetWidth / 2}px,${k === 1 ? -12 : 5}px)` } })
+}
+
+/* ---------- words and numbers ---------- */
+function paintDial() {
+  if (!gl) return; const c = drawing(1024, 1024, (g, n) => {
+    const R = n / 2; g.fillStyle = '#f5f1e4'; g.fillRect(0, 0, n, n); g.translate(R, R); g.fillStyle = g.strokeStyle = '#1d2226'; g.textAlign = 'center'; g.textBaseline = 'middle'; const lead = +String(range)[0], big = lead === 1 ? 10 : lead === 2 ? 8 : 10, unit = range >= 1e6 ? 1e6 : 1e3
+    for (let i = 0; i < 100; i++) { const k = i % 10 === 0 || (big === 8 && i % 12.5 === 0), a = i / 100 * TAU; g.save(); g.rotate(a); g.fillRect(k ? -4 : -1.5, -R * .95, k ? 8 : 3, R * (i % 5 ? .05 : .085)); g.restore() }
+    g.font = '600 76px Instrument'; for (let i = 0; i < big; i++) { const v = range / big * i / unit, a = i / big * TAU; if (big === 10 && i % 2) continue; g.fillText(+v.toFixed(2), Math.sin(a) * R * .72, -Math.cos(a) * R * .72 + 4) }
+    g.font = '700 58px Instrument'; g.fillText('LUMEN', 0, R * .27); g.font = '500 42px Instrument'; g.fillText(`${range / unit} ${unit === 1e6 ? 'MB' : 'KB'}`, 0, R * .4)
+  }); if (bench.dial.art) gl.deleteTexture(bench.dial.art); bench.dial.art = texture(c)
+}
+const changed = () => doc.parts.some(p => p.lifted || p.slim) || doc.pictures.some(p => p.small)
+function count2() { // weigh again
+  const parts = doc.parts; parts.forEach(p => { p.w = weigh(doc, p) }); doc.pack = changed() ? pack(doc) : null; now = doc.pack ? doc.pack.bytes.length : doc.size
+  if (parts.every(p => p.lifted)) now = 0
+  const top = Math.max(...parts.map(p => p.lifted ? 0 : p.w.all), 1); things.forEach(t => { t.share = Math.min(1, Math.cbrt(t.part.w.all / top)) }); list(); finding(); wake()
+}
+const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 20h16"/></svg>', DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16"/></svg>'
+const el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e }
+function list() {
+  const by = $('[name=order]:checked').value, total = doc.size, rows = [], line = (p, deep = 0) => rows.push({ p, deep }); let more = 0
+  if (by === 'heavy') { const all = [...doc.parts].sort((a, b) => b.w0 - a.w0 || a.id - b.id); all.slice(0, doc.all ? 1e9 : 40).forEach(p => line(p)); more = all.length - rows.length }
+  else for (const r of doc.tree) { const under = []; for (let i = doc.tree.indexOf(r); i < doc.tree.length && (doc.tree[i] === r || doc.tree[i].deep > r.deep); i++) under.push(...doc.tree[i].parts); if (under.length > 1) rows.push({ group: r, parts: under, deep: r.deep }); r.parts.forEach(p => line(p, r.deep + (under.length > 1 ? 1 : 0))) }
+  const keep = $('#rows').scrollTop, had = document.activeElement?.dataset?.k, ul = $('#rows'); ul.replaceChildren(...rows.slice(0, 600).map(r => {
+    const p = r.p, parts = r.parts || [p], off = parts.every(q => q.lifted), w = parts.reduce((s, q) => s + q.w.all, 0), li = el('li', { className: `${off ? 'off ' : ''}${p && p.id === picked ? 'on ' : ''}${p ? '' : 'group'}` }), hid = p && seen && seen(p.id) === 0
+    li.style.setProperty('--share', w / total); li.style.setProperty('--deep', Math.min(r.deep, 6)); const pic = p && picturesOf(doc, p).map(i => doc.pictures[i]).find(q => q.wide), note = el('small', {}, off ? 'On the mat, not in the file' : p ? `${many(p.slim ? p.slim.index.length / 3 : p.tris)}${pic ? `, ${pic.small ? pic.small.wide : pic.wide} px picture` : ''}` : `${parts.length} parts`); if (hid && !off) note.append(', ', el('em', {}, 'never seen'))
+    const pick = el('button', { type: 'button', className: 'pick' }, el('b', {}, p ? p.name : r.group.name), note, el('span', { className: 'w' }, weight(Math.round(w)))); pick.dataset.k = (p ? 'p' + p.id : 'g' + r.group.node); if (p) { pick.setAttribute('aria-expanded', p.id === picked); pick.onclick = () => choose(p.id === picked ? -1 : p.id) } else pick.onclick = () => liftOff(parts, !off)
+    const lift = el('button', { type: 'button', className: 'lift', innerHTML: off ? DOWN : UP, title: off ? 'Put it back' : 'Lift it off' }); lift.dataset.k = 'l' + pick.dataset.k; lift.setAttribute('aria-label', `${off ? 'Put back' : 'Lift off'} ${p ? p.name : r.group.name}`); lift.onclick = () => liftOff(parts, !off)
+    const row = el('div', { className: 'line' }, pick, lift, el('i')); li.append(row); if (p && p.id === picked) li.append(details(p)); return li
+  })); if (more > 0) { const b = el('button', { type: 'button', className: 'pick' }, el('b', {}, `Show ${more} more`)); b.onclick = () => { doc.all = true; list() }; ul.append(el('li', {}, b)) }
+  ul.scrollTop = keep; if (had) ul.querySelector(`[data-k="${had}"]`)?.focus({ preventScroll: true })
+  $('#file').textContent = doc.name; $('#count').textContent = `${doc.parts.length} part${doc.parts.length === 1 ? '' : 's'}, ${many(doc.parts.reduce((s, p) => s + p.tris, 0))}`
+  const parts = doc.parts.filter(p => !p.lifted).reduce((s, p) => s + p.w.all, 0), moves = (doc.json.animations || []).length && !doc.parts.every(p => p.lifted), rest2 = Math.max(0, now - parts), dl = $('#sums'); dl.replaceChildren(); const say = (a, b, c) => dl.append(el('dt', { className: c || '' }, a), el('dd', { className: c || '' }, b))
+  if (rest2) say(moves ? 'Movement, names and packing' : 'Names and packing', weight(Math.round(rest2))); if (changed()) say('It came in at', weight(doc.size)); say('On the scale', now ? weight(now) : 'nothing', 'sum'); $('#save').disabled = !now || !changed(); $('#save').textContent = changed() ? 'Save the lighter file' : 'Nothing changed yet'; $('#undo').disabled = !undo.length
+  const t = things[picked]; if (t) { const p = t.part; $('#tag b').textContent = p.name; $('#tag small').textContent = p.lifted ? 'on the mat' : weight(Math.round(p.w.all)); $('#tag button').textContent = p.lifted ? 'Put it back' : 'Lift it off' }
+  $('#near').hidden = !gl || (picked < 0 && !focus && cam.far === 1); $('#near').textContent = focus || cam.far !== 1 ? 'Step back' : 'Look closely'
+}
+function details(p) {
+  const m = doc.json.materials?.[p.mat], q = m?.pbrMetallicRoughness || {}, b = boundsOf([p], () => rest[p.node]).size, wrap = el('div', { className: 'more' }), dot3 = el('span'); dot3.style.background = `rgb(${(q.baseColorFactor || [1, 1, 1]).slice(0, 3).map(v => Math.round(255 * v ** (1 / 2.2)))})`; const pics = picturesOf(doc, p)
+  if (pics.length) { const pic = doc.pictures[pics[0]]; pic.link ||= URL.createObjectURL(new Blob([pic.bytes], { type: pic.kind })); dot3.style.backgroundImage = `url(${pic.link})` }
+  wrap.append(el('p', {}, `${span(b)}. Shape ${weight(Math.round(p.w.shape))}${pics.length ? `, picture ${weight(Math.round(p.w.art))}` : ''}.${p.twins.length > 1 ? ` Used ${p.twins.length} times, stored once.` : ''}${seen && !p.lifted ? ` ${seen(p.id) === 0 ? 'Hidden from every side.' : `It is ${seen(p.id) < .01 ? 'under 1' : Math.round(seen(p.id) * 100)}% of what you see.`}` : ''}`), el('p', { className: 'mat' }, dot3, `${m?.name || 'No material'}: ${(q.metallicFactor ?? (m ? 1 : 0)) > .5 ? 'metal' : 'not metal'}, ${(r => r < .2 ? 'polished' : r < .45 ? 'satin' : r < .75 ? 'dull' : 'rough')(q.roughnessFactor ?? 1)}`))
+  if (p.tris > 40) {
+    if (!p.slim) { const b = el('button', { type: 'button' }, 'Make it simpler'); b.dataset.k = 'slim'; b.onclick = () => simpler(p); wrap.append(el('div', { className: 'row2' }, b)) }
+    else { const s = el('input', { type: 'range', min: 0, max: 100, value: p.slim.dial }), text = el('span', {}, `May move by ${real(howFar(p.slim.dial))}`); s.dataset.k = 'far'; s.oninput = () => { text.textContent = `May move by ${real(howFar(+s.value))}` }; s.onchange = () => simpler(p, +s.value); const b = el('button', { type: 'button' }, 'Put every triangle back'); b.onclick = () => change(() => p.twins.forEach(t => { t.slim = null }), p.twins); wrap.append(el('label', {}, text, s), el('p', {}, `${count(p.tris)} triangles are now ${count(p.slim.index.length / 3)}.`), el('div', { className: 'row2' }, b)) }
+  }
+  for (const i of pics) { const pic = doc.pictures[i]; if (!pic.wide || pic.wide < 256) continue; const at = pic.small ? pic.small.wide : pic.wide, row = el('div', { className: 'row2' }); for (const n of [pic.wide, ...[1024, 512, 256, 128].filter(n => n < pic.wide)].slice(0, 5)) { const b = el('button', { type: 'button' }, n === pic.wide ? `${n} px` : String(n)); b.dataset.k = 'art' + i + n; b.setAttribute('aria-pressed', n === at); b.onclick = () => shrink(i, n); row.append(b) } wrap.append(el('p', { style: 'margin:0 0 6px;font-weight:600' }, `Picture size${pic.name && pics.length > 1 ? `, ${pic.name}` : ''}`), row) }
+  return wrap
+}
+function finding() {
+  const box2 = $('#find'), out = [], total = doc.size, live = doc.parts.filter(p => !p.lifted), share = v => { const s = v / total; return s > .66 ? 'most of the file' : s > .52 ? 'more than half of the file' : s > .45 ? 'about half of the file' : `${Math.round(s * 100)}% of the file` }, ask = (text, ...acts) => { box2.hidden = false; box2.firstElementChild.replaceChildren(...text); box2.lastElementChild.replaceChildren(...acts.map(([t, fn], i) => el('button', { type: 'button', className: i ? 'plain' : 'go', onclick: fn }, t))) }
+  const heavy = live.filter(p => p.w.all > total * .06).sort((a, b) => b.w.all - a.w.all), hidden = seen && heavy.find(p => seen(p.id) === 0), art = doc.pictures.findIndex((q, i) => !q.small && q.wide >= 1024 && q.bytes.length > total * .1 && doc.usedBy[i].some(p => !p.lifted)), dense = live.filter(p => !p.slim && p.tris > 1500 && p.w.shape > total * .025).sort((a, b) => b.w.shape - a.w.shape)[0], red = t => el('em', {}, t)
+  $('#load').replaceChildren(...(changed() ? [`${doc.name} came in at ${weight(doc.size)}. On the scale now: `, el('b', {}, now ? weight(now) : 'nothing'), now ? `, ${wait(now)} on a 5\u00a0Mbit/s phone.` : '.'] : [`${doc.name} weighs `, el('b', {}, weight(doc.size)), `. On a 5\u00a0Mbit/s phone that is ${wait(doc.size).replace(' ', '\u00a0')}.`]))
+  if (!live.length) ask(['The scale is empty. Everything is on the mat.'], ['Put it all back', () => change(() => doc.parts.forEach(p => { p.lifted = false }))])
+  else if (hidden) ask([red('Nobody can see'), ` ${name(hidden)}. It is ${share(hidden.w.all)}.`], ['Lift it off', () => { choose(hidden.id); liftOff([hidden], true) }], ['Show me', () => choose(hidden.id)])
+  else if (art >= 0) { const q = doc.pictures[art], u = doc.usedBy[art].filter(p => !p.lifted), s = seen ? u.reduce((a, p) => a + seen(p.id), 0) : null; ask([`${name(u[0])} wears a `, red(`${q.wide} × ${q.high} picture`), s == null ? '.' : s === 0 ? ', and nobody can see it.' : s < .05 ? ` for ${Math.max(1, Math.round(s * 100))}% of what you see.` : `, ${share(q.bytes.length)}.`], [s < .05 ? 'Shrink it to 256' : 'Shrink it to 512', () => { choose(u[0].id); shrink(art, s < .05 ? 256 : 512) }], ['Show me', () => choose(u[0].id)]) }
+  else if (dense) ask([`${name(dense)} is made of `, red(many(dense.tris)), seen ? ` for ${Math.max(1, Math.round(seen(dense.id) * 100))}% of what you see.` : '.'], ['Make it simpler', () => { choose(dense.id); simpler(dense) }], ['Show me', () => choose(dense.id)])
+  else if (changed()) ask([`${weight(doc.size)} is now `, red(weight(now)), `. ${now < doc.size * .5 ? 'Nothing else stands out.' : 'What is left is spread over many parts.'}`])
+  else ask([`Nothing sticks out. The heaviest part is ${name([...live].sort((a, b) => b.w.all - a.w.all)[0])}, ${share(Math.max(...live.map(p => p.w.all)))}.`])
+}
+
+/* ---------- what a hand can do ---------- */
+const snap = () => ({ parts: doc.parts.map(p => [p.lifted, p.slim]), arts: doc.pictures.map(p => p.small) })
+function change(fn, bodies = []) { undo.push(snap()); fn(); after(bodies) }
+function after(bodies) { $('#saved').textContent = ''; for (const p of bodies) { const t = things[p.id]; if (gl) { forget(t.body); t.body = solid(p.slim ? slimShape(p.shape, p.slim) : p.shape) } } count2() }
+function liftOff(parts, off) { const list2 = parts.filter(p => p.lifted !== off); if (!list2.length) return; if (playing) stopClip(); change(() => list2.forEach(p => { things[p.id].down = off ? null : things[p.id].down; p.lifted = off })); if (off) list2.forEach(p => gl && wayDown(things[p.id])); peek(); if (focus) step() }
+const howFar = v => 10 ** (-4 + 2.3 * v / 100) * Math.max(...box.size)
+async function simpler(p, dial) {
+  if (dial == null) { for (dial = 34; dial < 70; dial += 9) { const got = await simpler(p, dial); if (!got || got < p.tris * .42) return } return }
+  const mine = doc, m = rest[p.node], k = Math.cbrt(Math.abs(dot([m[0], m[1], m[2]], cross([m[4], m[5], m[6]], [m[8], m[9], m[10]])))) || 1, job = ++slips; $('#saved').textContent = `Folding the triangles of ${p.name}…`
+  const s = await slim(p.shape, howFar(dial) / k, () => new Promise(ok => setTimeout(ok))); if (doc !== mine || job !== slips) return
+  if (!s.index.length) { $('#saved').textContent = 'That would fold it away completely. Move the slider back a little.'; list(); return }
+  s.id = 's' + job; s.dial = dial; const was = p.slim, set = () => p.twins.forEach(t => { t.slim = s }); if (was) { set(); after(p.twins) } else change(set, p.twins); return s.index.length / 3
+}
+async function shrink(i, n) {
+  const p = doc.pictures[i], mine = doc; if (n === p.wide) { if (p.small) change(() => { p.small = null }); arts(); return }
+  const b = await createImageBitmap(new Blob([p.bytes], { type: p.kind })), h = Math.max(1, Math.round(p.high * n / p.wide)), c = drawing(n, h, g => { g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, n, h) }), d = c.getContext('2d').getImageData(0, 0, n, h).data; let clear = false; for (let k = 3; k < d.length; k += 4) if (d[k] < 250) { clear = true; break }
+  const blob = await new Promise(ok => c.toBlob(ok, clear ? 'image/png' : 'image/jpeg', .88)); const small = { bytes: new Uint8Array(await blob.arrayBuffer()), kind: blob.type, wide: n }; if (doc !== mine) return; change(() => { p.small = small }); if (gl) arts()
+}
+function choose(id, scroll = true) {
+  picked = id; focus = null; if (playing) stopClip(); peek(); list(); wake(); if (id >= 0 && scroll) { const li = $('#rows .on'); if (li && !narrow.matches) li.scrollIntoView({ block: 'nearest' }) }
+}
+function step() { if (focus || cam.far !== 1 || picked < 0) { focus = null; cam.far = 1 } else { const t = things[picked], b = t.part.bounds ||= boundsOf([t.part], () => STILL), m = t.world; focus = { id: picked, mid: move(m, b.mid), size: Math.max(2.5, long(b.size.map((v, k) => v * Math.hypot(m[k * 4], m[k * 4 + 1], m[k * 4 + 2])))) } } list(); wake() }
+function goBack() { if (!undo.length) return; const s = undo.pop(), bodies = []; doc.parts.forEach((p, i) => { if (p.slim !== s.parts[i][1]) bodies.push(p);[p.lifted, p.slim] = s.parts[i] }); const art = doc.pictures.some((p, i) => p.small !== s.arts[i]); doc.pictures.forEach((p, i) => { p.small = s.arts[i] }); after(bodies); if (art && gl) arts() }
+function playLabel() { $('#play').textContent = playing ? 'Stop' : `Play ${doc.json.animations?.[+$('#which select').value || 0]?.name ? `“${doc.json.animations[+$('#which select').value || 0].name}”` : 'the movement'}` } const stopClip = () => { playing = null; playLabel(); wake() }
+async function save() {
+  const name2 = doc.name.replace(/(-light)?\.\w+$/, '') + '-light.glb', bytes = doc.pack.bytes, a = el('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' })), download: name2 }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  try { const again = await openModel([new File([bytes], name2)]), want = doc.parts.filter(p => !p.lifted).length; if (again.parts.length !== want) throw 0; $('#saved').textContent = `Saved ${name2}, ${weight(bytes.length)}. Opened it again to check: ${want === 1 ? 'the one part is' : `all ${want} parts are`} there.` } catch { $('#saved').textContent = `Saved ${name2}, but it did not open cleanly when we checked. Keep your first file.` }
+}
+async function weighFiles(files) { if (!files.length) return; $('#trouble').hidden = true; try { const d = await openModel(files); if (d.parts.length > 60000) throw new Trouble('That model has more parts than this scale can hold.'); $('#back').hidden = false; first(d) } catch (e) { $('#trouble p').textContent = e instanceof Trouble ? e.message : 'Something inside this file is broken, so it can’t be weighed. Export it again and try once more.'; $('#trouble').hidden = false; if (narrow.matches) $('#trouble').scrollIntoView({ block: 'center' }); if (!(e instanceof Trouble)) console.info(e) } }
+function first(d) { doc = d; d.parts.forEach(p => { p.w0 = weigh(d, p).all }); takeIn(d) }
+async function lampBack() { $('#trouble').hidden = true; $('#back').hidden = true; const d = await openModel([await makeLamp()]); d.lamp = true; first(d) }
+
+/* ---------- mouse, finger and keys ---------- */
+const drag = { on: false, by: new Map(), far: 0, gap: 0 }
+view.addEventListener('pointerdown', e => { if (e.button) return; drag.by.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId) } catch {} drag.on = true; drag.far = drag.by.size > 1 ? 99 : 0; drag.gap = 0; view.classList.add('held'); wake() })
+view.addEventListener('pointermove', e => {
+  const was = drag.by.get(e.pointerId); if (!was) { if (e.pointerType === 'mouse') hover(e); return } const dx = e.clientX - was[0], dy = e.clientY - was[1]; drag.by.set(e.pointerId, [e.clientX, e.clientY]); drag.far += Math.hypot(dx, dy)
+  if (drag.by.size > 1) { const [a, b] = [...drag.by.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag.gap) zoom(drag.gap / g); drag.gap = g; return }
+  if (drag.far > 4) { if (focus) focus = { ...focus }; cam.turn += dx * .008; cam.tilt = clamp(cam.tilt + dy * .005, .04, 1.35); refocus(); wake() }
+})
+const refocus = () => { if (focus && !things[focus.id].part.lifted) { place3(); focus.mid = move(things[focus.id].world, things[focus.id].part.bounds.mid) } }
+const drop2 = e => { if (!drag.by.delete(e.pointerId)) return; if (!drag.by.size) { drag.on = false; view.classList.remove('held'); if (e.type === 'pointerup' && drag.far < 6 && gl) { const [x, y] = [e.offsetX / view.clientWidth, e.offsetY / view.clientHeight], id = partAt(things, x, y); choose(id === picked ? -1 : id) } else peek(); wake() } }
+view.addEventListener('pointerup', drop2); view.addEventListener('pointercancel', drop2)
+let hovering = 0; function hover(e) { const x = e.offsetX / view.clientWidth, y = e.offsetY / view.clientHeight; if (hovering || !targets || frame) return; hovering = requestAnimationFrame(() => { hovering = 0; const id = partAt(things, x, y); view.classList.toggle('over', id >= 0); view.title = id >= 0 ? doc.parts[id].name : '' }) }
+const zoom = k => { cam.far = clamp(cam.far * k, focus ? .3 : .22, 1.25); $('#near').hidden = false; $('#near').textContent = 'Step back'; wake() }
+view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -60, 60) * .004)) }, { passive: false }); view.addEventListener('dblclick', () => { if (picked >= 0 && !focus) step() })
+view.addEventListener('keydown', e => { const k = { ArrowLeft: [-.14, 0], ArrowRight: [.14, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key]; if (k) { cam.turn += k[0]; cam.tilt = clamp(cam.tilt + k[1], .04, 1.35); refocus(); aim(); place3(); peek(); wake(); e.preventDefault() } else if (e.key === '+' || e.key === '=') zoom(.86); else if (e.key === '-') zoom(1.16); else if (e.key === 'Enter') { const all = [...doc.parts].sort((a, b) => b.w0 - a.w0); choose(all[(all.findIndex(p => p.id === picked) + 1) % all.length].id) } })
+addEventListener('keydown', e => { if (e.target.matches('input[type=text],select')) return; if (e.key === 'Escape') { if (focus || cam.far !== 1) { focus = null; cam.far = 1; list(); wake() } else if (picked >= 0) choose(-1) } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); goBack() } })
+$('#tag button').onclick = () => { const p = doc.parts[picked]; liftOff([p], !p.lifted) }; $('#undo').onclick = goBack; $('#save').onclick = save; $('#near').onclick = step
+$('#open').onclick = $('#trouble button').onclick = () => $('#file2').click(); $('#file2').onchange = e => { weighFiles([...e.target.files]); e.target.value = '' }; $('#back').onclick = lampBack
+$('#play').onclick = () => { if (playing) return stopClip(); if (calm.matches) { $('#saved').textContent = 'Your computer asks for less motion, so the movement stays still.'; return } picked = -1; playing = { clip: +$('#which select').value || 0, t: 0 }; list(); playLabel(); wake() }; $('#which select').onchange = () => { stopClip() }
+$('#sizes').onclick = () => { sizes = !sizes; $('#sizes').setAttribute('aria-pressed', sizes); wake() }
+document.querySelectorAll('[name=look]').forEach(r => { r.onchange = () => { look = +r.value; wake() } }); document.querySelectorAll('[name=order]').forEach(r => { r.onchange = list })
+let over = 0; addEventListener('dragenter', e => { e.preventDefault(); over++; $('#drop').hidden = false }); addEventListener('dragover', e => e.preventDefault()); addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('#drop').hidden = true } }); addEventListener('drop', e => { e.preventDefault(); over = 0; $('#drop').hidden = true; weighFiles([...e.dataTransfer.files]) })
+new ResizeObserver(wake).observe(view); document.addEventListener('visibilitychange', wake); view.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload() })
+;(async () => { await Promise.all(['500', '600', '700'].map(w => document.fonts.load(`${w} 20px Instrument`))).catch(() => {}); if (gl) setUp(); else { $('#stage').classList.add('flat'); view.hidden = true; $('#how').hidden = true; $('#hint').textContent = 'This browser can’t draw in 3D right now, but the scale still works. Drop a .glb or .gltf anywhere.' } await lampBack() })()
+</script></body></html>

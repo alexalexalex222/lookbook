@@ -1,40 +1,9 @@
-# hero_split_asymmetric_v1
+# An opening that asks
 
-An editorial above-the-fold hero with a deliberate **asymmetry**: the copy column is
-~1.4× the artifact column, so the oversized headline carries the composition while a
-bespoke mark anchors the right. Warm paper palette + Fraunces for an established,
-crafted feel — the opposite end of the range from the full-bleed hero atom.
+The first screen is the question this business always asks first, and the visitor answers it on a drawing of the thing itself. The answer appears beside it, with one way to get in touch.
 
-## Anatomy
-- **Eyebrow** (`[CATEGORY_LABEL]`) with a short rule.
-- **Display headline** at `--text-display` (clamp 48→96px), line-height 0.92, with an
-  italic Fraunces accent word in terracotta. `text-wrap: balance` keeps line breaks tidy.
-- **Lead** capped at ~46ch for readability.
-- **ONE primary CTA** (arrow nudges on hover) plus a small assurance line — intentionally
-  a single primary action, not a button row.
-- **Bespoke inline-SVG artifact**: a layered "blueprint compass" (dashed outer ring,
-  gradient ring, gradient core, ticks, a swaying needle, an orbiting node). Built from
-  primitives and driven by `--art-*` tokens — **no raster, no stock box**. Marked
-  `aria-hidden` on the wrapper; the SVG keeps a `<title>` for tooling.
+**Keep:** real radio buttons on the drawing, so arrow keys, touch and screen readers all work with no script. The answer area holds its height, so nothing jumps. On a phone the drawing sits between the question and the answer.
 
-## Motion
-Rings rotate very slowly (48–60s), the needle sways, one node orbits — ambient, never
-distracting. CTA lift + arrow shift are 150–220ms. The mandatory
-`prefers-reduced-motion` block freezes all artifact animation and the CTA transforms.
+**Change:** everything you can see. Draw the thing your customer has in front of them: a tooth, a gate, a boiler, a dress. Write each answer the way the person at the counter would say it, with something the visitor can check at once.
 
-## Fonts
-Display = **Fraunces** (variable optical-size serif, `font-optical-sizing: auto`),
-body = **Inter**. Loaded via `<link>` with `display=swap`.
-
-## How to adapt
-- Replace `[CATEGORY_LABEL]`, `[VALUE_PROP_SENTENCE]`, `[ASSURANCE_LINE]`, `[SERVICE_AREA]`,
-  and the CTA label/href. Keep the headline to ~3–5 words per line so the display size sings.
-- Recolor by editing the palette + `--art-*` tokens; the artifact recolors with the brand.
-- To swap the mark, replace the SVG's inner shapes but keep the 420×420 viewBox and the
-  `--art-*` token references so theming still works.
-
-## What NOT to do
-- Don't make the columns equal — the asymmetry is the design.
-- Don't add a second primary CTA; downgrade extra actions to text/links.
-- Don't replace the artifact with an `<img>`/stock illustration — inline SVG/CSS art only.
-- Don't remove the reduced-motion fallback; ambient rotation must stop on request.
+**Leave out:** a small label over the headline, a second button, a row of facts under it. If the headline would fit another trade, start again.

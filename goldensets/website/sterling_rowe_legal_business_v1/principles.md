@@ -1,7 +1,7 @@
-- Lead with practice-area clarity (corporate, M&A, regulatory, dispute resolution) instead of vague "trusted attorneys" framing.
-- Maintain editorial calm: restrained type, generous white space, and a paper-warm background. No heavy stock photography.
-- Use the oxblood/blue/sage/brass accent palette sparingly — accents on labels, dividers, and key callouts, not full backgrounds.
-- Pair Iowan Old Style (or equivalent old-style serif) display with Inter body and SFMono micro-labels for matter numbers, citations, and process tags.
-- Treat the triage / risk-map / process timeline as a working artifact (SVG, structured grid) rather than a marketing diagram.
-- Surface intake friction honestly: conflict checks, scoping, engagement letter — readers should believe a real attorney runs intake, not a chat widget.
-- Keep navigation hierarchical and quiet: a single sticky header, no carousel hero, no animated counters.
+- The page is the client's own problem: a supply agreement you can read, marked up in red pencil. The service is shown being done, not described.
+- A clean copy and a marked copy of the same page sit behind one switch. Seeing how harmless the clean one reads is the argument.
+- Every mark opens into money and plain speech ("you've still paid for the steel"), one or two sentences from a calm senior lawyer.
+- One accent with one meaning. Red is the pencil and the one action; everything else is paper, ink and blotter green.
+- Pencil looks like pencil: wobble, uneven pressure, paper grain, drawn on as it comes into view. Straight CSS lines would kill it.
+- The second worry gets a working tool, not a paragraph: a wall calendar that counts the answer period, skips weekends and holidays, and hands the date to the request form.
+- On a phone the contract is the page. Marks become numbered tabs on the paper's edge and explanations rise from the bottom.

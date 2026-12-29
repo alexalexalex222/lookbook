@@ -1,6 +1,7 @@
-# NULLGRAV — Anti-Gravity Time Trial
+# No Engine: a soap box and a steep street
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- NULLGRAV — Anti-Gravity Time Trial is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Ride a crate downhill by leaning. Tuck under the washing, drag your shoes, and see how far along the pier you roll.
+
+- **Take:** Take the obvious power away and the driving gets interesting. Score by distance rolled.
+- **Pick it for:** small 3D games, one-thumb control.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

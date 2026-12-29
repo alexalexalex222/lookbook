@@ -1,6 +1,7 @@
-# 34 Ridgecap Roofing Services Gainesville
+# Flat roofs in Gainesville: two days after rain
 
-- strength_tags: `hero_treatment`, `trust_rail`, `dark_contrast`, `proof_density`, `headline_hierarchy`
-- motif_tags: `hero_shell`, `trust_rail`, `proof_cards`, `dark_texture`, `high_contrast_blocking`
-- good when the task needs dark proof-first trust framing and a stronger evidence signal in the hero.
-- this is one of the best support examples for Holland-like industrial tasks that still need service-business credibility.
+A warehouse roof run forward two days. Two puddles stay. One is only a blocked drain, and the other goes into the request with its distance from the walls.
+
+- **Take:** Time separates the harmless from the serious. Say which one needs no contractor.
+- **Pick it for:** commercial roofing, drainage, facilities work.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

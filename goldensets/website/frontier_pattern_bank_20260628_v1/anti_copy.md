@@ -1,3 +1,5 @@
-# Anti-copy
+# Leave these behind
 
-Do not reproduce these examples verbatim. They are pattern references, not templates. Re-derive layout, tokens, and interaction for the target task.
+- The names, the example content, the colors and the drawings.
+- The one idea each example is built around. It belongs to that example.
+- Every number and person in here is made up. Don't carry any of them over.

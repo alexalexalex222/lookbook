@@ -1,7 +1,7 @@
-# 47 Beaconframe Construction Commerce
+# Home builder in Commerce: what a change costs
 
-- strength_tags: `hero_treatment`, `cta_placement`, `dark_contrast`, `industrial_tone`, `phone_visibility`
-- motif_tags: `hero_shell`, `cta_treatment`, `dark_texture`, `high_contrast_blocking`, `phone_pill`
-- good when the task needs industrial authority with clearer phone-forward CTA handling.
-- source preference: use the upgraded `v2-gemini-readme-hero-upgrade` variant for any deeper reference.
-- hero backdrop is a bespoke inline-SVG concrete monolith with bronze beacon mast — fully self-contained, zero raster dependencies.
+A small house goes up on red clay, stud by stud, over 24 weeks. Move the door, window or color in any week, and the people it would bring back walk onto the lot.
+
+- **Take:** Show cost as people and days, not as a fee. The timeline is the building itself.
+- **Pick it for:** builders, remodelers, any project where late changes hurt.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

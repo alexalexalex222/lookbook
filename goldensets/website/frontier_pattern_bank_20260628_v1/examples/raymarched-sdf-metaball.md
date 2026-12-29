@@ -1,6 +1,7 @@
-# Raymarched SDF Metaballs
+# Quick: a puddle to poke
 
-- archetype: `webgl3d`
-- strength_tags: `single_screen_stage`, `central_control`, `navigation_clarity`
-- motif_tags: `interactive_stage`, `instrument_control`, `glass_panel`
-- Raymarched SDF Metaballs is a real-time 3D / canvas scene with live controls. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Mercury on a wooden tray with a workshop reflected in it. Poke it and it splits, runs and finds itself again. Honey and ink behave differently.
+
+- **Take:** Give a shader a table, a room and a finger. Materials differ by how they move.
+- **Pick it for:** liquid effects, shader pieces, tactile heroes.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

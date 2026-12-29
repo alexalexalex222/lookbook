@@ -1,5 +1,6 @@
-- Lead with one exact headline block and one obvious consultation action.
-- Let the right-side visual frame feel like treatment proof, not an abstract decor panel or a homeowner-service image box.
-- Premium here should come from typography, proof hierarchy, and measured contrast rather than soft wellness vagueness.
-- Keep the page beauty-native and clinically specific: modalities, standards, and consult logic should feel native to the lane.
-- This family is strongest when the page reads like physician-led aesthetics with couture finish instead of influencer softness.
+- Build the page around the question the visitor is really asking. Here it is "what will I look like on Tuesday", so the answer is the first screen and the thing they can drag.
+- Show the awkward days honestly on the real photograph: paint marks with blend modes and keep the pores, soften lines by frequency separation, and compare with "before" in one press.
+- One instrument can carry two ideas. A day ruler with a lane per treatment shows healing and result together, and a date flag turns it into a plan.
+- Let the photo's own shadow be the page color, so words sit on flat dark and the light stays on the skin. One cool accent marks everything that can be used.
+- Say the day in two sentences a nurse would say, then four short facts. Saying when the answer is no earns more trust than any badge.
+- On a phone the face comes first, the ruler sits under the thumb and one treatment's lane is enough.

@@ -1,13 +1,9 @@
-Use this as the primary below-hero service section atom.
+# Yes and No
 
-The grid shows 3 service lanes with numbered indices, kicker notes, descriptions, and a bottom metadata row. Each panel has a left accent bar and glass-card styling.
+The whole list of jobs, with the ones you turn down given the same room. The No side does more for trust than any badge, and it saves both people a phone call.
 
-Adopt this structure directly for any local-service homepage. Change the service names, descriptions, and "Best fit" labels to match the business. Keep the 3-column grid, numbered indices, and accent bar.
+**Keep:** plain text people can search, a reason on every No, and somewhere else to go where there is one.
 
-Do not replace this with a generic three-equal-card row. The panel structure with `.panel-index`, `.panel-note`, and `.panel-meta` is the point.
+**Change:** every line. Ask the owner what they're asked for and refuse. Let one line be funny, if they are.
 
-Add a hover lift + shadow transition to each `.service-panel`:
-```css
-.service-panel { transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1); }
-.service-panel:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06); }
-```
+**Leave out:** a grid of three equal boxes, numbers beside the jobs, "Best fit" tags, and a list so long that it hides the job people came for.

@@ -123,7 +123,7 @@ class DesignContextRequest(BaseModel):
         default=True,
         description="Backward-compatible flag. Selected source is complete by default; false no longer enables clipping.",
     )
-    prefer_angular_geometry: bool = Field(default=True)
+    prefer_angular_geometry: bool = Field(default=False)
     host_browser_review: bool = Field(default=False)
     token_mode: TokenMode = Field(
         default="unbounded",

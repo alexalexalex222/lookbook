@@ -1,6 +1,7 @@
-# FLUX · Flow Explorer — A Sankey diagram of where quantity goes (synthetic sample data)
+# Flux: where a tank of petrol goes
 
-- archetype: `dataviz`
-- strength_tags: `measurement_table`, `navigation_clarity`, `single_screen_stage`, `technical_specs`
-- motif_tags: `data_terminal`, `interactive_stage`, `stats_strip`
-- FLUX · Flow Explorer — A Sankey diagram of where quantity goes (synthetic sample data) is an interactive data-visualization surface. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+A tank poured down glass pipes, and half a liter moves you. Pinch a pipe or slow down and it divides again, always adding up to 50.
+
+- **Take:** Let people pinch the flow. Totals that always add up earn trust.
+- **Pick it for:** budgets, energy, funnels, cost breakdowns.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

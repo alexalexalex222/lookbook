@@ -1,3 +1,4 @@
+import importlib.util
 import json
 from pathlib import Path
 
@@ -201,33 +202,12 @@ def test_retired_freezebreeze_pack_is_absent_from_active_rules_and_index(router)
     )
 
 
-def test_rebuilt_anchor_runtime_files_match_packaged_copies():
-    pack_ids = [
-        "clear_ridge_water_works_field_blue_v1",
-        "holland_dirt_black_yellow_v1",
-        "iron_circuit_fight_academy_black_copper_v1",
-        "oakline_cabinetry_craftsmanship_v1",
-        "orbital_launch_manifest_dark_editorial_v1",
-        "reference_product_black_spec_v1",
-        "signalstack_saas_analytics_ink_v1",
-        "velvet_fig_beauty_editorial_v1",
-    ]
-
-    for pack_id in pack_ids:
-        canonical = ROOT / "goldensets" / "website" / pack_id
-        packaged = ROOT / "src" / "design_router_mcp" / "goldensets" / "website" / pack_id
-        manifest = json.loads((canonical / "manifest.json").read_text(encoding="utf-8"))
-        runtime_files = [
-            "manifest.json",
-            "prompt.md",
-            "principles.md",
-            "anti_copy.md",
-            *manifest["source_paths"],
-            *manifest["screenshot_paths"],
-        ]
-
-        for relative_path in runtime_files:
-            assert (canonical / relative_path).read_bytes() == (packaged / relative_path).read_bytes()
+def test_the_packaged_library_matches_the_repository():
+    """An installed copy must hand out the same designs. If this fails, run tools/sync_package.py."""
+    spec = importlib.util.spec_from_file_location("sync_package", ROOT / "tools" / "sync_package.py")
+    sync = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sync)
+    assert sync.out_of_date() == []
 
 
 @pytest.mark.parametrize(

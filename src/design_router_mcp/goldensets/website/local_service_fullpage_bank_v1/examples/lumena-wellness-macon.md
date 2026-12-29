@@ -1,5 +1,7 @@
-# Lumena Wellness Macon
+# Blood tests in Macon: only the tubes you need
 
-- niche: wellness clinic with softer celestial branding.
-- use when the task needs light premium calm, trust-rich clinical framing, and gentler wellness atmosphere without becoming vague luxury fluff.
-- strongest for wellness, recovery, and clinic-adjacent service pages.
+A rack of seven glass tubes in a lab window. Say how you have been, and only the tubes that could explain it fill. The rest stay empty.
+
+- **Take:** Restraint is the offer. Showing what you would not sell is stronger than a longer menu.
+- **Pick it for:** labs, checkups, subscriptions, any upsell-heavy trade.
+- **Then:** Change the subject. Find the one thing only your own business has, and let people use it.

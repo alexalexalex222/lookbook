@@ -1,6 +1,7 @@
-# AEGIS GRID — Tower Defense
+# Not My Cherries
 
-- archetype: `game`
-- strength_tags: `single_screen_stage`, `navigation_clarity`, `central_control`
-- motif_tags: `interactive_stage`, `command_surface`, `minimal_centerpiece`
-- AEGIS GRID — Tower Defense is a single-screen interactive game UI. Study its layout system, interaction states, and composition — not its specific copy. All data shown is synthetic/sample.
+Guard a cherry tree for one summer with cans, a scarecrow they get used to, a kite that needs wind and a cat who naps. What is left becomes jam.
+
+- **Take:** Defenses with habits and moods beat a ladder of upgrades. End with something made.
+- **Pick it for:** strategy games, placement, waves.
+- **Then:** Change the subject. Find the object or place your own tool belongs to, and keep the working parts.

@@ -1,8 +1,14 @@
-# Instrument Studio Minimal Interactive — Support Pattern
+# Phosphor, an instrument you can play: what each part of the page does
 
-- The first screen is the product: a centered interactive object, quiet brand lockup, and only the controls needed to begin.
-- Interaction hints are compact and below the focal control; they should not become onboarding prose.
-- If the target app is not implemented, do not fake functionality. Use disabled states or clearly marked preview controls.
-- Mobile keeps the control object within thumb-friendly reach and resists adding extra marketing sections.
+One synthesizer fills the screen. There is nothing to read first: flip the power, press play.
 
-## Section Jobs
+- **.screen**: An oscilloscope draws the live signal, brighter where the beam moves slowly.
+- **.knobs**: Three knobs named for what you hear: bright, wobble, how long it rings.
+- **.seq**: Eight sliders hold a tune that already sounds right, all inside one scale.
+- **#keys**: A keyboard for mouse, touch and computer keys.
+- **.paper**: A sheet writes down the eight bars you play and plays them back.
+- **dialog#help**: Every shortcut on one card.
+
+Sizes looked at: 1512 by 812, 390 by 844. Nothing scrolls sideways at any of them.
+
+Take how the parts work together. The names, words, numbers and drawings belong to this example.
